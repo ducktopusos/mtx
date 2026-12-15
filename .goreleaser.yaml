@@ -91,7 +91,28 @@ snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
 changelog:
-  disable: true
+  sort: asc
+  use: github
+  groups:
+    - title: Features
+      regexp: "^.*feat[(\\w)]*:+.*$"
+      order: 0
+    - title: Bug fixes
+      regexp: "^.*fix[(\\w)]*:+.*$"
+      order: 1
+    - title: Performance
+      regexp: "^.*perf[(\\w)]*:+.*$"
+      order: 2
+    - title: Other
+      order: 999
+  filters:
+    exclude:
+      - "^docs(\\(.*\\))?:"
+      - "^test(\\(.*\\))?:"
+      - "^chore(\\(.*\\))?:"
+      - "^style(\\(.*\\))?:"
+      - "^ci(\\(.*\\))?:"
+      - "^Merge "
 
 nfpms:
   - id: mtx
@@ -126,12 +147,7 @@ release:
   header: |
     ## mtx {{ .Tag }}
 
-    First mtx release (Matrix terminal client, forked from slk).
-
-    ### Changes
-    - Transform slk into mtx (Matrix backend via gomuks/mautrix-go, renamed command/config/paths, updated docs).
-    - Configure GoReleaser release for `ducktopusos/mtx`.
-    - Fix lint/tooling issues (`mise run lint`, formatting, unused code cleanup).
+    A fast Matrix terminal client. Keyboard-driven and themed.
   # Two footers: one for pre-releases, one for stable.
   #
   # Everything here is PERMANENT config, so it carries only what is true
