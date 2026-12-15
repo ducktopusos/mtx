@@ -128,7 +128,7 @@ nfpms:
   - id: mtx
     package_name: mtx
     vendor: Grant Ammons
-    homepage: https://github.com/gammons/mtx
+    homepage: https://github.com/ducktopusos/mtx
     maintainer: Grant Ammons <grant@grant.dev>
     description: |-
       A blazingly fast Matrix TUI.
@@ -148,7 +148,7 @@ nfpms:
 
 release:
   github:
-    owner: gammons
+    owner: ducktopusos
     name: mtx
   draft: false
   prerelease: auto
@@ -177,7 +177,6 @@ release:
     pre-releases are opt-in only, and nothing you already have installed
     will move to this by itself.
 
-    - **Go:** `go install github.com/gammons/mtx/cmd/mtx@{{ .Tag }}`
     - **Linux/macOS:** download the `.tar.gz`, extract, and place `mtx` in your `$PATH`
     - **Windows:** download the `.zip`, extract `mtx.exe`, add to `PATH`
 
@@ -190,16 +189,8 @@ release:
     ```
 
     That writes `mtx-debug.log` to the working directory. If anything looks
-    wrong, that file is what makes a report actionable -- especially the
-    request tally at the end of it:
-
-    ```
-    grep -A30 'shutdown API request tally' mtx-debug.log
-    ```
-
-    Please report anything you find at
-    https://github.com/gammons/mtx/issues -- including "it seemed fine",
-    which is genuinely useful and almost never gets sent.
+    wrong, that file is what makes a report actionable. Please report issues at
+    https://github.com/ducktopusos/mtx/issues.
     {{- else }}
     **Install**
 
@@ -208,58 +199,6 @@ release:
     - **Fedora/RHEL:** `sudo rpm -i mtx_*.rpm`
     - **Alpine:** `sudo apk add --allow-untrusted mtx_*.apk`
     - **Windows:** download the `.zip`, extract `mtx.exe`, add to `PATH`
-    - **Go:** `go install github.com/gammons/mtx/cmd/mtx@{{ .Tag }}`
 
     Verify downloads with `checksums.txt`.
     {{- end }}
-
-# Homebrew tap.
-#
-# Casks, not formulas: goreleaser deprecated `brews` in v2.10 and the
-# historical formula was a hack for installing pre-compiled binaries.
-# Users still install with:
-#
-#     brew install gammons/tap/mtx
-#
-# Two consequences of the move worth knowing:
-#
-#   1. The cask serves macOS AND Linux (Homebrew supports casks on Linux);
-#      goreleaser generates on_macos and on_linux stanzas pointing at the
-#      per-OS/arch tarballs.
-#   2. The old pre-v0.13.0 formula was deleted from the tap and a
-#      tap_migrations.json containing {"mtx": "mtx"} added, so `brew
-#      upgrade` moves existing formula installs to the cask.
-#
-# The token is a fine-grained PAT scoped to the homebrew-tap repo with
-# contents:write, stored as HOMEBREW_TAP_GITHUB_TOKEN in this repo's
-# Actions secrets.
-homebrew_casks:
-  - name: mtx
-    repository:
-      owner: gammons
-      name: homebrew-tap
-      branch: main
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    commit_author:
-      name: goreleaser
-      email: goreleaser@gammons.dev
-    commit_msg_template: "mtx: brew cask update for {{ .ProjectName }} version {{ .Tag }}"
-    homepage: https://github.com/gammons/mtx
-    description: A blazingly fast, keyboard-driven Matrix TUI
-    # Skip the prerelease tags goreleaser auto-flags so the tap only
-    # tracks stable releases.
-    skip_upload: auto
-    binaries:
-      - mtx
-    # mtx's binaries are not signed or notarized, so macOS quarantines
-    # them on download and Gatekeeper refuses to run them. Stripping the
-    # attribute at install time is what goreleaser's migration guide
-    # prescribes for unsigned casks. install_steps (goreleaser 2.19+)
-    # writes Homebrew's declarative postflight_steps stanza; the raw-Ruby
-    # `install` option writes the deprecated `postflight` one.
-    hooks:
-      post:
-        install_steps: |
-          on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/mtx"]
-          end
