@@ -9,9 +9,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/config"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // emptyFetcher has nothing cached and fetches nothing.
@@ -37,31 +37,46 @@ func TestRenderBlockFollowsLoadPolicy(t *testing.T) {
 
 	block := Block{
 		Kind: "image", FileID: "F1", Name: "cat.png",
-		URL:    "https://myteam.slack.com/files/U1/F1/cat.png",
-		Thumbs: []ThumbSpec{{URL: "https://files.slack.com/files-tmb/T1-F1-x/cat_360.png", W: 360, H: 240}},
+		URL:    "https://myteam.matrix.com/files/U1/F1/cat.png",
+		Thumbs: []ThumbSpec{{URL: "https://images.example.com/files-tmb/T1-F1-x/cat_360.png", W: 360, H: 240}},
 	}
-	render := func(mode imgpkg.LoadMode) (string, bool) {
+	render := func(mode imgpkg.LoadMode, policy *imgpkg.LoadPolicy) (string, bool) {
 		r := NewRenderer()
 		r.SetContext(ImageContext{
 			Protocol: imgpkg.ProtoHalfBlock, Fetcher: emptyFetcher{}, CellPixels: image.Pt(10, 20), MaxRows: 10,
-			Policy: imgpkg.NewLoadPolicy(mode, nil),
+			Policy: policy,
 		})
 		res := r.RenderBlock(block, "C1", "1.0", 80, 0, 0, 0)
 		// The renderer marks a fetch in flight before spawning it.
 		return ansi.Strip(strings.Join(res.Lines, "\n")), r.ClearFetching("F1-360")
 	}
 
-	got, inFlight := render(imgpkg.LoadConfirm)
+	got, inFlight := render(imgpkg.LoadConfirm, imgpkg.NewLoadPolicy(imgpkg.LoadConfirm, nil))
 	if inFlight || !strings.Contains(got, "[Image not loaded · I to load] cat.png") {
 		t.Errorf("confirm: inFlight=%v lines=%q", inFlight, got)
 	}
-	got, inFlight = render(imgpkg.LoadOff)
+	got, inFlight = render(imgpkg.LoadOff, imgpkg.NewLoadPolicy(imgpkg.LoadOff, nil))
 	if inFlight || !strings.HasPrefix(got, "[Image] cat.png") {
 		t.Errorf("off: inFlight=%v lines=%q", inFlight, got)
 	}
-	_, inFlight = render(imgpkg.LoadTrusted)
-	if !inFlight {
-		t.Errorf("trusted: Slack thumbnail fetch not started")
+	// Untrusted host is still held back in trusted mode.
+	_, inFlight = render(imgpkg.LoadTrusted, imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil))
+	if inFlight {
+		t.Errorf("trusted mode should not auto-fetch untrusted host")
+	}
+	// Trusted scheme (Matrix media ref) is auto-fetched.
+	trusted := imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil)
+	trusted.TrustScheme("matrix-event", "Matrix")
+	trustedBlock := block
+	trustedBlock.Thumbs = []ThumbSpec{{URL: "matrix-event://room/evt", W: 360, H: 240}}
+	r := NewRenderer()
+	r.SetContext(ImageContext{
+		Protocol: imgpkg.ProtoHalfBlock, Fetcher: emptyFetcher{}, CellPixels: image.Pt(10, 20), MaxRows: 10,
+		Policy: trusted,
+	})
+	r.RenderBlock(trustedBlock, "C1", "1.0", 80, 0, 0, 0)
+	if !r.ClearFetching("F1-360") {
+		t.Errorf("trusted scheme: Matrix media fetch not started")
 	}
 }
 
@@ -82,7 +97,7 @@ func TestNotLoadedLineFitsAvailWidth(t *testing.T) {
 	block := Block{
 		Kind: "image", FileID: "F1",
 		Name:   "a-rather-long-screenshot-name.png",
-		URL:    "https://myteam.slack.com/files/U1/F1/a-rather-long-screenshot-name.png",
+		URL:    "https://myteam.matrix.com/files/U1/F1/a-rather-long-screenshot-name.png",
 		Thumbs: []ThumbSpec{{URL: "https://images.example.com/x_360.png", W: 360, H: 240}},
 	}
 
@@ -115,7 +130,7 @@ func TestNotLoadedLineKeepsFullMarkerWhenItFits(t *testing.T) {
 
 	block := Block{
 		Kind: "image", FileID: "F1", Name: "cat.png",
-		URL:    "https://myteam.slack.com/files/U1/F1/cat.png",
+		URL:    "https://myteam.matrix.com/files/U1/F1/cat.png",
 		Thumbs: []ThumbSpec{{URL: "https://images.example.com/cat_360.png", W: 360, H: 240}},
 	}
 	r := NewRenderer()

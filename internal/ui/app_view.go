@@ -1,6 +1,6 @@
 // internal/ui/app_view.go
 //
-// A modal an app opened (a Slack "view"): showing it, scrolling it,
+// A modal an app opened (a Matrix "view"): showing it, scrolling it,
 // dismissing it, and pressing its Block Kit buttons. The dialog itself
 // is rendered by internal/ui/appview; results reduce in
 // reducer_app_view.go.
@@ -14,11 +14,11 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/statusbar"
 )
 
 // appViewActionPressedMsg reports a modal button press. teamID and
@@ -31,7 +31,7 @@ type appViewActionPressedMsg struct {
 	err    error
 }
 
-// appViewRefreshMsg asks for a modal's content after a press. Slack
+// appViewRefreshMsg asks for a modal's content after a press. Matrix
 // usually publishes the result itself; one bounded fetch covers an app
 // that only answers through views.get.
 type appViewRefreshMsg struct {
@@ -41,7 +41,7 @@ type appViewRefreshMsg struct {
 
 // openAppView shows v over the current screen, replacing any modal
 // already open (a pushed view included). The view's blocks come from
-// Slack; nothing is fetched here.
+// Matrix; nothing is fetched here.
 func (a *App) openAppView(v *core.AppView) {
 	if v == nil {
 		return
@@ -91,7 +91,7 @@ func (a *App) appViewOverlay(background string) string {
 }
 
 // clickAppViewAction is a mouse click on the dialog's button idx: a
-// button with Slack's confirmation step asks first (its dismiss just
+// button with Matrix's confirmation step asks first (its dismiss just
 // closes), then a URL button opens the link, and a plain button presses.
 func (a *App) clickAppViewAction(idx int) tea.Cmd {
 	v := a.appView.Current()
@@ -149,7 +149,7 @@ func (a *App) openAppViewActions() tea.Cmd {
 // appViewActionMsg is what pressing act does once its confirmation step
 // (if any) has been accepted: a URL button opens the link, and any
 // other button reports the press to the app.
-func (a *App) appViewActionMsg(act core.AppHomeAction) func() tea.Msg {
+func (a *App) appViewActionMsg(act core.AppAction) func() tea.Msg {
 	if act.URL != "" {
 		url := act.URL
 		return func() tea.Msg { return OpenLinkMsg{URL: url} }
@@ -157,9 +157,9 @@ func (a *App) appViewActionMsg(act core.AppHomeAction) func() tea.Msg {
 	return a.pressAppViewAction(act)
 }
 
-// appViewConfirmChoice is Slack's confirmation step for act. Its
+// appViewConfirmChoice is Matrix's confirmation step for act. Its
 // dismiss button returns to back; its OK button presses.
-func (a *App) appViewConfirmChoice(act core.AppHomeAction, back *confirmprompt.Choice) *confirmprompt.Choice {
+func (a *App) appViewConfirmChoice(act core.AppAction, back *confirmprompt.Choice) *confirmprompt.Choice {
 	c := act.Confirm
 	title, ok, dismiss := c.Title, c.OKText, c.DismissText
 	if title == "" {
@@ -185,7 +185,7 @@ func (a *App) appViewConfirmChoice(act core.AppHomeAction, back *confirmprompt.C
 // pressAppViewAction is a button's action: press it through the app
 // view service, off the UI goroutine, and report the result. The view
 // is captured now so the press goes to the view the user saw.
-func (a *App) pressAppViewAction(act core.AppHomeAction) func() tea.Msg {
+func (a *App) pressAppViewAction(act core.AppAction) func() tea.Msg {
 	v := a.appView.Current()
 	if v == nil {
 		return nil

@@ -92,7 +92,7 @@ func TestCountLabelKnownVsTotal(t *testing.T) {
 	if got := countLabel(3, 0); got != "3" {
 		t.Fatalf("countLabel(3,0) = %q, want \"3\"", got)
 	}
-	// Slack reported more reactors than we have cached -> known/total.
+	// Matrix reported more reactors than we have cached -> known/total.
 	if got := countLabel(3, 8); got != "3/8" {
 		t.Fatalf("countLabel(3,8) = %q, want \"3/8\"", got)
 	}
@@ -100,7 +100,7 @@ func TestCountLabelKnownVsTotal(t *testing.T) {
 
 func TestViewOverlayRendersTruncatedCount(t *testing.T) {
 	m := New()
-	// Slack says 8 reacted but only 2 user IDs are cached.
+	// Matrix says 8 reacted but only 2 user IDs are cached.
 	m.Open([]ReactionGroup{
 		{Emoji: "thumbsup", Users: []string{"Alice", "Bob"}, Count: 8},
 	})

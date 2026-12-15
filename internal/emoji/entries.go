@@ -28,7 +28,7 @@ type EmojiEntry struct {
 
 // BuildEntries assembles the searchable emoji list from the bundled
 // standard-emoji codemap (iamcal-derived) plus the workspace's custom
-// emoji map (as returned by Slack's emoji.list, name -> URL-or-
+// emoji map (as returned by Matrix's emoji.list, name -> URL-or-
 // "alias:target"). The result is deduped (custom shadows built-in) and
 // sorted alphabetically by name.
 //

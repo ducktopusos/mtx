@@ -5,9 +5,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/slack-go/slack"
 
-	"github.com/gammons/slk/internal/emoji"
+	"mtx/internal/emoji"
 )
 
 // RichTextToPlain is RichTextToMrkdwn without markup, for text shown
@@ -20,19 +19,19 @@ import (
 func RichTextToPlain(rt RichTextBlock) string {
 	var b strings.Builder
 	for _, e := range rt.Elements {
-		var inline []slack.RichTextSectionElement
+		var inline []RichTextSectionElement
 		switch v := e.(type) {
-		case *slack.RichTextSection:
+		case *RichTextSection:
 			inline = v.Elements
-		case *slack.RichTextPreformatted:
+		case *RichTextPreformatted:
 			inline = v.Elements
-		case *slack.RichTextQuote:
+		case *RichTextQuote:
 			inline = v.Elements
-		case *slack.RichTextList:
+		case *RichTextList:
 			for _, item := range v.Elements {
-				if s, ok := item.(*slack.RichTextSection); ok {
+				if s, ok := item.(*RichTextSection); ok {
 					if len(inline) > 0 {
-						inline = append(inline, slack.NewRichTextSectionTextElement(" ", nil))
+						inline = append(inline, &RichTextSectionTextElement{Text: " "})
 					}
 					inline = append(inline, s.Elements...)
 				}
@@ -49,30 +48,30 @@ func RichTextToPlain(rt RichTextBlock) string {
 }
 
 // inlineToPlain is inlineToMrkdwn without markup, for RichTextToPlain.
-func inlineToPlain(e slack.RichTextSectionElement) string {
+func inlineToPlain(e RichTextSectionElement) string {
 	switch v := e.(type) {
-	case *slack.RichTextSectionTextElement:
+	case *RichTextSectionTextElement:
 		return v.Text
-	case *slack.RichTextSectionLinkElement:
+	case *RichTextSectionLinkElement:
 		if v.Text != "" {
 			return v.Text
 		}
 		return v.URL
-	case *slack.RichTextSectionUserElement:
+	case *RichTextSectionUserElement:
 		return "@" + v.UserID
-	case *slack.RichTextSectionChannelElement:
+	case *RichTextSectionChannelElement:
 		return "#" + v.ChannelID
-	case *slack.RichTextSectionUserGroupElement:
+	case *RichTextSectionUserGroupElement:
 		return "@" + v.UsergroupID
-	case *slack.RichTextSectionBroadcastElement:
+	case *RichTextSectionBroadcastElement:
 		return "@" + v.Range
-	case *slack.RichTextSectionTeamElement:
+	case *RichTextSectionTeamElement:
 		return "@" + v.TeamID
-	case *slack.RichTextSectionEmojiElement:
+	case *RichTextSectionEmojiElement:
 		// Skin tones are dropped, as in the body: a lone tone modifier
 		// would otherwise render as its own swatch.
 		return emoji.ResolveShortcodesInText(":" + v.Name + ":")
-	case *slack.RichTextSectionUnknownElement:
+	case *RichTextSectionUnknownElement:
 		if m, ok := linkMention(v); ok {
 			if m.Text != "" {
 				return m.Text

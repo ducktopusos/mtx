@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // withTransparent turns the transparent background on for one test and
@@ -42,7 +42,7 @@ func derived() map[string]color.Color {
 }
 
 func TestTransparentBackground_DerivedColoursMatchOpaque(t *testing.T) {
-	for _, theme := range []string{"dark", "light", "slack default", "nord"} {
+	for _, theme := range []string{"dark", "light", "matrix default", "nord"} {
 		t.Run(theme, func(t *testing.T) {
 			t.Cleanup(func() {
 				SetTransparentBackground(false)

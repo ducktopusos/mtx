@@ -216,7 +216,7 @@ func BenchmarkKitty_RenderKeyWarm(b *testing.B) {
 func BenchmarkKitty_RenderKeyFreshRepeat(b *testing.B) {
 	t := image.Pt(60, 16)
 	// 8x16 pixels per cell -> 480x256 source roughly matches a
-	// typical Slack attachment thumbnail target.
+	// typical Matrix attachment thumbnail target.
 	src := makeSolid(60*8, 16*16, imgcolor.RGBA{1, 2, 3, 255})
 	r := NewKittyRenderer(NewRegistry())
 	r.SetSource("bench-fresh", src)

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func newApp_WithOpenConvCapture(t *testing.T) (*App, *capturedOpenConv) {
@@ -327,7 +327,7 @@ func TestEndToEnd_CtrlN_SelectUser_Enter_OpensDM(t *testing.T) {
 		t.Errorf("step 4: expected userID U1, got %s", cap.calls[0].UserIDs[0])
 	}
 
-	// 5. Slack returns success; reducer transitions to ModeInsert.
+	// 5. Matrix returns success; reducer transitions to ModeInsert.
 	_, cmd := app.Update(NewMessageOpenedMsg{
 		ChannelID:   "D123",
 		AlreadyOpen: true,

@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
+	"mtx/internal/bubbles/entrylist"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
 )
 
 // reactionRC builds a render context the way the inline-emoji tests do,
@@ -39,7 +39,7 @@ func reactionRenderer() *imgrender.Renderer {
 // cells, and the count digit follows the image.
 func TestRenderMessage_ReactionPillCustomEmojiSixel(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	rc := reactionRC(url, map[string]string{"thanks-ty": url})
 	msg := MessageItem{
 		TS: "1.0", UserID: "U1", UserName: "alice", Text: "hello",
@@ -119,7 +119,7 @@ func TestRenderMessage_ReactionPillCustomEmojiSixel(t *testing.T) {
 // :name: text, and no marker is written for it.
 func TestRenderMessage_ReactionPillFailedFetchFallsBack(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/pepo-perfect/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/pepo-perfect/abc.png"
 	f := newFakePlaceFetcher()
 	f.err = errors.New("fetch failed")
 	// Prime the negative cache: a throwaway sink's cold Place spawns the
@@ -156,7 +156,7 @@ func TestRenderMessage_ReactionPillFailedFetchFallsBack(t *testing.T) {
 	if len(out.SixelRows) != 0 {
 		t.Fatalf("SixelRows = %d, want none for a failed fetch", len(out.SixelRows))
 	}
-	if !strings.Contains(ansi.Strip(out.Content), ":pepo-perfect:3") {
+	if !strings.Contains(ansi.Strip(out.Content), ":pepo-perfect: 3") {
 		t.Errorf("pill did not fall back to its :name: text:\n%s", ansi.Strip(out.Content))
 	}
 }
@@ -165,7 +165,7 @@ func TestRenderMessage_ReactionPillFailedFetchFallsBack(t *testing.T) {
 // lands: the marker resolves to blank cells with no SixelRow.
 func TestRenderMessage_ReactionPillColdEmoji(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/cold/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/cold/abc.png"
 	// A fetcher with no prerender: the sink goes cold and spawns a
 	// fetch that succeeds into the empty result, so nothing warms.
 	rc := &RenderContext{

@@ -1,4 +1,4 @@
-// Package blockkit color.go: maps Slack attachment color tokens to
+// Package blockkit color.go: maps Matrix attachment color tokens to
 // terminal-renderable color strings.
 package blockkit
 
@@ -7,12 +7,12 @@ import (
 	"image/color"
 	"regexp"
 
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 )
 
 var hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// ResolveAttachmentColor maps a Slack attachment-color value to a
+// ResolveAttachmentColor maps a Matrix attachment-color value to a
 // hex color string ("#rrggbb") suitable for use with lipgloss.Color.
 // It accepts:
 //   - "good"     → theme accent

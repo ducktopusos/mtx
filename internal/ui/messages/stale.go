@@ -1,14 +1,14 @@
 package messages
 
 import (
-	"strconv"
+	"html"
+	"net/url"
+	"regexp"
 	"strings"
-	"time"
 
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	emojiutil "mtx/internal/emoji"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/peerstatus"
 )
 
 // partialNameLimit is how many changed ids are still cheaper to
@@ -82,29 +82,18 @@ func (m *Model) markAuthors(reason string, ids []string) bool {
 }
 
 // displayedAuthor is the user id whose name and status the row draws.
-// A huddle with replies is drawn as its starter once that name
-// resolves (HuddleView); the stored author stays Slackbot. Every other
-// row draws its stored author.
-func displayedAuthor(msg MessageItem, names map[string]string) string {
-	return HuddleView(msg, names).UserID
+func displayedAuthor(msg MessageItem, _ map[string]string) string {
+	return msg.UserID
 }
 
-// messageShowsUser reports whether a rendered row displays userID: as
-// its author, a huddle participant, or an <@id> mention or bare
-// slack://user link in a lane the pane draws.
+// messageShowsUser reports whether a rendered row displays userID as its
+// author or an <@id> mention or bare user link in a drawn lane.
 func messageShowsUser(msg MessageItem, userID string) bool {
 	if userID == "" {
 		return false
 	}
-	if msg.UserID == userID || HuddleStarter(msg) == userID {
+	if msg.UserID == userID {
 		return true
-	}
-	if msg.HuddleRoom != nil {
-		for _, id := range msg.HuddleRoom.Participants {
-			if id == userID {
-				return true
-			}
-		}
 	}
 	needle := "<@" + userID
 	found := false
@@ -116,23 +105,31 @@ func messageShowsUser(msg MessageItem, userID string) bool {
 	return found
 }
 
-// NamesDeepLink reports whether text holds a bare slack:// link of kind
-// to id: one with no label, so it draws a name from the maps. A
-// labeled link draws its label and never changes with a name.
+// NamesDeepLink reports whether text holds a bare matrix:// link of kind
+// to id: one with no label, so it draws a name from the maps. A labeled
+// link draws its label and never changes with a name.
 func NamesDeepLink(text, kind, id string) bool {
-	if !strings.Contains(text, "slack://") {
+	needle := "matrix://" + kind + "?"
+	if !strings.Contains(text, needle) {
 		return false
 	}
-	for _, m := range slackurl.DeepLinkTokenRe.FindAllStringSubmatch(text, -1) {
+	for _, m := range deepLinkTokenRe.FindAllStringSubmatch(text, -1) {
 		if m[2] != "" {
 			continue
 		}
-		if dl, ok := slackurl.ParseDeepLink(m[1]); ok && dl.Kind == kind && dl.ID == id {
+		raw := html.UnescapeString(m[1])
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if u.Scheme == "matrix" && u.Host == kind && u.Query().Get("id") == id {
 			return true
 		}
 	}
 	return false
 }
+
+var deepLinkTokenRe = regexp.MustCompile(`<([^>|]+)(?:\|([^>]*))?>`)
 
 func messageMentionsChannel(msg MessageItem, channelID string) bool {
 	if channelID == "" {
@@ -185,40 +182,13 @@ func messageUsesEmojiURL(msg MessageItem, statuses map[string]peerstatus.Status,
 	for _, r := range msg.Reactions {
 		check(r.Emoji)
 	}
-	ids := []string{msg.UserID}
-	if id := HuddleStarter(msg); id != "" && id != msg.UserID {
-		ids = append(ids, id)
-	}
-	now := time.Now()
-	for _, id := range ids {
-		st := statuses[id]
-		check(st.Emoji)
-		if st.InHuddle(now) {
-			check("headphones")
-		}
-	}
+	st := statuses[msg.UserID]
+	check(st.Emoji)
 	return hit
 }
 
 func glyphFromStandardEmojiURL(url string) (string, bool) {
-	rest, ok := strings.CutPrefix(url, emojiutil.CDNBaseURL)
-	if !ok || !strings.HasSuffix(rest, ".png") {
-		return "", false
-	}
-	rest = strings.TrimSuffix(rest, ".png")
-	if rest == "" || strings.Contains(rest, "/") {
-		return "", false
-	}
-	parts := strings.Split(rest, "-")
-	runes := make([]rune, 0, len(parts))
-	for _, p := range parts {
-		n, err := strconv.ParseUint(p, 16, 32)
-		if err != nil || n == 0 {
-			return "", false
-		}
-		runes = append(runes, rune(n))
-	}
-	return string(runes), true
+	return "", false
 }
 
 func walkMessageText(msg MessageItem, fn func(string)) {

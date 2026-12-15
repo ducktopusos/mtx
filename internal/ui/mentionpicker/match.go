@@ -3,14 +3,14 @@ package mentionpicker
 import (
 	"strings"
 
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/text"
 )
 
 // matchRank describes how well a candidate name matches the query.
 // Lower is better: the picker sorts by rank before name, so a whole-name
 // prefix hit outranks a hit on a word in the middle of the name.
 //
-// The three matching modes mirror what Slack's own composer does — typing
+// The three matching modes mirror what Matrix's own composer does — typing
 // "widg" finds @eng-widgets, and so does "engwidgets".
 type matchRank int
 
@@ -22,7 +22,7 @@ const (
 )
 
 // isSeparator reports whether b separates words in a display name or
-// handle. Slack handles allow "-", "_" and "."; display names add
+// handle. Matrix handles allow "-", "_" and "."; display names add
 // spaces. All are ASCII, so byte-level tests are safe on UTF-8 input —
 // no continuation byte of a multi-byte rune can collide with them.
 func isSeparator(b byte) bool {

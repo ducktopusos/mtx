@@ -10,11 +10,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 )
 
 // confirmPromptStyles maps the active theme onto the prompt's styles. The

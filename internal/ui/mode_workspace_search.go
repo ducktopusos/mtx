@@ -13,8 +13,8 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/searchresults"
+	"mtx/internal/ids"
+	"mtx/internal/ui/searchresults"
 )
 
 func handleWorkspaceSearchMode(a *App, msg tea.KeyMsg) tea.Cmd {
@@ -45,7 +45,7 @@ func handleWorkspaceSearchMode(a *App, msg tea.KeyMsg) tea.Cmd {
 			}}
 			return a.completePendingLinkNav(a.activeChannelID, true)
 		}
-		// Slack search also returns hits in public channels the user
+		// Matrix search also returns hits in public channels the user
 		// hasn't joined. A Lookup miss is the not-a-member signal at
 		// this layer: navigating there would fail with not_in_channel
 		// and strand the user in an empty pane, so don't navigate —

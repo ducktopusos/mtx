@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/presencemenu"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/presencemenu"
 )
 
 func TestApplyOptimisticStatusSetActive(t *testing.T) {
@@ -124,17 +124,17 @@ func TestApplyOptimisticStatusInitializesMissingTeamEntry(t *testing.T) {
 // client-only store (workspaceStatus.StatusText/StatusEmoji) written
 // only when Apply ran a WFH/Vacation/ClearStatus action. Review caught
 // that this meant the status vanished on restart, never reflected an
-// edit made from the real Slack client, and that a failed API call
+// edit made from the real Matrix client, and that a failed API call
 // still displayed as if it had succeeded (nothing corrected it, since
 // no event comes back to say otherwise). All three are fixed by
 // routing self-status through the SAME peers store already used for
-// everyone else's custom status: Slack's status/profile events carry
+// everyone else's custom status: Matrix's status/profile events carry
 // no self-filter, so the current user's own status flows through
 // UserStatusChangeMsg/SetPeers exactly like a teammate's does — restart
 // persistence, external edits, and expiry (via the existing
 // peerStatusTickMsg tick) all come for free. Apply() no longer writes
 // anything for WFH/Vacation/ClearStatus; those three only forward to
-// presenceSvc (the real Slack API call) and wait for the real event.
+// presenceSvc (the real Matrix API call) and wait for the real event.
 
 func TestCustomStatusReadsFromPeerStore(t *testing.T) {
 	a := NewApp()
@@ -183,7 +183,7 @@ func TestCustomStatusEmptyForUnknownUser(t *testing.T) {
 
 // TestSelfStatusChangeRefreshesStatusBar: a UserStatusChangeMsg for the
 // current user — the echo of our own Ctrl+S pick, or an edit made from
-// the real Slack client — must update the status bar.
+// the real Matrix client — must update the status bar.
 func TestSelfStatusChangeRefreshesStatusBar(t *testing.T) {
 	a := NewApp()
 	a.currentUserID = "U1"

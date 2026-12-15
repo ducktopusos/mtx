@@ -5,11 +5,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
+	"mtx/internal/bubbles/entrylist"
 )
 
 // osc8Open is the opening marker of an OSC 8 hyperlink, carrying the
-// URL as its payload up to the ST terminator (ESC \). RenderSlackMarkdown
+// URL as its payload up to the ST terminator (ESC \). RenderMatrixMarkdown
 // and the attachment line renderer both emit these around every link
 // label, so the terminal itself can offer them (Shift+Click where the
 // app holds the mouse) and this scanner can find their columns.

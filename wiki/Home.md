@@ -1,30 +1,43 @@
-# slk Wiki
+# mtx wiki
 
-A blazingly fast Slack TUI. Keyboard-driven, beautifully themed, under 20MB,
-one static binary, no Electron required.
+mtx is a keyboard-driven Matrix client for the terminal. It connects to one
+Matrix account, syncs rooms and encrypted messages into a local SQLite
+database, and draws them with bubbletea and lipgloss.
 
-Marketing site: [getslk.sh](https://getslk.sh) · Source: [github.com/gammons/slk](https://github.com/gammons/slk)
+This project is almost entirely based on [slk](https://github.com/gammons/slk).
 
-## Getting started
+The first rail entry holds rooms outside any space. Each top-level space
+follows it. Switching a rail entry changes the rooms and the sidebar, not the
+account.
 
-1. **[[Installation]]** — prebuilt binaries for Linux, macOS, Windows; Go install; build from source.
-2. **[[Setup]]** — extracting your `xoxc` token and `d` cookie, adding a workspace.
-3. **[[Configuration]]** — `config.toml`, custom themes, XDG paths, per-workspace settings.
+## Start here
 
-## Using slk
+1. [Installation](Installation.md): build mtx from source.
+2. [Setup](Setup.md): log in, verify the device, import keys, and log out.
+3. [Configuration](Configuration.md): `config.toml`, themes and XDG paths.
 
-- **[[Features]]** — full feature breakdown (messaging, compose, images, threads, reactions, channels, notifications, status, connectivity, customization).
-- **[[Keybindings]]** — every key, every mode.
-- **[[Commands]]** — `:` commands (workspaces, marks, windows) and slash commands.
-- **[[Terminal Compatibility|Terminal-Compatibility]]** — which terminals do what (kitty graphics, sixel, half-block, OSC 52).
-- **[[Clipboard and OSC 52|Clipboard-and-OSC-52]]** — getting copy/paste working under tmux, screen, and stricter terminals.
+## Using mtx
+
+- [Features](Features.md): rooms, threads, Activity, composer, files, images,
+  notifications, themes.
+- [Keybindings](Keybindings.md): every key in every mode.
+- [Commands](Commands.md): `:` commands and slash commands.
+- [Terminal Compatibility](Terminal-Compatibility.md): image protocols,
+  multiplexers and colours.
+- [Clipboard and OSC 52](Clipboard-and-OSC-52.md): making copy and paste work.
 
 ## Reference
 
-- **[[Tradeoffs and Non-Goals|Tradeoffs-and-Non-Goals]]** — what's on the roadmap, what's out of scope, known caveats.
-- **[[Architecture]]** — service-oriented layout, data layer, render pipeline.
+- [Architecture](Architecture.md): packages, service ports and the Matrix
+  engine.
+- [Tradeoffs and Non-Goals](Tradeoffs-and-Non-Goals.md): known limits and
+  features that are not implemented.
 
-## Project
+## Requirements at a glance
 
-- License: [MIT](https://github.com/gammons/slk/blob/main/LICENSE)
-- `slk` is an independent, unofficial project. Not affiliated with Slack Technologies, LLC. See the [[Tradeoffs and Non-Goals|Tradeoffs-and-Non-Goals]] page for the TOS caveat.
+- A Matrix account on a homeserver that supports the standard login API.
+- A terminal with at least 256 colours. Truecolor gives the intended themes.
+- For inline images: kitty graphics, sixel, or the half-block fallback that
+  every colour terminal can draw.
+
+mtx has no Electron shell, no web view and no Node.js dependency.

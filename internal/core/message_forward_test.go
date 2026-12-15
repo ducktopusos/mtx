@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/ids"
 )
 
 func TestMessageServiceForward(t *testing.T) {
@@ -16,7 +16,7 @@ func TestMessageServiceForward(t *testing.T) {
 		called := false
 		wantResult := ForwardResult{}
 		if wantErr == nil {
-			wantResult = ForwardResult{TS: "124.000000", Text: "https://example.slack.com/archives/Csource/p123456"}
+			wantResult = ForwardResult{TS: "124.000000", Text: "https://example.matrix.com/archives/Csource/p123456"}
 		}
 		var forward MessageForwardFunc = func(gotCtx context.Context, teamID string, source ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destination ids.ChannelID) (ForwardResult, error) {
 			called = true

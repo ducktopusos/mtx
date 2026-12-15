@@ -12,7 +12,7 @@ import (
 	"maunium.net/go/mautrix/id"
 )
 
-// The TUI identifies messages by Slack-style timestamps ("1700000000.123456"):
+// The TUI identifies messages by Matrix-style timestamps ("1700000000.123456"):
 // it sorts them as strings, compares them to find the unread boundary, and
 // parses the seconds for date headers. Matrix event IDs are opaque, so every
 // event gets a synthetic TS:

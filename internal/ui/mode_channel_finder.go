@@ -28,14 +28,12 @@ func handleChannelFinderMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.channelFinder.Close()
 		a.SetMode(ModeNormal)
-		// Synthetic destinations (Threads, Drafts) live alongside
-		// channels in the finder but route to a view activation
-		// rather than a channel switch.
+		// Synthetic destinations live alongside channels in the finder.
 		if result.Type == "threads" {
 			return func() tea.Msg { return ThreadsViewActivatedMsg{} }
 		}
 		if result.Type == "drafts" {
-			return func() tea.Msg { return DraftsViewActivatedMsg{} }
+			return nil
 		}
 		return a.openChannel(*result)
 	}

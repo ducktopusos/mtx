@@ -1,8 +1,8 @@
 package messages
 
 import (
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/ui/styles"
 )
 
 // themeListStyles maps the current theme onto the shared list substrate's

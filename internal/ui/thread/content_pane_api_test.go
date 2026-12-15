@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // Tests for the API the App's contentPane interface relies on: ClickAt's

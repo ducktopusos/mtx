@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	xansi "github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/ansi"
+	"mtx/internal/bubbles/ansi"
 )
 
 // testStyles has the real geometry (a rounded border and one cell of

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // fakeFetcher implements PlaceFetcher for unit tests. Behavior is
@@ -156,7 +156,7 @@ func TestPlace_InvalidInputs(t *testing.T) {
 
 func TestPlace_WarmPath_ReturnsKittyLine(t *testing.T) {
 	ff := newFakeFetcher()
-	url := "https://a.slack-edge.com/...1f44d.png"
+	url := "https://a.matrix-edge.com/...1f44d.png"
 	key := EmojiCacheKey(url)
 	target := goimage.Pt(2, 1)
 
@@ -205,7 +205,7 @@ func (discardWriter) Write(p []byte) (int, error) { return len(p), nil }
 
 func TestPlace_ColdPath_SpawnsFetch(t *testing.T) {
 	ff := newFakeFetcher()
-	url := "https://a.slack-edge.com/...1f44d.png"
+	url := "https://a.matrix-edge.com/...1f44d.png"
 
 	// SendMsg is not the fetch goroutine's last step — the inflight
 	// delete is deferred behind it — and the two tests below reuse this
@@ -265,7 +265,7 @@ func TestPlace_ColdPath_SpawnsFetch(t *testing.T) {
 
 func TestPlace_ColdPath_DedupsConcurrentCalls(t *testing.T) {
 	ff := newFakeFetcher()
-	url := "https://a.slack-edge.com/...1f44d.png"
+	url := "https://a.matrix-edge.com/...1f44d.png"
 
 	// Same shared cache key as the tests either side of this one; see
 	// awaitInflightCleared.
@@ -337,7 +337,7 @@ func TestPlace_ColdPath_FetchError_LeavesNoInflight(t *testing.T) {
 	t.Cleanup(resetNegativeEmojiCache)
 
 	ff := newFakeFetcher()
-	url := "https://a.slack-edge.com/...1f44d.png"
+	url := "https://a.matrix-edge.com/...1f44d.png"
 	key := EmojiCacheKey(url)
 
 	// The cleanup under test, and simultaneously the hand-back of the
@@ -392,7 +392,7 @@ func TestPlace_NegativeCache_ShortCircuitsAfterFetchFailure(t *testing.T) {
 	t.Cleanup(resetNegativeEmojiCache)
 
 	ff := newFakeFetcher()
-	badURL := "https://a.slack-edge.com/...nonexistent.png"
+	badURL := "https://a.matrix-edge.com/...nonexistent.png"
 
 	// Fetch always errors (404-style).
 	ff.fetchFn = func(ctx context.Context, req imgpkg.FetchRequest) (imgpkg.FetchResult, error) {

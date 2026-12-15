@@ -41,9 +41,9 @@ func handleAppViewMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case tea.KeyEnter:
 		if v := a.appView.Current(); v != nil && v.SubmitLabel != "" {
-			// The dialog has a form to submit, which slk cannot fill
+			// The dialog has a form to submit, which mtx cannot fill
 			// in yet. Say so rather than swallow the key.
-			return toastWithClear(a, "slk can't submit this dialog yet", 3*time.Second)
+			return toastWithClear(a, "mtx can't submit this dialog yet", 3*time.Second)
 		}
 		return nil
 	}

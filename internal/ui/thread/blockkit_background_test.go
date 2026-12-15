@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/styles"
 )
 
 var sgrRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)

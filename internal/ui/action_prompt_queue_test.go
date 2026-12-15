@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/messages"
 )
 
 // arrive delivers an ephemeral over the real Update path and returns the
@@ -47,7 +47,7 @@ func TestTypingDefersDialogWithOneToast(t *testing.T) {
 	a.SetMode(ModeInsert)
 	a.compose.SetValue("half a thought")
 
-	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Slackbot: press b to respond" {
+	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Matrixbot: press b to respond" {
 		t.Errorf("toast = %q", got)
 	}
 	if a.mode != ModeInsert || a.confirmPrompt.IsVisible() {
@@ -183,7 +183,7 @@ func TestEmptyComposerActivityShortcutDropsChannelDialog(t *testing.T) {
 }
 
 // A send that keeps insert mode opens a waiting dialog over the composer.
-// When Slack refuses that send as read-only while the dialog is up,
+// When Matrix refuses that send as read-only while the dialog is up,
 // closing the dialog must not hand the user back to the now disabled
 // composer.
 func TestDialogCloseSkipsInsertIntoReadOnlyComposer(t *testing.T) {
@@ -221,7 +221,7 @@ func TestDialogWaitsForOtherModal(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.openQuitConfirm()
 	arrive(t, a, mentionEphemeral(ephTS))
-	if !dialogShows(a, "Quit slk?") {
+	if !dialogShows(a, "Quit mtx?") {
 		t.Fatal("the quit prompt must stay on top")
 	}
 	pressKey(t, a, keyPress('n'))
@@ -236,7 +236,7 @@ func TestQueueOpensInOrder(t *testing.T) {
 	second.UserName = "Giphy"
 	arrive(t, a, first)
 	arrive(t, a, second)
-	if !dialogShows(a, "Slackbot") {
+	if !dialogShows(a, "Matrixbot") {
 		t.Fatal("the first ephemeral should be showing")
 	}
 	pressKey(t, a, keyCode(tea.KeyEscape))
@@ -290,7 +290,7 @@ func TestDeleteOfOtherMessageLeavesQuitPrompt(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.openQuitConfirm()
 	_, _ = a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "9.000000"})
-	if !dialogShows(a, "Quit slk?") {
+	if !dialogShows(a, "Quit mtx?") {
 		t.Error("an unrelated delete must not close the quit prompt")
 	}
 }
@@ -316,7 +316,7 @@ func TestCommandAndSearchModesDeferDialog(t *testing.T) {
 		if a.mode != mode || a.confirmPrompt.IsVisible() {
 			t.Errorf("mode %v: the dialog interrupted typing (mode now %v)", mode, a.mode)
 		}
-		if got != "Slackbot: press b to respond" {
+		if got != "Matrixbot: press b to respond" {
 			t.Errorf("mode %v: toast = %q", mode, got)
 		}
 	}
@@ -384,7 +384,7 @@ func TestDialogFromNormalReturnsToNormal(t *testing.T) {
 func TestDialogWaitingBehindOverlayToastsOnce(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.SetMode(ModeHelp)
-	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Slackbot: press b to respond" {
+	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Matrixbot: press b to respond" {
 		t.Errorf("toast = %q", got)
 	}
 	if a.confirmPrompt.IsVisible() || a.mode != ModeHelp {
@@ -499,14 +499,13 @@ func TestEphemeralQueuedBehindFinderDoesNotOpenAfterChannelSwitch(t *testing.T) 
 	a := newTestApp(t, opts...)
 	assertFinderOpen(t, a)
 
-	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Slackbot: press b to respond" {
+	if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "Matrixbot: press b to respond" {
 		t.Fatalf("toast = %q", got)
 	}
 	if len(a.actionQueue) != 1 {
 		t.Fatalf("queue = %d, want 1", len(a.actionQueue))
 	}
 
-	a.channelFinder.HandleKey("down") // Drafts
 	a.channelFinder.HandleKey("down") // general
 	a.channelFinder.HandleKey("down") // random
 	pressKey(t, a, keyCode(tea.KeyEnter))

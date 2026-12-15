@@ -26,8 +26,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
 )
 
 // previewSpinnerTickInterval is the redraw cadence for the loading
@@ -136,7 +136,7 @@ func (p *imagePreviewController) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// registered. The actual image fetch happens asynchronously;
 		// previewLoadedMsg swaps the bytes in when ready. Without
 		// this fast path the UI felt hung on slow-fetching previews
-		// (Slack Connect channels where multi-auth retry can take
+		// (Matrix Connect channels where multi-auth retry can take
 		// seconds).
 		// An image the load policy holds back is not fetched for the
 		// preview either: ask first, as I does.

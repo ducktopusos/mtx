@@ -15,11 +15,11 @@ type pressedMsg struct{ n int }
 
 func numKey(n string) key.Binding { return key.NewBinding(key.WithKeys(n)) }
 
-// slackChoice mirrors Slackbot's "not in channel" buttons: number keys,
+// matrixChoice mirrors Matrixbot's "not in channel" buttons: number keys,
 // nothing highlighted, other keys ignored.
-func slackChoice() Choice {
+func matrixChoice() Choice {
 	return Choice{
-		Title: "Slackbot",
+		Title: "Matrixbot",
 		Body:  "You mentioned @x, but they're not in this channel.",
 		Buttons: []Button{
 			{Label: "Add Them", Keys: numKey("1"), Action: func() tea.Msg { return pressedMsg{1} }},
@@ -47,7 +47,7 @@ func runCmd(t *testing.T, cmd tea.Cmd) tea.Msg {
 
 func TestChoiceShortcutPressesButton(t *testing.T) {
 	t.Parallel()
-	m, cmd := openChoice(t, slackChoice()).Update(keyPress('2'))
+	m, cmd := openChoice(t, matrixChoice()).Update(keyPress('2'))
 	if got := runCmd(t, cmd); got != (pressedMsg{2}) {
 		t.Errorf("pressed %v, want button 2", got)
 	}
@@ -58,7 +58,7 @@ func TestChoiceShortcutPressesButton(t *testing.T) {
 
 func TestChoiceEnterWithoutHighlightDoesNothing(t *testing.T) {
 	t.Parallel()
-	m, cmd := openChoice(t, slackChoice()).Update(keyCode(tea.KeyEnter))
+	m, cmd := openChoice(t, matrixChoice()).Update(keyCode(tea.KeyEnter))
 	if cmd != nil || !m.IsVisible() {
 		t.Errorf("Enter with nothing highlighted: cmd=%v visible=%v, want nil and open", cmd != nil, m.IsVisible())
 	}
@@ -66,7 +66,7 @@ func TestChoiceEnterWithoutHighlightDoesNothing(t *testing.T) {
 
 func TestChoiceMovementThenEnter(t *testing.T) {
 	t.Parallel()
-	m := openChoice(t, slackChoice())
+	m := openChoice(t, matrixChoice())
 	for _, k := range []tea.KeyPressMsg{keyPress('l'), keyCode(tea.KeyRight), keyCode(tea.KeyTab)} {
 		m, _ = m.Update(k)
 	}
@@ -87,7 +87,7 @@ func TestChoiceMovementThenEnter(t *testing.T) {
 
 func TestChoiceEscClosesWithoutPressing(t *testing.T) {
 	t.Parallel()
-	m, cmd := openChoice(t, slackChoice()).Update(keyCode(tea.KeyEscape))
+	m, cmd := openChoice(t, matrixChoice()).Update(keyCode(tea.KeyEscape))
 	if cmd != nil || m.IsVisible() {
 		t.Error("Esc should close without a command")
 	}
@@ -95,11 +95,11 @@ func TestChoiceEscClosesWithoutPressing(t *testing.T) {
 
 func TestChoiceUnboundKey(t *testing.T) {
 	t.Parallel()
-	m, cmd := openChoice(t, slackChoice()).Update(keyPress('z'))
+	m, cmd := openChoice(t, matrixChoice()).Update(keyPress('z'))
 	if cmd != nil || !m.IsVisible() {
 		t.Error("an unbound key should be ignored when CancelOnOtherKeys is false")
 	}
-	c := slackChoice()
+	c := matrixChoice()
 	c.CancelOnOtherKeys = true
 	m, cmd = openChoice(t, c).Update(keyPress('z'))
 	if cmd != nil || m.IsVisible() {
@@ -109,7 +109,7 @@ func TestChoiceUnboundKey(t *testing.T) {
 
 func TestChoiceShortcutBeatsMovement(t *testing.T) {
 	t.Parallel()
-	c := slackChoice()
+	c := matrixChoice()
 	c.Buttons[0].Keys = numKey("l")
 	_, cmd := openChoice(t, c).Update(keyPress('l'))
 	if got := runCmd(t, cmd); got != (pressedMsg{1}) {
@@ -124,7 +124,7 @@ func TestChoiceThenReplacesChoice(t *testing.T) {
 		Buttons: []Button{{Label: "Cancel", Keys: numKey("1")}, {Label: "Add", Keys: numKey("2"), Action: func() tea.Msg { return pressedMsg{9} }}},
 		Default: -1,
 	}
-	c := slackChoice()
+	c := matrixChoice()
 	c.Buttons[0].Action = nil
 	c.Buttons[0].Then = &confirm
 	confirm.Buttons[0].Then = &c
@@ -146,7 +146,7 @@ func TestChoiceThenReplacesChoice(t *testing.T) {
 
 func TestChoiceNilActionJustCloses(t *testing.T) {
 	t.Parallel()
-	c := slackChoice()
+	c := matrixChoice()
 	c.Buttons[1].Action = nil
 	m, cmd := openChoice(t, c).Update(keyPress('2'))
 	if cmd != nil || m.IsVisible() {
@@ -156,7 +156,7 @@ func TestChoiceNilActionJustCloses(t *testing.T) {
 
 func TestPressHighlighted(t *testing.T) {
 	t.Parallel()
-	m := openChoice(t, slackChoice())
+	m := openChoice(t, matrixChoice())
 	if _, cmd := m.PressHighlighted(); cmd != nil {
 		t.Error("nothing highlighted: PressHighlighted should do nothing")
 	}
@@ -169,7 +169,7 @@ func TestPressHighlighted(t *testing.T) {
 
 func TestChoiceDefaultHighlights(t *testing.T) {
 	t.Parallel()
-	c := slackChoice()
+	c := matrixChoice()
 	c.Default = 1
 	if got := openChoice(t, c).Highlighted(); got != 1 {
 		t.Errorf("Highlighted = %d, want Default 1", got)
@@ -182,9 +182,9 @@ func TestChoiceDefaultHighlights(t *testing.T) {
 
 func TestChoiceViewShowsButtons(t *testing.T) {
 	t.Parallel()
-	m := openChoice(t, slackChoice())
+	m := openChoice(t, matrixChoice())
 	out := m.View()
-	for _, want := range []string{"Slackbot", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
+	for _, want := range []string{"Matrixbot", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("view missing %q:\n%s", want, out)
 		}
@@ -193,7 +193,7 @@ func TestChoiceViewShowsButtons(t *testing.T) {
 
 func TestChoiceButtonWithoutKeysShowsBareLabel(t *testing.T) {
 	t.Parallel()
-	c := slackChoice()
+	c := matrixChoice()
 	c.Buttons[2].Keys = key.Binding{}
 	m := openChoice(t, c)
 	if out := m.View(); !strings.Contains(out, "[Don't Show Again]") {
@@ -223,7 +223,7 @@ func cellOf(t *testing.T, m Model, text string) (x, y int) {
 func TestButtonAt(t *testing.T) {
 	t.Parallel()
 	m := New(WithWidth(40)) // narrow: the third button wraps to a second row
-	m.OpenChoice(slackChoice())
+	m.OpenChoice(matrixChoice())
 	for i, text := range []string{"[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
 		x, y := cellOf(t, m, text)
 		for _, dx := range []int{0, len(text) - 1} {
@@ -239,7 +239,7 @@ func TestButtonAt(t *testing.T) {
 	if _, ok := m.ButtonAt(x, 0); ok {
 		t.Error("the top border row is not a hit")
 	}
-	tx, ty := cellOf(t, m, "Slackbot")
+	tx, ty := cellOf(t, m, "Matrixbot")
 	if _, ok := m.ButtonAt(tx, ty); ok {
 		t.Error("the title is not a hit")
 	}
@@ -344,7 +344,7 @@ func TestEmptyBodyOmitsBodyBlock(t *testing.T) {
 }
 
 func tallBodyChoice() Choice {
-	c := slackChoice()
+	c := matrixChoice()
 	lines := make([]string, 30)
 	for i := range lines {
 		lines[i] = fmt.Sprintf("body line %d", i+1)

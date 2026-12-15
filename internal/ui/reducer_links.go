@@ -3,7 +3,7 @@
 // Link-open routing (issue #62 + in-app permalink navigation).
 //
 // OpenLinkMsg is the single place every link open flows through:
-//   - Slack archive permalinks whose subdomain matches the active
+//   - Matrix archive permalinks whose subdomain matches the active
 //     workspace AND whose channel resolves via ChannelService.Lookup
 //     navigate in-app: dispatch ChannelSelectedMsg, then complete via
 //     pendingLinkNav once the channel's messages are loaded (select
@@ -24,9 +24,8 @@ import (
 	xansi "github.com/charmbracelet/x/ansi"
 	"github.com/rivo/uniseg"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // pendingLinkNav is the not-yet-completed tail of an in-app permalink
@@ -70,24 +69,11 @@ func (p *pendingLinkNav) wrapThreadLoad(cmd tea.Cmd, authoritative bool, loads i
 }
 
 var reduceLinks reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
-	if m, ok := msg.(OpenSlackLinkMsg); ok {
-		a.dismissForExternalOpen()
-		return a.openFinderPermalink(m.URL), true
-	}
-	if dropped, ok := msg.(finderPermalinkDroppedMsg); ok {
-		// The workspace switch the finder asked for produced nothing.
-		// A newer paste has its own request; leave that one waiting.
-		if a.pendingFinderPermalink == nil || dropped.Seq != a.pendingFinderPermalink.seq {
-			return nil, true
-		}
-		a.clearFinderPermalink()
-		return a.browserOpener(dropped.URL), true
-	}
 	m, ok := msg.(OpenLinkMsg)
 	if !ok {
 		return nil, false
 	}
-	// slk's own slack:// links (a #channel mention, say) never leave
+	// mtx's own matrix:// links (a #channel mention, say) never leave
 	// the app and never go through the external-link confirmation.
 	if cmd, handled := a.openInternalLink(m.URL); handled {
 		return cmd, true
@@ -201,21 +187,8 @@ func opensWithoutConfirm(rawURL string) bool {
 	return false
 }
 
-// routeLink decides between in-app navigation and the browser.
+// routeLink opens a URL in the browser.
 func (a *App) routeLink(rawURL string) tea.Cmd {
-	pl, ok := slackurl.Parse(rawURL)
-	if !ok || !a.permalinkBelongsToActiveWorkspace(pl) {
-		return a.browserOpener(rawURL)
-	}
-	cmd, ok := a.applyLocation(Location{
-		TeamID:    ids.TeamID(a.activeTeamID),
-		ChannelID: pl.ChannelID,
-		MessageTS: pl.MessageTS,
-		ThreadTS:  pl.ThreadTS,
-	}, false)
-	if ok {
-		return cmd
-	}
 	return a.browserOpener(rawURL)
 }
 
@@ -335,7 +308,7 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 		parent := a.permalinkThreadParent(string(p.ChannelID), string(p.ThreadTS), knownReply)
 		if !authoritative && !messages.CanOpenThread(parent) {
 			// A cache-only pass can see a stale reply count (0 for a
-			// huddle). Stay armed without the "Can't reply to a system
+			// room). Stay armed without the "Can't reply to a system
 			// message" toast; the authoritative pass decides.
 			return nil
 		}
@@ -395,7 +368,7 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 // knownReply is true when the caller's target is itself a reply of the
 // thread (its ts differs from threadTS), which proves the thread has
 // replies whatever a cached parent's reply_count says: that count is often
-// 0 for a huddle (an edit or a live reply never updates it), and the
+// 0 for a room event (an edit or a live reply never updates it), and the
 // open-thread gate would otherwise refuse the thread.
 func (a *App) openThreadForPermalink(channelID, threadTS string, knownReply bool) tea.Cmd {
 	return a.openThreadPanel(a.permalinkThreadParent(channelID, threadTS, knownReply), channelID, threadTS)
@@ -429,25 +402,4 @@ func (a *App) permalinkThreadParent(channelID, threadTS string, knownReply bool)
 	}
 
 	return parent
-}
-
-// dismissForExternalOpen clears what is on screen before a jump that
-// comes from outside the TUI (`slk --open`), the way Esc would: nothing
-// shown belongs to that jump, and an overlay left drawn would cover the
-// destination or keep taking keys. The image preview and the confirm
-// prompt are drawn independently of the mode, so SetMode alone does not
-// close them. A dismissed prompt is declined; queued action dialogs stay
-// queued.
-func (a *App) dismissForExternalOpen() {
-	a.preview.Close()
-	if a.confirmPrompt.IsVisible() {
-		a.confirmPrompt.Close()
-		a.clearShownPrompt()
-	}
-	if a.mode == ModeOpenSlackLink {
-		a.clearSlackLink()
-	}
-	if a.mode != ModeNormal {
-		a.SetMode(ModeNormal)
-	}
 }

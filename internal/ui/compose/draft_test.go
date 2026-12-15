@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/core"
+	"mtx/internal/ui/mentionpicker"
 )
 
 // Draft ownership lives in SetDraftContext, keyed by (team, channel,

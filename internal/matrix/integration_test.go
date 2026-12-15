@@ -17,20 +17,20 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/ids"
+	"mtx/internal/ui"
 )
 
 // The integration test runs two clients against a real homeserver. It is
-// skipped unless SLK_MATRIX_TEST_HOMESERVER names one with two existing accounts:
+// skipped unless MTX_MATRIX_TEST_HOMESERVER names one with two existing accounts:
 //
-//	SLK_MATRIX_TEST_HOMESERVER=http://127.0.0.1:18008
-//	SLK_MATRIX_TEST_USER1=@alice:localhost SLK_MATRIX_TEST_USER2=@bob:localhost
-//	SLK_MATRIX_TEST_PASSWORD=testpass123   (shared by both)
+//	MTX_MATRIX_TEST_HOMESERVER=http://127.0.0.1:18008
+//	MTX_MATRIX_TEST_USER1=@alice:localhost MTX_MATRIX_TEST_USER2=@bob:localhost
+//	MTX_MATRIX_TEST_PASSWORD=testpass123   (shared by both)
 //
 // Both accounts must be fresh (no cross-signing yet) on the first run;
 // later runs verify with the recovery keys saved next to the test DBs
-// in SLK_MATRIX_TEST_STATE (default: a temp dir, i.e. fresh accounts every run).
+// in MTX_MATRIX_TEST_STATE (default: a temp dir, i.e. fresh accounts every run).
 
 type peer struct {
 	t    *testing.T
@@ -125,11 +125,11 @@ func newPeer(t *testing.T, stateDir, hs string, user id.UserID, password string)
 }
 
 func TestIntegration(t *testing.T) {
-	hs := env(t, "SLK_MATRIX_TEST_HOMESERVER", "")
-	u1 := id.UserID(env(t, "SLK_MATRIX_TEST_USER1", "@alice:localhost"))
-	u2 := id.UserID(env(t, "SLK_MATRIX_TEST_USER2", "@bob:localhost"))
-	pw := env(t, "SLK_MATRIX_TEST_PASSWORD", "testpass123")
-	stateDir := os.Getenv("SLK_MATRIX_TEST_STATE")
+	hs := env(t, "MTX_MATRIX_TEST_HOMESERVER", "")
+	u1 := id.UserID(env(t, "MTX_MATRIX_TEST_USER1", "@alice:localhost"))
+	u2 := id.UserID(env(t, "MTX_MATRIX_TEST_USER2", "@bob:localhost"))
+	pw := env(t, "MTX_MATRIX_TEST_PASSWORD", "testpass123")
+	stateDir := os.Getenv("MTX_MATRIX_TEST_STATE")
 	if stateDir == "" {
 		stateDir = t.TempDir()
 	}
@@ -140,7 +140,7 @@ func TestIntegration(t *testing.T) {
 
 	// alice creates an encrypted room and invites bob.
 	resp, err := alice.b.cli.Client.CreateRoom(ctx, &mautrix.ReqCreateRoom{
-		Name:   "slk test " + time.Now().Format("15:04:05"),
+		Name:   "mtx test " + time.Now().Format("15:04:05"),
 		Preset: "private_chat",
 		Invite: []id.UserID{u2},
 		InitialState: []*event.Event{{

@@ -24,10 +24,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"golang.design/x/clipboard"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/editor"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/editor"
+	"mtx/internal/ids"
 )
 
 func (a *App) setThreadFetcherForTest(fn core.ThreadFetchFunc) {

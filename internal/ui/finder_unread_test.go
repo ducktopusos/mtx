@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ui/sidebar"
 )
 
 // Ctrl+P lists the conversations the sidebar shows as unread before the

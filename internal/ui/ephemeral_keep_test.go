@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 func tsList(items []messages.MessageItem) string {
@@ -38,12 +38,12 @@ func TestKeepEphemerals(t *testing.T) {
 }
 
 // A private message that arrives while the channel on screen is being
-// refetched (e.g. the reconnect refresh) must survive the fetch: Slack
+// refetched (e.g. the reconnect refresh) must survive the fetch: Matrix
 // never returns it, so replacing the list would erase it unseen.
 func TestEphemeralSurvivesChannelRefetch(t *testing.T) {
 	app := newTestApp(t, withActiveChannel("C1"), withMessages(messages.MessageItem{TS: "1.000000", UserID: "U1"}))
 	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
-		TS: "2.000000", UserID: "USLACKBOT", Ephemeral: true,
+		TS: "2.000000", UserID: "UMATRIXBOT", Ephemeral: true,
 	}})
 	app.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: []messages.MessageItem{
 		{TS: "1.000000", UserID: "U1"}, {TS: "3.000000", UserID: "U2"},
@@ -58,7 +58,7 @@ func TestEphemeralReplySurvivesThreadFetch(t *testing.T) {
 	app := newTestApp(t, withActiveChannel("C1"))
 	openThreadPanel(app, "C1", "100.000000")
 	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
-		TS: "102.000000", ThreadTS: "100.000000", UserID: "USLACKBOT", Ephemeral: true,
+		TS: "102.000000", ThreadTS: "100.000000", UserID: "UMATRIXBOT", Ephemeral: true,
 	}})
 	app.Update(ThreadRepliesLoadedMsg{ThreadTS: "100.000000", Replies: []messages.MessageItem{
 		{TS: "101.000000", ThreadTS: "100.000000", UserID: "U2"},

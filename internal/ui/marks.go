@@ -9,7 +9,6 @@
 // destructive: flipping it back on restores the marks.
 package ui
 
-import "errors"
 
 // Mark is one recorded location plus the preview snapshot taken at
 // mark time. The snapshot exists so the overlay can render offline and
@@ -24,6 +23,10 @@ type Mark struct {
 	AuthorName  string
 	Excerpt     string
 }
+
+// globalMarksTeamID is the persistence key for uppercase (global) marks.
+// Global marks jump across workspaces, so they are not scoped to one team.
+const globalMarksTeamID = "__global__"
 
 // isUpper reports whether letter names an uppercase mark. Uppercase
 // marks always persist; lowercase marks persist only with persist_all.
@@ -117,42 +120,50 @@ func (s *marksStore) Set(teamID, letter string, m Mark) error {
 		return nil
 	}
 	var persistErr error
-	if isUpper(letter) || s.persistAll {
-		if s.persist == nil {
-			persistErr = errors.New("mark storage not wired")
-		} else if err := s.persist.UpsertMark(teamID, letter, m); err != nil {
+	persistTeam := teamID
+	sessionTeam := teamID
+	if isUpper(letter) {
+		persistTeam = globalMarksTeamID
+		sessionTeam = globalMarksTeamID
+	}
+	if (isUpper(letter) || s.persistAll) && s.persist != nil {
+		if err := s.persist.UpsertMark(persistTeam, letter, m); err != nil {
 			persistErr = err
 		}
 	}
-	if !isUpper(letter) {
-		if s.session[teamID] == nil {
-			s.session[teamID] = make(map[string]Mark)
-		}
-		s.session[teamID][letter] = m
-	}
-	if isUpper(letter) || s.persistAll {
+	if persistErr != nil && isUpper(letter) {
 		return persistErr
 	}
-	return nil
+	// Keep a session copy (lowercase always; uppercase when persistence is not wired or succeeded).
+	if s.session[sessionTeam] == nil {
+		s.session[sessionTeam] = make(map[string]Mark)
+	}
+	s.session[sessionTeam][letter] = m
+	return persistErr
 }
 
-// Load returns the mark recorded under letter in teamID. The session
-// tier wins for lowercase marks (it is fresher and the only copy when
-// persist_all is off); everything else resolves through the table. A
-// failed table read is returned as an error, not as an unset mark.
+// Load returns the mark recorded under letter. Lowercase marks are scoped to
+// teamID; uppercase (global) marks are workspace-independent. The session tier
+// wins when present; persistent storage is used when available.
 func (s *marksStore) Load(teamID, letter string) (Mark, bool, error) {
-	if !isUpper(letter) {
-		if m, ok := s.session[teamID][letter]; ok {
-			return m, true, nil
-		}
-		if !s.persistAll {
-			return Mark{}, false, nil
-		}
+	sessionTeam := teamID
+	if isUpper(letter) {
+		sessionTeam = globalMarksTeamID
+	}
+	if m, ok := s.session[sessionTeam][letter]; ok {
+		return m, true, nil
+	}
+	if !isUpper(letter) && !s.persistAll {
+		return Mark{}, false, nil
 	}
 	if s.persist == nil {
 		return Mark{}, false, nil
 	}
-	marks, err := s.persist.ListMarks(teamID)
+	lookupTeam := teamID
+	if isUpper(letter) {
+		lookupTeam = globalMarksTeamID
+	}
+	marks, err := s.persist.ListMarks(lookupTeam)
 	if err != nil {
 		return Mark{}, false, err
 	}
@@ -161,14 +172,22 @@ func (s *marksStore) Load(teamID, letter string) (Mark, bool, error) {
 			return m, true, nil
 		}
 	}
+	// Backward compat: uppercase marks may have been stored under a real teamID.
+	if isUpper(letter) {
+		marks, err = s.persist.ListMarks(teamID)
+		if err != nil {
+			return Mark{}, false, err
+		}
+		for _, m := range marks {
+			if m.Letter == letter {
+				return m, true, nil
+			}
+		}
+	}
 	return Mark{}, false, nil
 }
 
-// List returns every mark in teamID, lowercase letters first then
-// uppercase, both in alphabetical order. Lowercase rows that reached
-// the table during a persist_all-on period are excluded while the
-// option is off. When the table cannot be read, the session marks are
-// still returned, together with the error.
+// List returns marks for teamID (lowercase) plus global uppercase marks.
 func (s *marksStore) List(teamID string) ([]Mark, error) {
 	merged := make(map[string]Mark)
 	var err error
@@ -181,8 +200,20 @@ func (s *marksStore) List(teamID string) ([]Mark, error) {
 				}
 			}
 		}
+		if global, gerr := s.persist.ListMarks(globalMarksTeamID); gerr == nil {
+			for _, m := range global {
+				if isUpper(m.Letter) {
+					merged[m.Letter] = m
+				}
+			}
+		} else if err == nil {
+			err = gerr
+		}
 	}
 	for letter, m := range s.session[teamID] {
+		merged[letter] = m
+	}
+	for letter, m := range s.session[globalMarksTeamID] {
 		merged[letter] = m
 	}
 	out := make([]Mark, 0, len(merged))
@@ -205,11 +236,23 @@ func (s *marksStore) List(teamID string) ([]Mark, error) {
 // the mark if the option is turned back on. A failed table delete is
 // returned: the row would bring the mark back after a restart.
 func (s *marksStore) Delete(teamID, letter string) error {
-	delete(s.session[teamID], letter)
-	if s.persist != nil {
-		return s.persist.DeleteMark(teamID, letter)
+	sessionTeam := teamID
+	if isUpper(letter) {
+		sessionTeam = globalMarksTeamID
 	}
-	return nil
+	delete(s.session[sessionTeam], letter)
+	delete(s.session[teamID], letter)
+	if s.persist == nil {
+		return nil
+	}
+	if isUpper(letter) {
+		if err := s.persist.DeleteMark(globalMarksTeamID, letter); err != nil {
+			return err
+		}
+		_ = s.persist.DeleteMark(teamID, letter)
+		return nil
+	}
+	return s.persist.DeleteMark(teamID, letter)
 }
 
 // SetMarksPersistStore wires the SQLite-backed half of the marks

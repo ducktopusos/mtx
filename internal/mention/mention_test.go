@@ -28,7 +28,7 @@ func TestInText(t *testing.T) {
 		{"labeled direct mention is not detected", "hi <@U123|alice> there", self, false},
 		{"labeled here broadcast is not detected", "<!here|@here> deploy", self, false},
 		// Usergroup mentions are deliberately out of scope: resolving
-		// them needs the user's own group memberships, which slk lacks.
+		// them needs the user's own group memberships, which mtx lacks.
 		{"usergroup labeled is not detected", "<!subteam^S1|@eng> ship it", self, false},
 		{"usergroup bare is not detected", "<!subteam^S1> ship it", self, false},
 		{"empty self id ignores direct mentions", "hello <@U123>", "", false},

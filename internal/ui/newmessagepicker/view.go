@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 

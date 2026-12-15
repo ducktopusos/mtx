@@ -27,9 +27,9 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/debuglog"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // urlCacheKey hashes a URL into a short, stable cache key suitable
@@ -125,7 +125,7 @@ var (
 // Context.MaxCols if set); height is capped at Context.MaxRows
 // (default 20). Aspect ratio is derived from b.Width/b.Height when
 // the block declares them, otherwise a 16:9 default is assumed
-// (slack-go v0.23.0's ImageBlock doesn't expose source dims).
+// (matrix-go v0.23.0's ImageBlock doesn't expose source dims).
 //
 // Returns a zero point when CellPixels are missing — the caller
 // must fall back to the textual link in that case.

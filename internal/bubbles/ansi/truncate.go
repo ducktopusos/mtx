@@ -6,7 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/rivo/uniseg"
 
-	"github.com/gammons/slk/internal/emoji"
+	"mtx/internal/emoji"
 )
 
 // Cells is the display width of s as both of its readers measure it:

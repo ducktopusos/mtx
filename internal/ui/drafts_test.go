@@ -9,7 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 type draftCall struct {
@@ -478,7 +478,7 @@ func TestDraftSync_ErrDraftStaleAnswerChangesNothingButInflight(t *testing.T) {
 
 // Save A, start saving B, change back to A, quit: the text at quit
 // equals synced ("A"), but a save for B is still in flight and must
-// not be left as Slack's last word, so UnsyncedDrafts must still
+// not be left as Matrix's last word, so UnsyncedDrafts must still
 // include the key, with the current text (A).
 func TestUnsyncedDrafts_IncludesAKeyWithARacingInflightSave(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
@@ -773,10 +773,10 @@ func TestDraftDelete_NonWritableDeleteDoesNotStaleASaveInFlight(t *testing.T) {
 
 // Save A, start saving B, confirm a delete of the attached draft
 // (bumping the gen before B's save answers), B's save answer is
-// dropped as stale even though it succeeded in Slack, the delete
+// dropped as stale even though it succeeded in Matrix, the delete
 // fails, and the user changes the composer back to A. The key must
 // end up "unknown", so the tick reconciles by saving A again over
-// whatever Slack actually holds (B).
+// whatever Matrix actually holds (B).
 func TestDraftDelete_FailedAttachedDeleteResyncsAfterStaleSaveDropped(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
 	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
@@ -811,7 +811,7 @@ func TestDraftDelete_FailedAttachedDeleteResyncsAfterStaleSaveDropped(t *testing
 	tick(t, a)
 
 	if got := ops(*calls); got != `save C1/ "B"; save C1/ "A"` {
-		t.Errorf("calls = %s, want B (which really reached Slack) then A again to reconcile", got)
+		t.Errorf("calls = %s, want B (which really reached Matrix) then A again to reconcile", got)
 	}
 }
 
@@ -865,12 +865,12 @@ func TestDraftDelete_UnrelatedDeleteSuccessDoesNotClearUnknown(t *testing.T) {
 	tick(t, a)
 
 	if got := ops(*calls); got != `save C1/ "B"; save C1/ "A"` {
-		t.Errorf("calls = %s, want B (which really reached Slack) then A again to reconcile", got)
+		t.Errorf("calls = %s, want B (which really reached Matrix) then A again to reconcile", got)
 	}
 }
 
 // A failed delete of the attached draft with an empty slot must
-// produce a discard, to reconcile Slack's possibly-wrong state with
+// produce a discard, to reconcile Matrix's possibly-wrong state with
 // the empty composer, even though the slot's text already equals
 // (the now-untrusted) synced text.
 func TestDraftDelete_FailedAttachedDeleteWithEmptySlotDiscards(t *testing.T) {

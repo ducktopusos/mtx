@@ -13,7 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/ids"
 )
 
 // handleJumpChord consumes the key following `'`. Only a-z/A-Z name a
@@ -58,17 +58,24 @@ func (a *App) jumpToMark(letter string) tea.Cmd {
 	if !ok {
 		return toastWithClear(a, "Mark "+letter+" is not set", 2*time.Second)
 	}
-	if m.TeamID != ids.TeamID(a.activeTeamID) {
-		return toastWithClear(a, "Cross-workspace mark jumps are not supported", 3*time.Second)
-	}
-	// The departing location is captured before applyLocation because a
-	// same-channel jump completes in place and moves the selection — by
-	// the time the slot would be read afterwards, it is gone.
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
 		// Refused before departing is captured, so the '' slot keeps
 		// pointing where it did.
 		return toastWithClear(a, "Upload in progress", 2*time.Second)
 	}
+	if m.TeamID != ids.TeamID(a.activeTeamID) {
+		if !isUpper(letter) {
+			return toastWithClear(a, "Cross-workspace mark jumps are not supported", 3*time.Second)
+		}
+		// Global (A-Z) marks jump across workspaces.
+		departing := a.departurePosition()
+		a.backJump = &departing
+		a.pendingLinkNav = &pendingLinkNav{Location: m.Location}
+		return a.switchWorkspace(string(m.TeamID))
+	}
+	// The departing location is captured before applyLocation because a
+	// same-channel jump completes in place and moves the selection — by
+	// the time the slot would be read afterwards, it is gone.
 	departing := a.departurePosition()
 	cmd, ok := a.applyLocation(m.Location, false)
 	if !ok {
@@ -89,7 +96,7 @@ func (a *App) jumpToMark(letter string) tea.Cmd {
 // between two locations, as in vim.
 func (a *App) takeBackJump() tea.Cmd {
 	if a.backJump == nil {
-		return nil
+		return a.navigateBack()
 	}
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
 		return toastWithClear(a, "Upload in progress", 2*time.Second)

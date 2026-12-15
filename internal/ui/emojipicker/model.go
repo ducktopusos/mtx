@@ -6,11 +6,11 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 var _ chrome.Dialog = (*Model)(nil)

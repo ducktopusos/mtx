@@ -1,6 +1,6 @@
 // internal/ui/read_only.go
 //
-// Reactive gating for conversations Slack treats as read-only for the
+// Reactive gating for conversations Matrix treats as read-only for the
 // user. The app-home probe only covers app DMs; any other read-only
 // conversation shows up as a send failing with
 // restricted_action_read_only (and suffixes such as _channel). The first
@@ -14,7 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 	appUnsendableToast = "You can't send messages to this app"
 )
 
-// isReadOnlySendError reports whether a send failure reason is Slack
+// isReadOnlySendError reports whether a send failure reason is Matrix
 // refusing the post because the conversation is read-only for the user.
 func isReadOnlySendError(reason string) bool {
 	return strings.Contains(reason, "restricted_action_read_only")

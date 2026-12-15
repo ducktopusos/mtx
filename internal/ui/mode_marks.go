@@ -16,6 +16,7 @@ import (
 )
 
 func handleMarksMode(a *App, msg tea.KeyMsg) tea.Cmd {
+	a.pendingJumpMark = false
 	keyStr := normalizeFinderKey(msg)
 
 	// A second ' or backtick is the back-jump, not a row action.

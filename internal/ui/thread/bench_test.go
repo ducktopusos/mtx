@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // BenchmarkViewScroll simulates rapid j/k scrolling: a thread with many

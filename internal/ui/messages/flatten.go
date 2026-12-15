@@ -1,16 +1,17 @@
 package messages
 
 import (
+	"html"
+	neturl "net/url"
 	"regexp"
 	"strings"
 
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/usergroups"
+	"mtx/internal/usergroups"
 )
 
 // Regexes for the entity forms FlattenMrkdwn handles beyond the shared
 // ones in render.go. They live here (not render.go's var block) because
-// the styled renderer never needed them: Slack normally emits bare
+// the styled renderer never needed them: Matrix normally emits bare
 // <@UID> mentions, but search.messages snippets can carry the labeled
 // form, and <!here>-style broadcasts appear in snippets as raw tokens.
 var (
@@ -32,7 +33,7 @@ func usergroupDisplay(groups map[string]string, id, label string) string {
 	return usergroups.Display(groups, id, label)
 }
 
-// FlattenMrkdwn converts Slack mrkdwn entity tokens into plain text for
+// FlattenMrkdwn converts Matrix mrkdwn entity tokens into plain text for
 // single-style contexts (e.g. search-result snippets) where the styled
 // renderer in render.go would be overkill:
 //
@@ -42,7 +43,7 @@ func usergroupDisplay(groups map[string]string, id, label string) string {
 //	<#C1>            -> #name via resolveChannel, or #C1 when unknown
 //	<url|label>      -> label
 //	<url>            -> url (mailto: scheme dropped from display)
-//	<slack://user?…|@Ada> -> @Ada (unlabeled: @name / #name via the resolvers)
+//	<matrix://user?…|@Ada> -> @Ada (unlabeled: @name / #name via the resolvers)
 //	<!here> etc.     -> @here / @channel / @everyone
 //	<!subteam^S1|@eng> -> @eng (unlabeled form -> @group)
 //	<!date^..|fall>  -> local-formatted date (fallback on malformed)
@@ -54,7 +55,7 @@ func FlattenMrkdwn(text string, resolveUser, resolveChannel func(id string) (str
 }
 
 // FlattenMrkdwnWithUserGroups is FlattenMrkdwn with a workspace-scoped
-// Slack usergroup map for resolving bare <!subteam^SID> tokens.
+// Matrix usergroup map for resolving bare <!subteam^SID> tokens.
 func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(id string) (string, bool), userGroups map[string]string) string {
 	// Date tokens first: their payload never contains other entity
 	// forms, and handling them up front keeps specialMentionRe from
@@ -66,11 +67,29 @@ func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(i
 	})
 	text = linkBareRe.ReplaceAllStringFunc(text, func(match string) string {
 		url := linkBareRe.FindStringSubmatch(match)[1]
+		if strings.HasPrefix(strings.ToLower(url), "matrix://user?") || strings.HasPrefix(strings.ToLower(url), "matrix://channel?") {
+			if u, err := neturl.Parse(html.UnescapeString(url)); err == nil {
+				id := u.Query().Get("id")
+				switch u.Host {
+				case "user":
+					if id != "" && resolveUser != nil {
+						if name, ok := resolveUser(id); ok && name != "" {
+							return "@" + name
+						}
+					}
+					if id != "" { return "@" + id }
+				case "channel":
+					if id != "" && resolveChannel != nil {
+						if name, ok := resolveChannel(id); ok && name != "" {
+							return "#" + name
+						}
+					}
+					if name := u.Query().Get("name"); name != "" { return "#" + name }
+					if id != "" { return "#" + id }
+				}
+			}
+		}
 		return strings.TrimPrefix(url, "mailto:")
-	})
-	text = slackurl.DeepLinkTokenRe.ReplaceAllStringFunc(text, func(match string) string {
-		parts := slackurl.DeepLinkTokenRe.FindStringSubmatch(match)
-		return slackurl.DeepLinkLabel(parts[1], parts[2], resolveUser, resolveChannel)
 	})
 
 	text = anyUserMentionRe.ReplaceAllStringFunc(text, func(match string) string {

@@ -41,7 +41,7 @@ func TestFormatDateSeparatorAcrossTimezones(t *testing.T) {
 				// Mid-day so the timestamp is unambiguously on its day.
 				ts := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, loc).
 					AddDate(0, 0, tc.offsetDays)
-				got := FormatDateSeparator(DateFromTS(formatSlackTS(ts)))
+				got := FormatDateSeparator(DateFromTS(formatMatrixTS(ts)))
 				if got != tc.want {
 					t.Errorf("offset %d days: got %q, want %q", tc.offsetDays, got, tc.want)
 				}
@@ -50,6 +50,6 @@ func TestFormatDateSeparatorAcrossTimezones(t *testing.T) {
 	}
 }
 
-func formatSlackTS(t time.Time) string {
+func formatMatrixTS(t time.Time) string {
 	return strconv.FormatInt(t.Unix(), 10) + ".000000"
 }

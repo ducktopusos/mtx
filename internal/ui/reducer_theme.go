@@ -13,7 +13,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 )
 
 var reduceTheme reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {

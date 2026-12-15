@@ -1,4 +1,4 @@
-// Package draftlist is the :drafts dialog: the active workspace's Slack
+// Package draftlist is the :drafts dialog: the active workspace's Matrix
 // drafts, newest first. Enter jumps to a draft's conversation, d
 // deletes it. Drawn through internal/bubbles/chrome like the marks list.
 package draftlist
@@ -9,10 +9,10 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 )
 
 // Row is one draft as the dialog draws it.

@@ -293,15 +293,15 @@ func compareGoldenDirs(base, cur string) (goldenDirComparison, error) {
 }
 
 // TestGoldenCellsMatchBaseline proves every golden in testdata/golden is
-// cell-identical to the same-named file in $SLK_GOLDEN_BASELINE. Goldens
+// cell-identical to the same-named file in $MTX_GOLDEN_BASELINE. Goldens
 // the baseline does not have are new scenarios and are listed, not
 // compared. It is opt-in: skipped unless the variable names a directory.
 // Phase 3's thread goldens were proven this way against the goldens from
 // before their re-bless.
 func TestGoldenCellsMatchBaseline(t *testing.T) {
-	dir := os.Getenv("SLK_GOLDEN_BASELINE")
+	dir := os.Getenv("MTX_GOLDEN_BASELINE")
 	if dir == "" {
-		t.Skip("set SLK_GOLDEN_BASELINE to a directory of baseline .ansi goldens")
+		t.Skip("set MTX_GOLDEN_BASELINE to a directory of baseline .ansi goldens")
 	}
 	r, err := compareGoldenDirs(dir, goldenDir)
 	if err != nil {

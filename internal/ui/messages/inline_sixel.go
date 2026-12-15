@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-	emojiutil "github.com/gammons/slk/internal/emoji"
+	emojiutil "mtx/internal/emoji"
 )
 
 // resolveInlineEmojiSixel replaces the markers an emoji InlineSixel sink

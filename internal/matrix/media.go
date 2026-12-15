@@ -21,10 +21,11 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/text"
+	"mtx/internal/ui"
+	"mtx/internal/ui/searchresults"
 )
 
 // searchChannel runs a local full-text search over the room's (decrypted)
@@ -57,6 +58,87 @@ func (b *Backend) searchChannel(channelID ids.ChannelID, query string) core.Msg 
 		}
 	}
 	return msg
+}
+
+// searchWorkspace runs a local full-text search across rooms in the active
+// workspace.
+func (b *Backend) searchWorkspace(query string) core.Msg {
+	ctx := b.ctx()
+	terms := strings.Fields(query)
+	folded := make([]string, 0, len(terms))
+	quoted := make([]string, 0, len(terms))
+	for _, t := range terms {
+		folded = append(folded, text.Fold(t))
+		quoted = append(quoted, `"`+strings.ReplaceAll(t, `"`, `""`)+`"*`)
+	}
+	b.mu.Lock()
+	ws := b.activeWS
+	roomIDs := make([]id.RoomID, 0, len(b.rooms))
+	roomNameByID := make(map[id.RoomID]string, len(b.rooms))
+	roomTypeByID := make(map[id.RoomID]string, len(b.rooms))
+	for roomID, r := range b.rooms {
+		if ws != "" && !b.inWorkspaceLocked(roomID, ws) {
+			continue
+		}
+		roomIDs = append(roomIDs, roomID)
+		roomNameByID[roomID] = roomName(r)
+		roomTypeByID[roomID] = roomType(r)
+	}
+	b.mu.Unlock()
+
+	resp, err := b.cli.SearchLocal(ctx, &jsoncmd.SearchParams{
+		SearchTerm: strings.Join(quoted, " "),
+		RoomIDs:    roomIDs,
+		Limit:      200,
+		SortByTime: true,
+	})
+	msg := ui.WorkspaceSearchResultsMsg{Query: query, Err: err}
+	if err != nil {
+		return msg
+	}
+	for _, evt := range resp.Events {
+		if !isTimelineMessage(evt) {
+			continue
+		}
+		ts := b.idx.put(evt)
+		threadTS := ""
+		if root := threadRoot(evt); root != "" {
+			if rootTS, ok := b.idx.ts(root); ok {
+				threadTS = rootTS
+			}
+		}
+		item := searchresults.Item{
+			ChannelID:   string(evt.RoomID),
+			ChannelName: roomNameByID[evt.RoomID],
+			UserName:    b.displayName(evt.Sender),
+			TS:          ts,
+			ThreadTS:    threadTS,
+			Text:        searchPreview(evt),
+			Timestamp:   evt.Timestamp.Time.Local().Format("Jan 2 15:04"),
+			IsDM:        roomTypeByID[evt.RoomID] == "dm" || roomTypeByID[evt.RoomID] == "group_dm",
+		}
+		msg.Items = append(msg.Items, item)
+	}
+	msg.Total = len(msg.Items)
+	return msg
+}
+
+func searchPreview(evt *database.Event) string {
+	content := parseMessage(evt)
+	if content == nil {
+		if evt.Type == event.EventSticker.Type {
+			return "[sticker]"
+		}
+		return ""
+	}
+	if content.NewContent != nil {
+		content = content.NewContent
+	}
+	content.RemoveReplyFallback()
+	text := content.Body
+	text = strings.ReplaceAll(text, "\n", " ")
+	text = strings.TrimSpace(text)
+	return text
 }
 
 // upload sends each attachment as its own file message, encrypting it

@@ -18,15 +18,15 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/presencemenu"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/presencemenu"
+	"mtx/internal/ui/statusbar"
 )
 
 // peerStatusTickMsg re-checks other users' status and DND deadlines so
-// an expired status stops rendering without waiting for Slack to report
+// an expired status stops rendering without waiting for Matrix to report
 // the change.
 type peerStatusTickMsg struct{}
 
@@ -90,14 +90,14 @@ func (p *presenceController) Status(teamID string) (presence string, dndEnabled 
 // glyph) if set and unexpired, or ("", "") otherwise.
 //
 // This reads the SAME peers store used for everyone else's custom
-// status, including when userID is the current user: Slack's
+// status, including when userID is the current user: Matrix's
 // user_change/user_status_changed events carry no self-filter, so the
 // authenticated user's own status flows through UserStatusChangeMsg
 // and SetPeers exactly like a teammate's does. An earlier draft of
 // this cached "your own" status separately (workspaceStatus.StatusText
 // /StatusEmoji, written only by Apply), and review caught that this
 // meant the status vanished on restart, never reflected an edit made
-// from the real Slack client, and had no expiry — all three come for
+// from the real Matrix client, and had no expiry — all three come for
 // free by sharing this store instead, since it already has the startup
 // seed (SetPeers), live updates and the peerStatusTickMsg expiry tick.
 func (p *presenceController) CustomStatus(userID string) (text, emoji string) {
@@ -152,7 +152,7 @@ func (p *presenceController) ClearDNDFor(teamID string) workspaceStatus {
 // and leaves Presence alone. ActionSetWFH/ActionSetVacation/
 // ActionClearStatus are deliberately no-ops here: they carry no local
 // cache write at all (see CustomStatus) — applyPresenceAction forwards
-// them to presenceSvc, which makes the real Slack API call, and the
+// them to presenceSvc, which makes the real Matrix API call, and the
 // resulting UserStatusChangeMsg echo is what actually updates the
 // display. This also means a failed API call never shows as applied:
 // nothing was shown optimistically to begin with. Returns the
@@ -243,8 +243,7 @@ func (p *presenceController) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		a.sidebar.UpdateStatusByUser(m.UserID, m.Emoji, m.Text, m.Expires)
-		a.sidebar.UpdateHuddleByUser(m.UserID, m.Huddle, m.HuddleExpires)
-		st := p.peers[m.UserID].WithStatus(m.Emoji, m.Text, m.Expires).WithHuddle(m.Huddle, m.HuddleExpires)
+		st := p.peers[m.UserID].WithStatus(m.Emoji, m.Text, m.Expires)
 		return p.applyPeer(a, m.UserID, st), true
 
 	case UserDNDChangeMsg:

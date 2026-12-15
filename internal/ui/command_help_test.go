@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/help"
+	"mtx/internal/ui/help"
 )
 
 // TestHelpCommandOpensOverlay drives :help through the prompt, as a
@@ -30,18 +30,14 @@ func TestHelpCommandOpensOverlay(t *testing.T) {
 
 // TestHelpListsEveryCommand pins that the overlay names every ":"
 // command, so a command added to the registry without a help entry
-// fails here instead of staying undiscoverable. Aliases are exempt.
+// fails here instead of staying undiscoverable.
 func TestHelpListsEveryCommand(t *testing.T) {
-	aliases := map[string]bool{"on": true} // :only
 	var keys []string
 	for _, e := range help.FromKeyMap(DefaultKeyMap()) {
 		keys = append(keys, e.Key)
 	}
 	listed := " " + strings.Join(keys, " ") + " "
 	for name := range commands {
-		if aliases[name] {
-			continue
-		}
 		if !strings.Contains(listed, " :"+name+" ") {
 			t.Errorf(":%s has no entry in the help overlay", name)
 		}

@@ -8,11 +8,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/text"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/messages"
 )
 
 // presenceSlashApp is slashApp with the status setter recorded and the
@@ -42,8 +42,8 @@ func TestSlashPresence(t *testing.T) {
 		{"/active", "away", "/active", []statusCall{{action: core.PresenceSetActive}}, ""},
 		{"/status away", "active", "/status away", []statusCall{{action: core.PresenceSetAway}}, ""},
 		{"/status Active is case-insensitive", "away", "/status Active", []statusCall{{action: core.PresenceSetActive}}, ""},
-		{"bare /status is unsupported", "active", "/status", nil, "/status isn't supported in slk yet"},
-		{"/status with a custom status is unsupported", "active", "/status :palm_tree: on holiday", nil, "/status isn't supported in slk yet"},
+		{"bare /status is unsupported", "active", "/status", nil, "/status isn't supported in mtx yet"},
+		{"/status with a custom status is unsupported", "active", "/status :palm_tree: on holiday", nil, "/status isn't supported in mtx yet"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -439,8 +439,8 @@ func TestSlashRefusalsGiveTheTextBack(t *testing.T) {
 	}{
 		{"/msg hello there", "Usage: /msg @someone [message]", false},
 		{"/msg @nobody hi", "No one called @nobody", false},
-		{"/leave", "/leave isn't supported in slk yet", false},
-		{"/status :palm_tree: on holiday", "/status isn't supported in slk yet", false},
+		{"/leave", "/leave isn't supported in mtx yet", false},
+		{"/status :palm_tree: on holiday", "/status isn't supported in mtx yet", false},
 		{"/open", "Usage: /open #channel", false},
 		{"/open #nope", "No channel named #nope", true},
 	}
@@ -536,7 +536,7 @@ func TestSlashBuiltin_RefusalFromTheThreadComposerGivesTheTextBackThere(t *testi
 	if got := a.compose.Value(); got != "" {
 		t.Errorf("channel compose = %q, want untouched", got)
 	}
-	if !strings.Contains(statusbarText(a), "/leave isn't supported in slk yet") {
+	if !strings.Contains(statusbarText(a), "/leave isn't supported in mtx yet") {
 		t.Errorf("status bar = %q, want the toast", statusbarText(a))
 	}
 }
@@ -547,7 +547,7 @@ func TestSlashUnsupportedBuiltins(t *testing.T) {
 			a, _ := slashApp(t, nil)
 			a.compose.SetValue(name)
 			_ = pressEnter(a)
-			if want := name + " isn't supported in slk yet"; !strings.Contains(statusbarText(a), want) {
+			if want := name + " isn't supported in mtx yet"; !strings.Contains(statusbarText(a), want) {
 				t.Errorf("status bar = %q, want %q", statusbarText(a), want)
 			}
 		})
@@ -739,7 +739,7 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 	}
 }
 
-// TestSlashStar_RefusalRevertsTheRow: a star Slack refuses puts the row
+// TestSlashStar_RefusalRevertsTheRow: a star Matrix refuses puts the row
 // back where it was, with a toast.
 func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 	a, _ := starSlashApp(t, func(channelID string, starred bool) core.Msg {
@@ -755,7 +755,7 @@ func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 		a.Update(m)
 	}
 	if starredC1(a) {
-		t.Fatal("C1 stayed starred after Slack refused the star")
+		t.Fatal("C1 stayed starred after Matrix refused the star")
 	}
 	if !strings.Contains(statusbarText(a), "star") {
 		t.Fatalf("statusbar = %q; want the refusal toast to name the star", statusbarText(a))
@@ -764,7 +764,7 @@ func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 
 // A refusal restores the state from BEFORE the request, not the
 // opposite of the request: an /unstar on a starred channel that fails
-// leaves the channel starred (Slack never changed it).
+// leaves the channel starred (Matrix never changed it).
 func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 	a, _ := starSlashApp(t, func(channelID string, starred bool) core.Msg {
 		// Star succeeds; un-star refuses.

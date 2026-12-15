@@ -24,9 +24,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // renderThreadRegion returns the composed thread-region panel
@@ -124,7 +124,7 @@ func (a *App) renderThreadRegion(frame panelLayoutFrame, themeVer int64) string 
 }
 
 // renderThreadBotStatusLine is the open thread's app statuses, each as
-// "<app name> <status>" the way Slack draws them, cut to one row of
+// "<app name> <status>" the way Matrix draws them, cut to one row of
 // width cells. "" when no app is working on the thread.
 func (a *App) renderThreadBotStatusLine(width int) string {
 	if !a.typing.Enabled() {

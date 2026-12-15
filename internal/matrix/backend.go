@@ -1,13 +1,13 @@
 //go:build goolm && sqlite_fts5
 
-// Package matrix is slk's Matrix engine (slk --matrix): it runs a Matrix
+// Package matrix is mtx's Matrix engine (mtx --matrix): it runs a Matrix
 // client (gomuks' hicli, on mautrix-go) and adapts it to the TUI's
-// service ports and messages, as cmd/slk does for Slack.
+// service ports and messages, as cmd/mtx does for Matrix.
 //
 // The package builds only with the tags goolm (mautrix's pure-Go Olm;
 // without it mautrix needs cgo and libolm) and sqlite_fts5 (hicli's
 // guard for its search table; the database is modernc's, which has FTS5
-// built in, see db.go). A build without them is a Slack-only slk.
+// built in, see db.go). A build without them is a Matrix-only mtx.
 package matrix
 
 import (
@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -31,10 +32,10 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ui"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 // Notifier delivers desktop notifications for highlighted / pushed events.
@@ -114,7 +115,7 @@ func Open(dbPath string, pickleKey []byte, log zerolog.Logger) (*Backend, error)
 		echoed:  make(map[string]*database.Event),
 		synced:  make(chan struct{}),
 	}
-	hicli.InitialDeviceDisplayName = "slk"
+	hicli.InitialDeviceDisplayName = "mtx"
 	b.cli = hicli.New(rawDB, nil, log, pickleKey, b.handleEvent)
 	return b, nil
 }
@@ -699,12 +700,17 @@ func (b *Backend) fillBody(ctx context.Context, roomID id.RoomID, evt *database.
 		item.Text = "_(message deleted)_"
 		return
 	}
+	if text, subtype, ok := stateNotice(evt, b.displayName); ok {
+		item.Text = matrixEscaper.Replace(text)
+		item.Subtype = subtype
+		return
+	}
 	if effectiveType(evt) == event.EventEncrypted.Type {
 		reason := "waiting for keys"
 		if evt.DecryptionError != "" {
 			reason = evt.DecryptionError
 		}
-		item.Text = "_🔒 Unable to decrypt message (" + slackEscaper.Replace(reason) + ")_"
+		item.Text = "_🔒 Unable to decrypt message (" + matrixEscaper.Replace(reason) + ")_"
 		return
 	}
 	content := parseMessage(evt)
@@ -744,7 +750,7 @@ func (b *Backend) replyQuote(ctx context.Context, roomID id.RoomID, target id.Ev
 			snippet = string(r[:80]) + "…"
 		}
 	}
-	return "> *" + slackEscaper.Replace(b.displayName(evt.Sender)) + "*: " + slackEscaper.Replace(snippet) + "\n"
+	return "> *" + matrixEscaper.Replace(b.displayName(evt.Sender)) + "*: " + matrixEscaper.Replace(snippet) + "\n"
 }
 
 func reactionItems(r *database.GetReactionsResult, me id.UserID) []messages.ReactionItem {
@@ -1004,7 +1010,7 @@ func (b *Backend) ReadStates() map[string]core.ReadState {
 		}
 		// The sidebar hides conversations whose LastReadTS is older than
 		// hide_inactive_after_days, and treats an empty one on a DM as a
-		// closed Slack conversation. Matrix has no closed DMs, so report
+		// closed Matrix conversation. Matrix has no closed DMs, so report
 		// the room's last activity: a read room was last read no earlier
 		// than that, and an unread one is never hidden.
 		last := r.SortingTimestamp.Time
@@ -1190,4 +1196,18 @@ func (b *Backend) finishSend(txn string, res sendResult) bool {
 		return true
 	}
 	return false
+}
+
+// ImportMegolmKeys imports Megolm session keys from an Element/Matrix
+// key export file (the "-----BEGIN MEGOLM SESSION DATA-----" format).
+// It returns the number of sessions imported and the total found.
+func (b *Backend) ImportMegolmKeys(ctx context.Context, path, passphrase string) (int, int, error) {
+	if b.cli.Crypto == nil {
+		return 0, 0, errors.New("encryption is not available (device not set up)")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, fmt.Errorf("reading key file: %w", err)
+	}
+	return b.cli.Crypto.ImportKeys(ctx, passphrase, data)
 }

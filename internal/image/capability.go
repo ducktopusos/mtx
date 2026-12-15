@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 )
 
 // Env is a snapshot of terminal-related environment variables.
@@ -77,7 +77,7 @@ func IsAutoProtocol(cfg string) bool {
 // the outer terminal's identity, we ask tmux via display-message
 // #{client_termname}. Kitty graphics escapes are wrapped in the tmux
 // DCS passthrough envelope at emit time (see writeKittySequence) and
-// the startup probe in cmd/slk confirms the terminal actually
+// the startup probe in cmd/mtx confirms the terminal actually
 // acknowledges the upload — if allow-passthrough is off, the probe
 // times out and the caller downgrades to halfblock.
 //
@@ -85,7 +85,7 @@ func IsAutoProtocol(cfg string) bool {
 // is left out on purpose: it speaks kitty graphics but has no
 // unicode-placeholder support (U+10EEEE cells, a=T,U=1), so a native
 // upload is drawn at the cursor and the placeholders print as tofu, and
-// the emulated placement slk uses for WezTerm outside tmux cannot work
+// the emulated placement mtx uses for WezTerm outside tmux cannot work
 // through a multiplexer (see ChooseKittyPlacement). A "wezterm"
 // client_termname falls through to halfblock like any other unknown
 // outer terminal.
@@ -145,7 +145,7 @@ func Detect(env Env, cfg string) Protocol {
 	case "WezTerm":
 		// WezTerm speaks kitty graphics but has no unicode placeholders,
 		// so it runs kitty with emulated placement (ChooseKittyPlacement):
-		// slk resolves the placeholder cells itself and paints direct
+		// mtx resolves the placeholder cells itself and paints direct
 		// placements. Under zellij emulation is off, so keep the sixel
 		// this case always picked there.
 		if env.Zellij != "" {

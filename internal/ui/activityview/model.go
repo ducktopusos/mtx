@@ -20,10 +20,10 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/cardlist"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/ui/cardlist"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // Each activity row is a two-line card (line 1: author + context + time;
@@ -35,9 +35,9 @@ const (
 	cardStride       = cardContentLines + 1
 )
 
-// reminderHint fills line 2 of a Slack reminder's card: the feed carries
+// reminderHint fills line 2 of a Matrix reminder's card: the feed carries
 // no reminder text.
-const reminderHint = "Open Slack to see this reminder"
+const reminderHint = "Open Matrix to see this reminder"
 
 // Local styles, kept package-private and built from the shared color tokens
 // so theme changes propagate via styles.Apply().
@@ -696,7 +696,7 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 	// Render the body the way the Threads view and message pane do, then
 	// fold it onto one line: a card has exactly cardContentLines lines,
 	// so a newline in the message would desync the windowing/click math.
-	opts := messages.RenderSlackMarkdownOpts{
+	opts := messages.RenderMatrixMarkdownOpts{
 		UserNames:    m.userNames,
 		ChannelNames: m.channelNames,
 		PlaceCtx:     m.emoji.PlaceCtx,
@@ -706,10 +706,10 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 	}
 	preview := ""
 	if body.Text != "" {
-		preview = messages.RenderSlackMarkdownWith(body.Text, opts)
+		preview = messages.RenderMatrixMarkdownWith(body.Text, opts)
 	}
 	if detail := activityDetail(it); detail != "" {
-		detail = messages.RenderSlackMarkdownWith(detail, opts)
+		detail = messages.RenderMatrixMarkdownWith(detail, opts)
 		if preview != "" {
 			preview = detail + "  " + preview
 		} else {
@@ -883,7 +883,7 @@ func activityDetail(it core.ActivityItem) string {
 
 // resolveChannel maps a channel ID to its cached name (falling back to the
 // raw ID when uncached — acceptable for MVP; a mention can reference a
-// channel slk hasn't cached).
+// channel mtx hasn't cached).
 func (m *Model) resolveChannel(id string) string {
 	if id == "" {
 		return ""
@@ -894,7 +894,7 @@ func (m *Model) resolveChannel(id string) string {
 	return id
 }
 
-// resolveUser maps a Slack user ID to a display label: "me" for the current
+// resolveUser maps a Matrix user ID to a display label: "me" for the current
 // user, the cached display name when known, and the raw ID otherwise.
 func (m *Model) resolveUser(uid string) string {
 	if uid == "" {
@@ -909,7 +909,7 @@ func (m *Model) resolveUser(uid string) string {
 	return uid
 }
 
-// formatRelTime parses a Slack-style "1700000000.000000" timestamp and
+// formatRelTime parses a Matrix-style "1700000000.000000" timestamp and
 // returns a coarse "Nm ago" / "Nh ago" / "Nd ago" string. Empty /
 // unparseable inputs return "".
 func formatRelTime(ts string) string { return cardlist.RelTimeTS(ts) }

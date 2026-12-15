@@ -174,7 +174,7 @@ func TestUpsertMark_ChannelMarkClearsMessageTS(t *testing.T) {
 }
 
 func TestMigrate_AddsMarksChannelType(t *testing.T) {
-	path := t.TempDir() + "/slk.db"
+	path := t.TempDir() + "/mtx.db"
 	db, err := New(path)
 	if err != nil {
 		t.Fatal(err)

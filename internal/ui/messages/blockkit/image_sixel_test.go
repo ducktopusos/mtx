@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // stubImageFetcher satisfies core.ImageFetcher for the cached-path

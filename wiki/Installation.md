@@ -1,122 +1,106 @@
 # Installation
 
-Grab a prebuilt binary from the [latest release](https://github.com/gammons/slk/releases/latest), or use one of the methods below.
+mtx is built from source with the Go toolchain. There is no installer and no
+runtime dependency.
 
-The shell snippets resolve the latest version automatically.
+## Requirements
 
-## Linux
+- **Go 1.26.1 or newer** (see `go.mod`).
+- A Matrix account.
+- A terminal that supports at least 256 colours.
 
-### Debian / Ubuntu
+On Linux, clipboard *reading* through X11 needs cgo and the X11 development
+headers. On macOS, clipboard access also needs cgo. Builds without cgo still
+work; the affected clipboard paths are disabled at runtime and mtx falls back
+to OSC 52 where possible. On Wayland, mtx reads the clipboard with `wl-paste`,
+which does not need cgo.
 
-```bash
-VERSION=$(curl -fsSL https://api.github.com/repos/gammons/slk/releases/latest | grep -oE '"tag_name": *"v[^"]+"' | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/^v//')
-curl -fsSLO "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_linux_amd64.deb"
-sudo dpkg -i "slk_${VERSION}_linux_amd64.deb"
-```
-
-### Fedora / RHEL
-
-```bash
-VERSION=$(curl -fsSL https://api.github.com/repos/gammons/slk/releases/latest | grep -oE '"tag_name": *"v[^"]+"' | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/^v//')
-sudo rpm -i "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_linux_amd64.rpm"
-```
-
-### Alpine
+## Build
 
 ```bash
-VERSION=$(curl -fsSL https://api.github.com/repos/gammons/slk/releases/latest | grep -oE '"tag_name": *"v[^"]+"' | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/^v//')
-curl -fsSLO "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_linux_amd64.apk"
-sudo apk add --allow-untrusted "slk_${VERSION}_linux_amd64.apk"
+git clone <this repository>
+cd <repository>
+go build -tags goolm,sqlite_fts5 -trimpath -o mtx ./cmd/mtx
 ```
 
-### Arch Linux
-
-slk is available in the AUR as [`slk`](https://aur.archlinux.org/packages/slk)
-(community-maintained; builds from source):
+Put `mtx` on your `PATH`, or run it from the build directory:
 
 ```bash
-yay -S slk    # or: paru -S slk
+./mtx
 ```
 
-### Tarball (any distro)
+### Why the build tags
 
-Swap `x86_64` for `arm64` on ARM:
+The Matrix engine lives in `internal/matrix` and needs both tags:
+
+- `goolm` selects mautrix-go's pure-Go Olm implementation instead of cgo
+  libolm.
+- `sqlite_fts5` is a compile-time requirement of hicli, the Matrix sync and
+  storage engine.
+
+Neither tag needs cgo, so the binary stays static on Linux when cgo is off.
+
+Without the tags, `go build ./cmd/mtx` still succeeds, but the resulting
+binary has no Matrix engine. Every command that needs it exits with:
+
+```
+this mtx was built without Matrix support; rebuild with: go build -tags goolm,sqlite_fts5 ./cmd/mtx
+```
+
+### A reproducible build
 
 ```bash
-VERSION=$(curl -fsSL https://api.github.com/repos/gammons/slk/releases/latest | grep -oE '"tag_name": *"v[^"]+"' | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/^v//')
-curl -fsSL "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_linux_x86_64.tar.gz" | tar xz
-sudo mv slk /usr/local/bin/
+CGO_ENABLED=0 go build -tags goolm,sqlite_fts5 -trimpath \
+  -ldflags="-s -w" -o mtx ./cmd/mtx
 ```
 
-## macOS
+`CGO_ENABLED=0` makes the Linux binary fully static. The cost is native
+clipboard reading on X11 and macOS; `wl-paste` on Wayland still works.
 
-### Homebrew (macOS and Linux)
+## First start
+
+Run `mtx` once. It asks for your Matrix user ID and homeserver, logs in, and
+verifies the device. See [Setup](Setup.md).
+
+The version and build commit are available without logging in:
 
 ```bash
-brew install --cask gammons/tap/slk
+mtx --version
+mtx --help
 ```
 
-The cask carries per-OS/arch tarballs and serves both macOS and Linux.
-Anyone who installed via the old pre-v0.13.0 formula is migrated to the
-cask automatically on `brew upgrade` (the formula was removed from the tap
-and a `tap_migrations.json` entry added); if that ever fails, run
-`brew uninstall slk && brew install --cask gammons/tap/slk` once.
+## Where files go
 
-### Tarball
+| What | Default path |
+|---|---|
+| Configuration | `~/.config/mtx/config.toml` |
+| Account, encryption keys, message database | `~/.local/share/mtx/` |
+| Engine log and image cache | `~/.cache/mtx/` |
+| Custom themes | `~/.config/mtx/themes/` |
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` override the three base
+directories. The directory names stay `mtx`.
+
+## Upgrading
+
+Build a new binary and replace the old one. The account database and its key
+file live under `~/.local/share/mtx/` and are reused.
+
+## Uninstalling
+
+Log the session out first. This ends it on the homeserver and removes the local
+account database, key file and image cache:
 
 ```bash
-VERSION=$(curl -fsSL https://api.github.com/repos/gammons/slk/releases/latest | grep -oE '"tag_name": *"v[^"]+"' | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/^v//')
-# Apple Silicon
-curl -fsSL "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_darwin_arm64.tar.gz" | tar xz
-# Intel
-curl -fsSL "https://github.com/gammons/slk/releases/latest/download/slk_${VERSION}_darwin_x86_64.tar.gz" | tar xz
-
-sudo mv slk /usr/local/bin/
+mtx --logout
 ```
 
-## Windows
-
-Download the `windows_x86_64.zip` from the [latest release](https://github.com/gammons/slk/releases/latest), extract `slk.exe`, and add it to your `PATH`.
-
-## Go
+Then delete the binary, and optionally the configuration:
 
 ```bash
-go install github.com/gammons/slk/cmd/slk@latest
+rm -rf ~/.config/mtx
 ```
 
-## Build from source
-
-Requires Go 1.22+.
-
-On Linux, `Ctrl+V` paste-to-upload needs slightly different setup depending on your session type.
-
-**X11 sessions** use the `golang.design/x/clipboard` library, which requires X11 development headers at build time:
-
-- Debian/Ubuntu: `sudo apt-get install -y libx11-dev`
-- Fedora/RHEL: `sudo dnf install -y libX11-devel`
-- Arch: included in `xorg-server`
-
-**Wayland sessions** bypass the X11 library entirely and shell out to `wl-paste` from the `wl-clipboard` package — install it for paste-to-upload to work:
-
-- Debian/Ubuntu: `sudo apt-get install -y wl-clipboard`
-- Fedora/RHEL: `sudo dnf install -y wl-clipboard`
-- Arch: `sudo pacman -S wl-clipboard`
-
-slk auto-detects the session via `WAYLAND_DISPLAY` at startup. On headless Linux (or when neither dependency is met), slk runs but `Ctrl+V` smart-paste is disabled.
-
-```bash
-git clone https://github.com/gammons/slk.git
-cd slk
-make build       # binary at bin/slk
-```
-
-## Verify your download
-
-```bash
-curl -fsSLO https://github.com/gammons/slk/releases/latest/download/checksums.txt
-sha256sum -c checksums.txt --ignore-missing
-```
-
-## Next steps
-
-After installation, head to **[[Setup]]** to add your first workspace.
+If `--logout` cannot reach the homeserver, mtx keeps the local data and prints
+the address where the session can be removed by hand. Remove that session
+first, then delete `~/.local/share/mtx/`.

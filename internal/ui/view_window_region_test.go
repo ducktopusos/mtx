@@ -8,9 +8,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/wintree"
 )
 
 // renderRegion renders the messages region exactly as App.View does,

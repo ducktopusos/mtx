@@ -2,7 +2,7 @@
 //
 // Ctrl+E edits the compose box in an external editor ($VISUAL /
 // $EDITOR / compose.editor), resolved once at startup by
-// ResolveEditor (see cmd/slk/main.go) and stored on App — never
+// ResolveEditor (see cmd/mtx/main.go) and stored on App — never
 // re-read per keypress.
 package ui
 
@@ -14,9 +14,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	"mtx/internal/ui/messages"
 )
 
 // getenv returns os.Getenv(key), or def if unset/empty.

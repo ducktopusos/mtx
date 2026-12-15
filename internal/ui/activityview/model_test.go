@@ -10,10 +10,10 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 func TestActivityGlyph(t *testing.T) {
@@ -224,9 +224,9 @@ func fgBefore(t *testing.T, line, word string) string {
 }
 
 // The preview is the message itself, rendered like everywhere else in
-// slk: emoji shortcodes become emoji, channel references resolve, and the
+// mtx: emoji shortcodes become emoji, channel references resolve, and the
 // text is in the normal text colour rather than the muted metadata one.
-func TestRenderCard_PreviewRendersSlackMarkup(t *testing.T) {
+func TestRenderCard_PreviewRendersMatrixMarkup(t *testing.T) {
 	m := New(map[string]string{"U1": "alice"}, "")
 	m.SetChannelNames(map[string]string{"C1": "general", "C9": "hiring"})
 	it := core.ActivityItem{Type: "at_user", ChannelID: "C1", TS: "1.1", AuthorID: "U1"}
@@ -413,7 +413,7 @@ func TestContextLabel(t *testing.T) {
 	}
 }
 
-// The context names the conversation the way the rest of slk does: "#"
+// The context names the conversation the way the rest of mtx does: "#"
 // only for public channels, "◆" for private ones, "●" for group DMs, and
 // just "DM" for a 1:1 DM (the other person is already on the card).
 func TestContextLabel_ByConversationType(t *testing.T) {
@@ -441,7 +441,7 @@ func TestContextLabel_ByConversationType(t *testing.T) {
 	}
 }
 
-// An item type slk does not recognise used to render as a blank card:
+// An item type mtx does not recognise used to render as a blank card:
 // no verb, and (with no item.message to take a channel from) no author
 // and no body either -- issue #285. The label falls back to the type
 // itself so the row says what it is.
@@ -473,7 +473,7 @@ func TestRenderCard_UnknownTypeWithNoRefIsLabelled(t *testing.T) {
 
 // A DM row is headed by the conversation (the other person), not by
 // whoever sent the latest message; when that was you, the preview says
-// so, as Slack does.
+// so, as Matrix does.
 func TestRenderCard_DMHeadedByConversation(t *testing.T) {
 	m := New(map[string]string{"U1": "Alex Lazar", "USELF": "Grant"}, "USELF")
 	m.SetChannelNames(map[string]string{"D1": "Alex Lazar"})
@@ -614,7 +614,7 @@ func TestPatchUserName_RecordsNameInOwnMap(t *testing.T) {
 	}
 }
 
-// A Slack reminder has no message to preview, so its card names it and
+// A Matrix reminder has no message to preview, so its card names it and
 // says where to read it instead of leaving line 2 blank (issue #285).
 func TestRenderCard_SavedReminder(t *testing.T) {
 	m := New(nil, "")
@@ -626,8 +626,8 @@ func TestRenderCard_SavedReminder(t *testing.T) {
 	if !strings.Contains(line1, "◷ Reminder") || !strings.Contains(line1, "●") {
 		t.Errorf("line 1 = %q, want the reminder glyph, label and unread dot", line1)
 	}
-	if !strings.Contains(line2, "Open Slack to see this reminder") {
-		t.Errorf("line 2 = %q, want the open-in-Slack hint", line2)
+	if !strings.Contains(line2, "Open Matrix to see this reminder") {
+		t.Errorf("line 2 = %q, want the open-in-Matrix hint", line2)
 	}
 }
 

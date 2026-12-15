@@ -14,16 +14,16 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/bubbles/commandpicker"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/emojipicker"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/vimedit"
-	"github.com/gammons/slk/internal/usergroups"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/commandpicker"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/emojipicker"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/vimedit"
+	"mtx/internal/usergroups"
 )
 
 // draftKey identifies one conversation's composer slot. It is a
@@ -138,13 +138,18 @@ type Model struct {
 	// Esc / Backspace-clear.
 	uploading bool
 
-	// broadcast is Slack's "Also send to #channel" toggle for thread
+	// broadcast is Matrix's "Also send to #channel" toggle for thread
 	// replies: when true, the next send posts the reply to the parent
 	// channel feed as well (reply_broadcast=true). Only meaningful for
 	// the thread compose; the channel compose never exposes the toggle.
 	// Non-sticky: cleared on send / Reset() and when a different thread
 	// opens, so a high-visibility broadcast never silently repeats.
 	broadcast bool
+
+	// replyToTS is the target message for a direct reply (Matrix
+	// m.in_reply_to). Empty means a normal message.
+	replyToTS      string
+	replyToPreview string
 
 	// preview is the draft preview's on/off state (ctrl+r), per box and
 	// off by default. clearVisibleDraft turns it off, so a send, a
@@ -218,7 +223,7 @@ func newInput(placeholder string) textarea.Model {
 	ta.CharLimit = 40000
 	// MaxHeight is the textarea's logical-line cap, which also gates
 	// InsertNewline via atContentLimit(). We want users to be able to
-	// compose arbitrarily long multi-line drafts (Slack itself imposes
+	// compose arbitrarily long multi-line drafts (Matrix itself imposes
 	// no line cap below the 40k char limit), so we set this high. The
 	// *visible* row cap is enforced separately in autoGrow() via
 	// composeMaxVisibleRows so the box still scrolls internally instead
@@ -421,6 +426,25 @@ func (m *Model) SetBroadcast(on bool) {
 // Broadcast reports whether the next send will also post to the
 // parent channel.
 func (m Model) Broadcast() bool { return m.broadcast }
+
+// SetReplyTarget sets a direct-reply target for the next send.
+func (m *Model) SetReplyTarget(ts, preview string) {
+	m.replyToTS = ts
+	m.replyToPreview = preview
+	m.dirty()
+}
+
+// ClearReplyTarget removes the direct-reply target.
+func (m *Model) ClearReplyTarget() {
+	if m.replyToTS == "" && m.replyToPreview == "" {
+		return
+	}
+	m.replyToTS = ""
+	m.replyToPreview = ""
+	m.dirty()
+}
+
+func (m Model) ReplyTarget() (string, string) { return m.replyToTS, m.replyToPreview }
 
 // CursorAtFirstLine reports whether the textarea cursor is on the
 // first (topmost) line.
@@ -1250,7 +1274,7 @@ func (m *Model) SetUsers(users []mentionpicker.User) {
 	m.rebuildMentionUsers()
 }
 
-// SetUserGroups provides the active workspace's Slack usergroups for
+// SetUserGroups provides the active workspace's Matrix usergroups for
 // @handle autocomplete and send-time <!subteam^SID|@handle> translation.
 func (m *Model) SetUserGroups(groups map[string]string) {
 	m.userGroups = usergroups.Copy(groups)
@@ -1364,6 +1388,8 @@ func (m *Model) clearVisibleDraft() {
 	m.pending = nil
 	m.uploading = false
 	m.broadcast = false
+	m.replyToTS = ""
+	m.replyToPreview = ""
 	m.preview = false
 	m.dirty()
 }
@@ -1436,12 +1462,12 @@ func (m *Model) SlotText(teamID, channelID, threadTS string) (string, bool) {
 	return m.drafts[key].text, false
 }
 
-// ApplyRemoteDraft writes text, the conversation's draft from Slack, into
+// ApplyRemoteDraft writes text, the conversation's draft from Matrix, into
 // its slot. A stored slot is overwritten (text "" clears its text and
 // keeps its attachments); the visible composer is written only when it
 // is empty, so text on screen is never replaced. The caller decides
 // whether the slot may change at all (draft sync compares it with what
-// Slack last had). Reports whether it wrote.
+// Matrix last had). Reports whether it wrote.
 func (m *Model) ApplyRemoteDraft(teamID, channelID, threadTS, text string) bool {
 	if channelID == "" {
 		return false
@@ -1669,7 +1695,7 @@ func (m *Model) sendMentions() []sendMention {
 	// the regex `<#[A-Z0-9]+\|([^>]+)>` to recover the display name --
 	// without the embedded name, the user's own optimistically-added
 	// message would render as the raw "<#CID>" until the next reload.
-	// Slack accepts both forms on the wire and normalizes echoes
+	// Matrix accepts both forms on the wire and normalizes echoes
 	// to the |name form anyway.
 	for name, channelID := range m.reverseChannels {
 		entries = append(entries, sendMention{'#', name, "<#" + channelID + "|" + name + ">", rankChannel})
@@ -1756,7 +1782,7 @@ var wireMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)(?:\|[^>]*)?>|<#([A-Z0-9]+)
 // rewritten when TranslateMentionsForSend turns the rewritten text back
 // into the same mention; an ID the box doesn't know, a name another
 // mention wins, or a name glued to the text after it stays in wire
-// form, which Slack still accepts.
+// form, which Matrix still accepts.
 func (m *Model) MentionsForEdit(text string) string {
 	locs := wireMentionRe.FindAllStringSubmatchIndex(text, -1)
 	if len(locs) == 0 {

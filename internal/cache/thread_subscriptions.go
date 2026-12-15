@@ -8,7 +8,7 @@ import (
 )
 
 // ThreadSubscription is one row in the thread_subscriptions table.
-// Mirrors Slack's authoritative per-thread subscription state:
+// Mirrors Matrix's authoritative per-thread subscription state:
 // whether the user is "subscribed for unread updates" on this thread,
 // and the last-read timestamp inside the thread.
 type ThreadSubscription struct {
@@ -85,7 +85,7 @@ func (db *DB) DeleteThreadSubscription(workspaceID, channelID, threadTS string) 
 // rtmEventHandler.OnThreadMarked, and only on the branch where the
 // thread_marked event's subscription block reports active=true: there
 // the insert reconstructs a row the local cache merely hasn't seen yet.
-// The precondition is checked by that caller, not assumed here — slk's
+// The precondition is checked by that caller, not assumed here — mtx's
 // own subscriptions.thread.mark echoes back as thread_marked, so the
 // event by itself does not prove subscription.
 //
@@ -119,7 +119,7 @@ ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
 //
 // A missing row is not an error: an unsubscribed thread has no cursor
 // worth storing, and if the user later becomes subscribed the getView
-// reconcile supplies last_read from Slack.
+// reconcile supplies last_read from Matrix.
 //
 // It never touches `active` (so a tombstoned row stays tombstoned) or
 // `latest_reply` — unlike UpdateThreadLastRead, which leaves `active`

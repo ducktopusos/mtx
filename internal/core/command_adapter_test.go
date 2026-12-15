@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/ids"
 )
 
 func TestCommandServiceNilFuncIsUnsupported(t *testing.T) {

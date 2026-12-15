@@ -13,7 +13,7 @@ import (
 // markdown, then wrap the result to the content width.
 func renderBody(t *testing.T, src string, width int) []string {
 	t.Helper()
-	out := RenderSlackMarkdownWith(src, RenderSlackMarkdownOpts{Width: width})
+	out := RenderMatrixMarkdownWith(src, RenderMatrixMarkdownOpts{Width: width})
 	return strings.Split(WordWrap(out, width), "\n")
 }
 
@@ -88,7 +88,7 @@ func TestWordWrap_OverlongLineStillReflows(t *testing.T) {
 // Width: 0 keeps the pre-existing behaviour for callers that don't know
 // their width (previews, tests), rather than failing.
 func TestCodeBlock_ZeroWidthFallsBackToOldBehaviour(t *testing.T) {
-	out := RenderSlackMarkdownWith("```\nhello\n```", RenderSlackMarkdownOpts{})
+	out := RenderMatrixMarkdownWith("```\nhello\n```", RenderMatrixMarkdownOpts{})
 	if !strings.Contains(ansi.Strip(out), "hello") {
 		t.Errorf("zero-width render lost the content: %q", ansi.Strip(out))
 	}

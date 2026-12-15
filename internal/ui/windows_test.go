@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/wintree"
 )
 
 func newWideTestApp(t *testing.T) *App {

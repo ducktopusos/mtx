@@ -16,9 +16,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/styles"
 )
 
 var sgrRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -56,7 +56,7 @@ func blockLinesFor(t *testing.T, blocks []blockkit.Block) string {
 	styles.Apply("nord", config.Theme{})
 	res := blockkit.Render(blocks, blockkit.Context{
 		RenderText: func(s string, un map[string]string) string {
-			return RenderSlackMarkdownWith(s, RenderSlackMarkdownOpts{UserNames: un})
+			return RenderMatrixMarkdownWith(s, RenderMatrixMarkdownOpts{UserNames: un})
 		},
 		WrapText: WordWrap,
 	}, 60)

@@ -8,7 +8,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 )
 
 // SixelPlacement is one image painted at an absolute screen position.
@@ -93,7 +93,7 @@ type sixelSlot struct {
 // the terminal paints pixels at the cursor and forgets about them. Unlike
 // kitty — where a unicode placeholder in the text stream lets the terminal
 // re-render the image itself — nothing repaints or removes a sixel image
-// for us. So slk must own the screen region: paint when it appears, erase
+// for us. So mtx must own the screen region: paint when it appears, erase
 // when it leaves, and otherwise leave it alone.
 //
 // The painter is transactional: Plan computes the operation bytes and the

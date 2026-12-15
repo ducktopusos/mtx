@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/ui/workspace"
 )
 
 // WorkspacesChangedMsg replaces the rail (and the number-key and finder

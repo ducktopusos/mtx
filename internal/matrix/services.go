@@ -5,6 +5,7 @@ package matrix
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,10 +17,10 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui"
+	"mtx/internal/ui/messages"
 )
 
 // pageSize is how many timeline events one history page asks for. Many
@@ -43,14 +44,18 @@ func (b *Backend) Services() core.Services {
 			MarkRead:         b.markRead,
 			Lookup:           b.lookup,
 			Join:             b.join,
+			Leave:            b.leaveChannel,
 			RecordVisit:      b.recordVisit,
 			OpenConversation: b.openConversation,
 			SearchRemote:     b.pendingInvites,
 		}),
 		Message: core.NewMessageService(core.MessageServiceFuncs{
-			Send:   b.sendMessage,
-			Edit:   b.editMessage,
-			Delete: b.deleteMessage,
+			Send:      b.sendMessage,
+			Reply:     b.replyMessage,
+			Edit:      b.editMessage,
+			Delete:    b.deleteMessage,
+			Permalink: b.permalink,
+			Forward:   b.forwardMessage,
 		}),
 		Thread: core.NewThreadService(core.ThreadServiceFuncs{
 			Fetch:     b.fetchThread,
@@ -64,9 +69,11 @@ func (b *Backend) Services() core.Services {
 		Unread:    core.NewUnreadService(b.ReadStates, b.UnreadWorkspaces),
 		Workspace: core.NewWorkspaceService(b.switchWorkspace),
 		Search: core.NewSearchService(core.SearchServiceFuncs{
-			SearchChannel: b.searchChannel,
+			SearchChannel:   b.searchChannel,
+			SearchWorkspace: b.searchWorkspace,
 		}),
-		File: core.NewFileService(b.upload, b.download),
+		File:    core.NewFileService(b.upload, b.download),
+		Profile: core.NewProfileService(core.ProfileServiceFuncs{Profile: b.profile}),
 	}
 }
 
@@ -281,6 +288,16 @@ func (b *Backend) recordVisit(channelID ids.ChannelID) {
 }
 
 // join accepts an invite (or joins a public room by ID).
+
+func (b *Backend) leaveChannel(channelID ids.ChannelID, channelName string) core.Msg {
+	ctx := b.ctx()
+	roomID := id.RoomID(channelID)
+	if _, err := b.cli.Client.LeaveRoom(ctx, roomID); err != nil {
+		b.log.Warn().Err(err).Str("room", string(channelID)).Msg("leave room")
+		return ui.ChannelLeaveFailedMsg{ID: string(channelID), Name: channelName, Err: err}
+	}
+	return ui.ChannelLeftMsg{ID: string(channelID), Name: channelName}
+}
 func (b *Backend) join(channelID ids.ChannelID, name string) core.Msg {
 	ctx := b.ctx()
 	inviter, direct := b.directInviter(id.RoomID(channelID))
@@ -353,16 +370,16 @@ func (b *Backend) threadCache(channelID ids.ChannelID, threadTS ids.ThreadTS) []
 // ---------------------------------------------------------------------------
 // sending
 
-// slackMentionRe matches the <@USER> tokens the composer substitutes for
+// matrixMentionRe matches the <@USER> tokens the composer substitutes for
 // picked mentions.
-var slackMentionRe = regexp.MustCompile(`<@(@[^>\s]+:[^>\s]+)>`)
+var matrixMentionRe = regexp.MustCompile(`<@(@[^>\s]+:[^>\s]+)>`)
 
 // prepareText converts composer markup into Markdown for hicli, returning
 // the mentioned users.
 func (b *Backend) prepareText(text string) (string, *event.Mentions) {
 	mentions := &event.Mentions{}
-	text = slackMentionRe.ReplaceAllStringFunc(text, func(m string) string {
-		userID := id.UserID(slackMentionRe.FindStringSubmatch(m)[1])
+	text = matrixMentionRe.ReplaceAllStringFunc(text, func(m string) string {
+		userID := id.UserID(matrixMentionRe.FindStringSubmatch(m)[1])
 		mentions.Add(userID)
 		return fmt.Sprintf("[%s](%s)", b.displayName(userID), userID.URI().MatrixToURL())
 	})
@@ -402,8 +419,24 @@ func (b *Backend) sendMessage(channelID ids.ChannelID, text string) core.Msg {
 	}
 	// Sending implies having read the room up to the sent message (the
 	// server counts it so); move the TUI's read cursor there too, the way
-	// Slack's channel_marked echo did, so the "new" divider doesn't sit
+	// Matrix's channel_marked echo did, so the "new" divider doesn't sit
 	// above your own message.
+	b.emit(ui.ChannelMarkedRemoteMsg{ChannelID: string(channelID), TS: item.TS})
+	return ui.MessageSentMsg{ChannelID: string(channelID), Message: item}
+}
+
+func (b *Backend) replyMessage(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) core.Msg {
+	ctx := b.ctx()
+	roomID := id.RoomID(channelID)
+	target, err := b.eventForTS(ctx, roomID, string(replyToTS))
+	if err != nil {
+		return ui.MessageSendFailedMsg{ChannelID: string(channelID), Reason: err.Error()}
+	}
+	rel := &event.RelatesTo{InReplyTo: &event.InReplyTo{EventID: target.ID}}
+	item, err := b.sendText(ctx, roomID, text, rel)
+	if err != nil {
+		return ui.MessageSendFailedMsg{ChannelID: string(channelID), Reason: err.Error()}
+	}
 	b.emit(ui.ChannelMarkedRemoteMsg{ChannelID: string(channelID), TS: item.TS})
 	return ui.MessageSentMsg{ChannelID: string(channelID), Message: item}
 }
@@ -438,6 +471,42 @@ func (b *Backend) editMessage(channelID ids.ChannelID, ts ids.MessageTS, text st
 		_, err = b.cli.SendMessage(ctx, roomID, nil, nil, body, (&event.RelatesTo{}).SetReplace(target.ID), mentions, nil)
 	}
 	return ui.MessageEditedMsg{ChannelID: string(channelID), TS: string(ts), Err: err}
+}
+
+func (b *Backend) permalink(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
+	roomID := id.RoomID(string(channelID))
+	if roomID == "" || ts == "" {
+		return "", nil
+	}
+	targetTS := string(ts)
+	if threadTS != "" {
+		// The selected message TS is already the target message; threadTS is
+		// carried for callers that need thread context. Keep target as ts.
+		targetTS = string(ts)
+	}
+	evt, err := b.eventForTS(ctx, roomID, targetTS)
+	if err != nil {
+		return "", err
+	}
+	if evt == nil || evt.ID == "" {
+		return "", nil
+	}
+	return "https://matrix.to/#/" + url.PathEscape(roomID.String()) + "/" + url.PathEscape(evt.ID.String()), nil
+}
+
+func (b *Backend) forwardMessage(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (core.ForwardResult, error) {
+	link, err := b.permalink(ctx, sourceChannelID, ts, threadTS)
+	if err != nil {
+		return core.ForwardResult{}, err
+	}
+	if link == "" {
+		return core.ForwardResult{}, fmt.Errorf("could not resolve message link")
+	}
+	item, err := b.sendText(ctx, id.RoomID(destinationChannelID), link, nil)
+	if err != nil {
+		return core.ForwardResult{}, err
+	}
+	return core.ForwardResult{TS: ids.MessageTS(item.TS), Text: link}, nil
 }
 
 func (b *Backend) deleteMessage(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
@@ -558,4 +627,25 @@ func (b *Backend) openConversation(userIDs []string, requestID uint64) core.Cmd 
 		}
 		return ui.NewMessageOpenedMsg{ChannelID: string(resp.RoomID), UserIDs: userIDs, RequestID: requestID}
 	}
+}
+
+func (b *Backend) profile(_ context.Context, teamID, userID string) (core.UserProfile, error) {
+	p := core.UserProfile{
+		UserID:      userID,
+		TeamID:      teamID,
+		DisplayName: b.DisplayName(userID),
+	}
+	if strings.HasPrefix(userID, "@") {
+		if i := strings.IndexByte(userID, ':'); i > 1 {
+			p.Handle = userID[1:i]
+		} else {
+			p.Handle = strings.TrimPrefix(userID, "@")
+		}
+	} else {
+		p.Handle = userID
+	}
+	if p.DisplayName == "" {
+		p.DisplayName = p.Handle
+	}
+	return p, nil
 }

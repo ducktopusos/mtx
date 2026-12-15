@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func dmRecencyModel() Model {

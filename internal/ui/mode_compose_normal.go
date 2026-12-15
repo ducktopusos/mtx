@@ -21,8 +21,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/vimedit"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/vimedit"
 )
 
 func handleComposeNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {

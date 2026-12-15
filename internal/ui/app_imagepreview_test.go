@@ -10,9 +10,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
 )
 
 // makeTestPNGBytes returns a deterministic PNG of the given size for
@@ -260,7 +260,7 @@ func TestMouseClick_OnThreadImageDispatchesOpenPreview(t *testing.T) {
 }
 
 // heldSiblingApp puts a two-image message on C123 where the first
-// image is Slack-hosted (the policy loads it) and the second is not (in
+// image is Matrix-hosted (the policy loads it) and the second is not (in
 // "trusted" mode the policy holds it back), with the preview already
 // open on the first.
 func heldSiblingApp(t *testing.T) (*App, string) {
@@ -270,8 +270,8 @@ func heldSiblingApp(t *testing.T) (*App, string) {
 		TS: ts, UserID: "U1", UserName: "alice",
 		Attachments: []messages.Attachment{
 			{
-				Kind: "image", Name: "slack.png", FileID: "F0SLACK", Mime: "image/png",
-				Thumbs: []messages.ThumbSpec{{URL: "https://files.slack.com/a-720.png", W: 720, H: 720}},
+				Kind: "image", Name: "matrix.png", FileID: "F0MATRIX", Mime: "image/png",
+				Thumbs: []messages.ThumbSpec{{URL: "https://files.matrix.com/a-720.png", W: 720, H: 720}},
 			},
 			{
 				Kind: "image", Name: "elsewhere.png", FileID: "F0ELSE", Mime: "image/png",
@@ -287,8 +287,8 @@ func heldSiblingApp(t *testing.T) (*App, string) {
 	app.SetImageFetcher(stubPreviewFetcher{})
 	app.imageCtx.Policy = imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil)
 
-	// Preview already open on the Slack-hosted sibling.
-	overlay := imgpkg.NewLoadingPreview("slack.png", 2, 0)
+	// Preview already open on the Matrix-hosted sibling.
+	overlay := imgpkg.NewLoadingPreview("matrix.png", 2, 0)
 	app.preview.Open(&overlay, "C123", ts, 0)
 	return app, ts
 }

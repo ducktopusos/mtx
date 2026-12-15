@@ -13,11 +13,11 @@ import (
 	"strings"
 )
 
-// StripSkinTone removes any Slack-style or kyokomi-style skin-tone
+// StripSkinTone removes any Matrix-style or kyokomi-style skin-tone
 // modifier suffix from a reaction shortcode name, returning the bare
 // base shortcode.
 //
-// Slack's reaction API names skin-toned variants by suffixing the base
+// Matrix's reaction API names skin-toned variants by suffixing the base
 // name with "::skin-tone-N" (e.g. "+1::skin-tone-2"). kyokomi uses a
 // different convention: "_toneN" appended directly to the shortcode
 // (e.g. "thumbsup_tone1"). Both forms render as a multi-cluster emoji
@@ -35,7 +35,7 @@ import (
 //	StripSkinTone("wave")            == "wave"
 //	StripSkinTone("custom_emoji")    == "custom_emoji"  (untouched)
 func StripSkinTone(name string) string {
-	// Slack form: "<base>::skin-tone-N"
+	// Matrix form: "<base>::skin-tone-N"
 	if i := strings.Index(name, "::skin-tone-"); i >= 0 {
 		return name[:i]
 	}
@@ -54,7 +54,7 @@ func StripSkinTone(name string) string {
 }
 
 // skinTonedShortcode matches one :emoji_shortcode: that carries a skin
-// tone, in Slack's "::skin-tone-N" form (or "::skin-tone-N-M" for a
+// tone, in Matrix's "::skin-tone-N" form (or "::skin-tone-N-M" for a
 // two-person emoji) or kyokomi's "_toneN", and captures the base name.
 // Plain shortcodes don't match, so a run of colon-delimited prose such
 // as the ":30:" in "12:30:+1::skin-tone-5:" can't consume the opening

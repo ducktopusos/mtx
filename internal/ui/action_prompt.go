@@ -13,10 +13,10 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	bubblesansi "mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // actionPromptRef identifies a message with buttons.
@@ -26,7 +26,7 @@ type actionPromptRef struct {
 
 func (r actionPromptRef) key() string { return r.channelID + "/" + r.ts }
 
-// actionPressedMsg reports a button press; err is nil on success. Slack
+// actionPressedMsg reports a button press; err is nil on success. Matrix
 // answers an ephemeral's press by deleting it over the WebSocket; a Block
 // Kit press (block set) gets whatever the app does, often an edit, so it
 // is acknowledged with a toast.
@@ -193,7 +193,7 @@ func (a *App) buttonChoice(ref actionPromptRef, msg messages.MessageItem, title,
 	return choice
 }
 
-// buttonPress is what pressing ba does: ask Slack's confirmation first
+// buttonPress is what pressing ba does: ask Matrix's confirmation first
 // when it has one (dismissing returns to back), else buttonAction.
 func (a *App) buttonPress(ref actionPromptRef, ba messages.ButtonAction, serviceID string, back *confirmprompt.Choice) (func() tea.Msg, *confirmprompt.Choice) {
 	if ba.Confirm() != nil {
@@ -249,7 +249,7 @@ func firstLine(s string) string {
 	return strings.Trim(s, "*_ ")
 }
 
-// actionConfirmChoice is Slack's confirmation step for ba. Its dismiss
+// actionConfirmChoice is Matrix's confirmation step for ba. Its dismiss
 // button returns to back; its OK button does buttonAction.
 func (a *App) actionConfirmChoice(ref actionPromptRef, ba messages.ButtonAction, serviceID string, back *confirmprompt.Choice) *confirmprompt.Choice {
 	c := ba.Confirm()
@@ -454,7 +454,7 @@ func (a *App) respondToSelected() tea.Cmd {
 	return nil
 }
 
-// isMessageOpKey reports keys that send the selected message's ts to Slack.
+// isMessageOpKey reports keys that send the selected message's ts to Matrix.
 func (a *App) isMessageOpKey(msg tea.KeyMsg) bool {
 	k := a.keys
 	for _, b := range []key.Binding{k.Enter, k.Reaction, k.ReactionNav, k.ListReactions,
@@ -467,7 +467,7 @@ func (a *App) isMessageOpKey(msg tea.KeyMsg) bool {
 }
 
 // ephemeralSelectionGuard blocks a message op on a selected ephemeral:
-// Slack does not know its ts, so the op would fail or act on a ghost.
+// Matrix does not know its ts, so the op would fail or act on a ghost.
 func (a *App) ephemeralSelectionGuard() (tea.Cmd, bool) {
 	msg, _, ok := a.selectedMessageInFocus()
 	if !ok {

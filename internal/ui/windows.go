@@ -13,7 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/wintree"
 )
 
 // handleWindowChord consumes the key following ctrl+w (vim window
@@ -161,15 +161,11 @@ func (a *App) focusWindow(id wintree.LeafID) tea.Cmd {
 	}
 	ch, ok := a.wins.Channel(id)
 	if !ok || ch.ID == "" {
-		// A window with no conversation yet must not keep drawing the
-		// previous one's Home tab.
-		a.clearAppHome()
 		return nil
 	}
 	if ch.ID == a.activeChannelID {
 		return nil
 	}
-	a.clearAppHome()
 
 	// The cursor follows focus only when it was pointing at the channel
 	// being left; anywhere else, the user put it there on purpose.
@@ -178,13 +174,7 @@ func (a *App) focusWindow(id wintree.LeafID) tea.Cmd {
 	if cursorFollows {
 		a.sidebar.SelectByID(ch.ID)
 	}
-
-	if ch.Type != "app" {
-		return cmd
-	}
-	// The focused window's conversation may publish a Home tab of its
-	// own; load it as a channel switch would.
-	return tea.Batch(cmd, a.fetchAppHomeCmd(a.activeTeamID, ch.ID, ch.Name, true))
+	return cmd
 }
 
 // setFocusedWindowChannel records the applied channel selection on

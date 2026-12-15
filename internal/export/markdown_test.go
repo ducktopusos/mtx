@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 func TestThreadToMarkdown_ParentOnly(t *testing.T) {
@@ -34,15 +34,15 @@ func TestThreadToMarkdown_Attachments(t *testing.T) {
 	parent := messages.MessageItem{
 		UserName: "alice", DateStr: "2026-05-18", Timestamp: "3:04 PM", Text: "see attached",
 		Attachments: []messages.Attachment{
-			{Kind: "image", Name: "screenshot.png", URL: "https://files.slack.com/img.png"},
-			{Kind: "file", URL: "https://files.slack.com/doc.pdf"},
+			{Kind: "image", Name: "screenshot.png", URL: "https://files.matrix.com/img.png"},
+			{Kind: "file", URL: "https://files.matrix.com/doc.pdf"},
 		},
 	}
 	got := ThreadToMarkdown(parent, nil, nil, nil)
-	if !strings.Contains(got, "[screenshot.png](https://files.slack.com/img.png)") {
+	if !strings.Contains(got, "[screenshot.png](https://files.matrix.com/img.png)") {
 		t.Errorf("missing named image attachment, got:\n%s", got)
 	}
-	if !strings.Contains(got, "[File](https://files.slack.com/doc.pdf)") {
+	if !strings.Contains(got, "[File](https://files.matrix.com/doc.pdf)") {
 		t.Errorf("missing unnamed file attachment, got:\n%s", got)
 	}
 }

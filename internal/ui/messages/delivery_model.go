@@ -1,9 +1,9 @@
 package messages
 
-import "github.com/gammons/slk/internal/core"
+import "mtx/internal/core"
 
 // Delivery status on own messages, for engines that report it (Matrix
-// bridges such as Signal; see core.Delivery). Slack reports none, so
+// bridges such as Signal; see core.Delivery). Matrix reports none, so
 // these are never called there.
 
 // SetDelivery records a delivery status for the message with ts, under

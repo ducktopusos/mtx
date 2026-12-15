@@ -12,7 +12,7 @@ import (
 	"strconv"
 
 	"charm.land/lipgloss/v2"
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
+	bubblesansi "mtx/internal/bubbles/ansi"
 )
 
 // ReactionPillText builds a pill's inner text: the emoji followed by

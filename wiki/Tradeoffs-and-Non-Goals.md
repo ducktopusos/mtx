@@ -1,45 +1,52 @@
-# Tradeoffs and Non-Goals
+# Tradeoffs and non-goals
 
-slk is intentionally not a 1:1 port of the desktop client. Some Slack features are deferred or out of scope.
+mtx is a Matrix terminal client. This page lists current limits and behaviour
+that is not implemented in the current Matrix backend.
 
-## On the roadmap
+## Scope
 
-- Slack-side search (`Ctrl+/` / `:search`)
-- File uploads and downloads
-- Quiet hours and per-channel mute
-- Custom keybinding overrides
+- **Matrix only.** There is no Slack backend, token import, or Slack API path.
+- **One account at a time.** The local data directory holds one Matrix session.
 
-## Not planned
+## Not implemented by the Matrix backend
 
-- Joining or starting huddles (slk only shows who is in one, and can copy a conversation's huddle link — opening that link happens in Slack's own clients), Slack Connect, Workflow Builder
-- Bot/app management, custom emoji management
-- Animated reactions, in-app toasts
-- Anything beyond showing the link previews Slack attaches and removing them from your own messages (`x`): slk does not add, edit or re-fetch an unfurl
+| Area | Current state |
+|---|---|
+| Drafts | The Matrix backend does not provide a draft service. The Drafts view exists but stays empty. |
+| Remote slash commands | The Matrix backend does not provide a command list or command runner. Built-in slash commands work locally. |
+| Interactive message actions | The Matrix backend does not wire an interaction service. The `b` button flow has no Matrix action backend. |
+| Link preview removal | `x` exists in the UI, but attachment removal is not wired in the Matrix backend. |
+| App views/modals | The Matrix backend does not wire an app-view service. |
+| Thread “also send to channel” | Matrix replies are sent as thread replies only. |
 
-## Markdown caveats
+## Removed config
 
-- Editing a message you originally formatted with markdown may flatten the rich_text formatting on Slack clients that prefer blocks. The mrkdwn fallback (`*bold*`, etc.) still renders correctly everywhere.
-- Headings (`# Title`) are passed through verbatim — Slack has no heading construct — with any URL in them sent as a link. Blockquotes (`> quote`) go out as Slack quotes, keeping their formatting, line breaks and links.
-- Tables, footnotes, task lists, and reference-style links are not translated.
+`[workspaces.*]` and `[sections.*]` are removed. Spaces come from the Matrix
+account's space graph. Per-space theme is stored locally in mtx state, not in
+config. See [Configuration](Configuration.md).
 
-## Image rendering caveats
+## Matrix-specific behaviour
 
-- iTerm2 ≥ 3.5 implements kitty graphics but does not support unicode placeholders, so it falls back to half-block.
-- Animated GIFs render as a static first frame.
-- Threads side panel renders images inline using the same pipeline as the main messages pane, sixel included. As in the messages pane, a sixel image the pane cuts at its top or bottom edge shows its half-block form until it is fully in view.
-- Link unfurl image previews are not yet rendered inline.
+- Encrypted rooms need a verified device and available keys.
+- Old encrypted messages can remain undecryptable until keys are imported or
+  arrive through sync/backup.
+- Message IDs in the TUI are synthetic timestamps mapped to Matrix events.
+- Delivery ticks appear only for rooms that expose Beeper delivery receipt
+  metadata.
+- The room finder includes pending invites. It is not a public room directory
+  browser.
 
-## Auth caveat
+## Terminal and media limits
 
-Browser-cookie auth means tokens expire when you log out of the browser or
-Slack rotates them. Re-run `--add-workspace` and you're back in business. See
-[[Setup]] for the token-extraction walkthrough.
+- Image rendering depends on the terminal protocol (kitty, sixel, or
+  half-block).
+- On Wayland, clipboard reading needs `wl-paste`.
+- Native clipboard reading on X11/macOS depends on clipboard initialisation.
+- Composer uploads are limited to 10 MB per file.
 
-## Unofficial / TOS caveat
+## Operational limits
 
-slk talks to Slack via the same internal browser protocol the official web
-client uses. This is unofficial and not sanctioned by Slack — using it may
-violate Slack's [API](https://slack.com/terms-of-service/api) and
-[user](https://slack.com/terms-of-service/user) Terms of Service, and Slack
-may break the protocol or invalidate tokens at any time. Use at your own risk
-on workspaces where that's acceptable to you and your admins.
+- `mtx --logout` keeps local data when server logout fails, so the session can
+  be removed safely.
+- With `MTX_DEBUG` set, mtx writes `~/.cache/mtx/matrix.log` and
+  `mtx-debug.log` in the current working directory.

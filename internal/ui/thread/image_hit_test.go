@@ -8,10 +8,10 @@ import (
 	imgpng "image/png"
 	"testing"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/entrylist"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
 )
 
 const imageHitFileID = "F0123ABCD"

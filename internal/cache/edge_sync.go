@@ -199,7 +199,7 @@ type EdgeUserUpdate struct {
 	// means "this response says nothing", so the column is preserved.
 	AvatarURL string
 	IsBot     bool
-	// Deleted is Slack's deactivated flag. Every full profile carries it,
+	// Deleted is Matrix's deactivated flag. Every full profile carries it,
 	// so it is always written, like IsBot.
 	Deleted bool
 	// HomeTeamID has User.HomeTeamID's preserve-on-empty contract.

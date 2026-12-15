@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/entrylist"
+	emojiutil "mtx/internal/emoji"
+	"mtx/internal/ui/styles"
 )
 
 // pillSpec is one real (non-"+") reaction pill in rendering order, with its
@@ -94,11 +94,27 @@ func renderReactionPills(msg MessageItem, rc *RenderContext, opt RenderOptions, 
 		}
 		if emojiStr == "" {
 			legacyName := emojiutil.StripSkinTone(r.Emoji)
-			resolved := emojiutil.Sprint(":" + legacyName + ":")
-			if emojiutil.ShouldRenderUnicode(resolved) {
-				emojiStr = resolved
+			if g, ok := emojiutil.ShortcodeGlyph(legacyName); ok {
+				emojiStr = g + " "
+			} else if g, ok := emojiutil.ShortcodeGlyph(r.Emoji); ok {
+				emojiStr = g + " "
+			} else if r.Emoji != "" {
+				// Matrix reactions are usually unicode emoji keys; render them directly.
+				// If it is plain ASCII, treat it as an unresolved shortcode name.
+				ascii := true
+				for _, rr := range legacyName {
+					if rr > 127 {
+						ascii = false
+						break
+					}
+				}
+				if ascii && legacyName != "" {
+					emojiStr = ":" + legacyName + ": "
+				} else {
+					emojiStr = r.Emoji + " "
+				}
 			} else {
-				emojiStr = ":" + legacyName + ":"
+				emojiStr = ":" + legacyName + ": "
 			}
 		}
 		var style lipgloss.Style

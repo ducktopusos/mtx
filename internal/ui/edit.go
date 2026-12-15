@@ -39,7 +39,7 @@ func (e *editController) Panel() Panel { return e.panel }
 // the threadTS. Meaningless when !IsActive.
 func (e *editController) ChannelID() string { return e.channelID }
 
-// TS returns the Slack timestamp of the message being edited.
+// TS returns the Matrix timestamp of the message being edited.
 // Meaningless when !IsActive.
 func (e *editController) TS() string { return e.ts }
 

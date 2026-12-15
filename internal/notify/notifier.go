@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/gammons/slk/internal/mention"
-	"github.com/gammons/slk/internal/slackfmt"
+	"mtx/internal/mention"
+	"mtx/internal/chatfmt"
 	"github.com/gen2brain/beeep"
 )
 
@@ -23,8 +23,8 @@ type Notifier struct {
 // multiplexer's notifier, terminal-notifier, mako, etc.).
 func New(enabled bool, command string) *Notifier {
 	// beeep's default app name is "DefaultAppName"; brand the notification
-	// as slk so the notification daemon attributes it correctly.
-	beeep.AppName = "slk"
+	// as mtx so the notification daemon attributes it correctly.
+	beeep.AppName = "mtx"
 	return &Notifier{enabled: enabled, command: command}
 }
 
@@ -42,14 +42,14 @@ func (n *Notifier) Notify(title, body string) error {
 }
 
 // runCommand runs the configured notify_command via `sh -c`, exposing the
-// notification's title and body as $SLK_TITLE and $SLK_BODY. They are passed
+// notification's title and body as $MTX_TITLE and $MTX_BODY. They are passed
 // through the environment rather than interpolated into the command string, so
 // arbitrary message text (e.g. a body containing "; rm -rf ~") cannot inject
 // shell syntax. Notify is already called from its own goroutine, so a
 // synchronous Run — which also reaps the child — is fine.
 func (n *Notifier) runCommand(title, body string) error {
 	cmd := exec.Command("sh", "-c", n.command)
-	cmd.Env = append(os.Environ(), "SLK_TITLE="+title, "SLK_BODY="+body)
+	cmd.Env = append(os.Environ(), "MTX_TITLE="+title, "MTX_BODY="+body)
 	return cmd.Run()
 }
 
@@ -81,7 +81,7 @@ func ShouldNotify(ctx NotifyContext, channelID, userID, text, channelType string
 	}
 
 	// Suppress notifications from a muted conversation — a muted channel or DM
-	// is silent, matching Slack.
+	// is silent, matching Matrix.
 	if ctx.IsMuted {
 		return false
 	}
@@ -120,21 +120,21 @@ func ShouldNotify(ctx NotifyContext, channelID, userID, text, channelType string
 	return false
 }
 
-// StripSlackMarkup converts Slack-formatted text to plain text suitable for
+// StripMarkup converts Matrix-formatted text to plain text suitable for
 // OS notification bodies. User mentions are resolved against userNames; if
 // a user ID is missing from the map (or the map is nil) the raw user ID is
 // used as a fallback. Output is truncated to 100 characters (by rune) with a
 // "..." suffix.
-func StripSlackMarkup(text string, userNames map[string]string) string {
-	return StripSlackMarkupWithUserGroups(text, userNames, nil)
+func StripMarkup(text string, userNames map[string]string) string {
+	return StripMarkupWithUserGroups(text, userNames, nil)
 }
 
-// StripSlackMarkupWithUserGroups is StripSlackMarkup with a workspace-scoped
-// Slack usergroup map for resolving bare <!subteam^SID> tokens. The markup
-// stripping itself lives in internal/slackfmt; this adds the notification
+// StripMarkupWithUserGroups is StripMarkup with a workspace-scoped
+// Matrix usergroup map for resolving bare <!subteam^SID> tokens. The markup
+// stripping itself lives in internal/chatfmt; this adds the notification
 // body's length cap.
-func StripSlackMarkupWithUserGroups(text string, userNames, userGroups map[string]string) string {
-	text = slackfmt.StripMarkupWithUserGroups(text, userNames, userGroups)
+func StripMarkupWithUserGroups(text string, userNames, userGroups map[string]string) string {
+	text = chatfmt.StripMarkupWithUserGroups(text, userNames, userGroups)
 
 	// Cap by rune, not byte, so a multibyte body (e.g. Japanese) isn't
 	// sliced mid-rune into invalid UTF-8.

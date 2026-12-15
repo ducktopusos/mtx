@@ -307,7 +307,7 @@ func TestMigrateAddsChannelsSyncedAtColumn(t *testing.T) {
 // for issue #9. Without a busy_timeout pragma on every connection in
 // the pool, two goroutines in WAL mode that try to write at the same
 // time will fail the second writer with SQLITE_BUSY immediately
-// instead of waiting. The reconnect backfill (cmd/slk/reconnect_backfill.go)
+// instead of waiting. The reconnect backfill (cmd/mtx/reconnect_backfill.go)
 // fans out N goroutines across the shared *sql.DB and silently
 // dropped messages on systems where the lock window was long enough
 // to collide.
@@ -452,11 +452,11 @@ func columnInfo(t *testing.T, db *DB, table, column string) (ctype string, notnu
 // TestMigrate_AddsVersionColumns pins the *shape* of each version
 // column, not just its presence. The type split is the substance of
 // this migration: channels/users carry numeric versions, messages
-// carries Slack's opaque version string ("1783024685.163100").
+// carries Matrix's opaque version string ("1783024685.163100").
 // SQLite type affinity is advisory, so declaring messages.version
 // INTEGER would not fail loudly — it would silently coerce that
 // string and corrupt the revalidation key, surfacing much later as
-// Slack returning full records where empty ones were expected.
+// Matrix returning full records where empty ones were expected.
 // Asserting type/notnull/default is what makes such a slip fail here.
 func TestMigrate_AddsVersionColumns(t *testing.T) {
 	db, err := New(":memory:")

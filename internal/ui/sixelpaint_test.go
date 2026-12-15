@@ -1,7 +1,7 @@
 // internal/ui/sixelpaint_test.go
 //
 // absoluteWindowSixelPlacements had zero test coverage despite being flagged (in
-// devdocs/image-problem.md) as the prime suspect for slk's still-open sixel
+// devdocs/image-problem.md) as the prime suspect for mtx's still-open sixel
 // positioning bug. These tests pin its row/col math against the SAME
 // formula already proven correct for real click round-trips in
 // TestMouseClick_OnImageDispatchesOpenPreview (app_imagepreview_test.go):
@@ -24,10 +24,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/wintree"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/wintree"
 )
 
 // primeChromeHeight drives one ViewBare call so messagepane.ChromeHeight()
@@ -408,7 +408,7 @@ func sixelTestApp() *App {
 // WindowTitle. The marker literal lives only in tests.
 func frameIDFromTitle(t *testing.T, title string) uint64 {
 	t.Helper()
-	const marker = "\x1fslk-sixel-frame="
+	const marker = "\x1fmtx-sixel-frame="
 	idx := strings.Index(title, marker)
 	if idx < 0 {
 		t.Fatalf("title %q carries no frame marker", title)
@@ -481,7 +481,7 @@ func TestFinalizeSixelView_NonSixelKeepsRealTitleAndPublishesNothing(t *testing.
 	if out.WindowTitle != a.windowTitle {
 		t.Fatalf("title = %q, want real %q", out.WindowTitle, a.windowTitle)
 	}
-	if strings.Contains(out.WindowTitle, "slk-sixel-frame=") {
+	if strings.Contains(out.WindowTitle, "mtx-sixel-frame=") {
 		t.Fatalf("non-sixel title carries a frame marker")
 	}
 	if _, ok := a.sixelFrames.Take(1); ok {

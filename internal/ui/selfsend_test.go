@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // clockedSelfSend is a selfSendDedup whose clock the test moves.

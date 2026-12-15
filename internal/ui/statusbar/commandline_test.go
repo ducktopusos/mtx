@@ -7,8 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 func TestSetCommandLine_RendersPromptInView(t *testing.T) {
@@ -251,7 +251,7 @@ func TestSetCommandCandidates_MarksNamesCutOffOnTheRight(t *testing.T) {
 // room still leaves a blank column before the right-side pills, at every
 // width and with every name current.
 func TestSetCommandCandidates_GapBeforePills(t *testing.T) {
-	candidates := []string{"activity", "delmarks", "help", "huddle", "marks", "on", "only", "q", "sp", "version", "vsp", "ws"}
+	candidates := []string{"activity", "delmarks", "help", "marks", "on", "only", "q", "sp", "version", "vsp", "spaces"}
 	for width := 40; width <= 120; width++ {
 		for idx := range candidates {
 			m := New()
@@ -275,7 +275,7 @@ func TestSetCommandCandidates_GapBeforePills(t *testing.T) {
 // list leaves (keeping the gap before the pills), and the bar never
 // widens past width.
 func TestSetCommandCandidates_CustomStatusTakesWhatTheListLeaves(t *testing.T) {
-	candidates := []string{"activity", "delmarks", "help", "huddle", "marks", "on", "only", "q", "sp", "version", "vsp", "ws"}
+	candidates := []string{"activity", "delmarks", "help", "marks", "on", "only", "q", "sp", "version", "vsp", "spaces"}
 	for width := 40; width <= 160; width++ {
 		for idx := range candidates {
 			m := New()

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 )
 
 // TestBoxSizeMatchesRender locks BoxSize to the actual rendered box so the

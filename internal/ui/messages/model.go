@@ -11,18 +11,17 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/usergroups"
+	bubblesansi "mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
+	"mtx/internal/usergroups"
 )
 
 // The message data types live in internal/core so the engine can build
@@ -32,7 +31,6 @@ type (
 	Attachment   = core.Attachment
 	ThumbSpec    = core.ThumbSpec
 	ReactionItem = core.ReactionItem
-	HuddleRoom   = core.HuddleRoom
 )
 
 // AvatarFunc returns the rendered half-block avatar for a user ID, or empty string.
@@ -256,7 +254,7 @@ type Model struct {
 	// emojiCtx bundles the emoji-image rendering dependencies
 	// (PlaceContext, configured cell footprint, workspace customs).
 	// Configured at startup via Model.SetEmojiContext from
-	// cmd/slk/main.go. A zero value disables the image path; the
+	// cmd/mtx/main.go. A zero value disables the image path; the
 	// legacy glyph/shortcode-text branch runs instead.
 	emojiCtx EmojiContext
 
@@ -442,7 +440,7 @@ func (m *Model) HandleImageReady(channel, ts, key string) {
 	m.dirty()
 }
 
-// AvatarReadyMsg is dispatched by the host (cmd/slk wires it from
+// AvatarReadyMsg is dispatched by the host (cmd/mtx wires it from
 // avatar.Cache.SetOnReady) when a lazy avatar fetch completes. The
 // messages pane is the consumer: receiving the message means the user
 // at UserID now has a non-empty render in the avatar.Cache, so a
@@ -474,9 +472,7 @@ func (m *Model) HandleAvatarReady(userID string) {
 	}
 	var marked bool
 	for _, msg := range m.messages {
-		// A huddle with replies is drawn as its starter's message, so the
-		// starter's avatar is the one it asks for, not the stored author's.
-		if msg.UserID != userID && !slices.Contains(msg.ReplyUsers, userID) && !(msg.Subtype == core.SubtypeHuddleThread && HuddleStarter(msg) == userID) {
+		if msg.UserID != userID && !slices.Contains(msg.ReplyUsers, userID) {
 			continue
 		}
 		if m.staleEntries == nil {
@@ -494,7 +490,7 @@ func (m *Model) HandleAvatarReady(userID string) {
 // records the key as permanently failed via the embedded
 // imgrender.Renderer. RenderBlock checks the renderer's failed-set
 // before spawning a fetch, so a permanently-failed image (e.g. all
-// auths exhausted on a Slack Connect channel the user isn't actually
+// auths exhausted on a Matrix Connect channel the user isn't actually
 // a member of) won't be re-fetched on every cache invalidation. The
 // failure record is cleared on channel switch so the user can retry
 // by switching away and back.
@@ -520,14 +516,14 @@ func (m *Model) Version() int64 { return m.version + m.list.Version() }
 // MessageTextSource returns the mrkdwn string that should be rendered
 // as the visible message body. For most messages it's just msg.Text,
 // but for messages whose body originated as a rich_text block (typical
-// of bot apps like GitHub Pending Reviews, PagerDuty, etc.) Slack's
+// of bot apps like GitHub Pending Reviews, PagerDuty, etc.) Matrix's
 // text fallback collapses standalone "\n" elements into spaces — so
 // we reconstruct a newline-faithful mrkdwn from the parsed block when
 // one is available. See blockkit.RichTextToMrkdwn.
 //
 // Every rich_text block contributes, in order, and so does every table
 // block, laid out as an aligned code block (blockkit.TableToText) in
-// its place among them: Slack splits a `markdown` block holding a
+// its place among them: Matrix splits a `markdown` block holding a
 // Markdown table into rich_text, table, rich_text. Export, copy and the
 // action prompt read this text. Each table gets a fence longer than any
 // backtick run in it (codeFence). RenderMessage draws the same parts but
@@ -559,7 +555,7 @@ func partsSource(msg MessageItem, parts []bodyPart) string {
 
 // codeFence returns a code fence for code: three backticks, or one more
 // than the longest backtick run in code, so a cell holding ``` cannot
-// close it (the CommonMark rule; SlackMrkdwnToCommonMark keeps such a
+// close it (the CommonMark rule; MatrixMrkdwnToCommonMark keeps such a
 // fence whole).
 func codeFence(code string) string {
 	longest := 0
@@ -605,28 +601,28 @@ func bodyParts(msg MessageItem, inBody []bool) []bodyPart {
 
 // renderMessageBody renders msg's visible body: what MessageTextSource
 // returns, except that each table is drawn as a code block directly
-// instead of going through RenderSlackMarkdownWith inside a fence, so
+// instead of going through RenderMatrixMarkdownWith inside a fence, so
 // inline formatting and emoji resolution never touch its cells (a `*`
 // or a :shortcode: there would change a cell's width and break the
 // column alignment). Only the blocks blockkit.BodyBlocks marks are
 // drawn here; Block Kit draws the others in their place.
-func renderMessageBody(msg MessageItem, opts RenderSlackMarkdownOpts) string {
+func renderMessageBody(msg MessageItem, opts RenderMatrixMarkdownOpts) string {
 	parts := bodyParts(msg, blockkit.BodyBlocks(msg.Blocks))
 	hasTable := false
 	for _, p := range parts {
 		hasTable = hasTable || p.table
 	}
 	if !hasTable {
-		return RenderSlackMarkdownWith(partsSource(msg, parts), opts)
+		return RenderMatrixMarkdownWith(partsSource(msg, parts), opts)
 	}
 	out := make([]string, len(parts))
 	for i, p := range parts {
 		if p.table {
-			// The same shape RenderSlackMarkdownWith gives a fenced
+			// The same shape RenderMatrixMarkdownWith gives a fenced
 			// block: a blank row above and below the block.
 			out[i] = "\n" + ReapplyBgAfterResets(renderCodeBlock(p.text, opts.Width), BgANSI()+FgANSI()) + "\n"
 		} else {
-			out[i] = RenderSlackMarkdownWith(p.text, opts)
+			out[i] = RenderMatrixMarkdownWith(p.text, opts)
 		}
 	}
 	return strings.Join(out, "\n")
@@ -640,28 +636,9 @@ func renderMessageBody(msg MessageItem, opts RenderSlackMarkdownOpts) string {
 // export, link extraction) need this fallback so a forwarded message
 // isn't reported as textless; the render path doesn't, since it
 // renders LegacyAttachments itself, separately from the body row.
-//
-// Multiple attachments (e.g. forwarding several messages at once, or a
-// forward alongside an unrelated link unfurl) return the first one
-// with any extractable text -- there's no field distinguishing "the
-// forward" from "an unfurl" to prefer one over the other, and no
-// signal for what "combine them" should even mean here.
-//
-// A forward sent with a comment has both: the comment is the top-level
-// text and the shared message an attachment whose FromURL is a Slack
-// permalink (the same test MessageLinks uses). The shared text is then
-// appended after the comment; ordinary link unfurls are never appended
-// to typed text.
+// MessageCopyText returns the message text, falling back to attachment text.
 func MessageCopyText(msg MessageItem) string {
 	if text := MessageTextSource(msg); text != "" {
-		for _, la := range msg.LegacyAttachments {
-			if _, ok := slackurl.Parse(la.FromURL); !ok {
-				continue
-			}
-			if shared := legacyAttachmentText(la); shared != "" {
-				text += "\n\n" + shared
-			}
-		}
 		return text
 	}
 	for _, la := range msg.LegacyAttachments {
@@ -674,7 +651,7 @@ func MessageCopyText(msg MessageItem) string {
 
 // legacyAttachmentText extracts the best available text from one
 // legacy attachment: Text (the classic shape -- a forwarded message),
-// then a rich_text block (Slack's newer link-unfurl shape, where
+// then a rich_text block (Matrix's newer link-unfurl shape, where
 // Title/Text/Fields are empty and the content lives in Blocks; see
 // LegacyAttachment's doc comment), then Title as a last resort.
 func legacyAttachmentText(la blockkit.LegacyAttachment) string {
@@ -836,7 +813,7 @@ type dmTopic struct {
 
 // SetDMTopic sets the header's second line to the DM peer's status,
 // st.Summary(now, layout), as SetChannelTopic would. It also keeps st,
-// so in image mode the header draws its huddle and status emoji as
+// so in image mode the header draws its status emoji as
 // images (custom emoji included). SetChannel and SetChannelTopic drop
 // it.
 func (m *Model) SetDMTopic(st peerstatus.Status, now time.Time, layout string) {
@@ -851,7 +828,7 @@ func (m *Model) SetDMTopic(st peerstatus.Status, now time.Time, layout string) {
 	m.dirty()
 }
 
-// topicWithImages is the DM header topic with its huddle and status
+// topicWithImages is the DM header topic with its status
 // emoji drawn as images, and the uploads they need. ok is false when
 // there is no DM status or none of its emoji could be placed: the
 // caller then draws channelTopic.
@@ -890,7 +867,7 @@ func (m *Model) topicWithImages() (topic string, images []string, flushes []func
 // the spaces around it (and the line would move when the image lands);
 // the stand-in is one word as wide as the image. Its rune is from the
 // same private plane as the kitty placeholder, so measures like it, and
-// is not one Slack text carries.
+// is not one Matrix text carries.
 func imageSlot(cells int) string {
 	return strings.Repeat("\U0010EEED", cells)
 }
@@ -1001,7 +978,7 @@ func (m *Model) AppendMessage(msg MessageItem) {
 // SwapLocalSent replaces an optimistic placeholder identified by
 // localTS (an internal "local:..." id assigned when the user pressed
 // Enter, before the chat.postMessage HTTP response carried back the
-// authoritative Slack TS) with the authoritative msg. The placeholder
+// authoritative Matrix TS) with the authoritative msg. The placeholder
 // keeps its position in the list so the rendered order matches what
 // the user saw when they hit Enter, but the entry's contents are
 // fully replaced (text, real TS, attachments, etc.).
@@ -1060,8 +1037,8 @@ func (m *Model) RemoveLocalSent(localTS string) bool {
 // REPLACES that entry's contents with msg. Otherwise it appends.
 //
 // The replace-on-duplicate behaviour ensures the optimistic-display
-// text — which carries the locally-converted mrkdwn from the slk
-// compose box — always wins over Slack's WS-echo text. Slack may
+// text — which carries the locally-converted mrkdwn from the mtx
+// compose box — always wins over Matrix's WS-echo text. Matrix may
 // normalise the wire-form text (e.g. flatten paragraph breaks for
 // rich_text_block messages), and our renderer only consults the
 // Text field, so without this fix multi-line composed messages
@@ -1124,7 +1101,7 @@ func (m *Model) SelectByIndex(i int) {
 // ts and forces the next View() to re-snap the viewport to it.
 // Returns false (selection unchanged) when no message with that ts is
 // in the loaded buffer. Used by the permalink-navigation path to land
-// on the exact message a Slack archive link points at.
+// on the exact message a Matrix archive link points at.
 func (m *Model) SelectByTS(ts string) bool {
 	if ts == "" {
 		return false
@@ -1290,7 +1267,7 @@ func (m *Model) PrependMessages(msgs []MessageItem) {
 	// can deliver items the buffer already contains. Keep only items
 	// strictly older than the current head. TS comparison is
 	// lexicographic, matching the rest of the model (e.g. buildCache's
-	// lastReadTS compare): real Slack TSes are fixed-width
+	// lastReadTS compare): real Matrix TSes are fixed-width
 	// "seconds.micros" strings. A "local:" optimistic placeholder at
 	// the head compares greater than any numeric TS, so the guard
 	// degrades to keep-everything there — never a wrong drop.
@@ -1443,20 +1420,6 @@ func (m *Model) UpdateMessageInPlace(item MessageItem) bool {
 	return false
 }
 
-// SetHuddleRoom replaces the huddle room of the message with the given
-// TS (a message_changed that carries a newer room, e.g. the huddle
-// ended). The room is treated as immutable. Returns true if found.
-func (m *Model) SetHuddleRoom(ts string, room *HuddleRoom) bool {
-	for i, msg := range m.messages {
-		if msg.TS == ts {
-			m.messages[i].HuddleRoom = room
-			m.dropCache("SetHuddleRoom")
-			m.dirty()
-			return true
-		}
-	}
-	return false
-}
 
 // RemoveMessageByTS removes a message with the given TS, adjusting the
 // selected index so it remains valid. Returns true if the message was
@@ -1538,7 +1501,7 @@ func (m *Model) SetSixelAvatarFunc(fn SixelAvatarFunc) {
 	m.dropCache("SetSixelAvatarFunc")
 }
 
-// SetReplyAvatarFunc switches the reply row to Slack's look (repliers'
+// SetReplyAvatarFunc switches the reply row to Matrix's look (repliers'
 // avatars, then "N replies"); nil keeps "[N replies ->]".
 func (m *Model) SetReplyAvatarFunc(fn AvatarFunc) {
 	m.replyAvatarFn = fn
@@ -1645,7 +1608,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	}
 	m.userNames[userID] = displayName
 	// Rows store the name as it rendered. Rebuild the ones that show
-	// this user — the author line, a huddle they are in, or an <@id>
+	// this user — the author line or an <@id>
 	// mention — and leave every other row alone. A resolution for
 	// someone this channel does not display must not drop the cache.
 	// The draft preview reads this map and caches its body on Version,
@@ -1745,7 +1708,7 @@ func (m *Model) hasAuthor(userID string) bool {
 // when they have no live custom status. Shared with the thread pane.
 // Emoji images use the same placement options and upload collector as the body.
 // Nil opts keeps glyph rendering, even when image mode is enabled.
-func AuthorStatusSuffix(statuses map[string]peerstatus.Status, userID string, now time.Time, opts *RenderSlackMarkdownOpts) string {
+func AuthorStatusSuffix(statuses map[string]peerstatus.Status, userID string, now time.Time, opts *RenderMatrixMarkdownOpts) string {
 	g, _ := authorStatusEmoji(statuses, userID, now, opts)
 	if g == "" {
 		return ""
@@ -1756,7 +1719,7 @@ func AuthorStatusSuffix(statuses map[string]peerstatus.Status, userID string, no
 // authorStatusEmoji is AuthorStatusSuffix's emoji alone, and whether it
 // is an image (warm, or the cells a cold one reserves) rather than the
 // glyph. RenderMessage wraps an image as its own unit.
-func authorStatusEmoji(statuses map[string]peerstatus.Status, userID string, now time.Time, opts *RenderSlackMarkdownOpts) (string, bool) {
+func authorStatusEmoji(statuses map[string]peerstatus.Status, userID string, now time.Time, opts *RenderMatrixMarkdownOpts) (string, bool) {
 	status := statuses[userID]
 	g := status.Glyph(now)
 	if g == "" {
@@ -1764,12 +1727,10 @@ func authorStatusEmoji(statuses map[string]peerstatus.Status, userID string, now
 	}
 	if opts != nil && emojiutil.ImageModeActive() && opts.PlaceCtx.Fetcher != nil {
 		var tokens []emojiutil.Token
-		if !status.InHuddle(now) && status.Emoji != "" {
+		if status.Emoji != "" {
 			tokens = emojiutil.ResolveEmojiToTokens(status.Emoji, opts.Customs)
 		}
 		if len(tokens) != 1 || tokens[0].Kind != emojiutil.TokenEmoji {
-			// Keep the shared huddle, expiry and unknown-status policy,
-			// while drawing its fallback glyph through the image path too.
 			tokens = emojiutil.ResolveEmojiToTokens(g, opts.Customs)
 		} else {
 			// Preserve the status policy's glyph when its image cannot be placed.
@@ -1783,7 +1744,7 @@ func authorStatusEmoji(statuses map[string]peerstatus.Status, userID string, now
 }
 
 // SetChannelNames sets the channel ID -> name map used to resolve bare
-// <#CHANNELID> mentions (Slack-side messages from clients that emit
+// <#CHANNELID> mentions (Matrix-side messages from clients that emit
 // channel mentions without the embedded |name).
 func (m *Model) SetChannelNames(names map[string]string) {
 	if maps.Equal(m.channelNames, names) {
@@ -1822,7 +1783,7 @@ func (m *Model) SetUserGroups(groups map[string]string) {
 }
 
 // EmojiContext bundles the emoji-image rendering dependencies. Held
-// by the Model and threaded through RenderSlackMarkdownWith when
+// by the Model and threaded through RenderMatrixMarkdownWith when
 // building each message's body and reaction pills.
 type EmojiContext struct {
 	PlaceCtx emojiutil.PlaceContext
@@ -1848,7 +1809,7 @@ func (c EmojiContext) PlaceShortcode(name string) (string, func(io.Writer) error
 }
 
 // SetEmojiContext configures the emoji-image rendering path. Should
-// be called once at startup (from cmd/slk/main.go) after the
+// be called once at startup (from cmd/mtx/main.go) after the
 // PlaceContext, Customs map, and EmojiCells are known. Subsequent
 // calls invalidate the render cache so the new context takes effect
 // on the next View().
@@ -2012,7 +1973,7 @@ type entryPerfStats struct {
 	count int // number of messages processed
 
 	// RenderMessage sub-steps
-	bodyTotal      time.Duration // RenderSlackMarkdown + WordWrap + styles.MessageText.Render
+	bodyTotal      time.Duration // RenderMatrixMarkdown + WordWrap + styles.MessageText.Render
 	reactionsTotal time.Duration // pill rendering, emoji width, wrap math
 	reactionsCount int
 	blockKitTotal  time.Duration // blockkit.Render for msg.Blocks
@@ -2116,9 +2077,7 @@ func (m *Model) DraftRenderOptions(userID string) RenderOptions {
 // renderMessageEntry does that itself so the count always matches the
 // number of entries produced.
 func (m *Model) renderMessageEntry(i int, width int, cs cacheStyles, stats *entryPerfStats) (entrylist.Entry, EntryPayload) {
-	// The render copy: a huddle with replies is drawn as its starter's
-	// message. The stored item (m.messages[i]) is never changed.
-	msg := HuddleView(m.messages[i], m.userNames)
+	msg := m.messages[i]
 	opt := RenderOptions{
 		IsSelected:      i == m.selected,
 		ReplyAffordance: true,
@@ -2187,7 +2146,7 @@ func (m *Model) buildCache(width int, keepPosition bool) {
 	cs := m.buildCacheStyles(width)
 
 	// Perf instrumentation: allocate the per-sub-step stats sink when
-	// SLK_DEBUG is on so we can attribute buildCache's wall-clock across
+	// MTX_DEBUG is on so we can attribute buildCache's wall-clock across
 	// body / reactions / blockKit / legacy / attachments / borderWrap /
 	// plainLines. Aggregated into a single [perf] line after the loop
 	// to keep log volume O(1) per buildCache rather than O(N) per
@@ -2242,7 +2201,7 @@ func (m *Model) buildCache(width int, keepPosition bool) {
 		// A system notice is itself a centred divider-style row, so right
 		// under another divider it needs the blank row a notice gets
 		// everywhere else (the previous message's trailing spacer).
-		if afterDivider && core.IsSystemNoticeSubtype(HuddleView(msg, m.userNames).Subtype) {
+		if afterDivider && core.IsSystemNoticeSubtype(msg.Subtype) {
 			appendSeparator(strings.Join(cs.spacerLines, "\n"))
 		}
 
@@ -2409,7 +2368,7 @@ func (m *Model) ClickAt(y int) bool {
 	return true
 }
 
-// HitTest returns the message index, attachment index, and Slack file
+// HitTest returns the message index, attachment index, and Matrix file
 // ID of an inline image rendered at (row, col) within the messages-pane
 // content area, or ok=false when no image footprint covers that cell.
 //
@@ -2679,7 +2638,7 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	case m.cache == nil || m.cacheWidth != width || m.cacheMsgLen != len(m.messages):
 		// Perf instrumentation: classify which predicate fired so we
 		// can attribute focus-flip churn vs width-resize vs new-message
-		// rebuilds in slk-debug.log. SLK_DEBUG=1 only; zero cost
+		// rebuilds in mtx-debug.log. MTX_DEBUG=1 only; zero cost
 		// otherwise (debuglog.Enabled() is an atomic.Bool load).
 		var reason string
 		if debuglog.Enabled() {
@@ -2813,7 +2772,7 @@ func (m *Model) ApplySelectionToBordered(bordered string, topBorderRows, leftBor
 }
 
 // DateFromTS returns the local-day date string ("2006-01-02") for a
-// Slack timestamp (e.g. "1700000000.000100"), or "" if the TS can't be
+// Matrix timestamp (e.g. "1700000000.000100"), or "" if the TS can't be
 // parsed. Exported so the thread pane can reuse the same day-boundary
 // computation that drives the channel pane's date separators.
 func DateFromTS(ts string) string {
@@ -2927,7 +2886,7 @@ func FormatDateSeparator(dateStr string) string {
 // summarizeMessageItems collapses a slice into a compact
 // "count=N oldest=<ts> newest=<ts>" string for [cache] log lines.
 // Empty/nil slices return "count=0". Mirrors summarizeMessages in
-// cmd/slk/main.go but lives here to avoid a circular import.
+// cmd/mtx/main.go but lives here to avoid a circular import.
 func summarizeMessageItems(items []MessageItem) string {
 	if len(items) == 0 {
 		return "count=0"

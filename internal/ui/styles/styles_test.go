@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // colorEqual compares two color.Color values.
@@ -237,14 +237,14 @@ func TestUsernameColoredToggle(t *testing.T) {
 }
 
 func TestApply_UsernameAndSidebarSelectedFromTheme(t *testing.T) {
-	RegisterCustomTheme("slacklike", ThemeColors{
+	RegisterCustomTheme("matrixlike", ThemeColors{
 		Primary: "#1264A3", Accent: "#007A5A", Warning: "#ECB22E",
 		Error: "#C01343", Background: "#FFFFFF", Surface: "#F8F8F8",
 		SurfaceDark: "#F2F2F2", Text: "#1D1C1D", TextMuted: "#616061",
 		Border: "#DDDDDD", SidebarText: "#1D1C1D",
 		Username: "#1D1C1D", SidebarSelectedBg: "#333133",
 	})
-	Apply("slacklike", core.Theme{})
+	Apply("matrixlike", core.Theme{})
 	if !colorEqual(Username("U123", false).GetForeground(), lipgloss.Color("#1D1C1D")) {
 		t.Fatal("username role not applied")
 	}
@@ -332,7 +332,7 @@ func TestMentionBadgeStyle_HonorsSelectionOverride(t *testing.T) {
 	}
 }
 
-// Mention colors default to Warning (Slack's gold) and follow the theme
+// Mention colors default to Warning (Matrix's gold) and follow the theme
 // when it sets them; switching back drops the theme's values.
 func TestMentionColors_DefaultAndThemeRole(t *testing.T) {
 	defer Apply("dark", core.Theme{})

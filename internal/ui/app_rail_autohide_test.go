@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/ui/workspace"
 )
 
 // TestRail_HiddenWithOneWorkspace covers #216: with a single workspace

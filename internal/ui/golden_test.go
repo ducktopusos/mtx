@@ -12,17 +12,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/cache"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/wintree"
 )
 
 // updateGolden re-blesses every golden file this run touches.
@@ -511,7 +511,7 @@ func wireGoldenReadState(a *App) {
 	a.setReadStateReaderForTest(goldenReadState)
 }
 
-// goldenTS builds a Slack timestamp offset from goldenClock.
+// goldenTS builds a Matrix timestamp offset from goldenClock.
 //
 // Fixture timestamps are derived rather than written as literals for two
 // reasons, both learned the hard way from the values this task's brief
@@ -591,7 +591,7 @@ func goldenMessages() []messages.MessageItem {
 		// The section block's text is mrkdwn, not plain: the `*...*`
 		// is consumed by ctx.RenderText on the way through, which is
 		// how the golden pins that blockkit's host wiring
-		// (Context.RenderText → messages.RenderSlackMarkdown) is
+		// (Context.RenderText → messages.RenderMatrixMarkdown) is
 		// connected at all. Rendered output is "rollout: 100% of
 		// shards on v2.4.1" with "rollout" bold.
 		//

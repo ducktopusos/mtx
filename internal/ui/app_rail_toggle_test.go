@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/ui/workspace"
 )
 
 // TestRail_ToggleHides covers #89: with several workspaces ctrl+g hides

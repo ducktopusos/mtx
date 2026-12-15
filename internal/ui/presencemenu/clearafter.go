@@ -3,7 +3,7 @@ package presencemenu
 import "time"
 
 // ClearAfter is when a status set from the status dialog clears. The
-// choices and their order match Slack's own status dialog.
+// choices and their order match Matrix's own status dialog.
 type ClearAfter int
 
 const (
@@ -36,7 +36,7 @@ func (c ClearAfter) String() string {
 }
 
 // Expiry returns the Unix time a status set at now clears, or 0 for
-// Don't clear, which is how Slack spells "no expiry".
+// Don't clear, which is how Matrix spells "no expiry".
 func (c ClearAfter) Expiry(now time.Time) int64 {
 	switch c {
 	case ClearIn30Minutes:
@@ -63,7 +63,7 @@ func EndOfDay(now time.Time) int64 {
 // EndOfWeek returns 23:59:59 local time on the Sunday ending now's
 // week (Monday to Sunday), as a Unix time.
 // shortcut: Sunday is assumed, not yet checked against the expiry
-// Slack's own client sends for "This week"; calibrate before the PR.
+// Matrix's own client sends for "This week"; calibrate before the PR.
 func EndOfWeek(now time.Time) int64 {
 	daysToSunday := (7 - int(now.Weekday())) % 7
 	return EndOfDay(now.AddDate(0, 0, daysToSunday))

@@ -3,16 +3,16 @@ package ui
 import (
 	"context"
 	"errors"
-	"github.com/gammons/slk/internal/ui/compose"
+	"mtx/internal/ui/compose"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // A #channel mention renders as a clickable internal link: the click
@@ -34,8 +34,8 @@ func TestChannelMentionClickOpensChannel(t *testing.T) {
 		t.Fatal("channel mention rendered no link hit rect")
 	}
 	h := rects[0]
-	if !strings.HasPrefix(h.FileID, "slack://channel?") {
-		t.Fatalf("mention hit URL = %q, want a slack://channel link", h.FileID)
+	if !strings.HasPrefix(h.FileID, "matrix://channel?") {
+		t.Fatalf("mention hit URL = %q, want a matrix://channel link", h.FileID)
 	}
 	cmd := clickAtContent(a, (h.ColStart+h.ColEnd)/2, (h.RowStart+h.RowEnd)/2)
 	if cmd == nil {
@@ -75,7 +75,7 @@ func TestChannelMentionClickJoinsUnknownChannel(t *testing.T) {
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "slack://channel?id=C999&name=help-scratch"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C999&name=help-scratch"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C999/help-scratch" {
@@ -83,12 +83,12 @@ func TestChannelMentionClickJoinsUnknownChannel(t *testing.T) {
 	}
 }
 
-// A slack:// target slk does not know is refused in-app; it never goes
+// A matrix:// target mtx does not know is refused in-app; it never goes
 // to the OS launcher.
-func TestUnknownSlackLinkIsRefused(t *testing.T) {
+func TestUnknownMatrixLinkIsRefused(t *testing.T) {
 	a := newTestApp(t)
-	a.Update(OpenLinkMsg{URL: "slack://app?team=T1&id=A1"})
-	if got := statusbarText(a); !strings.Contains(got, "can't open this Slack link") {
+	a.Update(OpenLinkMsg{URL: "matrix://app?team=T1&id=A1"})
+	if got := statusbarText(a); !strings.Contains(got, "can't open this Matrix link") {
 		t.Errorf("status bar = %q, want the refusal toast", got)
 	}
 }
@@ -96,7 +96,7 @@ func TestUnknownSlackLinkIsRefused(t *testing.T) {
 // A channel link with no channel id is refused rather than joining "".
 func TestChannelMentionWithoutIDIsRefused(t *testing.T) {
 	a := newTestApp(t)
-	a.Update(OpenLinkMsg{URL: "slack://channel?name=general"})
+	a.Update(OpenLinkMsg{URL: "matrix://channel?name=general"})
 	if got := statusbarText(a); !strings.Contains(got, "no channel") {
 		t.Errorf("status bar = %q, want the missing-channel toast", got)
 	}
@@ -126,9 +126,9 @@ func TestChannelMentionKeyboardOpen(t *testing.T) {
 	}
 }
 
-// A malformed Slack link is refused in-app; it must never be handed to
+// A malformed Matrix link is refused in-app; it must never be handed to
 // the OS browser.
-func TestMalformedSlackLinkIsRefused(t *testing.T) {
+func TestMalformedMatrixLinkIsRefused(t *testing.T) {
 	a := newTestApp(t)
 	opened := ""
 	a.browserOpener = func(rawURL string) tea.Cmd {
@@ -136,29 +136,18 @@ func TestMalformedSlackLinkIsRefused(t *testing.T) {
 		return nil
 	}
 
-	a.Update(OpenLinkMsg{URL: "slack://app/%zz"})
+	a.Update(OpenLinkMsg{URL: "matrix://app/%zz"})
 
 	if opened != "" {
-		t.Errorf("malformed Slack link was handed to the browser: %q", opened)
+		t.Errorf("malformed Matrix link was handed to the browser: %q", opened)
 	}
-	if got := statusbarText(a); !strings.Contains(got, "can't open this Slack link") {
+	if got := statusbarText(a); !strings.Contains(got, "can't open this Matrix link") {
 		t.Errorf("status bar = %q, want the refusal toast", got)
 	}
 }
 
-// The link picker labels internal Slack links as in-app.
-func TestSlackLinkOpensInApp(t *testing.T) {
-	a := newTestApp(t)
-	if !a.linkOpensInApp("slack://channel?id=C1&name=general") {
-		t.Error("internal channel link labeled external")
-	}
-	if !a.linkOpensInApp("slack://app/%zz") {
-		t.Error("malformed internal link labeled external; routing refuses it in-app")
-	}
-}
+// The link picker labels internal Matrix links as in-app.
 
-// A finder item marked not-joined asks for a join even though Lookup
-// knows the channel (Lookup also holds browseable, unjoined channels).
 func TestChannelMentionClickJoinsBrowseableChannel(t *testing.T) {
 	a := newTestApp(t, withActiveChannel("C0"))
 	var joined []string
@@ -173,7 +162,7 @@ func TestChannelMentionClickJoinsBrowseableChannel(t *testing.T) {
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "slack://channel?id=C777&name=browseable"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C777&name=browseable"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C777/browseable" {
@@ -205,7 +194,7 @@ func TestChannelMentionClickUsesResolvedName(t *testing.T) {
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "slack://channel?id=C9"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C9"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C9/ops" {
@@ -220,16 +209,16 @@ func TestInternalLinkLabel(t *testing.T) {
 	a.channelNames = map[string]string{"C9": "ops"}
 	a.userNames = map[string]string{"U9": "ada"}
 	cases := []struct{ raw, label, want string }{
-		{"slack://user?id=U9", "", "@ada"},
-		{"slack://user?team=T1&id=U9", "@Ada L", "@Ada L"},
-		{"slack://user?id=U404", "", ""},
+		{"matrix://user?id=U9", "", "@ada"},
+		{"matrix://user?team=T1&id=U9", "@Ada L", "@Ada L"},
+		{"matrix://user?id=U404", "", ""},
 		{messages.DMLinkURL("U9"), "", "@ada"},
 		{messages.DMLinkURL("U9"), "@bob", "@bob"},
 		{messages.DMLinkURL("U404"), "", ""},
-		{"slack://channel?id=C9", "", "#ops"},
-		{"slack://channel?id=C9&name=eng", "", "#eng"},
-		{"slack://channel?id=C9&name=eng", "#custom", "#custom"},
-		{"slack://channel?id=C404", "", ""},
+		{"matrix://channel?id=C9", "", "#ops"},
+		{"matrix://channel?id=C9&name=eng", "", "#eng"},
+		{"matrix://channel?id=C9&name=eng", "#custom", "#custom"},
+		{"matrix://channel?id=C404", "", ""},
 		{"https://example.com", "", ""},
 	}
 	for _, tc := range cases {
@@ -239,7 +228,7 @@ func TestInternalLinkLabel(t *testing.T) {
 	}
 }
 
-// A person's slack:// deep link (Jira links the issue's creator this
+// A person's matrix:// deep link (Jira links the issue's creator this
 // way) opens their profile dialog, as P does for a message's author.
 func TestUserDeepLinkOpensProfile(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"))
@@ -251,7 +240,7 @@ func TestUserDeepLinkOpensProfile(t *testing.T) {
 	opened := ""
 	a.browserOpener = func(rawURL string) tea.Cmd { opened = rawURL; return nil }
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "slack://user?team=T1&id=UFAKE0001"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://user?team=T1&id=UFAKE0001"})
 	drainBatch(cmd)
 
 	if a.mode != ModeUserProfile || !a.userProfile.IsVisible() {
@@ -271,7 +260,7 @@ func TestUserDeepLinkOpensProfile(t *testing.T) {
 // A user link without an id, or naming a bot, opens nothing and leaves
 // the mode alone.
 func TestUserDeepLinkWithoutPersonIsRefused(t *testing.T) {
-	for _, raw := range []string{"slack://user?team=T1", "slack://user?id=BFAKE0001"} {
+	for _, raw := range []string{"matrix://user?team=T1", "matrix://user?id=BFAKE0001"} {
 		a := newTestApp(t, withMode(ModeInsert))
 		a.Update(OpenLinkMsg{URL: raw})
 		if a.mode != ModeInsert {
@@ -293,7 +282,7 @@ func TestUserDeepLinkFromInsertModeLeavesInsert(t *testing.T) {
 		return core.UserProfile{}, nil
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "slack://user?id=UFAKE0001"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://user?id=UFAKE0001"})
 	drainBatch(cmd)
 	if a.mode != ModeUserProfile {
 		t.Fatalf("mode = %v, want ModeUserProfile", a.mode)
@@ -311,7 +300,7 @@ func TestUserDeepLinkFromInsertModeLeavesInsert(t *testing.T) {
 // profile dialog would close to normal mode and strand the one below.
 func TestUserDeepLinkOverADialogIsRefused(t *testing.T) {
 	a := newTestApp(t, withMode(ModeAppView))
-	a.Update(OpenLinkMsg{URL: "slack://user?id=UFAKE0001"})
+	a.Update(OpenLinkMsg{URL: "matrix://user?id=UFAKE0001"})
 	if a.mode != ModeAppView || a.userProfile.IsVisible() {
 		t.Errorf("mode = %v, profile visible = %v; want the app view left alone", a.mode, a.userProfile.IsVisible())
 	}

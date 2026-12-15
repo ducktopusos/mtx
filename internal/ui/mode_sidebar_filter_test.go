@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/sidebar"
 )
 
 // filterApp is an App on C1 with the sidebar focused over three

@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // ReadState is defined in internal/core, which the TUI shares.
@@ -133,7 +133,7 @@ func (db *DB) BatchUpdateChannelReadState(updates []ChannelReadStateUpdate) erro
 // This is the boot/bootstrap path. Unlike BatchUpdateChannelReadState
 // (which only touches rows named in the batch), the reset step clears
 // stale unread flags for channels the user read in another client
-// while slk was closed — channels that Slack's client.counts response
+// while mtx was closed — channels that Matrix's client.counts response
 // omits entirely (the unread-counts endpoint need not list read
 // channels). last_read_ts of an absent channel is left untouched:
 // there is no fresh value to apply and has_unread=0 already suppresses
@@ -266,7 +266,7 @@ type UnreadChannel struct {
 // UnreadChannels returns every channel row with has_unread=1 across
 // all workspaces, ordered by workspace then channel ID so the caller's
 // output is deterministic. Used by the workspace rail reader in
-// cmd/slk (railUnreadWorkspaces), which decides per row whether the
+// cmd/mtx (railUnreadWorkspaces), which decides per row whether the
 // owning workspace's sidebar would actually show it as unread.
 //
 // Mute state is deliberately not filtered here. It lives only in

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/cache"
+	"mtx/internal/ui/styles"
 )
 
 func mentionPillFixture() *Model {

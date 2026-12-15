@@ -27,7 +27,7 @@ const (
 // yank, clipboard copy, in-buffer search, and cold-cache fallback
 // (":name:" form for shortcodes/customs, the Unicode glyph for
 // emoji that appeared as raw codepoints in the source). URL holds
-// the Slack CDN URL for the image.
+// the Matrix CDN URL for the image.
 type Token struct {
 	Kind TokenKind
 	Text string
@@ -35,7 +35,7 @@ type Token struct {
 }
 
 // ResolveEmojiToTokens scans text and emits a token stream. Every
-// emoji that can be resolved to a Slack CDN URL becomes a
+// emoji that can be resolved to a Matrix CDN URL becomes a
 // TokenEmoji; everything else is folded into TokenText runs.
 //
 // Two detection paths run in a single linear pass:
@@ -46,7 +46,7 @@ type Token struct {
 //     the kyokomi builtin codemap.
 //
 //  2. Unicode emoji grapheme clusters embedded in the source text
-//     (e.g., a literal "👍" in a Slack message body). Detected by
+//     (e.g., a literal "👍" in a Matrix message body). Detected by
 //     matching the cluster against the set of all kyokomi-known
 //     emoji clusters; URL is built directly from the cluster's
 //     codepoints.
@@ -85,7 +85,7 @@ func ResolveEmojiToTokens(text string, customs map[string]string) []Token {
 				source := ":" + name + ":"
 				// A skin-toned emoji arrives as two shortcodes,
 				// ":+1::skin-tone-2:" (RichTextToMrkdwn writes it so);
-				// Slack draws one toned emoji, not the base and a swatch.
+				// Matrix draws one toned emoji, not the base and a swatch.
 				if toneEnd, tone, ok := tryShortcodeAt(text, end); ok && strings.HasPrefix(tone, "skin-tone-") {
 					if _, custom := customs[name]; !custom {
 						if url, ok := skinTonedURL(name + "::" + tone); ok {
@@ -248,7 +248,7 @@ func stripVS16(s string) string {
 // (iamcal-derived). Kept as a thin indirection for the cluster-set
 // initializer above.
 func emojilibCodeMap() map[string]string {
-	return slackCodeMap
+	return emojiCodeMap
 }
 
 // nextGraphemeCluster returns the first grapheme cluster of s, its

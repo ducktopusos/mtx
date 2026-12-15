@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/imgrender"
+	emojiutil "mtx/internal/emoji"
+	"mtx/internal/ui/imgrender"
 )
 
 func TestRenderMessageBodyOnly(t *testing.T) {

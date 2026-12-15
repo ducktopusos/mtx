@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Slk lays every frame out with lipgloss, which measures with grapheme
+// Mtx lays every frame out with lipgloss, which measures with grapheme
 // widths, so the renderer must measure the same way or a row holding an
 // emoji whose wcwidth and grapheme widths differ is written a column
 // off. Init declares the mode; this pins that it is still declared.

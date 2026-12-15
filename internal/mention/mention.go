@@ -1,8 +1,8 @@
-// Package mention detects whether Slack message text mentions the
+// Package mention detects whether Matrix message text mentions the
 // authenticated user.
 //
 // It exists so the desktop-notification policy (internal/notify) and the
-// sidebar mention badge (channels.mention_count, written from cmd/slk's
+// sidebar mention badge (channels.mention_count, written from cmd/mtx's
 // WebSocket handler) share one definition of "does this mention me?"
 // rather than each carrying its own copy.
 package mention
@@ -12,7 +12,7 @@ import "strings"
 // InText reports whether text contains a direct mention of selfUserID, or a
 // channel-wide broadcast that includes them.
 //
-// Recognized forms are Slack's wire encodings: <@Uxxxx> for a direct mention
+// Recognized forms are Matrix's wire encodings: <@Uxxxx> for a direct mention
 // and <!here>, <!channel>, <!everyone> for broadcasts. The angle brackets are
 // required, so a bare user ID in prose is not a mention, and <@U123ABC> does
 // not match a selfUserID of "U123".
@@ -29,7 +29,7 @@ import "strings"
 //
 // Usergroup mentions (<!subteam^Sxxxx>) are deliberately NOT detected.
 // Resolving one requires knowing the user's own usergroup memberships, which
-// slk does not have: boot.Subteams.Self (internal/slack/boot/boot.go) is
+// mtx does not have: boot.Subteams.Self (internal/matrix/boot/boot.go) is
 // untyped because no capture with a non-empty list has ever been observed.
 //
 // Both gaps can only undercount, never overcount. The two callers recover

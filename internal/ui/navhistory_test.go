@@ -19,9 +19,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // walkAndUpdate invokes the walk command, verifies it synthesizes a

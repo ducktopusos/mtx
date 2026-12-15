@@ -9,14 +9,14 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 )
 
-// MaxStatusText is Slack's limit on a status's text, in characters.
+// MaxStatusText is Matrix's limit on a status's text, in characters.
 const MaxStatusText = 100
 
 // statusDialogEmptyText is the inline message for a status with
@@ -42,7 +42,7 @@ var _ interface {
 } = (*StatusDialog)(nil)
 
 // Open shows an empty dialog for workspace. Clear after starts at
-// Today, Slack's own default.
+// Today, Matrix's own default.
 func (d *StatusDialog) Open(workspace string) {
 	*d = StatusDialog{visible: true, workspace: workspace, clear: int(ClearToday)}
 }

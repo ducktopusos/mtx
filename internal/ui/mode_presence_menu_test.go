@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/presencemenu"
+	"mtx/internal/core"
+	"mtx/internal/ui/presencemenu"
 )
 
 // presenceMenuAllRows is the unfiltered row count for a menu opened
@@ -289,7 +289,7 @@ func TestPresenceMenuModeKeys(t *testing.T) {
 		},
 		{
 			// Pins the invariant that presence and custom status are
-			// independent in real Slack: picking Active must not wipe
+			// independent in real Matrix: picking Active must not wipe
 			// an existing custom status. An earlier draft of this
 			// feature got this backwards. The status is seeded the way
 			// it actually arrives in production — a

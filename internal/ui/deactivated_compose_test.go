@@ -6,9 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 const deactivatedNotice = "You can't send messages to a deactivated account"
@@ -37,7 +37,7 @@ func TestDeactivatedDMDisablesComposer(t *testing.T) {
 		t.Errorf("statusbar = %q, want the deactivated notice", got)
 	}
 
-	// Another DM is sendable, and the option does not matter: Slack
+	// Another DM is sendable, and the option does not matter: Matrix
 	// refuses the post whether the DM is hidden or not.
 	selectDM(a, "D1")
 	if a.composeDisabled {
@@ -109,7 +109,7 @@ func TestDeactivatedDMRefusesThreadReply(t *testing.T) {
 }
 
 func TestDeactivationBeforeTheConversationRow(t *testing.T) {
-	// cmd/slk reports the deactivated peer before the conversation's
+	// cmd/mtx reports the deactivated peer before the conversation's
 	// row, so the DM on screen learns its peer only from the row.
 	a := deactivatedApp(t)
 	selectDM(a, "D9")

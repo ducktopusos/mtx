@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/sidebar"
 )
 
 func newResizeApp(t *testing.T, enabled bool) *App {

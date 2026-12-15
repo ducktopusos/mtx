@@ -1,6 +1,6 @@
 // internal/ui/slash_builtins.go
 //
-// Slash built-ins slk runs itself, because Slack's web client handles
+// Slash built-ins mtx runs itself, because Matrix's web client handles
 // them locally instead of through chat.command. Each cites the capture
 // in docs/superpowers/specs/2026-10-12-slash-commands-captures/ (or the
 // spec §2 table) that shows the web client's behaviour.
@@ -12,10 +12,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/slackfmt"
-	"github.com/gammons/slk/internal/ui/channelfinder"
+	"mtx/internal/chatfmt"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/channelfinder"
 )
 
 // slashAway toggles presence, as the web client's /away did twice in a
@@ -52,12 +52,33 @@ func slashStatus(a *App, args commandArgs) tea.Cmd {
 	return slashUnsupported("/status")(a, args)
 }
 
-// slashUnsupported is a built-in the web client handles locally that slk
+// slashUnsupported is a built-in the web client handles locally that mtx
 // does not do yet: it says so rather than sending it to chat.command.
 func slashUnsupported(name string) commandFunc {
 	return func(a *App, args commandArgs) tea.Cmd {
-		return a.refuseCommand(args.Origin, name+" isn't supported in slk yet")
+		return a.refuseCommand(args.Origin, name+" isn't supported in mtx yet")
 	}
+}
+
+// slashLeave leaves the current room (Matrix leave). /close and /part are
+// aliases.
+func slashLeave(a *App, args commandArgs) tea.Cmd {
+	chID := args.Origin.channelID
+	if chID == "" {
+		chID = a.activeChannelID
+	}
+	if chID == "" {
+		return a.refuseCommand(args.Origin, "No channel to leave")
+	}
+	name, _, _ := a.channels.Lookup(ids.ChannelID(chID))
+	if name == "" {
+		name = chID
+	}
+	msg := a.channels.Leave(ids.ChannelID(chID), name)
+	if msg == nil {
+		return a.refuseCommand(args.Origin, "/leave isn't supported")
+	}
+	return func() tea.Msg { return msg }
 }
 
 // slashOpen switches to a channel, joining it first if needed, as the
@@ -76,7 +97,7 @@ func slashOpen(name string) commandFunc {
 			return a.refuseCommand(args.Origin, "Usage: "+name+" #channel")
 		}
 		channel := strings.TrimPrefix(args.Fields[0], "#")
-		if mentioned := slackfmt.MentionedChannels(args.Rest); len(mentioned) > 0 {
+		if mentioned := chatfmt.MentionedChannels(args.Rest); len(mentioned) > 0 {
 			if item, ok := a.findChannelByID(mentioned[0].ID); ok {
 				return a.openChannel(channelResultOf(item))
 			}
@@ -140,7 +161,7 @@ func channelResultOf(it core.ChannelFinderItem) channelfinder.ChannelResult {
 }
 
 // slashMsg opens the DM with one user. The web client's /msg resolved
-// the user and posted with chat.postMessage (spec §2); slk pre-fills the
+// the user and posted with chat.postMessage (spec §2); mtx pre-fills the
 // message in the DM's composer instead of sending it (spec §3.3). The
 // text is wire form, so a mention inside it shows as <@U…> in the
 // composer; it still sends correctly. /dm is its alias. The toasts are
@@ -154,7 +175,7 @@ func slashMsg(name string) commandFunc {
 			return usage()
 		}
 		first := args.Fields[0]
-		users := slackfmt.MentionedUserIDs(first)
+		users := chatfmt.MentionedUserIDs(first)
 		if len(users) != 1 || first != "<@"+users[0]+">" {
 			if strings.HasPrefix(first, "@") {
 				return a.refuseCommand(args.Origin, "No one called "+first)
@@ -186,7 +207,7 @@ func slashUnstar(a *App, args commandArgs) tea.Cmd {
 
 // setConversationStarred is the body of /star and /unstar. The
 // conversation is the one the composer belongs to: a thread composer
-// stars its parent channel, since Slack stars are conversation-level.
+// stars its parent channel, since Matrix stars are conversation-level.
 func (a *App) setConversationStarred(args commandArgs, starred bool) tea.Cmd {
 	chID := args.Origin.channelID
 	if chID == "" {
@@ -203,7 +224,7 @@ func (a *App) setConversationStarred(args commandArgs, starred bool) tea.Cmd {
 }
 
 // starSnapshot is a sidebar row's star state before an optimistic
-// move, restored when Slack refuses the change.
+// move, restored when Matrix refuses the change.
 type starSnapshot struct {
 	starred bool
 	section string
@@ -226,7 +247,7 @@ func (a *App) setStarredChannel(channelID string, starred bool) tea.Cmd {
 	key := teamID + "\x00" + channelID
 	// The row's pre-request state, kept until the request settles; a
 	// second request while one is pending keeps the FIRST snapshot, so
-	// the restore lands on what Slack actually held before the burst.
+	// the restore lands on what Matrix actually held before the burst.
 	if a.starSnapshots == nil {
 		a.starSnapshots = map[string]starSnapshot{}
 	}

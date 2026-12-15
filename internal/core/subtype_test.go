@@ -8,7 +8,6 @@ func TestIsSystemNoticeSubtype(t *testing.T) {
 		"channel_leave":         true,
 		"group_join":            true,
 		"group_leave":           true,
-		SubtypeHuddleThread:     true,
 		"tabbed_canvas_updated": true,
 		"":                      false,
 		"bot_message":           false,

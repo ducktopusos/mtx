@@ -70,7 +70,7 @@ func TestSixelPixelSize(t *testing.T) {
 // whose cells are partly erased and keeps the remainder, so the erase
 // must cover the payload's pixel extent measured against the cell size
 // in force now. This is the shape of the startup race this package's
-// cell metrics exist for: slk cached 18x39 while the terminal settled
+// cell metrics exist for: mtx cached 18x39 while the terminal settled
 // at 9x20, so a 4x2-cell avatar was encoded at 72x78 pixels and painted
 // 8x4 cells.
 func TestSixelPainter_EraseCoversPixelsPaintedAtOldCellSize(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // browserApp is an App on C123 showing one message, focused and selected,
@@ -36,9 +36,9 @@ func browserApp(t *testing.T, url string, err error, msgs ...messages.MessageIte
 }
 
 func TestOpenInBrowser_OpensSelectedMessagePermalink(t *testing.T) {
-	// A permalink of the active workspace: o would navigate to it in slk,
+	// A permalink of the active workspace: o would navigate to it in mtx,
 	// B must hand it to the browser.
-	const link = "https://example.slack.com/archives/C123/p1700000001000200"
+	const link = "https://example.matrix.com/archives/C123/p1700000001000200"
 	a, opened, _ := browserApp(t, link, nil)
 	var copied string
 	a.SetClipboardWriter(func(text string) tea.Cmd { copied = text; return nil })
@@ -72,7 +72,7 @@ func TestOpenInBrowser_ThreadReplyKeepsItsThread(t *testing.T) {
 	var gotThread ids.ThreadTS
 	a.setPermalinkFetcherForTest(func(_ context.Context, ch ids.ChannelID, ts ids.MessageTS, thread ids.ThreadTS) (string, error) {
 		gotCh, gotTS, gotThread = ch, ts, thread
-		return "https://example.slack.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
+		return "https://example.matrix.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
 	})
 
 	pressKey(t, a, keyPress('B'))
@@ -113,7 +113,7 @@ func TestOpenInBrowser_EmptyLinkOpensNothing(t *testing.T) {
 }
 
 func TestOpenInBrowser_NeedsASelectedMessage(t *testing.T) {
-	a, opened, lookups := browserApp(t, "https://example.slack.com/x", nil)
+	a, opened, lookups := browserApp(t, "https://example.matrix.com/x", nil)
 	a.focusedPanel = PanelSidebar
 	pressKey(t, a, keyPress('B'))
 	if *lookups != 0 || len(*opened) != 0 {
@@ -121,10 +121,10 @@ func TestOpenInBrowser_NeedsASelectedMessage(t *testing.T) {
 	}
 }
 
-// Slack does not know an ephemeral's ts, so it has no permalink to open.
+// Matrix does not know an ephemeral's ts, so it has no permalink to open.
 func TestOpenInBrowser_RefusesEphemeral(t *testing.T) {
-	eph := messages.MessageItem{TS: "1700000001.000200", UserName: "Slackbot", Text: "only you", Ephemeral: true}
-	a, opened, lookups := browserApp(t, "https://example.slack.com/x", nil, eph)
+	eph := messages.MessageItem{TS: "1700000001.000200", UserName: "Matrixbot", Text: "only you", Ephemeral: true}
+	a, opened, lookups := browserApp(t, "https://example.matrix.com/x", nil, eph)
 	msgs := pressKey(t, a, keyPress('B'))
 	if got := toastText(msgs); got != "Only visible to you" {
 		t.Errorf("toast = %q", got)
@@ -135,16 +135,7 @@ func TestOpenInBrowser_RefusesEphemeral(t *testing.T) {
 }
 
 // A Home tab hides the messages pane, so B must not act on its selection.
-func TestOpenInBrowser_IgnoredOnAppHome(t *testing.T) {
-	a, _, _ := browserApp(t, "", nil)
-	if !a.appHomeMessageOp(keyPress('B')) {
-		t.Error("B is not listed as a message op on an app's Home tab")
-	}
-}
 
-// Activity, Threads and Drafts draw a list over the channel pane, which
-// keeps its selection behind it: B must not open that hidden message.
-// The thread pane beside such a list is on screen, so B works there.
 func TestOpenInBrowser_ListViewsHideTheChannelPane(t *testing.T) {
 	for name, view := range map[string]View{
 		"activity": ViewActivity,
@@ -152,7 +143,7 @@ func TestOpenInBrowser_ListViewsHideTheChannelPane(t *testing.T) {
 		"drafts":   ViewDrafts,
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, opened, lookups := browserApp(t, "https://example.slack.com/x", nil)
+			a, opened, lookups := browserApp(t, "https://example.matrix.com/x", nil)
 			a.view = view
 			pressKey(t, a, keyPress('B'))
 			if *lookups != 0 || len(*opened) != 0 {

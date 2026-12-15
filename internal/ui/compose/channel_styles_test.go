@@ -3,8 +3,8 @@ package compose
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/ui/styles"
 )
 
 // A theme change pushed through RefreshStyles must reach the channel

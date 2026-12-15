@@ -7,7 +7,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/draftlist"
+	"mtx/internal/ui/draftlist"
 )
 
 func handleDraftsMode(a *App, msg tea.KeyMsg) tea.Cmd {

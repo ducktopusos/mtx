@@ -78,7 +78,7 @@ type DeviceLogin struct {
 	interval      time.Duration
 }
 
-// StartDeviceLogin registers slk as an OAuth client of the homeserver
+// StartDeviceLogin registers mtx as an OAuth client of the homeserver
 // and requests a device code for a new device. userID, if set, is
 // passed as a login hint.
 func (b *Backend) StartDeviceLogin(ctx context.Context, homeserverURL string, userID id.UserID) (*DeviceLogin, error) {
@@ -87,8 +87,8 @@ func (b *Backend) StartDeviceLogin(ctx context.Context, homeserverURL string, us
 		HomeserverURL: homeserverURL,
 		ClientMetadata: oauth.ClientMetadata{
 			ApplicationType:         oauth.ApplicationTypeNative,
-			ClientName:              "slk",
-			ClientURI:               "https://github.com/gammons/slk",
+			ClientName:              "mtx",
+			ClientURI:               "https://mtx",
 			GrantTypes:              []oauth.GrantType{oauth.GrantTypeDeviceCode, oauth.GrantTypeRefreshToken},
 			TokenEndpointAuthMethod: oauth.AuthMethodNone,
 		},

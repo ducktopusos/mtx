@@ -6,7 +6,7 @@ import (
 	"image/color"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 var (
@@ -118,7 +118,7 @@ var (
 
 	// ChannelMuted is the style for muted channels in the sidebar.
 	// Always uses the dim sidebar foreground (no bold) regardless of
-	// unread state — Slack treats muted channels as background noise,
+	// unread state — Matrix treats muted channels as background noise,
 	// so they should look quieter than even read-but-unmuted rows.
 	// Pairs with the unread-dot suppression in buildCache: muted
 	// channels never get the blue "•" indicator, even when their
@@ -142,7 +142,7 @@ var (
 	// Messages
 
 	// UserColorPalette is the fixed set of colors used to deterministically
-	// color usernames by hashing user IDs, mirroring how Slack clients assign
+	// color usernames by hashing user IDs, mirroring how Matrix clients assign
 	// stable per-user colors. Mid-brightness colors are chosen for adequate
 	// contrast on both dark and light theme backgrounds.
 	UserColorPalette = []color.Color{

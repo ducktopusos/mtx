@@ -6,10 +6,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/messages"
 )
 
 const guardText = "Only visible to you — press b to respond"
@@ -54,7 +54,7 @@ func TestBWithoutButtons(t *testing.T) {
 	}
 }
 
-// The keys that would send an ephemeral's ts to Slack are inert on it.
+// The keys that would send an ephemeral's ts to Matrix are inert on it.
 func TestMessageOpKeysAreInertOnEphemeral(t *testing.T) {
 	for _, k := range []tea.KeyMsg{
 		keyCode(tea.KeyEnter), keyPress('r'), keyPress('R'), keyPress('L'),
@@ -162,7 +162,7 @@ func TestEphemeralReplyInThreadPanel(t *testing.T) {
 }
 
 // A click on a row opens its thread through openThreadForSelectedMessage,
-// not through the key guard: the ephemeral's ts is a ghost to Slack.
+// not through the key guard: the ephemeral's ts is a ghost to Matrix.
 func TestClickOnEphemeralDoesNotOpenThread(t *testing.T) {
 	a, _ := selectedEphemeralApp(t, mentionEphemeral(ephTS))
 	a.focusedPanel = PanelSidebar // a click does not need the pane focused first

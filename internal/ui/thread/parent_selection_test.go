@@ -3,7 +3,7 @@ package thread
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // The parent message is a selectable row: MoveUp from the first reply

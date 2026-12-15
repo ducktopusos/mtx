@@ -7,9 +7,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 func TestNewApp_StartsFocused(t *testing.T) {
@@ -684,9 +684,9 @@ func TestFocusedArrivalLeavesDividerInPlace(t *testing.T) {
 	}
 }
 
-// The tests above stop at the local path. Slack does not: every
-// conversations.mark slk issues comes back over the WebSocket as a
-// channel_marked event, which cmd/slk's OnChannelMarked turns
+// The tests above stop at the local path. Matrix does not: every
+// conversations.mark mtx issues comes back over the WebSocket as a
+// channel_marked event, which cmd/mtx's OnChannelMarked turns
 // into a ChannelMarkedRemoteMsg. markCapture's fake MarkRead returns
 // nil, so that echo has to be synthesised here — its absence is why
 // TestFocusedArrivalLeavesDividerInPlace passed while the divider still
@@ -720,8 +720,8 @@ func TestSelfIssuedMarkEcho_LeavesDividerInPlace(t *testing.T) {
 	}
 }
 
-// The control. A channel_marked slk never issued means the user read
-// the channel in another Slack client, and slk's divider must follow.
+// The control. A channel_marked mtx never issued means the user read
+// the channel in another Matrix client, and mtx's divider must follow.
 //
 // The outstanding record is deliberate: with an empty dedup this would
 // pass against a consume that matched on channelID alone and ignored
@@ -743,8 +743,8 @@ func TestForeignMarkEcho_MovesDivider(t *testing.T) {
 
 // The thread-side headline case of #159 end to end: a reply lands in
 // the thread panel the user is looking at, the debounced flush
-// auto-marks it, and Slack broadcasts that mark back a round trip
-// later. The landmark the user is reading against must survive slk's
+// auto-marks it, and Matrix broadcasts that mark back a round trip
+// later. The landmark the user is reading against must survive mtx's
 // own echo.
 //
 // This is the only test that reaches flushPendingMarks' THREAD leg
@@ -773,11 +773,11 @@ func TestSelfIssuedThreadMarkEcho_HoldsPanelLandmark(t *testing.T) {
 		t.Fatalf("calls = %v, want the auto-mark of C1/P1 up to R2 (the echo assertion needs it)", *calls)
 	}
 
-	// Slack's thread_marked broadcast of that same mark.
+	// Matrix's thread_marked broadcast of that same mark.
 	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
-		t.Errorf("thread panel unreadBoundary = %q, want R1 held against slk's own auto-mark echo", got)
+		t.Errorf("thread panel unreadBoundary = %q, want R1 held against mtx's own auto-mark echo", got)
 	}
 }
 
@@ -899,10 +899,10 @@ func TestFetchMarkEcho_LeavesDividerInPlace(t *testing.T) {
 }
 
 // The reconnect refresh (rtmEventHandler.refreshChannel in
-// cmd/slk/main.go) reuses MessagesLoadedMsg but deliberately does NOT
+// cmd/mtx/main.go) reuses MessagesLoadedMsg but deliberately does NOT
 // mark read, so it leaves MarkedTS empty. A
 // channel_marked at its newest message is then genuinely foreign — the
-// user read the channel elsewhere while slk was offline — and must move
+// user read the channel elsewhere while mtx was offline — and must move
 // the divider.
 func TestMessagesLoadedWithoutMarkedTS_DoesNotSuppress(t *testing.T) {
 	app, _ := markCapture(t)
@@ -924,7 +924,7 @@ func TestMessagesLoadedWithoutMarkedTS_DoesNotSuppress(t *testing.T) {
 // Marking a message unread is a deliberate user action, and it must
 // move the divider even when it targets the same ts as a self-mark
 // whose echo has not landed. That collision is the ordinary case, not a
-// corner: slk auto-marks at the newest message, and "mark this newest
+// corner: mtx auto-marks at the newest message, and "mark this newest
 // message unread so I deal with it later" names that same message. If
 // the dedup lived in applyChannelMark — shared by both paths — the
 // press would silently do nothing.
@@ -1040,7 +1040,7 @@ func threadsDirtyCapture(t *testing.T) (*App, *int) {
 // ThreadsListDirtyMsg has four senders that do not coordinate: the
 // thread_marked and thread_subscription_changed WS handlers send one
 // per event, the subscription sync sends one when it completes, and
-// scheduleThreadsDirty sends one per thread reply and per reply slk
+// scheduleThreadsDirty sends one per thread reply and per reply mtx
 // itself sends. An actively-read thread therefore produces several for
 // the same stretch of activity, and each delivery re-runs
 // cache.ListSubscribedThreads. Coalescing on receipt is what holds that

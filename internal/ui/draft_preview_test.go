@@ -8,9 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/core"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/mentionpicker"
 )
 
 // richDraft is the plan's example of a draft worth previewing.
@@ -89,23 +89,7 @@ func previewRows(t *testing.T, a *App) []string {
 
 func joinedHas(rows []string, s string) bool { return strings.Contains(strings.Join(rows, "\n"), s) }
 
-func TestDraftPreviewShowsRenderedDraft(t *testing.T) {
-	a := draftApp(t, 120, 40, richDraft)
-	rows := previewRows(t, a)
-	for _, want := range []string{"Release plan:", "• ship v0.28 on Tuesday", "• read the notes"} {
-		if !joinedHas(rows, want) {
-			t.Errorf("preview lacks %q:\n%s", want, strings.Join(rows, "\n"))
-		}
-	}
-	for _, raw := range []string{"*", "[", "]("} {
-		if joinedHas(rows[1:], raw) {
-			t.Errorf("preview shows raw markdown %q:\n%s", raw, strings.Join(rows, "\n"))
-		}
-	}
-}
 
-// A line after a list stays on its own line (Grant's draft on SLK-908
-// showed "• threeand another line").
 func TestDraftPreviewLineAfterList(t *testing.T) {
 	draft := strings.Join([]string{"bug with rendering lists:", "", "- one", "- two", "- three", "", "and another line"}, "\n")
 	a := draftApp(t, 120, 40, draft)

@@ -15,7 +15,7 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/ui"
 )
 
 // changedMsgs is every NewMessageMsg f has emitted.

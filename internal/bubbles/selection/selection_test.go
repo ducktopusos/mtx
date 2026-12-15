@@ -22,7 +22,7 @@ func TestRange_NormalizeAcrossLines(t *testing.T) {
 }
 
 func TestRange_NormalizeAcrossMessages(t *testing.T) {
-	// Earlier MessageID (Slack TS sorts lexicographically) wins regardless
+	// Earlier MessageID (Matrix TS sorts lexicographically) wins regardless
 	// of Line/Col.
 	a := Anchor{MessageID: "1700000001.000100", Line: 5, Col: 5}
 	b := Anchor{MessageID: "1700000000.000200", Line: 0, Col: 0}

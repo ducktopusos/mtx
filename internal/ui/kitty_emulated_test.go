@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/overlay"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/overlay"
 )
 
 // kittyEmoji is a 2x1 kitty placeholder image with the given ID, laid
@@ -73,10 +73,10 @@ func TestFinalizeSixelView_EmulatedKittyResolvesPlaceholders(t *testing.T) {
 // terminal and publishes no frames.
 func TestFinalizeSixelView_NativeKittyLeavesPlaceholders(t *testing.T) {
 	a, _, _ := emulatedKittyApp(t, 12, 2, imgpkg.KittyNative)
-	a.windowTitle = "slk"
+	a.windowTitle = "mtx"
 	content := "hi " + kittyEmoji(42)
 	v := a.finalizeSixelView(tea.NewView(content), nil)
-	if v.Content != content || v.WindowTitle != "slk" {
+	if v.Content != content || v.WindowTitle != "mtx" {
 		t.Fatalf("native kitty frame changed: content %q title %q", v.Content, v.WindowTitle)
 	}
 }

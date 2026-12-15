@@ -2,6 +2,7 @@ package messages
 
 import (
 	"fmt"
+	"html"
 	"image/color"
 	"io"
 	"net/url"
@@ -12,17 +13,16 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/linkscheme"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/styles"
+	bubblesansi "mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/entrylist"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/linkscheme"
+	"mtx/internal/ui/styles"
 )
 
 var (
-	// Slack formatting patterns. italic is NOT a regex because Go's
+	// Matrix formatting patterns. italic is NOT a regex because Go's
 	// RE2 doesn't support lookahead/lookbehind, and the correct
 	// "intra-word `_` is literal" rule needs to know what's on either
 	// side of the delimiter. See renderItalics below.
@@ -32,20 +32,20 @@ var (
 	codeBlockRe     = regexp.MustCompile("(?s)```(.+?)```")
 	longFenceRe     = regexp.MustCompile("`{4,}")
 
-	// Slack link patterns: <url|label> or <url>.
+	// Matrix link patterns: <url|label> or <url>.
 	// linkWithLabelRe matches URLs whose scheme is in linkscheme (http(s),
-	// ftp(s), sftp, ssh, file, tel, and mailto: addresses, which Slack
+	// ftp(s), sftp, ssh, file, tel, and mailto: addresses, which Matrix
 	// auto-linkifies from typed emails into <mailto:X|X> form). The scheme
 	// allowlist means we do NOT match javascript:/data: targets, channel
 	// mentions <#CHANNEL_ID|name>, group mentions <!subteam^...|@team>, or
-	// other Slack-internal angle-bracket forms — those are handled by
+	// other Matrix-internal angle-bracket forms — those are handled by
 	// dedicated regexes below.
 	linkWithLabelRe = regexp.MustCompile(`<((?:` + linkscheme.Alternation + `)[^|>]+)\|([^>]+)>`)
 	linkBareRe      = regexp.MustCompile(`<((?:` + linkscheme.Alternation + `)[^>]+)>`)
 
-	// Slack user/channel mentions: <@U1234> <#C1234|channel-name>
+	// Matrix user/channel mentions: <@U1234> <#C1234|channel-name>
 	userMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)>`)
-	// channelMentionRe matches both wire forms Slack accepts:
+	// channelMentionRe matches both wire forms Matrix accepts:
 	//   <#CHANNELID>          — bare ID (sometimes emitted by other clients,
 	//                           and what we used to emit ourselves)
 	//   <#CHANNELID|name>     — ID with embedded display name
@@ -55,7 +55,7 @@ var (
 	// raw <#CID> token.
 	channelMentionRe = regexp.MustCompile(`<#([A-Z0-9]+)(?:\|([^>]+))?>`)
 
-	// Slack date tokens: <!date^TIMESTAMP^FORMAT|FALLBACK> (Slack's
+	// Matrix date tokens: <!date^TIMESTAMP^FORMAT|FALLBACK> (Matrix's
 	// canonical wire form is |FALLBACK|LINK; some senders use a
 	// caret-form ^LINK instead). Common in bot/unfurl content
 	// (Linear, Jira, GitHub, calendar apps). Group 1 is the body
@@ -64,13 +64,13 @@ var (
 	// malformed input.
 	dateTokenRe = regexp.MustCompile(`<!date\^([^>]*)>`)
 
-	// Slack escapes &, <, > in user-typed text per
-	// https://api.slack.com/reference/surfaces/formatting#escaping.
+	// Matrix escapes &, <, > in user-typed text per
+	// https://api.matrix.com/reference/surfaces/formatting#escaping.
 	// We decode AFTER all markup regexes (which consume legitimate
 	// <...> markers) so escaped user input doesn't get reinterpreted
-	// as Slack markup. Using a NewReplacer rather than html.UnescapeString
-	// to avoid decoding entities Slack does not produce.
-	slackEntityDecoder = strings.NewReplacer(
+	// as Matrix markup. Using a NewReplacer rather than html.UnescapeString
+	// to avoid decoding entities Matrix does not produce.
+	matrixEntityDecoder = strings.NewReplacer(
 		"&lt;", "<",
 		"&gt;", ">",
 		"&amp;", "&",
@@ -87,7 +87,7 @@ var (
 // surrounding foreground, so without an explicit fg the styled text
 // would render in the terminal's default foreground (often light gray)
 // instead of the theme's text color. This is especially visible on
-// light-background themes (e.g. Slack Default) with italic system
+// light-background themes (e.g. Matrix Default) with italic system
 // messages like "has joined the channel".
 // Code styles use styles.Surface (a different bg) so they keep their own.
 func boldStyle() lipgloss.Style {
@@ -228,7 +228,7 @@ func osc8Hyperlink(url, label string) string {
 }
 
 // channelLinkURL is the internal address a rendered #channel mention
-// carries. The App handles the slack:// scheme: it opens the channel in
+// carries. The App handles the matrix:// scheme: it opens the channel in
 // this workspace, asking to join when the user is not a member. The
 // name travels along so a join can report the channel it is joining;
 // it is not an authority, only a label.
@@ -237,56 +237,13 @@ func channelLinkURL(channelID, name string) string {
 	if name != "" {
 		q.Set("name", name)
 	}
-	return "slack://channel?" + q.Encode()
+	return "matrix://channel?" + q.Encode()
 }
 
-// DMLinkURL is slk's internal address for "open the DM with userID",
+// DMLinkURL is mtx's internal address for "open the DM with userID",
 // what the link picker offers for an @user mention.
 func DMLinkURL(userID string) string {
-	return "slack://dm?" + url.Values{"id": {userID}}.Encode()
-}
-
-// deepLink is a slack:// token as the panes draw and offer it.
-type deepLink struct {
-	url   string // what a click or `o` opens
-	text  string // the text drawn, still entity-escaped as on the wire
-	label string // the wire label decoded, for the link picker ("" when none)
-	kind  string // slackurl.DeepLink.Kind, "" when unparseable
-}
-
-// deepLinkTarget resolves the parts of a <slack://…|label> token. The
-// target loses its &amp; escape (Go's query parser drops a pair holding
-// ';', so the id would vanish). A channel link becomes the channelLinkURL
-// a <#C|name> mention draws, carrying its name so an unjoined channel can
-// be joined; every other kind keeps its own address, which the App opens
-// in-app or refuses (it never reaches the OS).
-//
-// text is left escaped so it is decoded exactly once, wherever the
-// caller decodes the rest of the line: decoded early, a label holding
-// &lt;@U…&gt; would become a mention to the passes after it.
-func deepLinkTarget(raw, label string, userNames, channelNames map[string]string) deepLink {
-	decoded := slackEntityDecoder.Replace(label)
-	dl := deepLink{
-		url:   slackurl.DecodeDeepLink(raw),
-		text:  slackurl.DeepLinkLabel(raw, label, slackurl.MapLookup(userNames), slackurl.MapLookup(channelNames)),
-		label: decoded,
-	}
-	parsed, ok := slackurl.ParseDeepLink(raw)
-	if !ok {
-		return dl
-	}
-	dl.kind = parsed.Kind
-	if parsed.Kind == "channel" && parsed.ID != "" {
-		name := strings.TrimPrefix(decoded, "#")
-		if name == "" {
-			name = channelNames[parsed.ID]
-		}
-		dl.url = channelLinkURL(parsed.ID, name)
-		if dl.label == "" && name != "" {
-			dl.label = "#" + name
-		}
-	}
-	return dl
+	return "matrix://dm?" + url.Values{"id": {userID}}.Encode()
 }
 
 // reapplyBgAfterResets post-processes ANSI text to re-apply a background
@@ -467,7 +424,7 @@ var (
 // SelectionTintBgANSI returns the ANSI 24-bit bg escape for the current
 // SelectionTintColor at the given focus state. Used by the messages and
 // thread panels to repaint inner explicit-bg styles (Username, Timestamp,
-// MessageText, RenderSlackMarkdown's reset-reapplications, etc.) so the
+// MessageText, RenderMatrixMarkdown's reset-reapplications, etc.) so the
 // tint reaches every cell of the selected row, not just the trailing
 // whitespace and gutter.
 func SelectionTintBgANSI(focused bool) string {
@@ -494,7 +451,7 @@ func SelectionTintBgANSI(focused bool) string {
 // message string without re-running the full render pipeline.
 //
 // Inner styles like Username/Timestamp/MessageText set Background(styles.Background)
-// explicitly, and RenderSlackMarkdown emits BgANSI()+FgANSI() after every
+// explicitly, and RenderMatrixMarkdown emits BgANSI()+FgANSI() after every
 // \x1b[m reset to avoid dark patches around inline-styled spans. Those
 // theme-bg escapes show through as dark cells on the tinted row unless
 // we substitute them. styles.Surface (used by code blocks) is intentionally
@@ -798,7 +755,7 @@ func SolidBgANSI() string {
 // inline-styled glyphs (private/DM prefixes, cursor, unread dots) re-apply
 // the correct sidebar color after their ANSI reset, rather than leaking
 // the message-pane background through (most visible on themes like
-// Slack Default where the sidebar bg differs from the message bg).
+// Matrix Default where the sidebar bg differs from the message bg).
 func SidebarBgANSI() string {
 	syncBgCaches()
 	bg := styles.SidebarBackground
@@ -863,7 +820,7 @@ func SidebarSelectedANSI() string {
 	return bgANSIFor(styles.SidebarSelectedBg) + fgANSIFor(styles.SidebarSelectedFg)
 }
 
-// RenderSlackMarkdownOpts extends the legacy 3-arg RenderSlackMarkdown
+// RenderMatrixMarkdownOpts extends the legacy 3-arg RenderMatrixMarkdown
 // signature with optional emoji-image rendering. When PlaceCtx.Fetcher
 // is non-nil AND emoji.ImageModeActive() returns true, emoji are
 // rendered as kitty image placements via emoji.Place; otherwise the
@@ -873,7 +830,7 @@ func SidebarSelectedANSI() string {
 // EmojiFlushes accumulates kitty image upload callbacks for the warm
 // path. nil disables flush collection (cold-only callers, or callers
 // that don't care about flushes — e.g., tests).
-type RenderSlackMarkdownOpts struct {
+type RenderMatrixMarkdownOpts struct {
 	UserNames    map[string]string
 	ChannelNames map[string]string
 	UserGroups   map[string]string
@@ -899,26 +856,26 @@ type RenderSlackMarkdownOpts struct {
 	// Width is the content width the result will be wrapped to. A
 	// fenced code block is hard-wrapped and padded to exactly this width
 	// so every one of its lines carries the surface background edge to
-	// edge, the way Slack draws one. A quoted line is word-wrapped to the
+	// edge, the way Matrix draws one. A quoted line is word-wrapped to the
 	// width left after its bar, so every wrapped row gets a bar. 0 leaves
 	// both unwrapped (the code block as wide as its longest line, the
 	// quote as one row).
 	Width int
 }
 
-// RenderSlackMarkdown converts Slack-flavored markdown and emoji shortcodes
+// RenderMatrixMarkdown converts Matrix-flavored markdown and emoji shortcodes
 // into lipgloss-styled terminal output. If userNames is provided, user mentions
 // like <@U1234> are resolved to display names. If channelNames is provided,
 // bare <#C1234> channel mentions (without an embedded name) are resolved
 // to #channel-name; mentions that already carry the embedded |name form
 // don't need the map.
 //
-// RenderSlackMarkdown is the legacy 3-arg entry point preserved for all
+// RenderMatrixMarkdown is the legacy 3-arg entry point preserved for all
 // callers that don't need emoji-image rendering (tests, threads view
-// preview, etc.). New code should use RenderSlackMarkdownWith to get the
+// preview, etc.). New code should use RenderMatrixMarkdownWith to get the
 // image-path branch.
-func RenderSlackMarkdown(text string, userNames map[string]string, channelNames map[string]string) string {
-	return RenderSlackMarkdownWith(text, RenderSlackMarkdownOpts{
+func RenderMatrixMarkdown(text string, userNames map[string]string, channelNames map[string]string) string {
+	return RenderMatrixMarkdownWith(text, RenderMatrixMarkdownOpts{
 		UserNames:    userNames,
 		ChannelNames: channelNames,
 	})
@@ -938,10 +895,141 @@ func renderCodeBlock(code string, width int) string {
 	return codeBlockStyle().Render(code)
 }
 
-// RenderSlackMarkdownWith is the full-featured entry point. See
-// RenderSlackMarkdownOpts for the per-call configuration. With a zero
-// opts struct it is byte-identical to RenderSlackMarkdown.
-func RenderSlackMarkdownWith(text string, opts RenderSlackMarkdownOpts) string {
+// RenderMatrixMarkdownWith is the full-featured entry point. See
+// RenderMatrixMarkdownOpts for the per-call configuration. With a zero
+// opts struct it is byte-identical to RenderMatrixMarkdown.
+
+func compactMatrixDeepLinksPlain(text string, userNames, channelNames map[string]string) string {
+	if !strings.Contains(text, "matrix://") {
+		return text
+	}
+	re := regexp.MustCompile(`<((matrix://(?:user|channel|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
+	return re.ReplaceAllStringFunc(text, func(match string) string {
+		m := re.FindStringSubmatch(match)
+		if len(m) < 4 {
+			return match
+		}
+		raw := html.UnescapeString(m[1])
+		label := html.UnescapeString(m[3])
+		u, err := url.Parse(raw)
+		if err != nil {
+			return match
+		}
+		id := u.Query().Get("id")
+		switch u.Host {
+		case "user":
+			if label != "" {
+				return "@" + strings.TrimPrefix(label, "@")
+			}
+			if id != "" && userNames != nil {
+				if name, ok := userNames[id]; ok && name != "" {
+					return "@" + name
+				}
+			}
+			if id != "" {
+				return "@" + id
+			}
+		case "dm":
+			if label != "" {
+				return label
+			}
+			if id != "" {
+				return "@" + id
+			}
+		case "channel":
+			if label != "" {
+				return "#" + strings.TrimPrefix(label, "#")
+			}
+			if id != "" && channelNames != nil {
+				if name, ok := channelNames[id]; ok && name != "" {
+					return "#" + name
+				}
+			}
+			if name := u.Query().Get("name"); name != "" {
+				return "#" + name
+			}
+			if id != "" {
+				return "#" + id
+			}
+		case "app":
+			if label != "" {
+				return label
+			}
+			return raw
+		}
+		return match
+	})
+}
+func compactMatrixDeepLinks(text string, userNames, channelNames map[string]string) string {
+	if !strings.Contains(text, "matrix://") {
+		return text
+	}
+	re := regexp.MustCompile(`<((matrix://(?:user|channel|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
+	return re.ReplaceAllStringFunc(text, func(match string) string {
+		m := re.FindStringSubmatch(match)
+		if len(m) < 4 {
+			return match
+		}
+		raw := html.UnescapeString(m[1])
+		label := m[3] // keep original entity encoding
+		plainLabel := html.UnescapeString(label)
+		u, err := url.Parse(raw)
+		if err != nil {
+			return match
+		}
+		id := u.Query().Get("id")
+		var display, linkURL string
+		switch u.Host {
+		case "user":
+			if plainLabel != "" {
+				display = label
+			} else if id != "" && userNames != nil {
+				if name, ok := userNames[id]; ok && name != "" {
+					display = "@" + name
+				}
+			}
+			if display == "" && id != "" {
+				display = "@" + id
+			}
+			linkURL = raw
+		case "dm":
+			linkURL = raw
+			if plainLabel != "" {
+				display = label
+			} else if id != "" {
+				display = "@" + id
+			}
+		case "channel":
+			name := strings.TrimPrefix(plainLabel, "#")
+			if name == "" && id != "" && channelNames != nil {
+				name = channelNames[id]
+			}
+			if name == "" {
+				name = u.Query().Get("name")
+			}
+			if plainLabel != "" {
+				display = label
+			} else if name != "" {
+				display = "#" + name
+			} else if id != "" {
+				display = "#" + id
+			}
+			linkURL = channelLinkURL(id, name)
+		case "app":
+			display = label
+			linkURL = raw
+		default:
+			return match
+		}
+		if display == "" {
+			display = raw
+		}
+		return "<" + linkURL + "|" + display + ">"
+	})
+}
+
+func RenderMatrixMarkdownWith(text string, opts RenderMatrixMarkdownOpts) string {
+	text = compactMatrixDeepLinks(text, opts.UserNames, opts.ChannelNames)
 	// Handle code blocks first (before other formatting to avoid conflicts)
 	text = codeBlockRe.ReplaceAllStringFunc(text, func(match string) string {
 		inner := codeBlockRe.FindStringSubmatch(match)[1]
@@ -997,10 +1085,10 @@ func RenderSlackMarkdownWith(text string, opts RenderSlackMarkdownOpts) string {
 				line = blockquoteStyle().Render(line)
 			}
 		}
-		// Decode Slack-escaped entities after markup regexes have
+		// Decode Matrix-escaped entities after markup regexes have
 		// consumed legitimate <...> markers, so escaped user input
 		// (e.g. literal "<@U1>") doesn't become a fake mention.
-		line = slackEntityDecoder.Replace(line)
+		line = matrixEntityDecoder.Replace(line)
 		result = append(result, line)
 	}
 
@@ -1010,14 +1098,14 @@ func RenderSlackMarkdownWith(text string, opts RenderSlackMarkdownOpts) string {
 	// ANSI reset so that inline styled text (bold, link, mention) doesn't
 	// leave dark patches (where the terminal's default bg shows through)
 	// or revert plain text following the styled span to the terminal's
-	// default fg (most noticeable on light-bg themes like Slack Default,
+	// default fg (most noticeable on light-bg themes like Matrix Default,
 	// where text after a mention would otherwise render in a light gray).
 	output = ReapplyBgAfterResets(output, BgANSI()+FgANSI())
 
 	return output
 }
 
-func renderInlineFormattingWith(text string, opts RenderSlackMarkdownOpts) string {
+func renderInlineFormattingWith(text string, opts RenderMatrixMarkdownOpts) string {
 	userNames := opts.UserNames
 	channelNames := opts.ChannelNames
 	// Inline code (before bold/italic to avoid conflicts inside code)
@@ -1048,37 +1136,16 @@ func renderInlineFormattingWith(text string, opts RenderSlackMarkdownOpts) strin
 
 	// Links with labels: <url|label> -> just the label, wrapped in an OSC 8
 	// hyperlink escape so it's clickable in modern terminals. We don't
-	// append the raw URL: every terminal slk targets supports OSC 8 (or its
+	// append the raw URL: every terminal mtx targets supports OSC 8 (or its
 	// own URL auto-detection / shift-click), and the trailing "(url)"
 	// duplicated noise on every labeled link.
 	text = linkWithLabelRe.ReplaceAllStringFunc(text, func(match string) string {
 		parts := linkWithLabelRe.FindStringSubmatch(match)
 		// Decode the label's entities here: linkStyle underlines each
-		// rune separately, so the line-level slackEntityDecoder pass
+		// rune separately, so the line-level matrixEntityDecoder pass
 		// below can no longer see "&amp;" once it is styled.
-		url, label := parts[1], slackEntityDecoder.Replace(parts[2])
+		url, label := parts[1], matrixEntityDecoder.Replace(parts[2])
 		return osc8Hyperlink(url, linkStyle().Render(label))
-	})
-
-	// slack:// deep links (Jira's <slack://user?team=T&amp;id=U|@Name>,
-	// an incident bot's <slack://channel?…|#name>): the label, linked
-	// to an address the App opens in-app (deepLinkTarget). Not in
-	// linkscheme, so the passes above and below leave them alone.
-	// Runs before the mention passes, which cannot match inside the
-	// label: it is still escaped (&lt;@U…&gt;) or drawn per rune.
-	text = slackurl.DeepLinkTokenRe.ReplaceAllStringFunc(text, func(match string) string {
-		parts := slackurl.DeepLinkTokenRe.FindStringSubmatch(match)
-		dl := deepLinkTarget(parts[1], parts[2], userNames, channelNames)
-		if dl.kind == "user" || dl.kind == "channel" {
-			// One span: the line-level decode below still sees its
-			// entities, and decodes them once.
-			return osc8Hyperlink(dl.url, mentionStyle().Render(dl.text))
-		}
-		// Decoded here, as for <url|label>: linkStyle underlines each
-		// rune separately, so the line-level pass can no longer see an
-		// entity once it is styled. The decoded text is drawn per rune
-		// too, so no later markup pass can match inside it.
-		return osc8Hyperlink(dl.url, linkStyle().Render(slackEntityDecoder.Replace(dl.text)))
 	})
 
 	// Bare links: <url> -> url, wrapped in OSC 8 so it's clickable.
@@ -1127,7 +1194,7 @@ func renderInlineFormattingWith(text string, opts RenderSlackMarkdownOpts) strin
 	// channel can't be resolved we render "#unknown" so the user sees
 	// something readable rather than the raw <#CID> token.
 	//
-	// The label is also an OSC 8 hyperlink to an internal slack://
+	// The label is also an OSC 8 hyperlink to an internal matrix://
 	// address: clicking a channel name opens the conversation (or
 	// offers to join it), rather than doing nothing. The App owns that
 	// scheme; it never reaches the OS launcher.
@@ -1180,14 +1247,14 @@ func renderInlineFormattingWith(text string, opts RenderSlackMarkdownOpts) strin
 	// left as literal text.
 	//
 	// Image path: preserve skin-tone suffixes — the URL builder
-	// routes them to the correct per-tone Slack CDN asset. The
+	// routes them to the correct per-tone Matrix CDN asset. The
 	// old StripSkinToneFromText call was a glyph-rendering width
 	// workaround that doesn't apply to kitty-image placements.
 	return renderEmojiWith(text, opts)
 }
 
 // emojiTokenText is the text a copied selection shows for a placed emoji
-// token: the glyph for a standard Slack emoji, the typed :shortcode: for
+// token: the glyph for a standard Matrix emoji, the typed :shortcode: for
 // a custom one (whose name can shadow a standard name, so the URL
 // decides, not the name).
 func emojiTokenText(tok emojiutil.Token, customs map[string]string) string {
@@ -1201,11 +1268,6 @@ func emojiTokenText(tok emojiutil.Token, customs map[string]string) string {
 	if _, custom := customs[canonical]; custom {
 		return ":" + canonical + ":"
 	}
-	if strings.Contains(tok.URL, "a.slack-edge.com/") {
-		if g, ok := emojiutil.ShortcodeGlyph(canonical); ok {
-			return g
-		}
-	}
 	if canonical != name {
 		return ":" + canonical + ":"
 	}
@@ -1213,7 +1275,7 @@ func emojiTokenText(tok emojiutil.Token, customs map[string]string) string {
 }
 
 // renderEmojiWith shares emoji placement between mrkdwn and plain-text labels.
-func renderEmojiWith(text string, opts RenderSlackMarkdownOpts) string {
+func renderEmojiWith(text string, opts RenderMatrixMarkdownOpts) string {
 	render := func(s string) string {
 		if opts.InlineSixel != nil {
 			return renderEmojiTokensSixel(emojiutil.ResolveEmojiToTokens(s, opts.Customs), opts.InlineSixel, opts.Customs, opts.EmojiImages, opts.InlineText)
@@ -1363,16 +1425,16 @@ func renderEmojiTokensInline(
 	return b.String()
 }
 
-// SlackMrkdwnToCommonMark converts Slack-flavored mrkdwn into CommonMark
-// markdown. It is the plain-text sibling of RenderSlackMarkdown: same input
+// MatrixMrkdwnToCommonMark converts Matrix-flavored mrkdwn into CommonMark
+// markdown. It is the plain-text sibling of RenderMatrixMarkdown: same input
 // format, but the output is CommonMark rather than lipgloss-styled ANSI.
-func SlackMrkdwnToCommonMark(text string, userNames map[string]string, channelNames map[string]string) string {
-	return SlackMrkdwnToCommonMarkWithUserGroups(text, userNames, channelNames, nil)
+func MatrixMrkdwnToCommonMark(text string, userNames map[string]string, channelNames map[string]string) string {
+	return MatrixMrkdwnToCommonMarkWithUserGroups(text, userNames, channelNames, nil)
 }
 
-// SlackMrkdwnToCommonMarkWithUserGroups is SlackMrkdwnToCommonMark with
-// a workspace-scoped Slack usergroup map for resolving bare subteam IDs.
-func SlackMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
+// MatrixMrkdwnToCommonMarkWithUserGroups is MatrixMrkdwnToCommonMark with
+// a workspace-scoped Matrix usergroup map for resolving bare subteam IDs.
+func MatrixMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
 	// Protect code blocks: extract, convert, and replace with placeholders.
 	// Fences longer than three backticks go first, kept whole with their
 	// own length, so a ``` inside one (MessageTextSource fences a table
@@ -1385,6 +1447,7 @@ func SlackMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]str
 		codeBlocks = append(codeBlocks, "```\n"+inner+"\n```")
 		return placeholder
 	})
+	text = compactMatrixDeepLinksPlain(text, userNames, channelNames)
 
 	// Protect inline code.
 	var inlineCodes []string
@@ -1400,12 +1463,12 @@ func SlackMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]str
 	for _, line := range lines {
 		if strings.HasPrefix(line, "> ") {
 			quoted := strings.TrimPrefix(line, "> ")
-			quoted = slackMrkdwnToCommonMarkInline(quoted, userNames, channelNames, userGroups)
-			quoted = slackEntityDecoder.Replace(quoted)
+			quoted = matrixMrkdwnToCommonMarkInline(quoted, userNames, channelNames, userGroups)
+			quoted = matrixEntityDecoder.Replace(quoted)
 			line = "> " + quoted
 		} else {
-			line = slackMrkdwnToCommonMarkInline(line, userNames, channelNames, userGroups)
-			line = slackEntityDecoder.Replace(line)
+			line = matrixMrkdwnToCommonMarkInline(line, userNames, channelNames, userGroups)
+			line = matrixEntityDecoder.Replace(line)
 		}
 		result = append(result, line)
 	}
@@ -1478,9 +1541,9 @@ func protectLongFences(text string, blocks *[]string) string {
 	return b.String()
 }
 
-// slackMrkdwnToCommonMarkInline converts inline Slack formatting tokens
+// matrixMrkdwnToCommonMarkInline converts inline Matrix formatting tokens
 // to their CommonMark equivalents without any ANSI styling.
-func slackMrkdwnToCommonMarkInline(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
+func matrixMrkdwnToCommonMarkInline(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
 	text = boldRe.ReplaceAllString(text, "**$1**")
 
 	text = strikethroughRe.ReplaceAllString(text, "~~$1~~")
@@ -1494,13 +1557,6 @@ func slackMrkdwnToCommonMarkInline(text string, userNames map[string]string, cha
 	text = linkBareRe.ReplaceAllStringFunc(text, func(match string) string {
 		url := linkBareRe.FindStringSubmatch(match)[1]
 		return strings.TrimPrefix(url, "mailto:")
-	})
-
-	// A slack:// deep link means nothing outside a Slack client: keep
-	// only what it reads as.
-	text = slackurl.DeepLinkTokenRe.ReplaceAllStringFunc(text, func(match string) string {
-		parts := slackurl.DeepLinkTokenRe.FindStringSubmatch(match)
-		return slackurl.DeepLinkLabel(parts[1], parts[2], slackurl.MapLookup(userNames), slackurl.MapLookup(channelNames))
 	})
 
 	text = channelMentionRe.ReplaceAllStringFunc(text, func(match string) string {
@@ -1563,7 +1619,7 @@ func resolveShortcodesCommonMark(s string) string {
 // adjacent to a non-word rune (whitespace, punctuation, ANSI escape
 // bytes, …). Intra-word `_` (alphanumeric on BOTH sides) is left
 // literal, matching CommonMark's underscore-emphasis rule and the
-// behavior of Slack's own web/mobile clients.
+// behavior of Matrix's own web/mobile clients.
 //
 // We scan rune-by-rune so multi-byte UTF-8 (e.g. accented letters as
 // word chars) is handled correctly. The body of an italic run may
@@ -1632,7 +1688,7 @@ type plainLine = entrylist.PlainLine
 
 // blankImageMarkers removes the kitty placeholder graphemes (avatars
 // and emoji drawn as kitty images) from text headed for the plain
-// mirror: they are meaningless outside slk's frame, and copying a
+// mirror: they are meaningless outside mtx's frame, and copying a
 // selection would otherwise paste them. Inline sixel markers never
 // reach here; the renderer resolves them into spaces and image
 // placements first, and blanking private-use ranges by sight would eat

@@ -5,12 +5,13 @@
 package messages
 
 import (
+	"net/url"
+	"html"
 	"sort"
 	"strings"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 // Link is one link found in a message's text.
@@ -30,20 +31,33 @@ func ExtractLinks(text string) []Link {
 	}
 	var found []posLink
 	for _, m := range linkWithLabelRe.FindAllStringSubmatchIndex(text, -1) {
-		found = append(found, posLink{
-			start: m[0],
-			link:  Link{URL: text[m[2]:m[3]], Label: slackEntityDecoder.Replace(text[m[4]:m[5]])},
-		})
+		rawURL := html.UnescapeString(text[m[2]:m[3]])
+		label := matrixEntityDecoder.Replace(text[m[4]:m[5]])
+		link := Link{URL: rawURL, Label: label}
+		if u, err := url.Parse(rawURL); err == nil && u.Scheme == "matrix" {
+			switch u.Host {
+			case "channel":
+				name := strings.TrimPrefix(label, "#")
+				if name == "" { name = u.Query().Get("name") }
+				link.URL = channelLinkURL(u.Query().Get("id"), name)
+				if link.Label == "" && name != "" { link.Label = "#" + name }
+			case "user":
+				if link.Label == "" {
+					if id := u.Query().Get("id"); id != "" { link.Label = "@" + id }
+				}
+			}
+		}
+		found = append(found, posLink{start: m[0], link: link})
 	}
 	// A #channel mention is a link too: the renderer makes it clickable
-	// with an internal slack:// address, and the "open link" picker
+	// with an internal matrix:// address, and the "open link" picker
 	// must offer the same target for messages whose mention is the only
 	// link (or wraps too far for a click).
 	for _, m := range channelMentionRe.FindAllStringSubmatchIndex(text, -1) {
 		id := text[m[2]:m[3]]
 		name := ""
 		if m[4] >= 0 {
-			name = slackEntityDecoder.Replace(text[m[4]:m[5]])
+			name = matrixEntityDecoder.Replace(text[m[4]:m[5]])
 		}
 		label := ""
 		if name != "" {
@@ -58,23 +72,14 @@ func ExtractLinks(text string) []Link {
 	for _, m := range anyUserMentionRe.FindAllStringSubmatchIndex(text, -1) {
 		label := ""
 		if m[4] >= 0 {
-			label = "@" + slackEntityDecoder.Replace(text[m[4]:m[5]])
+			label = "@" + matrixEntityDecoder.Replace(text[m[4]:m[5]])
 		}
 		found = append(found, posLink{
 			start: m[0],
 			link:  Link{URL: DMLinkURL(text[m[2]:m[3]]), Label: label},
 		})
 	}
-	// A slack:// deep link is offered with the address its click opens
-	// (deepLinkTarget, shared with the renderer).
-	for _, m := range slackurl.DeepLinkTokenRe.FindAllStringSubmatchIndex(text, -1) {
-		label := ""
-		if m[4] >= 0 {
-			label = text[m[4]:m[5]]
-		}
-		dl := deepLinkTarget(text[m[2]:m[3]], label, nil, nil)
-		found = append(found, posLink{start: m[0], link: Link{URL: dl.url, Label: dl.label}})
-	}
+
 	for _, m := range linkBareRe.FindAllStringSubmatchIndex(text, -1) {
 		url := text[m[2]:m[3]]
 		// linkBareRe also matches the labeled form (its [^>]+ spans
@@ -112,9 +117,9 @@ func ExtractLinks(text string) []Link {
 // in block order with the sections. When the blocks carry the body,
 // msg.Text is not drawn at all, so its links stay out of the picker
 // (a hidden fallback label must not shadow a visible block link's
-// label in the dedup). A message shared via Slack's "Share message" /
+// label in the dedup). A message shared via Matrix's "Share message" /
 // forward action shows as an embedded preview whose permalink exists
-// only in the attachment's from_url, never in the text. Non-Slack
+// only in the attachment's from_url, never in the text. Non-Matrix
 // from_urls (ordinary unfurls) are skipped; their URL is already in
 // the text or the block body. Deduplicated by URL, first occurrence
 // wins.
@@ -145,9 +150,6 @@ func MessageLinks(msg MessageItem) []Link {
 		}
 		out = append(out, linksFromBlocks(att.Blocks, nil)...)
 		if att.FromURL == "" {
-			continue
-		}
-		if _, ok := slackurl.Parse(att.FromURL); !ok {
 			continue
 		}
 		dup := false

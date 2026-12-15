@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 // An unselected row's left border keeps its column, but with the

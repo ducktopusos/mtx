@@ -12,7 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 	"golang.org/x/image/draw"
 )
 
@@ -121,8 +121,8 @@ type KittyRenderer struct {
 	// time, 16 of the 21 images would re-pay bilinear-resize +
 	// PNG-encode + base64 on EVERY buildCache because their
 	// MarkUploaded was never called. That cost (~22 ms/image at
-	// typical Slack thumbnail sizes) is the dominant remaining channel-
-	// switch latency observed in slk-debug.log perf traces.
+	// typical Matrix thumbnail sizes) is the dominant remaining channel-
+	// switch latency observed in mtx-debug.log perf traces.
 	//
 	// The cache is keyed by (id, target). The source image bound to
 	// `key` via SetSource is content-addressable upstream (BK-<sha1>
@@ -326,7 +326,7 @@ func (k *KittyRenderer) RenderKey(key string, target image.Point) Render {
 //
 // The upload is preceded by `a=d,d=I` for the same id, which drops every
 // existing placement of it. Ids restart at 2 each run, so a terminal can
-// still hold placements an earlier slk process made under this id at a
+// still hold placements an earlier mtx process made under this id at a
 // different c×r. Ghostty (through 1.3.x) keeps them across a re-transmit
 // and sizes placeholder cells from whichever virtual placement it finds
 // first, which fitted the image preview and avatars into a 2x1 emoji's

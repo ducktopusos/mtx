@@ -6,16 +6,16 @@ package ui
 // uses.
 import (
 	"errors"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/wintree"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 // starApp is an 120x24 app on C1 with the channel service recording

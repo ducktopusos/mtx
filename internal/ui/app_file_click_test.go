@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // TestMouseClick_OnFileLineDispatchesDownload: clicking a
@@ -19,8 +19,8 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 		return messages.Attachment{
 			Kind:        "file",
 			Name:        name,
-			URL:         "https://acme.slack.com/files/U1/F1/" + name,
-			DownloadURL: "https://files.slack.com/files-pri/T1-F1/" + name,
+			URL:         "https://acme.matrix.com/files/U1/F1/" + name,
+			DownloadURL: "https://files.matrix.com/files-pri/T1-F1/" + name,
 		}
 	}
 	msg := func(ts, text string, atts ...messages.Attachment) messages.MessageItem {
@@ -113,7 +113,7 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 func TestMouseClick_OnFileLineWithoutDownloadURLFallsThrough(t *testing.T) {
 	a := newTestApp(t, withSize(200, 60), withActiveChannel("C1"), withMessages(messages.MessageItem{
 		TS: "1700000000.000100", UserID: "U1", UserName: "alice", Text: "here", Timestamp: "10:00 AM",
-		Attachments: []messages.Attachment{{Kind: "file", Name: "nolink.pdf", URL: "https://acme.slack.com/files/U1/F1/nolink.pdf"}},
+		Attachments: []messages.Attachment{{Kind: "file", Name: "nolink.pdf", URL: "https://acme.matrix.com/files/U1/F1/nolink.pdf"}},
 	}))
 	a.focusedPanel = PanelMessages
 	_ = a.View()

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // PlaceFetcher is the subset of *image.Fetcher's API that Place uses.
@@ -63,12 +63,12 @@ var (
 // of leaving a blank cold-cache reservation forever.
 //
 // This addresses kyokomi-codemap entries that don't correspond to any
-// Slack emoji (e.g., :heart_suit:, :diamond_suit:) — the URL builder
-// produces a syntactically-valid URL that 404s on Slack's CDN. Without
+// Matrix emoji (e.g., :heart_suit:, :diamond_suit:) — the URL builder
+// produces a syntactically-valid URL that 404s on Matrix's CDN. Without
 // negative caching, these rows would show blank cells indefinitely.
 //
-// Lifetime: process-scoped. No TTL, no disk persistence. A slk restart
-// picks up emoji that Slack may have added since.
+// Lifetime: process-scoped. No TTL, no disk persistence. A mtx restart
+// picks up emoji that Matrix may have added since.
 var (
 	negativeEmojiCache   = map[string]struct{}{}
 	negativeEmojiCacheMu sync.RWMutex
@@ -143,7 +143,7 @@ func PlaceWithID(ctx PlaceContext, url string, cells int) (string, func(io.Write
 	}
 
 	// Negative-cache short-circuit. If this URL's fetch has failed earlier
-	// in the process (e.g., kyokomi-codemap entry without a real Slack
+	// in the process (e.g., kyokomi-codemap entry without a real Matrix
 	// asset), bail out so the caller falls back to the legacy glyph/text
 	// rendering instead of showing a blank cold-cache reservation forever.
 	if isEmojiURLFailed(url) {
@@ -254,7 +254,7 @@ func shortcodeText(name string, customs map[string]string) string {
 	return ":" + name + ":"
 }
 
-// PlaceShortcode places the emoji a Slack shortcode names (no colons,
+// PlaceShortcode places the emoji a Matrix shortcode names (no colons,
 // e.g. "orange_book", a workspace custom emoji, an alias, a skin-toned
 // name) as an image: URLForShortcode, then Place. It returns what Place
 // returns.
@@ -306,14 +306,14 @@ func spawnEmojiFetch(ctx PlaceContext, key, url string, target goimage.Point) {
 			Key:        key,
 			URL:        url,
 			CellTarget: target, // triggers prerender into the kitty pipeline
-			// Target left zero: Slack emoji PNGs are already ~64px;
+			// Target left zero: Matrix emoji PNGs are already ~64px;
 			// the kitty prerender downscales to the cell-pixel target
 			// internally during RenderKey.
 		})
 		if err != nil {
 			// Mark this URL as known-failing so subsequent Place() calls
 			// short-circuit to the legacy fallback. Common cases: kyokomi
-			// codemap entries that don't correspond to a real Slack emoji
+			// codemap entries that don't correspond to a real Matrix emoji
 			// (404), the rare transient network error (also negative-cached
 			// for the rest of this session; a restart picks it up fresh).
 			// Fetcher logs the error in its own [imgfetch] surface; no

@@ -20,10 +20,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // ImageContext bundles the dependencies a Renderer needs. Configured
@@ -311,7 +311,7 @@ func buildPlaceholder(name string, target image.Point) []string {
 // package.
 type Block struct {
 	Kind   string // "image" or anything else (non-image falls back to text)
-	FileID string // Slack file ID; required for cache keys
+	FileID string // Matrix file ID; required for cache keys
 	Name   string // user-visible filename (for placeholder label)
 	URL    string // canonical URL for OSC 8 hyperlink in the legacy text fallback
 	Thumbs []ThumbSpec

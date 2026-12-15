@@ -8,10 +8,10 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/peerstatus"
 )
 
 var errDeadlineExceeded = context.DeadlineExceeded

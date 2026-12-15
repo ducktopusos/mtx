@@ -7,8 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 // TestRenderThreadMessageAttachmentLinesFit asserts that a message with a
@@ -33,7 +33,7 @@ func TestRenderThreadMessageAttachmentLinesFit(t *testing.T) {
 		Text:      "see attachment",
 		Timestamp: "10:30 AM",
 		Attachments: []messages.Attachment{
-			{Kind: "file", Name: "specright_roi_-_final_data_-_704193", URL: "https://userevidence.slack.com/files/U05AZM7KJ1H/F0ATTEVCLUC/specright_roi_-_final_data_-_704193"},
+			{Kind: "file", Name: "specright_roi_-_final_data_-_704193", URL: "https://userevidence.matrix.com/files/U05AZM7KJ1H/F0ATTEVCLUC/specright_roi_-_final_data_-_704193"},
 		},
 	}
 	got := m.renderMessage(msg, width, false).Content
@@ -142,14 +142,14 @@ func TestRenderThreadMessageEphemeralLabel(t *testing.T) {
 	const width = 60
 	m := New()
 	msg := messages.MessageItem{
-		TS: "1700000005.000000", UserName: "slackbot", Timestamp: "10:34 AM",
+		TS: "1700000005.000000", UserName: "matrixbot", Timestamp: "10:34 AM",
 		Text: "not in channel", Ephemeral: true,
 		Reactions: []messages.ReactionItem{{Emoji: "tada", Count: 1}},
 	}
 	r := m.renderMessage(msg, width, false)
 	got, hits := r.Content, r.Hits
 	lines := strings.Split(ansi.Strip(got), "\n")
-	if len(lines) < 2 || !strings.Contains(lines[0], "Only visible to you") || !strings.Contains(lines[1], "slackbot") {
+	if len(lines) < 2 || !strings.Contains(lines[0], "Only visible to you") || !strings.Contains(lines[1], "matrixbot") {
 		t.Fatalf("want the label on row 0 and the author on row 1; got %q", lines)
 	}
 	if len(hits) == 0 {
@@ -163,14 +163,14 @@ func TestRenderThreadMessageEphemeralLabel(t *testing.T) {
 func TestRenderThreadMessageEphemeralButtonsHint(t *testing.T) {
 	m := New()
 	msg := messages.MessageItem{
-		TS: "1700000006.000000", UserName: "Slackbot", Timestamp: "10:35 AM", Ephemeral: true,
+		TS: "1700000006.000000", UserName: "Matrixbot", Timestamp: "10:35 AM", Ephemeral: true,
 		Text: "not in channel",
 		LegacyAttachments: []blockkit.LegacyAttachment{{
 			Actions: []blockkit.LegacyAction{{Name: "ignore", Text: "Dismiss", Type: "button"}},
 		}},
 	}
 	got := m.renderMessage(msg, 60, false).Content
-	if plain := ansi.Strip(got); !strings.Contains(plain, "b to respond") || strings.Contains(plain, "open in Slack") {
+	if plain := ansi.Strip(got); !strings.Contains(plain, "b to respond") || strings.Contains(plain, "open in browser") {
 		t.Errorf("want the b hint in the thread pane too: %q", plain)
 	}
 }

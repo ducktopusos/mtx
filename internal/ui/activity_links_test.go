@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // Clicking a link in an Activity card opens the link; the card's own

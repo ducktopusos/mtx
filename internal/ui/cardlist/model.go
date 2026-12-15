@@ -10,8 +10,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // Item is the part of a card that decides its height. Header and footer

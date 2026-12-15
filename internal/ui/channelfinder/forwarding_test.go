@@ -8,7 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func TestForwardingFiltersAndRanks(t *testing.T) {

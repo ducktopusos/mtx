@@ -59,6 +59,7 @@
 package ui
 
 import (
+	"log"
 	"fmt"
 	"image"
 	"path/filepath"
@@ -67,11 +68,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/debuglog"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/statusbar"
 )
 
 // sixelInitialClearMsg fires once after the first active channel load and
@@ -139,6 +140,16 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			a.statusbar.ClearCopied()
 		}
 		return nil, true
+
+	case permalinkResultMsg:
+		if m.err != nil {
+			log.Printf("copy permalink: %v", m.err)
+			return toastWithClear(a, "Failed to copy link", 2*time.Second), true
+		}
+		if m.url == "" {
+			return nil, true
+		}
+		return tea.Batch(a.clipboardWrite(m.url), toastWithClear(a, "Copied permalink", 2*time.Second)), true
 
 	case statusbar.PermalinkCopiedMsg:
 		_ = m
@@ -350,7 +361,7 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 
 	case CellMetricsChangedMsg:
-		// cmd/slk re-measured the terminal's cell size in pixels and
+		// cmd/mtx re-measured the terminal's cell size in pixels and
 		// already re-pointed the encoding globals (image.SetCellPixels)
 		// and the avatar cache. What still holds the old measurement:
 		//
@@ -371,7 +382,7 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// caches. The erase can only cover cells, and pixels painted at
 		// the old size reached past their placement's footprint, so the
 		// terminal needs a full text redraw too -- that comes from
-		// cmd/slk sending tea.ClearScreen right after this message.
+		// cmd/mtx sending tea.ClearScreen right after this message.
 		// Deliberately NOT a synthetic WindowSizeMsg: re-delivering a
 		// captured size races the real resize the cell change usually
 		// arrives with, and the resize arm would accept the stale
@@ -435,10 +446,6 @@ func reducePaste(a *App, m tea.PasteMsg) tea.Cmd {
 	}
 	if a.mode == ModeStatusDialog {
 		a.statusDialog.Insert(m.Content)
-		return nil
-	}
-	if a.mode == ModeOpenSlackLink {
-		a.appendSlackLinkPaste(m.Content)
 		return nil
 	}
 	if a.mode == ModeLinkPicker {

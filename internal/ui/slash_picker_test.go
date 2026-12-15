@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core"
+	"mtx/internal/ids"
 )
 
 func TestBuiltinSlashCommandsCoverTheRegistry(t *testing.T) {
@@ -38,7 +38,7 @@ func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 		List: func() []core.SlashCommand {
 			return []core.SlashCommand{
 				{Name: "/giphy", Usage: "[text]", Desc: "Post a gif"},
-				{Name: "/away", Desc: "Slack's away description"},
+				{Name: "/away", Desc: "Matrix's away description"},
 				{Name: "/dm", AliasOf: "/msg"},
 			}
 		},
@@ -47,11 +47,11 @@ func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 	if n := slashCount(got, "/away"); n != 1 {
 		t.Fatalf("/away appears %d times, want 1", n)
 	}
-	if desc := slashDesc(got, "/away"); desc != "Slack's away description" {
+	if desc := slashDesc(got, "/away"); desc != "Matrix's away description" {
 		t.Fatalf("/away desc = %q, want the workspace's", desc)
 	}
 	if !slashNamed(got, "/giphy") || !slashNamed(got, "/star") {
-		t.Fatalf("merged = %v, want /giphy and the slk-only /star", slashNames(got))
+		t.Fatalf("merged = %v, want /giphy and the mtx-only /star", slashNames(got))
 	}
 }
 

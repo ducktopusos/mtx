@@ -6,8 +6,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 // TestConfirmPromptFollowsThemeChange: the prompt holds a snapshot of its

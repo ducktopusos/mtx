@@ -219,7 +219,7 @@ func TestConfirmModeKeys(t *testing.T) {
 			//
 			// An Escape arm that rewrote the key to "esc" used to sit in
 			// handleConfirmMode; it had no effect and was removed
-			// (https://github.com/gammons/slk/issues/188, item 1). This
+			// (https://mtx/issues/188, item 1). This
 			// row is the witness that the removal was safe, and fails if
 			// a modified Escape ever stops cancelling.
 			name:     "shift+esc cancels: every key that is not Confirm cancels",

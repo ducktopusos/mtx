@@ -12,10 +12,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 func setMarkTestApp(t *testing.T) *App {

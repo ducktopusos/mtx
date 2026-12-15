@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/selection"
+	"mtx/internal/bubbles/selection"
 )
 
 // AbsLine maps a content row (0 = first row under the owner's chrome) to

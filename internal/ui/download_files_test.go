@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 func pressD(app *App) tea.Cmd {
@@ -16,8 +16,8 @@ func fileAtt(name string) messages.Attachment {
 	return messages.Attachment{
 		Kind:        "file",
 		Name:        name,
-		URL:         "https://team.slack.com/files/U/F",
-		DownloadURL: "https://files.slack.com/files-pri/T-F/" + name,
+		URL:         "https://team.matrix.com/files/U/F",
+		DownloadURL: "https://files.matrix.com/files-pri/T-F/" + name,
 	}
 }
 
@@ -153,7 +153,7 @@ func TestDownloadKey_SkipsImageAttachments(t *testing.T) {
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", Text: "x", Attachments: []messages.Attachment{
-			{Kind: "image", Name: "p.png", DownloadURL: "https://files.slack.com/x"},
+			{Kind: "image", Name: "p.png", DownloadURL: "https://files.matrix.com/x"},
 		}},
 	})
 	cmd := pressD(app)

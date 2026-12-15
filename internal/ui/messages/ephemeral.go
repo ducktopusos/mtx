@@ -1,8 +1,8 @@
 package messages
 
 import (
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/styles"
 )
 
 // EphemeralLabel is the marker row drawn above the author line of a
@@ -108,15 +108,15 @@ func HasButtonActions(msg MessageItem) bool {
 }
 
 // InteractiveHint is the line under a message with interactive elements:
-// a message with buttons can be answered in slk with b; anything else
-// still needs Slack, where B opens it. An ephemeral has no permalink
-// (Slack does not know its ts), so B cannot open it.
+// a message with buttons can be answered in mtx with b; anything else
+// still needs Matrix, where B opens it. An ephemeral has no permalink
+// (Matrix does not know its ts), so B cannot open it.
 func InteractiveHint(msg MessageItem) string {
 	if HasButtonActions(msg) {
 		return "b to respond"
 	}
 	if msg.Ephemeral {
-		return "↗ open in Slack to interact"
+		return "↗ open in browser to interact"
 	}
-	return "↗ B to open in Slack"
+	return "↗ B to open in browser"
 }

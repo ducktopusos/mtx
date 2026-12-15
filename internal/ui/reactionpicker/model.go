@@ -10,12 +10,12 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
-	slkemoji "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
+	emoji "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
 )
 
 // ReactionResult is returned when the user selects an emoji.
@@ -27,7 +27,7 @@ type ReactionResult struct {
 // Model is the reaction picker overlay.
 type Model struct {
 	allEmoji          []core.EmojiEntry
-	frecency          slkemoji.Frecency
+	frecency          emoji.Frecency
 	filtered          []core.EmojiEntry
 	query             string
 	selected          int
@@ -43,7 +43,7 @@ type Model struct {
 // CustomEmojisLoadedMsg arrives via SetEmojiCustoms. Mirrors
 // messages.EmojiContext, which both content panes share.
 type EmojiContext struct {
-	PlaceCtx slkemoji.PlaceContext
+	PlaceCtx emoji.PlaceContext
 	Cells    int               // 1 or 2; 0 falls back to 2
 	Customs  map[string]string // workspace custom emoji map; nil = empty
 }
@@ -87,7 +87,7 @@ func New() *Model {
 }
 
 func (m *Model) buildEmojiList() {
-	codeMap := slkemoji.CodeMap()
+	codeMap := emoji.CodeMap()
 	seen := make(map[string]bool)
 	m.allEmoji = make([]core.EmojiEntry, 0, len(codeMap))
 
@@ -106,11 +106,11 @@ func (m *Model) buildEmojiList() {
 }
 
 // SetCustomEmoji rebuilds the searchable emoji list from built-ins plus
-// the active workspace's custom emoji map (as returned by Slack's
+// the active workspace's custom emoji map (as returned by Matrix's
 // emoji.list, name -> URL or "alias:target"). Customs shadow built-ins
 // of the same name. Pass nil to reset to built-ins only.
 func (m *Model) SetCustomEmoji(customs map[string]string) {
-	entries := slkemoji.BuildEntries(customs)
+	entries := emoji.BuildEntries(customs)
 	m.allEmoji = make([]core.EmojiEntry, 0, len(entries))
 	for _, e := range entries {
 		m.allEmoji = append(m.allEmoji, core.EmojiEntry{
@@ -155,7 +155,7 @@ func (m *Model) SetFrecentEmoji(entries []core.EmojiEntry) {
 	for i, e := range entries {
 		names[i] = e.Name
 	}
-	m.frecency = slkemoji.NewFrecency(names)
+	m.frecency = emoji.NewFrecency(names)
 	if m.visible {
 		m.filter()
 	}
@@ -225,10 +225,10 @@ func (m *Model) displayedList() []core.EmojiEntry {
 const maxResults = 50
 
 // filter lists the emoji matching the query (every emoji when it is
-// empty), the user's frecent ones first: see slkemoji.Match.
+// empty), the user's frecent ones first: see emoji.Match.
 func (m *Model) filter() {
-	m.filtered = slkemoji.Match(m.allEmoji, func(e core.EmojiEntry) string { return e.Name }, m.query,
-		slkemoji.MatchOptions{
+	m.filtered = emoji.Match(m.allEmoji, func(e core.EmojiEntry) string { return e.Name }, m.query,
+		emoji.MatchOptions{
 			Substring: true,
 			Limit:     maxResults,
 			Frecency:  m.frecency,
@@ -259,13 +259,13 @@ func (m *Model) HandleKey(keyStr string) *ReactionResult {
 			return nil
 		}
 		selected := list[m.selected]
-		// Canonicalize to the primary short_name Slack records: the picker
+		// Canonicalize to the primary short_name Matrix records: the picker
 		// offers iamcal aliases (e.g. both "+1" and "thumbsup" for 👍), and
 		// existing reactions are stored under the canonical name, so
 		// canonicalizing here keeps the wire name and add/remove detection
 		// consistent. Workspace custom emoji shadow standard names and pass
 		// through unchanged.
-		name := slkemoji.CanonicalSlackName(selected.Name, m.emojiCtx.Customs)
+		name := emoji.CanonicalEmojiName(selected.Name, m.emojiCtx.Customs)
 		return &ReactionResult{
 			Emoji:  name,
 			Remove: m.isExistingReaction(name),
@@ -345,7 +345,7 @@ func (m *Model) renderBox(termWidth int) string {
 	// process-global ImageMode is on AND a fetcher has been installed
 	// via SetEmojiContext. Otherwise the legacy ShouldRenderUnicode /
 	// shortcode-text branch renders (byte-identical to pre-Phase-8).
-	imageOK := slkemoji.ImageModeActive() && m.emojiCtx.PlaceCtx.Fetcher != nil
+	imageOK := emoji.ImageModeActive() && m.emojiCtx.PlaceCtx.Fetcher != nil
 	cells := m.emojiCtx.Cells
 	if cells <= 0 {
 		cells = 2
@@ -371,8 +371,8 @@ func (m *Model) renderBox(termWidth int) string {
 		// internal/emoji/shouldrender.go.
 		var preview string
 		if imageOK {
-			if url, ok := slkemoji.URLForShortcode(entry.Name, m.emojiCtx.Customs); ok {
-				if placement, flush, ok := slkemoji.Place(m.emojiCtx.PlaceCtx, url, cells); ok {
+			if url, ok := emoji.URLForShortcode(entry.Name, m.emojiCtx.Customs); ok {
+				if placement, flush, ok := emoji.Place(m.emojiCtx.PlaceCtx, url, cells); ok {
 					preview = placement
 					if flush != nil {
 						pendingFlushes = append(pendingFlushes, flush)
@@ -383,7 +383,12 @@ func (m *Model) renderBox(termWidth int) string {
 		if preview == "" {
 			// Legacy fallback path (image mode off, no URL, or
 			// Place returned false).
-			if slkemoji.ShouldRenderUnicode(entry.Unicode) {
+			if emoji.ShouldRenderUnicode(entry.Unicode) {
+				preview = entry.Unicode
+			} else if entry.Unicode != "" && !strings.ContainsRune(entry.Unicode, '\u200D') {
+				// Prefer the actual glyph for simple emoji (including VS16 forms like
+				// heart) over unreadable :name: text. Keep ZWJ sequences on the
+				// :name: fallback because their rendered width is unreliable.
 				preview = entry.Unicode
 			} else {
 				preview = ":" + entry.Name + ":"

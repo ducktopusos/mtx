@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// CodepointsFromName resolves Slack's codepoint-form name for a
+// CodepointsFromName resolves Matrix's codepoint-form name for a
 // standard emoji: lowercase hex codepoints joined by "-". Some clients
 // post reactions under this name instead of the shortcode, and
 // integrations write it into text: "1f44d" is :thumbsup:, and
@@ -15,7 +15,7 @@ import (
 //
 // ok is false unless every part is 1-6 lowercase hex digits naming a
 // Unicode scalar value, at most 10 parts, and the decoded sequence is
-// an emoji slk knows. Uppercase is rejected: Slack only sends the
+// an emoji mtx knows. Uppercase is rejected: Matrix only sends the
 // lowercase form, and accepting it would make ordinary words of a-f
 // hex digits resolve to unwanted glyphs. The emoji check is what keeps
 // ":cafe:" and the ":30:" inside "12:30:45" from becoming 쫾 and "0".
@@ -50,7 +50,7 @@ func CodepointsFromName(name string) ([]rune, bool) {
 	return cps, true
 }
 
-// isEmojiSequence reports whether cps is a sequence slk knows to be an
+// isEmojiSequence reports whether cps is a sequence mtx knows to be an
 // emoji: a single known cluster (including flags and keycaps), or a
 // known base followed by emoji scalars and modifiers (skin tones, VS16,
 // ZWJ components, tags), which covers toned and joined sequences whose
@@ -98,11 +98,11 @@ func isEmojiModifier(r rune) bool {
 	return false
 }
 
-// ShortcodeGlyph resolves a Slack-style shortcode name (no colons) to
+// ShortcodeGlyph resolves a Matrix-style shortcode name (no colons) to
 // its glyph, without a trailing space: the standard shortcode map
 // first, then a codepoint-form name such as "1f44d".
 func ShortcodeGlyph(name string) (string, bool) {
-	if g, ok := slackCodeMap[":"+name+":"]; ok {
+	if g, ok := emojiCodeMap[":"+name+":"]; ok {
 		return strings.TrimRight(g, " "), true
 	}
 	if cps, ok := CodepointsFromName(name); ok {
@@ -114,7 +114,7 @@ func ShortcodeGlyph(name string) (string, bool) {
 // The standard emoji table has aliases for the same glyph. These maps
 // pick one spelling per glyph so a codepoint-form name lands on the
 // same history entry and image as its shortcode: the canonical
-// shortcode name, and the glyph spelling whose codepoints Slack's CDN
+// shortcode name, and the glyph spelling whose codepoints Matrix's CDN
 // asset is named after (the map's value, so a needed VS16 is kept).
 var (
 	emojiNamingOnce          sync.Once
@@ -126,21 +126,21 @@ type emojiNaming struct{ name, glyph string }
 
 func initEmojiNaming() {
 	best := make(map[string]emojiNaming, 2048)
-	for key, v := range slackCodeMap {
+	for key, v := range emojiCodeMap {
 		glyph := strings.TrimRight(v, " ")
 		if glyph == "" {
 			continue
 		}
 		name := strings.Trim(key, ":")
 		canonical := name
-		if c, ok := slackNameToCanonical[name]; ok {
+		if c, ok := emojiNameCanonical[name]; ok {
 			canonical = c
 		}
 		stripped := stripVS16(glyph)
 		cur, ok := best[stripped]
 		// Deterministic tiebreak across the aliases sharing one glyph:
 		// the lexicographically smaller canonical name wins, and between
-		// its spellings the form that keeps VS16 (the one Slack names
+		// its spellings the form that keeps VS16 (the one Matrix names
 		// the asset after) does.
 		if !ok || canonical < cur.name || (canonical == cur.name && len(glyph) > len(cur.glyph)) {
 			best[stripped] = emojiNaming{name: canonical, glyph: glyph}
@@ -154,7 +154,7 @@ func initEmojiNaming() {
 	}
 }
 
-// canonicalGlyphFor returns the glyph spelling Slack's asset is named
+// canonicalGlyphFor returns the glyph spelling Matrix's asset is named
 // after for cps, "" when the sequence is not a known standard emoji.
 func canonicalGlyphFor(cps []rune) string {
 	emojiNamingOnce.Do(initEmojiNaming)
@@ -182,7 +182,7 @@ func CodepointFormCanonicalName(name string) (string, bool) {
 		return canonical, true
 	}
 	if len(cps) > 1 {
-		if tone, ok := SlackSkinToneNumber(cps[len(cps)-1]); ok {
+		if tone, ok := MatrixSkinToneNumber(cps[len(cps)-1]); ok {
 			if base, ok := canonicalShortcodeFor(cps[:len(cps)-1]); ok {
 				return fmt.Sprintf("%s::skin-tone-%d", base, tone), true
 			}

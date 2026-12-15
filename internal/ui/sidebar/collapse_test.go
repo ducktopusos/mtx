@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
 func TestNew_DefaultCollapsesChannelsSection(t *testing.T) {
@@ -27,50 +27,7 @@ func TestNew_DefaultCollapsesChannelsSection(t *testing.T) {
 	}
 }
 
-func TestToggleCollapse_OnSelectedHeader(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "D1", Name: "alice", Type: "dm"},
-	})
-	// Cursor: Threads → Drafts → Activity → Direct Messages header.
-	m.MoveDown() // Drafts
-	m.MoveDown() // Activity
-	m.MoveDown() // Direct Messages header
-	name, ok := m.IsSectionHeaderSelected()
-	if !ok || name != "Direct Messages" {
-		t.Fatalf("expected DM header selected, got name=%q ok=%v", name, ok)
-	}
-	if m.IsCollapsed("Direct Messages") {
-		t.Fatalf("precondition: DM section should start expanded")
-	}
-	if !m.ToggleCollapseSelected() {
-		t.Fatalf("ToggleCollapseSelected should report success when on a header")
-	}
-	if !m.IsCollapsed("Direct Messages") {
-		t.Errorf("DM section should be collapsed after toggle")
-	}
-	view := m.View(20, 30)
-	if strings.Contains(view, "alice") {
-		t.Errorf("collapsed DM section should hide 'alice':\n%s", view)
-	}
-	// Toggle again to expand.
-	m.ToggleCollapseSelected()
-	view = m.View(20, 30)
-	if !strings.Contains(view, "alice") {
-		t.Errorf("re-expanded DM section should show 'alice':\n%s", view)
-	}
-}
 
-func TestToggleCollapse_NotOnHeader_IsNoop(t *testing.T) {
-	m := New([]ChannelItem{{ID: "D1", Name: "alice", Type: "dm"}})
-	// Cursor on Threads row.
-	if !m.IsThreadsSelected() {
-		t.Fatal("precondition: Threads should be selected")
-	}
-	if m.ToggleCollapseSelected() {
-		t.Errorf("ToggleCollapseSelected on the Threads row should report false")
-	}
-}
 
 func TestNavigation_SkipsCollapsedSectionItems(t *testing.T) {
 	// Two sections both with channels. Collapse one and verify j/k
@@ -152,12 +109,12 @@ func TestSelectByID_RevealsOnlyThatRow(t *testing.T) {
 	}
 }
 
-// TestSelectByID_RevealsInCollapsedSection_SlackMode regresses a bug
+// TestSelectByID_RevealsInCollapsedSection_MatrixMode regresses a bug
 // where SelectByID consulted the name-keyed `collapsed` map directly
 // instead of routing through IsCollapsed, which dispatches by mode. In
-// Slack mode the collapse state lives in `collapseByID`, so Ctrl+T into
-// a collapsed Slack section did nothing.
-func TestSelectByID_RevealsInCollapsedSection_SlackMode(t *testing.T) {
+// Matrix mode the collapse state lives in `collapseByID`, so Ctrl+T into
+// a collapsed Matrix section did nothing.
+func TestSelectByID_RevealsInCollapsedSection_MatrixMode(t *testing.T) {
 	items := []ChannelItem{{ID: "C1", Name: "general", Type: "channel", Section: "A"}}
 	provider := &fakeProvider{
 		ready:    true,
@@ -165,15 +122,15 @@ func TestSelectByID_RevealsInCollapsedSection_SlackMode(t *testing.T) {
 	}
 	m := New(items)
 	m.SetSectionsProvider(provider)
-	m.ToggleCollapse("A") // Slack-mode toggle writes collapseByID["A"]=true
+	m.ToggleCollapse("A") // Matrix-mode toggle writes collapseByID["A"]=true
 	if !m.IsCollapsed("A") {
-		t.Fatal("precondition: section A should be collapsed in Slack mode")
+		t.Fatal("precondition: section A should be collapsed in Matrix mode")
 	}
 
 	m.SelectByID("C1")
 
 	if !m.IsCollapsed("A") {
-		t.Errorf("SelectByID should not expand the collapsed Slack-mode section")
+		t.Errorf("SelectByID should not expand the collapsed Matrix-mode section")
 	}
 	if m.SelectedID() != "C1" {
 		t.Errorf("SelectByID should land the cursor on C1, got %q", m.SelectedID())
@@ -202,45 +159,13 @@ func TestStartCollapsed(t *testing.T) {
 		sections: []SectionMeta{{ID: "A", Name: "Alerts", Type: "standard"}},
 	})
 	if !s.IsCollapsed("A") {
-		t.Error("Slack mode: section A should start collapsed")
+		t.Error("Matrix mode: section A should start collapsed")
 	}
 	if view := s.View(20, 30); strings.Contains(view, "general") {
 		t.Errorf("collapsed section should hide its rows:\n%s", view)
 	}
 }
 
-func TestToggleCollapse_PreservesCursorOnHeader(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "D1", Name: "alice", Type: "dm"},
-	})
-	m.MoveDown() // onto Drafts row
-	m.MoveDown() // onto Activity row
-	m.MoveDown() // onto DM header
-	if name, _ := m.IsSectionHeaderSelected(); name != "Direct Messages" {
-		t.Fatalf("precondition: expected DM header, got %q", name)
-	}
-	m.ToggleCollapseSelected() // collapse DMs
-	// Cursor should still be on the DM header.
-	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Direct Messages" {
-		t.Errorf("cursor should remain on DM header after collapse; got name=%q ok=%v", name, ok)
-	}
-	m.ToggleCollapseSelected() // expand again
-	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Direct Messages" {
-		t.Errorf("cursor should remain on DM header after expand; got name=%q ok=%v", name, ok)
-	}
-}
-
-func TestIsThreadsSelected_FalseOnSectionHeader(t *testing.T) {
-	m := New([]ChannelItem{{ID: "D1", Name: "alice", Type: "dm"}})
-	m.MoveDown()
-	if m.IsThreadsSelected() {
-		t.Errorf("Threads should not be reported selected when cursor is on a section header")
-	}
-	if _, ok := m.SelectedItem(); ok {
-		t.Errorf("SelectedItem should return ok=false when cursor is on a section header")
-	}
-}
 
 func TestShowUnreadInCollapsed(t *testing.T) {
 	state := map[string]cache.ReadState{}

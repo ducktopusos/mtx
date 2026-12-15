@@ -25,9 +25,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/debuglog"
+	"mtx/internal/ids"
+	"mtx/internal/text"
 )
 
 // activeSearch is the in-channel `/` search state: the query, its
@@ -61,7 +61,7 @@ var reduceSearch reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 
 // workspaceHighlightTerms derives the highlightable terms of a
 // workspace search query for the ctrl+f results modal: whitespace-split
-// tokens minus Slack search modifiers (any token containing ':', e.g.
+// tokens minus Matrix search modifiers (any token containing ':', e.g.
 // from:@user, in:#general, before:2026-01-01), each folded (text.Fold)
 // for case- and accent-insensitive matching. Surrounding quote runes
 // are stripped so a quoted phrase highlights its individual words
@@ -110,7 +110,7 @@ func reduceChannelSearchResults(a *App, m ChannelSearchResultsMsg) tea.Cmd {
 	a.messagepane.SetSearchTerms(m.Terms)
 
 	// Nearest match at or older than the cursor (matches are newest
-	// first; slack ts strings compare lexicographically).
+	// first; matrix ts strings compare lexicographically).
 	cursorTS := ""
 	if sel, ok := a.messagepane.SelectedMessage(); ok {
 		cursorTS = sel.TS

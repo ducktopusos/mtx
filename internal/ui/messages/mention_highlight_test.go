@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/styles"
 )
 
 func TestSelfMentionsInText(t *testing.T) {
@@ -39,12 +39,12 @@ func TestSelfMentionsInText(t *testing.T) {
 // Mentions that reach the user get selfMentionStyle; others keep
 // mentionStyle.
 func TestRenderSelfMentionStyle(t *testing.T) {
-	opts := RenderSlackMarkdownOpts{
+	opts := RenderMatrixMarkdownOpts{
 		UserNames:  map[string]string{"UME": "me", "UOTHER": "bob"},
 		UserGroups: map[string]string{"SMINE": "platform", "SOTHER": "design"},
 		Self:       SelfMentions{UserID: "UME", Groups: map[string]bool{"SMINE": true}},
 	}
-	out := RenderSlackMarkdownWith("<@UME> <@UOTHER> <!here> <!subteam^SMINE> <!subteam^SOTHER>", opts)
+	out := RenderMatrixMarkdownWith("<@UME> <@UOTHER> <!here> <!subteam^SMINE> <!subteam^SOTHER>", opts)
 	for _, want := range []string{
 		selfMentionStyle().Render("@me"),
 		mentionStyle().Render("@bob"),
@@ -58,7 +58,7 @@ func TestRenderSelfMentionStyle(t *testing.T) {
 	}
 
 	opts.Self = SelfMentions{}
-	if out := RenderSlackMarkdownWith("<!here>", opts); !strings.Contains(out, mentionStyle().Render("@here")) {
+	if out := RenderMatrixMarkdownWith("<!here>", opts); !strings.Contains(out, mentionStyle().Render("@here")) {
 		t.Errorf("without a user, @here should keep the plain mention style: %q", out)
 	}
 }

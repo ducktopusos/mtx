@@ -1,9 +1,6 @@
 package compose
 
-import (
-	"github.com/gammons/slk/internal/slack/mrkdwn"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-)
+
 
 // PreviewOn reports whether the draft preview is showing for this box.
 func (m *Model) PreviewOn() bool { return m.preview }
@@ -57,22 +54,12 @@ type previewBodyCache struct {
 	ok     bool
 }
 
-// PreviewBody returns the draft as it will look once sent: translated
-// and converted exactly as a send does (TranslateMentionsForSend, then
-// mrkdwn.Convert), drawn by render. Both steps are cached, so an
-// unchanged draft costs nothing and a change of names the draft does
-// not use only re-translates.
+// PreviewBody returns the draft as it will look once sent.
 func (m *Model) PreviewBody(width int, key RenderKey, render PreviewRender) string {
-	text := m.Value()
-	tc := &m.previewText
-	if !tc.ok || tc.text != text || tc.gen != m.mentionGen {
-		block := mrkdwn.Convert(m.TranslateMentionsForSend(text))
-		converted := blockkit.RichTextToMrkdwn(blockkit.RichTextBlock{Elements: block.Elements})
-		*tc = previewTextCache{text: text, gen: m.mentionGen, mrkdwn: converted, ok: true}
-	}
+	text := m.TranslateMentionsForSend(m.Value())
 	bc := &m.previewBody
-	if !bc.ok || bc.mrkdwn != tc.mrkdwn || bc.width != width || bc.key != key {
-		*bc = previewBodyCache{mrkdwn: tc.mrkdwn, width: width, key: key, body: render(tc.mrkdwn, width), ok: true}
+	if !bc.ok || bc.mrkdwn != text || bc.width != width || bc.key != key {
+		*bc = previewBodyCache{mrkdwn: text, width: width, key: key, body: render(text, width), ok: true}
 	}
 	return bc.body
 }

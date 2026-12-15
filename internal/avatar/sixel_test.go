@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // In sixel mode a loaded avatar has a sixel image at the avatar's

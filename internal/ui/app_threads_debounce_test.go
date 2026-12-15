@@ -4,9 +4,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/ids"
 )
 
 // newTestAppWithThreadsView is the threads-view analogue of

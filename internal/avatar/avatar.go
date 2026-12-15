@@ -1,4 +1,4 @@
-// Package avatar downloads Slack user avatars and renders them at a
+// Package avatar downloads Matrix user avatars and renders them at a
 // fixed 4×2 cell footprint. Storage delegates to internal/image's
 // shared cache; rendering uses kitty graphics on capable terminals
 // (sharper), sixel on sixel terminals (SetSixel), and half-block (▀)
@@ -18,8 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/gammons/slk/internal/debuglog"
-	imgpkg "github.com/gammons/slk/internal/image"
+	"mtx/internal/debuglog"
+	imgpkg "mtx/internal/image"
 )
 
 const (
@@ -54,7 +54,7 @@ const avatarPreloadWorkers = 8
 // plenty of headroom.
 const avatarPreloadQueueSize = 256
 
-// sizedAvatarPx is the CDN variant fetched in place of a Slack original
+// sizedAvatarPx is the CDN variant fetched in place of a Matrix original
 // avatar (see SizedURL). 72px is ~2x the 4x2-cell slot at a typical
 // 9x17 cell, and a few KB where originals run to 3000x3000 and MBs.
 const sizedAvatarPx = 72
@@ -120,7 +120,7 @@ type Cache struct {
 
 	// sizeURL maps the URL handed to Preload to the URL actually
 	// fetched: SizedURL in production. Tests replace it so httptest
-	// URLs can stand in for Slack's. nil fetches the URL as given.
+	// URLs can stand in for Matrix's. nil fetches the URL as given.
 	sizeURL func(string) string
 }
 
@@ -291,7 +291,7 @@ func (c *Cache) preloadInner(userID, avatarURL string) {
 	//     pre-kitty pipeline byte-for-byte (parity test relies on this).
 	//   - kitty: skip the fetcher's downscale (Target = zero point) so
 	//     the renderer's own pixel-target resize starts from the highest
-	//     available source resolution. With a 32×32 source (Slack's
+	//     available source resolution. With a 32×32 source (Matrix's
 	//     image_32) and kitty's internal target of ~32×32, this is
 	//     effectively identity scaling — sharp pixels.
 	//   - sixel: as kitty, since the sixel encoder scales to the cell
@@ -369,7 +369,7 @@ func fetchKey(userID, url string) string {
 // avatarKey is the "avatar-<userID>" prefix of every key an avatar is
 // cached under. The ID is path-escaped: a bot author ID carries the
 // sender's username after a "/" (core.BotAuthorID), and the disk cache
-// uses the key as a file name. Slack user and bot IDs are unchanged.
+// uses the key as a file name. Matrix user and bot IDs are unchanged.
 func avatarKey(userID string) string {
 	return "avatar-" + url.PathEscape(userID)
 }

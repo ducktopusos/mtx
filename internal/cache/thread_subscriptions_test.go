@@ -237,7 +237,7 @@ func TestUpdateThreadLastRead_PreservesActive(t *testing.T) {
 
 func TestUpdateThreadLastRead_InsertsActiveRow(t *testing.T) {
 	db := setupDBWithWorkspace(t)
-	// No prior row: Slack only sends thread_marked for threads the user
+	// No prior row: Matrix only sends thread_marked for threads the user
 	// is subscribed to, so an inserted row starts active.
 	if err := db.UpdateThreadLastRead("T1", "C1", "P1", "R5"); err != nil {
 		t.Fatalf("UpdateThreadLastRead: %v", err)

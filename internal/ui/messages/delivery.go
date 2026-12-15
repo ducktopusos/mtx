@@ -3,8 +3,8 @@ package messages
 import (
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/ui/styles"
 )
 
 // DeliveryMark is the indicator a message header shows after its

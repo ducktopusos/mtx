@@ -2,7 +2,7 @@ package cache
 
 import "testing"
 
-// Observed version formats, taken from real Slack captures. Keep the
+// Observed version formats, taken from real Matrix captures. Keep the
 // literal shapes: channels stamp a 13-digit millisecond int, users a
 // 10-digit second int, messages an opaque ts-like string.
 const (
@@ -65,7 +65,7 @@ func seedMessage(t *testing.T, db *DB, workspaceID, channelID, ts, text string) 
 }
 
 // A channel row with no version yet must appear with version 0 — that
-// is how we ask Slack for the full record. The stamped sibling in this
+// is how we ask Matrix for the full record. The stamped sibling in this
 // test is deliberate: without it, an implementation that returned every
 // id mapped to 0 unconditionally would still pass.
 func TestChannelVersions_ReturnsZeroForUnknown(t *testing.T) {
@@ -131,7 +131,7 @@ func TestChannelVersions_ScopedToWorkspace(t *testing.T) {
 // into edgeapi's updated_ids / cached_latest_updates, and
 // encoding/json renders a nil map as `null` but an empty map as `{}`.
 // "I hold nothing" and "I am not telling you what I hold" are
-// different assertions to send Slack, and only the second is a lie.
+// different assertions to send Matrix, and only the second is a lie.
 //
 // Every helper is covered because `var out map[...]` reads identically
 // to `make(map[...])` at every call site inside this package; nothing
@@ -303,7 +303,7 @@ func TestMessageVersions_RespectsTSRange(t *testing.T) {
 // Both channels hold a message at the SAME ts. That collision is the
 // whole point of the fixture and must not be "simplified" away to
 // distinct timestamps: `messages` has the composite primary key
-// (ts, channel_id), so ts alone identifies nothing, and Slack ts values
+// (ts, channel_id), so ts alone identifies nothing, and Matrix ts values
 // do collide across channels. With distinct ts values a channel-blind
 // query still returns the right rows by accident and the filter goes
 // untested.
@@ -311,7 +311,7 @@ func TestMessageVersions_RespectsTSRange(t *testing.T) {
 // Only C2's copy is stamped. If MessageVersions dropped its
 // channel_id predicate it would hand C2's version back to a caller
 // asking about C1 — we would then assert in cached_latest_updates that
-// we hold a version of a C1 message we have never seen, and Slack would
+// we hold a version of a C1 message we have never seen, and Matrix would
 // answer `unchanged_messages`. The symptom is a *missing* message, not
 // a stale one.
 func TestMessageVersions_ScopedToChannel(t *testing.T) {
@@ -390,8 +390,8 @@ func TestSetMessageVersion_ScopedToChannel(t *testing.T) {
 // `version`, so a routine re-upsert (any ordinary cache write) must
 // leave a stamped version alone.
 //
-// If this test ever fails, slk will report version 0 for every channel
-// forever, Slack will return every record in full on every boot, and we
+// If this test ever fails, mtx will report version 0 for every channel
+// forever, Matrix will return every record in full on every boot, and we
 // will have silently reintroduced the enumeration behaviour that gets
 // Grid users signed out. It is not a style test.
 func TestChannelVersion_SurvivesReUpsert(t *testing.T) {

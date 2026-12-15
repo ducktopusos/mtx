@@ -6,7 +6,7 @@ import "strings"
 // its bot_id, followed by "/" and the username the message was posted
 // under when it has one. An incoming webhook posts each message under
 // its own username, so keying on the bot_id alone gave every sender of
-// one webhook the first sender's name and avatar. Slack IDs never
+// one webhook the first sender's name and avatar. Matrix IDs never
 // contain "/".
 func BotAuthorID(botID, username string) string {
 	if botID == "" || username == "" {

@@ -34,7 +34,7 @@ func (m frameTestModel) View() tea.View {
 	}}})
 	v := tea.NewView("visible-text")
 	v.AltScreen = true
-	v.WindowTitle = FrameTitle("slk-test", id)
+	v.WindowTitle = FrameTitle("mtx-test", id)
 	return v
 }
 
@@ -67,10 +67,10 @@ func TestSixelFrameOutput_BubbleTeaFlushContract(t *testing.T) {
 	if textAt > paintAt {
 		t.Fatalf("text must precede the sixel DCS for the exact flushed frame; got %q", got)
 	}
-	if strings.Contains(got, "slk-sixel-frame=") {
+	if strings.Contains(got, "mtx-sixel-frame=") {
 		t.Fatalf("internal marker leaked to the terminal writer: %q", got)
 	}
-	if !strings.Contains(got, "\x1b]2;slk-test\a") {
+	if !strings.Contains(got, "\x1b]2;mtx-test\a") {
 		t.Fatalf("real window title was not forwarded unchanged: %q", got)
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
 )
 
 // TestClickRowScrolledWindow checks that BoxSize and ClickRow follow the

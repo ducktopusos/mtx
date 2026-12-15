@@ -7,10 +7,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/themeswitcher"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/themeswitcher"
 )
 
 // colorEqual compares two color.Color values by their RGBA components.

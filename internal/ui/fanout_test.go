@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/wintree"
 )
 
 // twoWindowApp returns an app with window 1 on C1 and window 2
@@ -131,7 +131,7 @@ func TestFanout_SameChannelLoadDoesNotAliasSlices(t *testing.T) {
 //
 // Two assertions: (1) a MarkRead spy records zero calls when the
 // NewMessageMsg cmd batch is drained — the unfocused window's channel
-// never advances Slack's cursor; and (2) the unfocused C1 model's
+// never advances Matrix's cursor; and (2) the unfocused C1 model's
 // LastReadTS is unchanged — guards the per-model write loop against
 // advancing the local watermark.
 func TestFanout_MarkReadOnlyOnFocusedSelection(t *testing.T) {

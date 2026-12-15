@@ -4,8 +4,8 @@
 //
 // Owns:
 //
-//	tea.FocusMsg - the terminal running slk gained focus.
-//	tea.BlurMsg  - the terminal running slk lost focus.
+//	tea.FocusMsg - the terminal running mtx gained focus.
+//	tea.BlurMsg  - the terminal running mtx lost focus.
 //	markFlushMsg - the debounced read-cursor flush tick.
 //
 // The first two are emitted only once App.View sets ReportFocus, and
@@ -15,10 +15,10 @@
 // drawn: dropMarksForHiddenPanes).
 //
 // Why the App tracks this at all: a channel being *selected* does not
-// mean the user can see it. slk may be sitting in a background
+// mean the user can see it. mtx may be sitting in a background
 // terminal, an inactive tmux window, or an unfocused tmux pane with
 // the same channel still selected. Read-marking that follows selection
-// alone would diverge from Slack's own read state and suppress mobile
+// alone would diverge from Matrix's own read state and suppress mobile
 // notifications for messages the user never saw.
 package ui
 
@@ -40,7 +40,7 @@ var reduceFocus reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// at the channel. Catch-up — marks staged while blurred, or
 		// staged inside tmux before arming, go out now. Without this,
 		// a user who alt-tabs back, reads everything, and never
-		// switches channels leaves the channel unread on Slack.
+		// switches channels leaves the channel unread on Matrix.
 		a.dropMarksForHiddenPanes()
 		return a.flushPendingMarks(), true
 

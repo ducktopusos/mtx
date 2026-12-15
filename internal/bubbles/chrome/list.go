@@ -1,6 +1,6 @@
 package chrome
 
-import "github.com/gammons/slk/internal/bubbles/scrollbar"
+import "mtx/internal/bubbles/scrollbar"
 
 // Window returns the [start, end) rows of a list of total rows to show
 // in at most maxRows rows so that selected is visible: the top of the

@@ -3,8 +3,8 @@ package messages
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
 )
 
 func TestScanOsc8Spans_NoLinks(t *testing.T) {

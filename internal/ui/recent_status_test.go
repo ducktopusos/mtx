@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 var testRecent = []core.RecentStatus{
@@ -139,7 +139,7 @@ func TestRecentStatusesFromAnotherWorkspaceIgnored(t *testing.T) {
 func TestRecentStatusesFailedFetchShowsNone(t *testing.T) {
 	a, _ := recentApp(t, testRecent, nil)
 	a.Update(openStatusMenu(t, a))
-	// Offline now: the cached rows go too, as in Slack's own clients.
+	// Offline now: the cached rows go too, as in Matrix's own clients.
 	_, cmd := a.Update(RecentStatusesMsg{Seq: a.recentStatusSeq, TeamID: "T1", Err: errors.New("offline")})
 	for _, m := range drainBatch(cmd) {
 		if _, ok := m.(ToastMsg); ok {

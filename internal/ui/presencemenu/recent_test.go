@@ -8,9 +8,9 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/ansi"
+	"mtx/internal/bubbles/ansi"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func recentLabels(m Model) []string {

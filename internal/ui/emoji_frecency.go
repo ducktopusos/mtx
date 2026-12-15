@@ -9,7 +9,7 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/emoji"
+	"mtx/internal/emoji"
 )
 
 // frecentEmojiLimit is how many of the user's most frecent emoji the
@@ -32,14 +32,14 @@ func (a *App) refreshEmojiFrecency() {
 	a.threadCompose.SetEmojiFrecency(f)
 }
 
-// recordEmojiUse adds names (Slack's canonical short names) to the
+// recordEmojiUse adds names (Matrix's canonical short names) to the
 // user's emoji history and refreshes the pickers' ranking.
 func (a *App) recordEmojiUse(names ...string) {
 	if len(names) == 0 {
 		return
 	}
 	for _, n := range names {
-		a.reactions.RecordFrecent(emoji.CanonicalSlackName(n, a.emojiCustoms))
+		a.reactions.RecordFrecent(emoji.CanonicalEmojiName(n, a.emojiCustoms))
 	}
 	a.refreshEmojiFrecency()
 }

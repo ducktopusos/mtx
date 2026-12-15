@@ -6,9 +6,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/entrylist"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
 )
 
 // imageHit returns the last frame's only image hit rect.

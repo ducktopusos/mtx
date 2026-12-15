@@ -24,9 +24,9 @@ func TestRenderBroadcastMentions(t *testing.T) {
 		{"labeled <!channel|@channel> form", "labeled @channel form"},
 	}
 	for _, tc := range cases {
-		out := ansi.Strip(RenderSlackMarkdown(tc.in, nil, nil))
+		out := ansi.Strip(RenderMatrixMarkdown(tc.in, nil, nil))
 		if !strings.Contains(out, tc.want) {
-			t.Errorf("RenderSlackMarkdown(%q) = %q, want to contain %q", tc.in, out, tc.want)
+			t.Errorf("RenderMatrixMarkdown(%q) = %q, want to contain %q", tc.in, out, tc.want)
 		}
 		if strings.Contains(out, "<!") {
 			t.Errorf("raw broadcast token leaked: %q", out)
@@ -35,8 +35,8 @@ func TestRenderBroadcastMentions(t *testing.T) {
 }
 
 func TestCommonMarkBroadcastMentions(t *testing.T) {
-	out := SlackMrkdwnToCommonMark("<!channel> support this week by <!here>", nil, nil)
+	out := MatrixMrkdwnToCommonMark("<!channel> support this week by <!here>", nil, nil)
 	if out != "@channel support this week by @here" {
-		t.Errorf("SlackMrkdwnToCommonMark = %q, want %q", out, "@channel support this week by @here")
+		t.Errorf("MatrixMrkdwnToCommonMark = %q, want %q", out, "@channel support this week by @here")
 	}
 }

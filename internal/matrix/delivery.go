@@ -12,12 +12,12 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/core"
+	"mtx/internal/ui"
 )
 
 // Delivery indicators on own messages, for rooms bridged to a network
-// that reports them (Signal, Google Messages; not Slack). Such a bridge
+// that reports them (Signal, Google Messages; not Matrix). Such a bridge
 // advertises read_receipts in its com.beeper.room_features state, and
 // relays a recipient reading a message as a Matrix read receipt from
 // that recipient's ghost user. If the bridge also has

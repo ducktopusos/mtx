@@ -1,9 +1,9 @@
 // internal/ui/drafts.go
 //
-// Draft sync: the composer's text as Slack's own drafts (spec:
-// docs/superpowers/specs/2026-11-25-slack-drafts-sync-design.md). Every
+// Draft sync: the composer's text as Matrix's own drafts (spec:
+// docs/superpowers/specs/2026-11-25-matrix-drafts-sync-design.md). Every
 // draftTickInterval the App compares each composer slot with the text
-// Slack last had from it and saves what changed, through DraftService.
+// Matrix last had from it and saves what changed, through DraftService.
 // Comparing, rather than hooking each way text gets into a composer
 // (keys, paste, the external editor, emoji, /msg), catches them all.
 package ui
@@ -17,9 +17,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ui/compose"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	"mtx/internal/ui/compose"
 )
 
 // draftTickInterval is how often the comparison runs. The visible slot is
@@ -61,7 +61,7 @@ func draftBackoff(base, max time.Duration, n int) time.Duration {
 	return wait
 }
 
-// DraftsStaleMsg asks the App to reload a workspace's drafts. cmd/slk
+// DraftsStaleMsg asks the App to reload a workspace's drafts. cmd/mtx
 // sends it on every connect.
 type DraftsStaleMsg struct{ TeamID string }
 
@@ -125,13 +125,13 @@ type draftWireEntry struct {
 type draftSync struct {
 	ticking bool
 	// loaded: the workspace's drafts were listed at least once. No slot
-	// of a workspace is compared before, so slk never creates a draft
-	// Slack already has.
+	// of a workspace is compared before, so mtx never creates a draft
+	// Matrix already has.
 	loaded map[string]bool
-	// synced is the text Slack last had from slk, per slot.
+	// synced is the text Matrix last had from mtx, per slot.
 	synced map[core.DraftKey]string
 	// observed is the text the last comparison saw and when it first
-	// saw it: the debounce, and the edit time sent to Slack.
+	// saw it: the debounce, and the edit time sent to Matrix.
 	observed map[core.DraftKey]draftObserved
 	inflight map[core.DraftKey]string
 	// wire holds the last translation made for a slot while its own
@@ -146,7 +146,7 @@ type draftSync struct {
 	// Update goroutine writes the map itself, via genPtr.
 	gen   map[core.DraftKey]*atomic.Uint64
 	retry map[core.DraftKey]draftRetry
-	// handsOff: Slack's draft here is one slk won't overwrite; the slot
+	// handsOff: Matrix's draft here is one mtx won't overwrite; the slot
 	// is left alone until a list shows a writable draft there.
 	handsOff map[core.DraftKey]bool
 	// rows is each workspace's active drafts, newest first (the list).
@@ -179,7 +179,7 @@ type draftSync struct {
 	// and cleared together with the gen bump. Cleared when the delete
 	// answers, success or failure.
 	deleting map[core.DraftKey]bool
-	// unknown marks a key whose synced text slk can no longer trust: a
+	// unknown marks a key whose synced text mtx can no longer trust: a
 	// failed delete of the attached draft, whose gen bump may have
 	// made reduceDraftSaved drop an in-flight save's successful answer
 	// as stale. While a key is unknown, the comparison (syncDrafts) and
@@ -256,7 +256,7 @@ func draftText(s string) string {
 }
 
 // eachDraftSlot calls fn for every slot of both composers, for every
-// slot Slack has text for that the composers no longer hold (emptied and
+// slot Matrix has text for that the composers no longer hold (emptied and
 // left), and for every slot with a save in flight that neither of those
 // covers (a key whose first-ever save -- never synced -- is still
 // outstanding when its slot is emptied and left). The composer being
@@ -412,11 +412,11 @@ func (a *App) saveDraftCmd(key core.DraftKey, text, wire string, edited time.Tim
 	}
 }
 
-// UnsyncedDrafts is every slot whose text Slack does not have, for the
-// save on quit, plus any slot whose text Slack is still mid-save on
+// UnsyncedDrafts is every slot whose text Matrix does not have, for the
+// save on quit, plus any slot whose text Matrix is still mid-save on
 // with different text than what is current now (save A, start saving
 // B, change back to A before quitting: text equals synced ("A"), but
-// the in-flight save for B must not be left as Slack's last word, so
+// the in-flight save for B must not be left as Matrix's last word, so
 // quit saves A again over it). Text is wire form; "" discards.
 func (a *App) UnsyncedDrafts() []core.DraftChange {
 	if a.draftSvc == nil {
@@ -490,7 +490,7 @@ func (a *App) loadDraftsCmd(teamID string) tea.Cmd {
 // loaded) draft load after it failed, backing off from
 // draftLoadRetryBase, doubling on each further failure, capped at
 // draftLoadRetryMax. The retry re-issues the load as DraftsStaleMsg,
-// the same message cmd/slk sends on connect.
+// the same message cmd/mtx sends on connect.
 func (a *App) retryLoadDraftsCmd(teamID string) tea.Cmd {
 	d := a.drafts
 	n := d.loadRetry[teamID]
@@ -609,13 +609,13 @@ func mergeDraftRows(current, fresh []core.Draft, touched map[core.DraftKey]uint6
 	return sortDrafts(out)
 }
 
-// restoreRemoteDraft puts a writable draft from Slack into its slot when
+// restoreRemoteDraft puts a writable draft from Matrix into its slot when
 // the user has typed nothing there since the last sync. The visible
 // composer only takes it when empty (compose.ApplyRemoteDraft).
 func (a *App) restoreRemoteDraft(dr core.Draft) {
 	d, key := a.drafts, dr.Key
 	if d.unknown[key] {
-		return // slk doesn't trust synced for this key right now; let the next save/discard reconcile it instead of guessing
+		return // mtx doesn't trust synced for this key right now; let the next save/discard reconcile it instead of guessing
 	}
 	if _, busy := d.inflight[key]; busy {
 		return
@@ -624,7 +624,7 @@ func (a *App) restoreRemoteDraft(dr core.Draft) {
 	text := draftText(c.MentionsForEdit(dr.Text))
 	cur, visible := c.SlotText(key.TeamID, key.ChannelID, key.ThreadTS)
 	if draftText(cur) != d.synced[key] {
-		return // typed since: slk's text wins and is saved by the tick
+		return // typed since: mtx's text wins and is saved by the tick
 	}
 	if visible && a.editing.IsActive() && (key.ThreadTS != "") == (a.editing.Panel() == PanelThread) {
 		return
@@ -667,7 +667,7 @@ func (a *App) reduceDraftSaved(m draftSavedMsg) tea.Cmd {
 	case errors.Is(m.err, core.ErrDraftHandsOff):
 		d.handsOff[m.key] = true
 		d.touch(m.key)
-		return toastWithClear(a, "Slack already has a draft here that slk won't overwrite", 4*time.Second)
+		return toastWithClear(a, "Matrix already has a draft here that mtx won't overwrite", 4*time.Second)
 	default:
 		r := d.retry[m.key]
 		r.n++

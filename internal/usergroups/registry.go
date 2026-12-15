@@ -1,4 +1,4 @@
-// Package usergroups contains pure helpers for workspace-scoped Slack
+// Package usergroups contains pure helpers for workspace-scoped Matrix
 // usergroup mention maps.
 package usergroups
 

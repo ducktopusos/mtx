@@ -30,7 +30,7 @@ func TestExecuteCommand_UnknownShowsToast(t *testing.T) {
 
 func TestExecuteCommand_WSOpensWorkspaceFinder(t *testing.T) {
 	a := NewApp()
-	_ = executeCommand(a, "ws")
+	_ = executeCommand(a, "spaces")
 	if a.mode != ModeWorkspaceFinder {
 		t.Fatalf("mode = %v, want ModeWorkspaceFinder", a.mode)
 	}
@@ -38,7 +38,7 @@ func TestExecuteCommand_WSOpensWorkspaceFinder(t *testing.T) {
 
 func TestExecuteCommand_TrimsAndIgnoresArgs(t *testing.T) {
 	a := NewApp()
-	_ = executeCommand(a, "  ws   extra  ")
+	_ = executeCommand(a, "  spaces   extra  ")
 	if a.mode != ModeWorkspaceFinder {
 		t.Fatalf("mode = %v, want ModeWorkspaceFinder", a.mode)
 	}

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
+	"mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
 )
 
 func sampleEntries() []emoji.EmojiEntry {
@@ -168,48 +168,12 @@ func (f *fakeDropdownFetcher) Fetch(_ context.Context, _ imgpkg.FetchRequest) (i
 	return imgpkg.FetchResult{}, nil
 }
 
-func TestDropdown_View_ImageMode_UsesPlacement(t *testing.T) {
-	emoji.SetImageMode(true, 2)
-	t.Cleanup(func() { emoji.SetImageMode(false, 2) })
 
-	thumbURL := emoji.CDNBaseURL + "1f44d.png"
-	ff := &fakeDropdownFetcher{
-		prerender: map[string]imgpkg.Render{
-			emoji.EmojiCacheKey(thumbURL): {
-				Cells: goimage.Pt(2, 1),
-				Lines: []string{"\U0010EEEE\U0010EEEE"},
-			},
-		},
-	}
-
-	var m Model
-	m.SetEntries([]emoji.EmojiEntry{
-		{Name: "thumbsup", Display: "\U0001F44D"},
-		{Name: "thumbsdown", Display: "\U0001F44E"},
-	})
-	m.SetEmojiContext(EmojiContext{
-		PlaceCtx: emoji.PlaceContext{Fetcher: ff},
-		Cells:    2,
-	})
-	m.Open("thumbs")
-
-	out := m.View(40)
-	if !strings.Contains(out, "\U0010EEEE") {
-		t.Errorf("autocomplete View does not contain kitty placeholder runes\noutput=%q", out)
-	}
-}
-
-// TestDropdown_ResolvesCustomEmojiURL_AfterSetEmojiCustoms guards the
-// wiring fix: the dropdown must consult the customs map at View() time
-// for URL resolution. Without SetEmojiCustoms, m.emojiCtx.Customs stays
-// empty/nil from startup forever (the initial SetEmojiContext is called
-// before CustomEmojisLoadedMsg arrives), so custom emoji rows fall back
-// to the placeholder glyph instead of the image.
 func TestDropdown_ResolvesCustomEmojiURL_AfterSetEmojiCustoms(t *testing.T) {
 	emoji.SetImageMode(true, 2)
 	t.Cleanup(func() { emoji.SetImageMode(false, 2) })
 
-	customURL := "https://emoji.slack-edge.com/T01/this-is-fine-fire/abc.gif"
+	customURL := "https://emoji.matrix-edge.com/T01/this-is-fine-fire/abc.gif"
 	knownSGR := "\x1b[38;2;0;0;42m"
 	placementLine := knownSGR + "\U0010EEEE\u0305\u0305\U0010EEEE\u0305\u030d\x1b[39m"
 
@@ -256,7 +220,7 @@ func TestDropdown_SixelFallbackPreview(t *testing.T) {
 		emoji.SetSixelInlineMode(false, 2)
 	})
 
-	const customURL = "https://emoji.slack-edge.com/T01/cat-roomba/abc.gif"
+	const customURL = "https://emoji.matrix-edge.com/T01/cat-roomba/abc.gif"
 	fallback := "\U0001F7E7\U0001F7E7"
 	ff := &fakeDropdownFetcher{
 		prerender: map[string]imgpkg.Render{

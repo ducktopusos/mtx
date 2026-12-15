@@ -1,6 +1,6 @@
 package compose
 
-import "github.com/gammons/slk/internal/ui/vimedit"
+import "mtx/internal/ui/vimedit"
 
 // VimKey runs one vi normal-mode key against the composer's text and
 // reports the mode it leaves (Insert after i, a, o, c...).

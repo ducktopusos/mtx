@@ -10,14 +10,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/statusbar"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/themeswitcher"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/statusbar"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/themeswitcher"
+	"mtx/internal/ui/workspace"
 )
 
 // themeCycleRecorder records, in order, the theme saves and workspace
@@ -378,7 +378,7 @@ func TestThemeCycle_FullRegistry(t *testing.T) {
 // schedules (theme.go): the save tick; the workspace each save goes
 // to, including while a workspace switch is in flight; and every place
 // that saves a pending theme early (a press for another workspace,
-// switchWorkspace, the theme switcher, cmd/slk at exit). The ticks are
+// switchWorkspace, the theme switcher, cmd/mtx at exit). The ticks are
 // delivered by hand instead of waited for.
 func TestThemeCycleSave(t *testing.T) {
 	styles.Apply("dark", config.Theme{})
@@ -563,7 +563,7 @@ func TestThemeCycleSave(t *testing.T) {
 			t.Fatalf("saves = %+v with nothing pending, want none", rec.saves)
 		}
 		press(a, themeNextKey)
-		// cmd/slk calls this after the program exits, which can be
+		// cmd/mtx calls this after the program exits, which can be
 		// before the tick is due.
 		a.SavePendingTheme()
 		a.SavePendingTheme()
@@ -728,7 +728,7 @@ func unregisteredThemeName(base string) string {
 }
 
 // A configured custom theme whose file is missing at startup shows Dark.
-// When the file appears and slk is told to reload, the configured theme
+// When the file appears and mtx is told to reload, the configured theme
 // applies, not Dark again.
 func TestCustomThemesReloadAppliesAThemeThatWasMissing(t *testing.T) {
 	t.Cleanup(func() { styles.Apply("dark", config.Theme{}) })

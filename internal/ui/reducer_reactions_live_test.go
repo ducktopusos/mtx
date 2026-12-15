@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 // TestLiveOwnReactionStyledViaWorkspaceReady drives the PRODUCTION path:

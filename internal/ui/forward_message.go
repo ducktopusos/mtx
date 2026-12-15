@@ -6,9 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/channelfinder"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ids"
+	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/messages"
 )
 
 type forwardSource struct {
@@ -97,7 +97,7 @@ func (a *App) forwardToChannel(destination channelfinder.ChannelResult) tea.Cmd 
 			return ToastMsg{Text: "Failed to forward message: " + err.Error()}
 		}
 		// The local stand-in until the share's own echo replaces it: the
-		// source permalink in Slack's link mrkdwn (so it is clickable), or
+		// source permalink in Matrix's link mrkdwn (so it is clickable), or
 		// plain words when the best-effort permalink was unavailable.
 		item.TS, item.Text = string(result.TS), "Forwarded message"
 		if result.Text != "" {

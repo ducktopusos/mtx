@@ -13,14 +13,14 @@ import (
 	"go.mau.fi/gomuks/pkg/hicli/database"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/core"
+	"mtx/internal/ui"
+	"mtx/internal/ui/workspace"
 )
 
 // The TUI's workspace rail lists the user's top-level Matrix spaces, the
-// way Cinny's does: bridges such as mautrix-slack and mautrix-signal put
-// their rooms in a space per login, so the rail reads "Slack (Work)",
+// way Cinny's does: bridges such as mautrix-matrix and mautrix-signal put
+// their rooms in a space per login, so the rail reads "Matrix (Work)",
 // "Signal". Rooms in no space are listed under Home, the first entry,
 // whose workspace ID is the user ID. A room in a subspace belongs to the
 // top-level space above it; a room in two spaces is listed in both.
@@ -53,7 +53,7 @@ func resolveSpaces(top []id.RoomID, graph map[id.RoomID][]*database.SpaceEdge) m
 }
 
 // spaceInitials is the rail label for a space name: the first letters of
-// its first two words, ignoring punctuation and emoji ("Slack (Work)" is
+// its first two words, ignoring punctuation and emoji ("Matrix (Work)" is
 // "SW"), or the first two letters of a single word.
 func spaceInitials(name string) string {
 	words := strings.FieldsFunc(name, func(r rune) bool {

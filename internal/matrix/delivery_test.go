@@ -15,8 +15,8 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/core"
+	"mtx/internal/ui"
 )
 
 const (
@@ -166,7 +166,7 @@ func TestDeliveryStatuses(t *testing.T) {
 	}
 }
 
-// A room whose bridge doesn't report read receipts (Slack), or that
+// A room whose bridge doesn't report read receipts (Matrix), or that
 // isn't bridged at all, shows no indicators.
 func TestDeliveryStatusesUnsupported(t *testing.T) {
 	for _, tc := range []struct {

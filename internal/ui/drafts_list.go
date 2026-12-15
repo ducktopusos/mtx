@@ -11,21 +11,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/cardlist"
-	"github.com/gammons/slk/internal/ui/draftlist"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/cardlist"
+	"mtx/internal/ui/draftlist"
 )
 
-func cmdDrafts(a *App, _ commandArgs) tea.Cmd {
-	if a.draftSvc == nil {
-		return toastWithClear(a, "Draft sync is off ([compose] sync_drafts)", 3*time.Second)
-	}
-	a.refreshDraftList()
-	a.draftList.Open()
-	a.SetMode(ModeDrafts)
-	return a.loadDraftsCmd(a.activeTeamID)
-}
 
 // openDraftsView switches the message pane to the Drafts list. The
 // sidebar's ✎ Drafts row and a click on it both come here. With draft
@@ -119,9 +110,9 @@ func draftAge(now, t time.Time) string {
 }
 
 // draftMarker names a hands-off draft's kind: the design's hands-off
-// table (docs/superpowers/specs/2026-11-25-slack-drafts-sync-design.md,
+// table (docs/superpowers/specs/2026-11-25-matrix-drafts-sync-design.md,
 // "Behaviour") lists scheduled, file-attached and composer-saved drafts
-// as ones slk will not overwrite; the list shows which kind a row is.
+// as ones mtx will not overwrite; the list shows which kind a row is.
 func draftMarker(d core.Draft) string {
 	switch {
 	case !d.Scheduled.IsZero():
@@ -175,7 +166,7 @@ func (a *App) confirmDeleteDraft(d core.Draft) {
 // engine's per-conversation lock could pass current() -- its captured
 // generation still matches -- and create a new draft after the delete
 // has released that lock and forgotten it; the UI would then have no
-// way to tell that save's answer was stale, so Slack would be left
+// way to tell that save's answer was stale, so Matrix would be left
 // holding an untracked draft while the user saw "Draft deleted". An
 // unaddressed draft (Key.ChannelID == "") has no slot at all.
 func (a *App) reduceDraftDeleteConfirmed(m draftDeleteConfirmedMsg) tea.Cmd {
@@ -212,7 +203,7 @@ func (a *App) reduceDraftDeleted(m draftDeletedMsg) tea.Cmd {
 	}
 	if m.err != nil {
 		if m.draft.Writable() {
-			// slk no longer knows what Slack holds for this key: a
+			// mtx no longer knows what Matrix holds for this key: a
 			// save answer may have been dropped as stale while this
 			// delete was in flight (its gen bump), or the delete may
 			// not have applied cleanly despite the refusal. Mark it
@@ -232,7 +223,7 @@ func (a *App) reduceDraftDeleted(m draftDeletedMsg) tea.Cmd {
 	if m.draft.Writable() {
 		// Only the attached draft's own successful delete can clear
 		// unknown: an unrelated non-writable delete at the same key
-		// says nothing about whether slk's synced text for the
+		// says nothing about whether mtx's synced text for the
 		// attached draft is trustworthy, and clearing it here would
 		// let the tick and the quit flush skip the reconciling save
 		// that a prior failed delete (reduceDraftDeleted's err

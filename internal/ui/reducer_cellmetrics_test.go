@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // recordingFetcher implements core.ImageFetcher and counts the
@@ -39,7 +39,7 @@ func (f *recordingFetcher) InvalidatePrerender() { f.invalidations++ }
 // SetImageContext drops their render caches), drops the fetcher's
 // prerendered cache and the preview memo, and arms the sixel painter's
 // next plan. It deliberately does NOT touch the window size: the full
-// text redraw that restores the cells the erase blanks is cmd/slk's
+// text redraw that restores the cells the erase blanks is cmd/mtx's
 // tea.ClearScreen, sent right after this message. A re-delivered
 // WindowSizeMsg would race the real resize the cell change usually
 // arrives with, and the resize arm would accept the stale dimensions as
@@ -58,7 +58,7 @@ func TestCellMetricsChangedMsg_InvalidatesWithoutTouchingSize(t *testing.T) {
 		t.Fatal("reduceIO did not handle CellMetricsChangedMsg")
 	}
 	if cmd != nil {
-		t.Errorf("reduceIO returned %T, want no command (the redraw is cmd/slk's tea.ClearScreen)", cmd)
+		t.Errorf("reduceIO returned %T, want no command (the redraw is cmd/mtx's tea.ClearScreen)", cmd)
 	}
 	if !a.forceSixelRepaint {
 		t.Error("forceSixelRepaint not set; the painter would keep the pixels painted at the old size")

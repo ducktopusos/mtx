@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
+	"mtx/internal/bubbles/entrylist"
 )
 
 // longTSItems: three messages on 2026-09-29 (the pinned clock's day).

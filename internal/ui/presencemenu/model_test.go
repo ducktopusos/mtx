@@ -69,7 +69,7 @@ func TestModel_SelectVacation(t *testing.T) {
 // TestModel_SetCurrentCustomStatus_MarksMatchingRowCurrent pins
 // SetCurrentCustomStatus + OpenWith wiring the checkmark onto whichever
 // preset row matches the status text currently applied. Presence and
-// custom status are independent in real Slack, so Active stays
+// custom status are independent in real Matrix, so Active stays
 // checkmarked too — this is not a single-selection menu.
 func TestModel_SetCurrentCustomStatus_MarksMatchingRowCurrent(t *testing.T) {
 	m := New()
@@ -120,9 +120,9 @@ func TestModel_ClearStatusOnlyVisibleWhenStatusSet(t *testing.T) {
 }
 
 // TestModel_ClearStatusVisibleForEmojiOnlyStatus pins a real bug found
-// in review: Slack allows a status with only an emoji, no text (set
-// from the real Slack client, say). Clear status must still appear so
-// the user has a way to remove it from slk.
+// in review: Matrix allows a status with only an emoji, no text (set
+// from the real Matrix client, say). Clear status must still appear so
+// the user has a way to remove it from mtx.
 func TestModel_ClearStatusVisibleForEmojiOnlyStatus(t *testing.T) {
 	m := New()
 	m.SetCurrentCustomStatus("", "🎉")

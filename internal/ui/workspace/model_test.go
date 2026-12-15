@@ -224,7 +224,7 @@ func TestOtherUnreadCount_EmptyReaderResult(t *testing.T) {
 }
 
 // The reader runs SQLite queries on the UI goroutine (railUnreadWorkspaces
-// in cmd/slk), so a refresh followed by OtherUnreadCount, which is what
+// in cmd/mtx), so a refresh followed by OtherUnreadCount, which is what
 // App.notifyReadStateChanged does, must read it once, not twice.
 // OtherUnreadCount counts the set the last RefreshUnreads read.
 func TestOtherUnreadCount_UsesLastRefreshWithoutReading(t *testing.T) {

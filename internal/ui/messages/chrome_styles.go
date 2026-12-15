@@ -3,8 +3,8 @@ package messages
 import (
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/styles"
 )
 
 // ChromeStyles maps the current theme onto the dialog chrome

@@ -7,11 +7,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 type blockPress struct {
@@ -145,16 +145,16 @@ func TestInteractiveHintForBlockKitButtons(t *testing.T) {
 	if got := messages.InteractiveHint(botCard("B01", "card")); got != "b to respond" {
 		t.Errorf("with bot ID: %q", got)
 	}
-	if got := messages.InteractiveHint(botCard("", "card")); got != "↗ B to open in Slack" {
+	if got := messages.InteractiveHint(botCard("", "card")); got != "↗ B to open in browser" {
 		t.Errorf("without bot ID: %q", got)
 	}
 	// An ephemeral has no permalink, so B cannot open it.
 	eph := botCard("", "card")
 	eph.Ephemeral = true
-	if got := messages.InteractiveHint(eph); got != "↗ open in Slack to interact" {
+	if got := messages.InteractiveHint(eph); got != "↗ open in browser to interact" {
 		t.Errorf("ephemeral without bot ID: %q", got)
 	}
-	// A non-ephemeral's legacy buttons still need Slack: they press as
+	// A non-ephemeral's legacy buttons still need Matrix: they press as
 	// chat.attachmentAction with is_ephemeral, which is only right for
 	// an ephemeral.
 	legacy := mentionEphemeral("3.000000")

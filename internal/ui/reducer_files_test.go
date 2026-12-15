@@ -9,9 +9,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/statusbar"
 )
 
 func TestDownloadFileMsg_NoDownloader_Toasts(t *testing.T) {

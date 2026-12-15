@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/core"
+	"mtx/internal/ui/peerstatus"
 )
 
 func deactivatedItems() []core.ChannelFinderItem {
@@ -65,7 +65,7 @@ func TestDeactivatedUsersAreFoundOnlyBySearch(t *testing.T) {
 }
 
 // With the option off the finder treats the DM as any other, but
-// forwarding still never offers it: Slack refuses the post either way.
+// forwarding still never offers it: Matrix refuses the post either way.
 func TestForwardingSkipsADeactivatedDMWithTheOptionOff(t *testing.T) {
 	m := New()
 	m.SetItems(deactivatedItems())

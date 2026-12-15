@@ -5,7 +5,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/scrollbar"
+	"mtx/internal/bubbles/scrollbar"
 )
 
 // NoCursor is a cursor value that matches no entry.

@@ -3,8 +3,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
 )
 
 // Delivery reports reach the channel's messages and the open thread,

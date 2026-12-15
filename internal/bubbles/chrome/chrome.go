@@ -1,4 +1,4 @@
-// Package chrome is the dialog chrome slk's dialogs and composer popups
+// Package chrome is the dialog chrome mtx's dialogs and composer popups
 // share: the bordered box, the title / input / body / footer layout, the
 // filter line, the selected-row marker, the list window and the
 // scrollbar gutter. It holds no state. A dialog keeps its own fields,
@@ -12,7 +12,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/ansi"
+	"mtx/internal/bubbles/ansi"
 )
 
 // Styles is the dialog palette: what chrome draws with, plus Row,

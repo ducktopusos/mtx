@@ -18,13 +18,13 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/selection"
+	"mtx/internal/bubbles/selection"
 )
 
 // Entry is one pre-rendered item: a message, or a decoration row such as
 // a day divider.
 type Entry struct {
-	// ID is the stable key a text selection anchors to (a Slack ts).
+	// ID is the stable key a text selection anchors to (a Matrix ts).
 	// "" marks a decoration.
 	ID string
 	// Ref is the owner's index for the entry (a message or reply index),

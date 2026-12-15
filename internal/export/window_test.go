@@ -17,7 +17,7 @@ func mustWindow(t *testing.T, since, until, tz string, overlap int) Window {
 	return w
 }
 
-// tsAt renders the Slack timestamp for a wall-clock time in tz.
+// tsAt renders the Matrix timestamp for a wall-clock time in tz.
 func tsAt(t *testing.T, tz, wall string) string {
 	t.Helper()
 	loc, err := time.LoadLocation(tz)
@@ -161,7 +161,7 @@ func TestWindow_ContainsRejectsMalformedTS(t *testing.T) {
 	}
 }
 
-func TestWindow_SlackBounds(t *testing.T) {
+func TestWindow_MatrixBounds(t *testing.T) {
 	w := mustWindow(t, "2026-04-01", "2026-07-01", "UTC", 1)
 	if want := fmt.Sprintf("%d.000000", w.Start.Unix()); w.OldestTS() != want {
 		t.Errorf("OldestTS = %q, want %q", w.OldestTS(), want)

@@ -339,7 +339,7 @@ func TestFrameOutput_RepaintOnScrollForcesRepaintWhenDiffMovesLines(t *testing.T
 	write := func(id uint64, body string) string {
 		t.Helper()
 		raw.Reset()
-		if _, err := out.Write(markedFlush("slk", id, body)); err != nil {
+		if _, err := out.Write(markedFlush("mtx", id, body)); err != nil {
 			t.Fatal(err)
 		}
 		return raw.String()
@@ -374,7 +374,7 @@ func TestFrameOutput_RepaintOnScrollAfterMoveWithoutPlan(t *testing.T) {
 			return err
 		}},
 		{"stale frame id", func(out *FrameOutput, stale uint64) error {
-			_, err := out.Write(markedFlush("slk", stale, "\x1b[2Jredrawn"))
+			_, err := out.Write(markedFlush("mtx", stale, "\x1b[2Jredrawn"))
 			return err
 		}},
 	} {
@@ -383,7 +383,7 @@ func TestFrameOutput_RepaintOnScrollAfterMoveWithoutPlan(t *testing.T) {
 			frames := NewSixelFrameStore()
 			out := NewFrameOutput(&raw, frames)
 			first := frames.Publish(SixelFrame{Placements: want, RepaintOnScroll: true})
-			if _, err := out.Write(markedFlush("slk", first, "first")); err != nil {
+			if _, err := out.Write(markedFlush("mtx", first, "first")); err != nil {
 				t.Fatal(err)
 			}
 			if err := tc.miss(out, first); err != nil {
@@ -391,7 +391,7 @@ func TestFrameOutput_RepaintOnScrollAfterMoveWithoutPlan(t *testing.T) {
 			}
 			raw.Reset()
 			next := frames.Publish(SixelFrame{Placements: want, RepaintOnScroll: true})
-			if _, err := out.Write(markedFlush("slk", next, "plain diff")); err != nil {
+			if _, err := out.Write(markedFlush("mtx", next, "plain diff")); err != nil {
 				t.Fatal(err)
 			}
 			if !strings.Contains(raw.String(), "\x1bPqa") {
@@ -399,7 +399,7 @@ func TestFrameOutput_RepaintOnScrollAfterMoveWithoutPlan(t *testing.T) {
 			}
 			raw.Reset()
 			again := frames.Publish(SixelFrame{Placements: want, RepaintOnScroll: true})
-			if _, err := out.Write(markedFlush("slk", again, "plain diff")); err != nil {
+			if _, err := out.Write(markedFlush("mtx", again, "plain diff")); err != nil {
 				t.Fatal(err)
 			}
 			if strings.Contains(raw.String(), "\x1bPqa") {
@@ -415,14 +415,14 @@ func TestFrameOutput_NoRepaintOnScrollIgnoresMoveWithoutPlan(t *testing.T) {
 	frames := NewSixelFrameStore()
 	out := NewFrameOutput(&raw, frames)
 	want := []SixelPlacement{kittyPl("a", 3, 4)}
-	if _, err := out.Write(markedFlush("slk", frames.Publish(SixelFrame{Placements: want}), "first")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", frames.Publish(SixelFrame{Placements: want}), "first")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := out.Write([]byte("\x1b[?1049h\x1b[2J")); err != nil {
 		t.Fatal(err)
 	}
 	raw.Reset()
-	if _, err := out.Write(markedFlush("slk", frames.Publish(SixelFrame{Placements: want}), "plain diff")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", frames.Publish(SixelFrame{Placements: want}), "plain diff")); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(raw.String(), "\x1bPqa") {

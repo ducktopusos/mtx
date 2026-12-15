@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 type customStatusCall struct {

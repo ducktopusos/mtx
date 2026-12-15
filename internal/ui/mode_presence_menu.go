@@ -17,8 +17,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/presencemenu"
+	"mtx/internal/core"
+	"mtx/internal/ui/presencemenu"
 )
 
 func handlePresenceMenuMode(a *App, msg tea.KeyMsg) tea.Cmd {
@@ -69,7 +69,7 @@ func handlePresenceMenuMode(a *App, msg tea.KeyMsg) tea.Cmd {
 }
 
 // RecentStatusesMsg carries a recent-status fetch for TeamID. Err set
-// means the list could not be read (offline, or Slack changed the
+// means the list could not be read (offline, or Matrix changed the
 // undocumented method): the menu then shows no recent rows.
 type RecentStatusesMsg struct {
 	Seq      int // which fetch this answers; only the latest one counts

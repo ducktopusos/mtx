@@ -82,7 +82,7 @@ func TestTypedID_SurvivesAsPill(t *testing.T) {
 	}
 }
 
-// Without SetTypedUserIDs (Slack) a typed ID is only a filter query.
+// Without SetTypedUserIDs (Matrix) a typed ID is only a filter query.
 func TestTypedID_OffByDefault(t *testing.T) {
 	m := New()
 	m.SetUsers(testUsers())

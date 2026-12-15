@@ -20,7 +20,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 )
 
 // benchSink keeps results alive so the compiler cannot drop the calls.

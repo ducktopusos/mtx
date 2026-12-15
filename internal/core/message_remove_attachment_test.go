@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/ids"
 )
 
 func TestMessageServiceRemoveAttachment(t *testing.T) {

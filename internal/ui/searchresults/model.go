@@ -1,6 +1,6 @@
 // Package searchresults is the workspace-wide message search modal
 // (ctrl+f). Unlike channelfinder it does not filter locally: Enter
-// submits the query to Slack's search.messages and the caller injects
+// submits the query to Matrix's search.messages and the caller injects
 // results via SetResults/SetError.
 package searchresults
 
@@ -12,11 +12,11 @@ import (
 	"unicode"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 
@@ -27,7 +27,7 @@ var _ interface {
 
 // Item is one search hit, rendered as a block: a "#channel  author
 // time" metadata line over two indented snippet lines. Built from
-// Slack's search response, so uncached channels/users display fine.
+// Matrix's search response, so uncached channels/users display fine.
 type Item struct {
 	ChannelID   string
 	ChannelName string

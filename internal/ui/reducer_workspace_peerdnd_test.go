@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/sidebar"
 )
 
 // TestWorkspaceSwitched_RefreshesPeerDNDAfterSwitchApplies pins that
@@ -48,7 +48,7 @@ func TestWorkspaceSwitched_RefreshesPeerDNDAfterSwitchApplies(t *testing.T) {
 	t.Fatal("D1 not found in sidebar after switch")
 }
 
-// TestWorkspaceSwitched_RunsAfterSwitchOnceActive: cmd/slk starts
+// TestWorkspaceSwitched_RunsAfterSwitchOnceActive: cmd/mtx starts
 // reporting the workspace's newly learned names from AfterSwitch, and
 // the reducer drops UserResolvedMsg for any team but the active one. So
 // AfterSwitch must be in the returned batch (not run inline), and a

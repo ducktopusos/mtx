@@ -120,7 +120,7 @@ func TestParseMediaRef(t *testing.T) {
 	}
 }
 
-func TestPlainToSlackLinksBareURLs(t *testing.T) {
+func TestPlainToMatrixLinksBareURLs(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"see https://example.com/a?b=1&c=2.", "see <https://example.com/a?b=1&c=2>."},
 		{"(https://en.wikipedia.org/wiki/Go_(game))", "(<https://en.wikipedia.org/wiki/Go_(game)>)"},
@@ -130,13 +130,13 @@ func TestPlainToSlackLinksBareURLs(t *testing.T) {
 		{"no links here", "no links here"},
 	}
 	for _, c := range cases {
-		if got := plainToSlack(c.in); got != c.want {
-			t.Errorf("plainToSlack(%q) = %q, want %q", c.in, got, c.want)
+		if got := plainToMatrix(c.in); got != c.want {
+			t.Errorf("plainToMatrix(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
 
-func TestHTMLToSlackLinksBareURLs(t *testing.T) {
+func TestHTMLToMatrixLinksBareURLs(t *testing.T) {
 	names := func(id.UserID) string { return "" }
 	cases := []struct{ in, want string }{
 		{"see https://example.com <b>now</b>", "see <https://example.com> *now*"},
@@ -145,8 +145,8 @@ func TestHTMLToSlackLinksBareURLs(t *testing.T) {
 		{"<code>https://code.example</code>", "`https://code.example`"},
 	}
 	for _, c := range cases {
-		if got := htmlToSlack(c.in, names); got != c.want {
-			t.Errorf("htmlToSlack(%q) = %q, want %q", c.in, got, c.want)
+		if got := htmlToMatrix(c.in, names); got != c.want {
+			t.Errorf("htmlToMatrix(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }

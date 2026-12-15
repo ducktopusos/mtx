@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/ui/workspace"
 )
 
 // modalHighlightedRow returns the plain text of the highlighted row in
@@ -459,7 +459,7 @@ func TestWorkspaceFinderUnreadDots(t *testing.T) {
 	a.notifyReadStateChanged()
 
 	a.enterCommandMode()
-	typeCommand(a, "ws")
+	typeCommand(a, "spaces")
 	_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	rows := func() map[string]string {

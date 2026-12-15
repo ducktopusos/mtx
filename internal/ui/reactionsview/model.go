@@ -12,19 +12,19 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	slkemoji "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	mtxemoji "mtx/internal/emoji"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 )
 
 // ReactionGroup is one emoji and the resolved display names of the users who
 // reacted with it. The current user's name is expected to already carry a
 // "(you)" suffix when assembled by the caller.
 //
-// Count is the authoritative reaction count reported by Slack. It can exceed
-// len(Users) because Slack truncates the per-reaction users list in
+// Count is the authoritative reaction count reported by Matrix. It can exceed
+// len(Users) because Matrix truncates the per-reaction users list in
 // conversations.history responses (we are cache-only by design). When they
 // differ the header renders "known/total" so the modal never silently
 // under-reports.
@@ -93,9 +93,9 @@ func (m *Model) HandleKey(keyStr string) {
 // the built-in CodeMap and fall back to :name: which is the desired behavior.
 func emojiGlyph(name string) string {
 	code := ":" + name + ":"
-	if u, ok := slkemoji.CodeMap()[code]; ok {
+	if u, ok := mtxemoji.CodeMap()[code]; ok {
 		u = strings.TrimRight(u, " ")
-		if slkemoji.ShouldRenderUnicode(u) {
+		if mtxemoji.ShouldRenderUnicode(u) {
 			return u
 		}
 	}
@@ -121,7 +121,7 @@ func (m *Model) contentLines(bg color.Color, innerWidth int) []string {
 
 // countLabel renders the header count for a reaction group. It shows the plain
 // number of listed reactors when that matches the authoritative total, and
-// "known/total" when Slack reported a higher count than the users we have
+// "known/total" when Matrix reported a higher count than the users we have
 // cached (truncated history responses), so the modal never silently
 // under-reports. A zero/unset total falls back to the known count.
 func countLabel(known, total int) string {

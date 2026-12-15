@@ -1,13 +1,13 @@
 package messages
 
-import "github.com/gammons/slk/internal/core/blocks"
+import "mtx/internal/core/blocks"
 
 // ImageURLs returns every URL the panes may fetch to draw msg's images,
 // in message order, each once: image file thumbnails (every size, since
 // the one drawn depends on the pane width), Block Kit image blocks and
 // section image accessories, and legacy attachment image_url, including
 // blocks nested in a legacy attachment. Avatars and emoji are not
-// included: Slack assigns their URLs.
+// included: Matrix assigns their URLs.
 func ImageURLs(msg MessageItem) []string {
 	var out []string
 	seen := map[string]struct{}{}

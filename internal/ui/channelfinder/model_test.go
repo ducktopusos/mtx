@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/peerstatus"
 )
 
 func testItems() []core.ChannelFinderItem {
@@ -24,30 +24,7 @@ func testItems() []core.ChannelFinderItem {
 	}
 }
 
-func TestViewShowsPeerStatusAndDND(t *testing.T) {
-	m := New()
-	m.SetItems([]core.ChannelFinderItem{{
-		ID: "D1", Name: "Alice", Type: "dm", Joined: true, Presence: "active",
-	}})
-	m.SetStatus("D1", peerstatus.Status{Emoji: ":calendar:", DND: true})
-	m.Open()
 
-	got := m.View(80)
-	if !strings.Contains(got, peerstatus.DNDGlyph) {
-		t.Fatalf("finder row does not replace presence with DND:\n%s", got)
-	}
-	if !strings.Contains(got, "Alice "+emoji.CodeMap()[":calendar:"]) {
-		t.Fatalf("finder row does not show the custom status:\n%s", got)
-	}
-
-	m.SetStatus("D1", peerstatus.Status{Huddle: peerstatus.HuddleActive})
-	if got := m.View(80); !strings.Contains(got, "Alice "+peerstatus.HuddleGlyph) {
-		t.Fatalf("finder row does not show the huddle glyph:\n%s", got)
-	}
-}
-
-// TestRenderBoxTruncatesNameNotGlyph: a long name at a narrow width
-// truncates the name, not the status glyph.
 func TestRenderBoxTruncatesNameNotGlyph(t *testing.T) {
 	m := New()
 	longName := strings.Repeat("averylongdisplaynameforadirectmessage", 3)

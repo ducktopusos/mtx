@@ -41,12 +41,12 @@ import (
 const typingExpiry = 5 * time.Second
 
 // typingThrottle is the minimum interval between successive
-// chat.typing emissions for the local user. Slack itself only
+// chat.typing emissions for the local user. Matrix itself only
 // re-publishes typing pings every few seconds.
 const typingThrottle = 3 * time.Second
 
 // botStatusExpiry is how long an app's "working" status lasts without
-// a clear: Slack's own timeout for assistant.threads.setStatus.
+// a clear: Matrix's own timeout for assistant.threads.setStatus.
 const botStatusExpiry = 2 * time.Minute
 
 // botStatusKey names one app's status on one thread.
@@ -366,7 +366,7 @@ func typingRowText(typers, bots []string) string {
 }
 
 // botWorkingText names the apps working in a channel. The channel pane
-// says only that they are working, as Slack's client does; their own
+// says only that they are working, as Matrix's client does; their own
 // status text is drawn in the thread it belongs to.
 func botWorkingText(names []string) string {
 	switch len(names) {

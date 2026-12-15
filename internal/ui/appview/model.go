@@ -1,5 +1,5 @@
-// Package appview is the UI model for a modal an app opened (a Slack
-// "view"). Slack renders the dialog from Block Kit blocks; the App
+// Package appview is the UI model for a modal an app opened (a Matrix
+// "view"). Matrix renders the dialog from Block Kit blocks; the App
 // draws them with the shared block renderer inside the dialog chrome,
 // and this model adds the scroll window and the size a click is routed
 // against.
@@ -10,12 +10,12 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/bubbles/selection"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/bubbles/selection"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 // frameRows is the vertical chrome around the body: the box's top and
@@ -310,7 +310,7 @@ func (m *Model) View(termWidth, termHeight int, ctx blockkit.Context) string {
 }
 
 // footer is the key hint under the dialog. The view's own button labels
-// are not drawn: slk closes the dialog locally, and a submit slk cannot
+// are not drawn: mtx closes the dialog locally, and a submit mtx cannot
 // perform would only mislead.
 func footer(v *core.AppView) string {
 	parts := make([]string, 0, 2)

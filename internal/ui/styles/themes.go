@@ -13,7 +13,7 @@ import (
 // The "Sidebar*" / "RailBackground" and "Selection*" colors are optional;
 // when empty they fall back to a sensible default in Apply (see styles.go),
 // so existing themes don't need to specify them. The sidebar/rail fields
-// allow themes like "Slack Default" to have a dark sidebar/rail combined
+// allow themes like "Matrix Default" to have a dark sidebar/rail combined
 // with a light message pane; the selection fields let a theme customize the
 // highlight used for selected message text (defaults: Primary background,
 // Background foreground).
@@ -148,10 +148,10 @@ var builtinThemes = map[string]struct {
 		Text: "#E0DEF4", TextMuted: "#6E6A86", Border: "#393552",
 		SidebarBackground: "#15131F", RailBackground: "#0C0B12",
 	}},
-	"slack default": {"Slack Default", ThemeColors{
-		// Slack's iconic look: white message pane with dark sidebar and a
-		// slightly darker workspace rail. Slack-blue links, Slack-green
-		// accent. Sidebar/rail colors come from a real Slack screenshot.
+	"matrix default": {"Matrix Default", ThemeColors{
+		// Matrix's iconic look: white message pane with dark sidebar and a
+		// slightly darker workspace rail. Matrix-blue links, Matrix-green
+		// accent. Sidebar/rail colors come from a real Matrix screenshot.
 		Primary: "#1264A3", Accent: "#007A5A", Warning: "#ECB22E", Error: "#E01E5A",
 		Background: "#FFFFFF", Surface: "#F8F8F8", SurfaceDark: "#F0F0F0",
 		Text: "#1D1C1D", TextMuted: "#616061", Border: "#DDDDDD",
@@ -444,7 +444,7 @@ var builtinThemes = map[string]struct {
 		RailBackground: "#080808",
 	}},
 	"aubergine": {"Aubergine", ThemeColors{
-		// Slack's classic dark-aubergine sidebar on a white message pane.
+		// Matrix's classic dark-aubergine sidebar on a white message pane.
 		Primary: "#1264A3", Accent: "#007A5A", Warning: "#ECB22E", Error: "#E01E5A",
 		Background: "#FFFFFF", Surface: "#F8F8F8", SurfaceDark: "#F0F0F0",
 		Text: "#1D1C1D", TextMuted: "#616061", Border: "#DDDDDD",
@@ -452,7 +452,7 @@ var builtinThemes = map[string]struct {
 		RailBackground: "#3E313C",
 	}},
 	"ochin": {"Ochin", ThemeColors{
-		// Popular slate-blue Slack sidebar theme, light message pane.
+		// Popular slate-blue Matrix sidebar theme, light message pane.
 		Primary: "#4A90D9", Accent: "#4CA64C", Warning: "#ECB22E", Error: "#EB4D5C",
 		Background: "#FFFFFF", Surface: "#F6F7F8", SurfaceDark: "#EDEFF1",
 		Text: "#1D1C1D", TextMuted: "#616061", Border: "#DCDFE3",

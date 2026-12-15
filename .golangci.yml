@@ -2,7 +2,7 @@
 # See https://golangci-lint.run/usage/configuration/
 version: "2"
 
-# Lint the Matrix engine too: internal/matrix and cmd/slk/matrix*.go
+# Lint the Matrix engine too: internal/matrix and cmd/mtx/matrix*.go
 # build only with these tags.
 run:
   build-tags:

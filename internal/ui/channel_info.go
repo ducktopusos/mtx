@@ -14,10 +14,10 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 // noSidebarInfoToast answers K on a row that is not a conversation
@@ -92,7 +92,7 @@ func (a *App) applyChannelInfo(m ChannelInfoLoadedMsg) {
 	}
 	purpose := m.Info.Purpose
 	if m.Item.Type == "group_dm" {
-		// Slack sets it to "Group messaging with: @handle …"; the title already names them.
+		// Matrix sets it to "Group messaging with: @handle …"; the title already names them.
 		purpose = ""
 	}
 	var fields []string

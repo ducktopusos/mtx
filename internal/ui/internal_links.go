@@ -1,10 +1,10 @@
 // internal_links.go
 //
-// Links to slk itself: the slack:// addresses rendered for #channel
-// mentions, and any other Slack deep link a message carries
-// (slack://user opens the profile dialog, slack://dm the DM with an
+// Links to mtx itself: the matrix:// addresses rendered for #channel
+// mentions, and any other Matrix deep link a message carries
+// (matrix://user opens the profile dialog, matrix://dm the DM with an
 // @user mention's person). They never
-// reach the OS launcher - a target slk cannot open is refused with a
+// reach the OS launcher - a target mtx cannot open is refused with a
 // toast - so the click behaves like an in-app navigation, not like an
 // external link.
 package ui
@@ -16,32 +16,32 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/channelfinder"
+	"mtx/internal/ids"
+	"mtx/internal/ui/channelfinder"
 )
 
-// openInternalLink handles a slack:// link. handled is false for every
-// other scheme and true for slack:// whether or not the target opened,
-// so unknown or malformed Slack links are refused here rather than
+// openInternalLink handles a matrix:// link. handled is false for every
+// other scheme and true for matrix:// whether or not the target opened,
+// so unknown or malformed Matrix links are refused here rather than
 // handed to the OS.
 func (a *App) openInternalLink(raw string) (cmd tea.Cmd, handled bool) {
 	// Recognize the scheme before parsing: url.Parse fails on some
-	// Slack-shaped strings (a legacy attachment's TitleLink, say), and
+	// Matrix-shaped strings (a legacy attachment's TitleLink, say), and
 	// a parse failure must still refuse in-app instead of falling
 	// through to the external-link confirmation.
-	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "slack:") {
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "matrix:") {
 		return nil, false
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return toastWithClear(a, "slk can't open this Slack link", 2*time.Second), true
+		return toastWithClear(a, "mtx can't open this Matrix link", 2*time.Second), true
 	}
 	switch strings.ToLower(u.Host) {
 	case "channel":
 		q := u.Query()
 		return a.openChannelLink(q.Get("id"), q.Get("name")), true
 	case "user":
-		// An app's link to a person (Jira: slack://user?team=T&id=U).
+		// An app's link to a person (Jira: matrix://user?team=T&id=U).
 		// The link's team is not used: on Enterprise Grid it can name
 		// the org or another member workspace, and the profile is
 		// fetched through the active one.
@@ -67,20 +67,20 @@ func (a *App) openInternalLink(raw string) (cmd tea.Cmd, handled bool) {
 		// An @user mention, from the link picker: open the DM with them.
 		id := u.Query().Get("id")
 		if !hasProfile(id) {
-			return toastWithClear(a, "slk can't open a DM with this mention", 2*time.Second), true
+			return toastWithClear(a, "mtx can't open a DM with this mention", 2*time.Second), true
 		}
 		return a.openConversation([]string{id}, msgPrefill{stayNormal: true}), true
 	default:
-		return toastWithClear(a, "slk can't open this Slack link yet", 2*time.Second), true
+		return toastWithClear(a, "mtx can't open this Matrix link yet", 2*time.Second), true
 	}
 }
 
 // internalLinkLabel names an internal link for display. A bare channel
 // mention's URL carries no label (extraction has no name map), and a
 // resolved name may live only in the renderer's channel-name map; a
-// bare slack://user link is named from the user-name map the same way.
+// bare matrix://user link is named from the user-name map the same way.
 func (a *App) internalLinkLabel(raw, label string) string {
-	if label != "" || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "slack:") {
+	if label != "" || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "matrix:") {
 		return label
 	}
 	u, err := url.Parse(raw)
@@ -88,7 +88,7 @@ func (a *App) internalLinkLabel(raw, label string) string {
 		return label
 	}
 	if strings.EqualFold(u.Host, "user") || strings.EqualFold(u.Host, "dm") {
-		// A bare slack://user link draws the person's name.
+		// A bare matrix://user link draws the person's name.
 		if name := a.userNames[u.Query().Get("id")]; name != "" {
 			return "@" + name
 		}

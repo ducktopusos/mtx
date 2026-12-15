@@ -7,9 +7,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/userprofile"
+	"mtx/internal/core"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/userprofile"
 )
 
 // locatePlainText returns the 0-based row and display column of the

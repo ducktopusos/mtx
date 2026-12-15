@@ -1,8 +1,8 @@
-# GoReleaser config for slk
+# GoReleaser config for mtx
 # Docs: https://goreleaser.com
 version: 2
 
-project_name: slk
+project_name: mtx
 
 before:
   hooks:
@@ -17,13 +17,13 @@ before:
 #     to run on a macOS runner.
 #   * linux/windows stay CGO_ENABLED=0: static binaries are what make the
 #     deb/rpm/apk packages and the Windows zip portable. Linux Wayland paste
-#     works without cgo (slk shells out to wl-paste); Linux X11 paste needs
+#     works without cgo (mtx shells out to wl-paste); Linux X11 paste needs
 #     cgo + libX11, and dynamically linking it would break musl/Alpine and
 #     minimal containers, so release binaries keep X11 paste disabled.
 builds:
-  - id: slk-darwin
-    main: ./cmd/slk
-    binary: slk
+  - id: mtx-darwin
+    main: ./cmd/mtx
+    binary: mtx
     env:
       - CGO_ENABLED=1
     goos:
@@ -31,7 +31,7 @@ builds:
     goarch:
       - amd64
       - arm64
-    # The Matrix engine (slk --matrix): pure-Go Olm, and hicli's FTS5
+    # The Matrix engine (mtx --matrix): pure-Go Olm, and hicli's FTS5
     # guard. Neither needs cgo; see internal/matrix.
     tags:
       - goolm
@@ -43,9 +43,9 @@ builds:
       - -X main.version={{.Version}}
       - -X main.commit={{.Commit}}
       - -X main.date={{.Date}}
-  - id: slk
-    main: ./cmd/slk
-    binary: slk
+  - id: mtx
+    main: ./cmd/mtx
+    binary: mtx
     env:
       - CGO_ENABLED=0
     goos:
@@ -54,7 +54,7 @@ builds:
     goarch:
       - amd64
       - arm64
-    # The Matrix engine (slk --matrix): pure-Go Olm, and hicli's FTS5
+    # The Matrix engine (mtx --matrix): pure-Go Olm, and hicli's FTS5
     # guard. Neither needs cgo; see internal/matrix.
     tags:
       - goolm
@@ -68,7 +68,7 @@ builds:
       - -X main.date={{.Date}}
 
 archives:
-  - id: slk
+  - id: mtx
     formats: [tar.gz]
     name_template: >-
       {{ .ProjectName }}_
@@ -125,14 +125,14 @@ changelog:
       - "^Merge "
 
 nfpms:
-  - id: slk
-    package_name: slk
+  - id: mtx
+    package_name: mtx
     vendor: Grant Ammons
-    homepage: https://github.com/gammons/slk
+    homepage: https://github.com/gammons/mtx
     maintainer: Grant Ammons <grant@grant.dev>
     description: |-
-      A blazingly fast Slack TUI.
-      Keyboard-driven, beautifully themed terminal client for Slack.
+      A blazingly fast Matrix TUI.
+      Keyboard-driven, beautifully themed terminal client for Matrix.
     license: MIT
     formats:
       - deb
@@ -142,26 +142,26 @@ nfpms:
     section: net
     contents:
       - src: ./LICENSE
-        dst: /usr/share/doc/slk/LICENSE
+        dst: /usr/share/doc/mtx/LICENSE
       - src: ./README.md
-        dst: /usr/share/doc/slk/README.md
+        dst: /usr/share/doc/mtx/README.md
 
 release:
   github:
     owner: gammons
-    name: slk
+    name: mtx
   draft: false
   prerelease: auto
   mode: replace
   header: |
-    ## slk {{ .Tag }}
+    ## mtx {{ .Tag }}
 
-    A blazingly fast Slack TUI. Keyboard-driven, beautifully themed, under 20MB.
+    A fast Matrix terminal client. Keyboard-driven and themed.
   # Two footers: one for pre-releases, one for stable.
   #
   # Everything here is PERMANENT config, so it carries only what is true
   # of every pre-release. Warnings specific to one release -- "this one
-  # changes how slk talks to Slack, and Enterprise Grid is untested" --
+  # changes how mtx talks to Matrix, and Enterprise Grid is untested" --
   # belong in that release's body, not in a template that would still be
   # emitting them three betas later.
   #
@@ -177,38 +177,38 @@ release:
     pre-releases are opt-in only, and nothing you already have installed
     will move to this by itself.
 
-    - **Go:** `go install github.com/gammons/slk/cmd/slk@{{ .Tag }}`
-    - **Linux/macOS:** download the `.tar.gz`, extract, and place `slk` in your `$PATH`
-    - **Windows:** download the `.zip`, extract `slk.exe`, add to `PATH`
+    - **Go:** `go install github.com/gammons/mtx/cmd/mtx@{{ .Tag }}`
+    - **Linux/macOS:** download the `.tar.gz`, extract, and place `mtx` in your `$PATH`
+    - **Windows:** download the `.zip`, extract `mtx.exe`, add to `PATH`
 
     Verify downloads with `checksums.txt`.
 
     **Please run it with debug logging on:**
 
     ```
-    SLK_DEBUG=1 slk
+    MTX_DEBUG=1 mtx
     ```
 
-    That writes `slk-debug.log` to the working directory. If anything looks
+    That writes `mtx-debug.log` to the working directory. If anything looks
     wrong, that file is what makes a report actionable -- especially the
     request tally at the end of it:
 
     ```
-    grep -A30 'shutdown API request tally' slk-debug.log
+    grep -A30 'shutdown API request tally' mtx-debug.log
     ```
 
     Please report anything you find at
-    https://github.com/gammons/slk/issues -- including "it seemed fine",
+    https://github.com/gammons/mtx/issues -- including "it seemed fine",
     which is genuinely useful and almost never gets sent.
     {{- else }}
     **Install**
 
-    - **Linux/macOS:** download the appropriate `.tar.gz`, extract, and place `slk` in your `$PATH`
-    - **Debian/Ubuntu:** `sudo dpkg -i slk_*.deb`
-    - **Fedora/RHEL:** `sudo rpm -i slk_*.rpm`
-    - **Alpine:** `sudo apk add --allow-untrusted slk_*.apk`
-    - **Windows:** download the `.zip`, extract `slk.exe`, add to `PATH`
-    - **Go:** `go install github.com/gammons/slk/cmd/slk@{{ .Tag }}`
+    - **Linux/macOS:** download the appropriate `.tar.gz`, extract, and place `mtx` in your `$PATH`
+    - **Debian/Ubuntu:** `sudo dpkg -i mtx_*.deb`
+    - **Fedora/RHEL:** `sudo rpm -i mtx_*.rpm`
+    - **Alpine:** `sudo apk add --allow-untrusted mtx_*.apk`
+    - **Windows:** download the `.zip`, extract `mtx.exe`, add to `PATH`
+    - **Go:** `go install github.com/gammons/mtx/cmd/mtx@{{ .Tag }}`
 
     Verify downloads with `checksums.txt`.
     {{- end }}
@@ -219,7 +219,7 @@ release:
 # historical formula was a hack for installing pre-compiled binaries.
 # Users still install with:
 #
-#     brew install gammons/tap/slk
+#     brew install gammons/tap/mtx
 #
 # Two consequences of the move worth knowing:
 #
@@ -227,14 +227,14 @@ release:
 #      goreleaser generates on_macos and on_linux stanzas pointing at the
 #      per-OS/arch tarballs.
 #   2. The old pre-v0.13.0 formula was deleted from the tap and a
-#      tap_migrations.json containing {"slk": "slk"} added, so `brew
+#      tap_migrations.json containing {"mtx": "mtx"} added, so `brew
 #      upgrade` moves existing formula installs to the cask.
 #
 # The token is a fine-grained PAT scoped to the homebrew-tap repo with
 # contents:write, stored as HOMEBREW_TAP_GITHUB_TOKEN in this repo's
 # Actions secrets.
 homebrew_casks:
-  - name: slk
+  - name: mtx
     repository:
       owner: gammons
       name: homebrew-tap
@@ -243,15 +243,15 @@ homebrew_casks:
     commit_author:
       name: goreleaser
       email: goreleaser@gammons.dev
-    commit_msg_template: "slk: brew cask update for {{ .ProjectName }} version {{ .Tag }}"
-    homepage: https://github.com/gammons/slk
-    description: A blazingly fast, keyboard-driven Slack TUI
+    commit_msg_template: "mtx: brew cask update for {{ .ProjectName }} version {{ .Tag }}"
+    homepage: https://github.com/gammons/mtx
+    description: A blazingly fast, keyboard-driven Matrix TUI
     # Skip the prerelease tags goreleaser auto-flags so the tap only
     # tracks stable releases.
     skip_upload: auto
     binaries:
-      - slk
-    # slk's binaries are not signed or notarized, so macOS quarantines
+      - mtx
+    # mtx's binaries are not signed or notarized, so macOS quarantines
     # them on download and Gatekeeper refuses to run them. Stripping the
     # attribute at install time is what goreleaser's migration guide
     # prescribes for unsigned casks. install_steps (goreleaser 2.19+)
@@ -261,5 +261,5 @@ homebrew_casks:
       post:
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/slk"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/mtx"]
           end

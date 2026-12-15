@@ -5,7 +5,7 @@ import (
 	goimage "image"
 	"sync/atomic"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // Inline sixel emoji: the kitty path puts the image's position in the

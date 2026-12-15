@@ -7,7 +7,7 @@ package confirmprompt
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 )
 
 // ConfirmFunc is the action a confirmation authorises. Update returns it as a

@@ -13,7 +13,7 @@ type DraftKey struct {
 	ThreadTS  string
 }
 
-// Draft is one of the user's active Slack drafts.
+// Draft is one of the user's active Matrix drafts.
 type Draft struct {
 	ID string
 	// Key is the draft's conversation; ChannelID is "" when the draft
@@ -22,15 +22,15 @@ type Draft struct {
 	// Text is the composer markdown, mentions in wire form (<@U…>).
 	Text    string
 	Updated time.Time
-	// Scheduled is when Slack will send it; zero unless scheduled.
+	// Scheduled is when Matrix will send it; zero unless scheduled.
 	Scheduled time.Time
 	FileCount int
-	// Saved is Slack's is_from_composer: a draft kept with "Save as
+	// Saved is Matrix's is_from_composer: a draft kept with "Save as
 	// draft", or started in "New message". Never a composer's text.
 	Saved bool
 }
 
-// Writable reports a draft slk restores into a composer and overwrites:
+// Writable reports a draft mtx restores into a composer and overwrites:
 // a conversation's composer text, unscheduled, without files.
 func (d Draft) Writable() bool {
 	return !d.Saved && d.Key.ChannelID != "" && d.Scheduled.IsZero() && d.FileCount == 0
@@ -43,7 +43,7 @@ type DraftSaveResult struct {
 	Replaced bool
 }
 
-// DraftChange is a slot whose text Slack does not have yet; Text "" means
+// DraftChange is a slot whose text Matrix does not have yet; Text "" means
 // the draft is to be discarded. Text is in wire form.
 type DraftChange struct {
 	Key    DraftKey
@@ -51,10 +51,10 @@ type DraftChange struct {
 	Edited time.Time
 }
 
-// ErrDraftHandsOff is Save's answer when the conversation's Slack draft is
-// one slk won't overwrite (scheduled, with files, or a deleted draft
+// ErrDraftHandsOff is Save's answer when the conversation's Matrix draft is
+// one mtx won't overwrite (scheduled, with files, or a deleted draft
 // still holding the slot).
-var ErrDraftHandsOff = errors.New("slack already has a draft here that slk won't overwrite")
+var ErrDraftHandsOff = errors.New("matrix already has a draft here that mtx won't overwrite")
 
 // ErrDraftStale is Save's answer when current (see DraftService.Save)
 // reports the save is no longer current: a send or delete for the same

@@ -9,13 +9,13 @@ import (
 	"os"
 
 	"go.mau.fi/util/dbutil"
-	_ "modernc.org/sqlite" // the "sqlite" driver: pure Go, the one slk's cache uses
+	_ "modernc.org/sqlite" // the "sqlite" driver: pure Go, the one mtx's cache uses
 )
 
-// dbDriver is modernc.org/sqlite, which slk already links for its Slack
+// dbDriver is modernc.org/sqlite, which mtx already links for its Matrix
 // cache. gomuks uses mattn/go-sqlite3 (registered as "sqlite3-fk-wal"
 // by go.mau.fi/util/dbutil/litestream), which needs cgo and the
-// sqlite_fts5 build tag; slk's Linux and Windows releases build with
+// sqlite_fts5 build tag; mtx's Linux and Windows releases build with
 // CGO_ENABLED=0. modernc includes FTS5, which hicli's search table
 // needs. dbutil takes the dialect from the driver name's "sqlite" prefix.
 const dbDriver = "sqlite"

@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // formatLocalTime renders the author's wall clock and its offset from

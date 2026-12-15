@@ -16,8 +16,8 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/text"
 )
 
 // Item is one selectable row.
@@ -27,7 +27,7 @@ type Item struct {
 	// Detail is trailing muted info shown after the label (e.g. file
 	// size). Empty for link rows.
 	Detail string
-	// InApp marks links that the router will navigate inside slk
+	// InApp marks links that the router will navigate inside mtx
 	// (active-workspace archive permalinks); rendered with a badge.
 	InApp bool
 	// Index is the item's position in the slice passed to Open,
@@ -41,7 +41,7 @@ type Item struct {
 type Styles struct {
 	// Chrome is the shared dialog styling (box, rows, footer).
 	Chrome chrome.Styles
-	// Badge styles the trailing " [slk]" mark on in-app links.
+	// Badge styles the trailing " [mtx]" mark on in-app links.
 	Badge lipgloss.Style
 }
 

@@ -14,7 +14,7 @@ import (
 // fall back to a generic "@group".
 
 func TestRenderUsergroupMentionLabeled(t *testing.T) {
-	out := ansi.Strip(RenderSlackMarkdown("ping <!subteam^S123|@team> please", nil, nil))
+	out := ansi.Strip(RenderMatrixMarkdown("ping <!subteam^S123|@team> please", nil, nil))
 	if !strings.Contains(out, "@team") {
 		t.Errorf("expected @team in output, got %q", out)
 	}
@@ -24,7 +24,7 @@ func TestRenderUsergroupMentionLabeled(t *testing.T) {
 }
 
 func TestRenderUsergroupMentionBareResolved(t *testing.T) {
-	out := ansi.Strip(RenderSlackMarkdownWith("dear <!subteam^S0TESTGRP01> hello", RenderSlackMarkdownOpts{
+	out := ansi.Strip(RenderMatrixMarkdownWith("dear <!subteam^S0TESTGRP01> hello", RenderMatrixMarkdownOpts{
 		UserGroups: map[string]string{"S0TESTGRP01": "platform-team"},
 	}))
 	if !strings.Contains(out, "@platform-team") {
@@ -36,7 +36,7 @@ func TestRenderUsergroupMentionBareResolved(t *testing.T) {
 }
 
 func TestRenderUsergroupMentionBareUnresolved(t *testing.T) {
-	out := ansi.Strip(RenderSlackMarkdown("dear <!subteam^S0MISSING> hello", nil, nil))
+	out := ansi.Strip(RenderMatrixMarkdown("dear <!subteam^S0MISSING> hello", nil, nil))
 	if !strings.Contains(out, "@group") {
 		t.Errorf("expected @group fallback in output, got %q", out)
 	}
@@ -47,10 +47,10 @@ func TestRenderUsergroupMentionBareUnresolved(t *testing.T) {
 
 func TestRenderUsergroupMentionBareScopedPerCall(t *testing.T) {
 	input := "dear <!subteam^S0TESTGRP01> hello"
-	work := ansi.Strip(RenderSlackMarkdownWith(input, RenderSlackMarkdownOpts{
+	work := ansi.Strip(RenderMatrixMarkdownWith(input, RenderMatrixMarkdownOpts{
 		UserGroups: map[string]string{"S0TESTGRP01": "work-team"},
 	}))
-	side := ansi.Strip(RenderSlackMarkdownWith(input, RenderSlackMarkdownOpts{
+	side := ansi.Strip(RenderMatrixMarkdownWith(input, RenderMatrixMarkdownOpts{
 		UserGroups: map[string]string{"S0TESTGRP01": "side-team"},
 	}))
 	if !strings.Contains(work, "@work-team") {
@@ -64,7 +64,7 @@ func TestRenderUsergroupMentionBareScopedPerCall(t *testing.T) {
 // Labels arrive conventionally "@"-prefixed on the wire but that is
 // not guaranteed; the renderer must not double the "@".
 func TestRenderUsergroupMentionLabelWithoutAt(t *testing.T) {
-	out := ansi.Strip(RenderSlackMarkdown("ping <!subteam^S123|eng>", nil, nil))
+	out := ansi.Strip(RenderMatrixMarkdown("ping <!subteam^S123|eng>", nil, nil))
 	if !strings.Contains(out, "@eng") {
 		t.Errorf("expected @eng in output, got %q", out)
 	}
@@ -74,14 +74,14 @@ func TestRenderUsergroupMentionLabelWithoutAt(t *testing.T) {
 }
 
 func TestCommonMarkUsergroupMention(t *testing.T) {
-	out := SlackMrkdwnToCommonMarkWithUserGroups(
+	out := MatrixMrkdwnToCommonMarkWithUserGroups(
 		"ping <!subteam^S0AB12CD3> and <!subteam^S9|@qa>",
 		nil,
 		nil,
 		map[string]string{"S0AB12CD3": "backend"},
 	)
 	if out != "ping @backend and @qa" {
-		t.Errorf("SlackMrkdwnToCommonMarkWithUserGroups = %q; want %q", out, "ping @backend and @qa")
+		t.Errorf("MatrixMrkdwnToCommonMarkWithUserGroups = %q; want %q", out, "ping @backend and @qa")
 	}
 }
 

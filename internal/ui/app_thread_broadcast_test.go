@@ -1,6 +1,6 @@
 // internal/ui/app_thread_broadcast_test.go
 //
-// Tests for Slack's "Also send to #channel" thread-reply broadcast:
+// Tests for Matrix's "Also send to #channel" thread-reply broadcast:
 // ctrl+o toggle in the thread compose, the optimistic thread_broadcast
 // row in the channel feed, the authoritative swap on success, and the
 // rollback on failure.
@@ -13,11 +13,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	lipgloss "charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 func newThreadBroadcastApp(t *testing.T) *App {
@@ -206,7 +206,7 @@ func TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap(t *testing.T) {
 		t.Fatalf("post-swap channel rows = %d, want 1", len(paneMsgs))
 	}
 	if paneMsgs[0].TS != "1700000050.000400" {
-		t.Errorf("post-swap TS = %q, want authoritative Slack ts", paneMsgs[0].TS)
+		t.Errorf("post-swap TS = %q, want authoritative Matrix ts", paneMsgs[0].TS)
 	}
 	if paneMsgs[0].Subtype != "thread_broadcast" {
 		t.Errorf("post-swap Subtype = %q, want thread_broadcast", paneMsgs[0].Subtype)
@@ -347,7 +347,7 @@ func TestOpenThread_FromBroadcastRowUsesRealParent(t *testing.T) {
 		t.Fatalf("precondition: selected TS = %q, want broadcast %q", sel.TS, broadcast.TS)
 	}
 
-	_, cmd := app.Update(keyCode(tea.KeyEnter))
+	_, cmd := app.Update(keyMod(tea.KeyEnter, tea.ModAlt))
 	if !app.threadVisible {
 		t.Fatal("Enter on a broadcast row should open the thread panel")
 	}

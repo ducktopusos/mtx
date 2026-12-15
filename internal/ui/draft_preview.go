@@ -15,9 +15,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // draftPreviewRows is how many rows the draft preview may take, its

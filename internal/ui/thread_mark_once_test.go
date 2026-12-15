@@ -6,15 +6,15 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // Opening a thread renders the cached replies at once and fetches the
 // real ones. Both used to mark the thread read, concurrently, the first
-// at the cached newest reply. When the cache lagged Slack that stale
+// at the cached newest reply. When the cache lagged Matrix that stale
 // mark flipped the unread dot back on, and whichever mark's HTTP call
 // finished last won the persisted cursor -- the dot flashed on and off,
 // and could stick on. Only the fetched replies may mark.
@@ -22,11 +22,11 @@ import (
 const (
 	markOnceParent = "1700000000.000100"
 	markOnceStale  = "1700000010.000000" // newest reply the cache knows
-	markOnceFresh  = "1700000020.000000" // newest reply Slack returns
+	markOnceFresh  = "1700000020.000000" // newest reply Matrix returns
 )
 
 // markOnceApp builds an App whose thread service serves a cache that
-// lags Slack by one reply, records every Mark, and fetches with fetch.
+// lags Matrix by one reply, records every Mark, and fetches with fetch.
 func markOnceApp(t *testing.T, fetch func() []messages.MessageItem) (*App, *[]string) {
 	t.Helper()
 	parent := messages.MessageItem{TS: markOnceParent, UserID: "U1", Text: "parent"}
@@ -139,7 +139,7 @@ func TestThreadOpen_FetchFailureMarksAtCachedNewestReply(t *testing.T) {
 }
 
 // An ephemeral reply that lands while the fetch is in flight sits in the
-// panel when the fetch fails. It must not become the read cursor: Slack
+// panel when the fetch fails. It must not become the read cursor: Matrix
 // never returns it, so a mark there sits behind a ghost.
 func TestThreadOpen_FetchFailureIgnoresEphemeralReply(t *testing.T) {
 	const ephemeralTS = "1700000030.000000"
@@ -174,7 +174,7 @@ func TestThreadOpen_FetchFailureIgnoresEphemeralReply(t *testing.T) {
 				}
 				if !loaded.FromCache {
 					app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
-						TS: ephemeralTS, ThreadTS: markOnceParent, UserID: "USLACKBOT", Ephemeral: true,
+						TS: ephemeralTS, ThreadTS: markOnceParent, UserID: "UMATRIXBOT", Ephemeral: true,
 					}})
 				}
 				app.Update(loaded)

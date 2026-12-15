@@ -12,10 +12,10 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages"
 )
 
 // unresolved is a message whose author name is still the raw ID, as the
@@ -26,23 +26,6 @@ func unresolved(ts string) messages.MessageItem {
 
 func screenText(a *App) string { return ansi.Strip(a.View().Content) }
 
-func TestUserResolved_ReachesThreadsList(t *testing.T) {
-	a := newTestApp(t, withSize(160, 40), withView(ViewThreads),
-		withThreadsView([]cache.ThreadSummary{{
-			ChannelID: "C1", ChannelName: "general", ChannelType: "channel",
-			ThreadTS: "1.0", ParentUserID: "U9", ParentText: "hello",
-			ParentTS: "1.0", ReplyCount: 1, LastReplyTS: "2.0", LastReplyBy: "U9",
-		}}))
-	a.SetUserNames(map[string]string{"U1": "alice"})
-	if got := screenText(a); !strings.Contains(got, "U9") {
-		t.Fatalf("precondition: Threads list should show the raw ID U9:\n%s", got)
-	}
-
-	_, _ = a.Update(UserResolvedMsg{UserID: "U9", DisplayName: "zed"})
-	if got := screenText(a); !strings.Contains(got, "zed") {
-		t.Errorf("Threads list still lacks the resolved name zed:\n%s", got)
-	}
-}
 
 func TestUserResolved_ReachesActivityFeed(t *testing.T) {
 	a := newTestApp(t, withSize(160, 40), withView(ViewActivity))

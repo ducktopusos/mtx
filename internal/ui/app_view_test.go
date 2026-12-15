@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
 )
 
 var errAppViewPress = errors.New("invalid_arguments")
@@ -23,7 +23,7 @@ type fakeAppViewService struct {
 	fetchErr error
 
 	fetched    []string
-	pressed    []core.AppHomeAction
+	pressed    []core.AppAction
 	viewIDs    []string
 	serviceIDs []string
 }
@@ -37,7 +37,7 @@ func (f *fakeAppViewService) service() core.AppViewService {
 			}
 			return AppViewLoadedMsg{TeamID: teamID, ViewID: viewID, View: f.view}
 		},
-		Press: func(teamID, viewID, serviceID string, action core.AppHomeAction) error {
+		Press: func(teamID, viewID, serviceID string, action core.AppAction) error {
 			f.pressed = append(f.pressed, action)
 			f.viewIDs = append(f.viewIDs, viewID)
 			f.serviceIDs = append(f.serviceIDs, serviceID)
@@ -61,7 +61,7 @@ func appViewFixture() *core.AppView {
 				{Kind: "button", Label: "Request budget increase", ActionID: "req_open", Value: "req_open"},
 			}},
 		},
-		Actions: []core.AppHomeAction{
+		Actions: []core.AppAction{
 			{ActionID: "req_open", BlockID: "b1", Label: "Request budget increase", Value: "req_open"},
 		},
 	}
@@ -133,7 +133,7 @@ func TestAppViewScrolling(t *testing.T) {
 	}
 }
 
-// Slack normally sends view_updated with the whole view; when it sends
+// Matrix normally sends view_updated with the whole view; when it sends
 // view:null the App asks the service for it.
 func TestAppViewUpdatedWithoutAViewIsFetched(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withSize(100, 30))
@@ -214,7 +214,7 @@ func TestAppViewButtonPressErrorToasts(t *testing.T) {
 	shortAppViewRefetch(t)
 	a := newTestApp(t, withActiveTeam("T1"), withSize(100, 30))
 	a.SetAppViewService(core.NewAppViewService(core.AppViewServiceFuncs{
-		Press: func(teamID, viewID, serviceID string, action core.AppHomeAction) error {
+		Press: func(teamID, viewID, serviceID string, action core.AppAction) error {
 			return errAppViewPress
 		},
 	}))
@@ -342,17 +342,17 @@ func TestAppViewStaleFetchIsIgnored(t *testing.T) {
 	}
 }
 
-// Slack's confirmation step runs before the link opens: a URL button
+// Matrix's confirmation step runs before the link opens: a URL button
 // with a confirm must ask first, and its accept opens the link.
 func TestAppViewConfirmsURLButtons(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withSize(100, 30))
 	fake := &fakeAppViewService{view: appViewFixture()}
 	a.SetAppViewService(fake.service())
-	act := core.AppHomeAction{
+	act := core.AppAction{
 		ActionID: "docs", BlockID: "b1", Label: "Docs", URL: "https://example.com",
-		Confirm: &core.AppHomeConfirm{Title: "Open docs?", Text: "Leaves slk.", OKText: "Open", DismissText: "Cancel"},
+		Confirm: &core.AppConfirm{Title: "Open docs?", Text: "Leaves mtx.", OKText: "Open", DismissText: "Cancel"},
 	}
-	a.appView.SetView(&core.AppView{ViewID: "V1", Title: "Dialog", Actions: []core.AppHomeAction{act}})
+	a.appView.SetView(&core.AppView{ViewID: "V1", Title: "Dialog", Actions: []core.AppAction{act}})
 	a.SetMode(ModeAppView)
 
 	if cmd := a.clickAppViewAction(0); cmd != nil {
@@ -448,7 +448,7 @@ func TestAppViewOpenedClosesAnExistingPrompt(t *testing.T) {
 	if a.mode != ModeAppView {
 		t.Errorf("mode = %v, want ModeAppView", a.mode)
 	}
-	if strings.Contains(ansi.Strip(a.View().Content), "Quit slk?") {
+	if strings.Contains(ansi.Strip(a.View().Content), "Quit mtx?") {
 		t.Error("the prompt is still drawn")
 	}
 }

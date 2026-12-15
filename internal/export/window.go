@@ -1,6 +1,6 @@
 // This file defines the date window a channel export covers. It parses
 // the --since/--until calendar dates in the requested timezone, widens
-// them by the --overlap margin, and answers whether a Slack timestamp
+// them by the --overlap margin, and answers whether a Matrix timestamp
 // falls inside the result. It is pure time arithmetic with no I/O.
 
 package export
@@ -77,7 +77,7 @@ func NewWindow(since, until, timezone string, overlapDays int, now time.Time) (W
 	}, nil
 }
 
-// Contains reports whether the Slack timestamp ts falls inside the
+// Contains reports whether the Matrix timestamp ts falls inside the
 // widened window [Start, End). An unparseable ts is outside it.
 func (w Window) Contains(ts string) bool {
 	t, ok := TimeFromTS(ts)
@@ -87,19 +87,19 @@ func (w Window) Contains(ts string) bool {
 	return !t.Before(w.Start) && t.Before(w.End)
 }
 
-// OldestTS returns Start as a Slack timestamp, for use as the oldest
+// OldestTS returns Start as a Matrix timestamp, for use as the oldest
 // bound of a conversations.history or conversations.replies request.
 func (w Window) OldestTS() string {
 	return formatTS(w.Start)
 }
 
-// LatestTS returns End as a Slack timestamp, for use as the latest
+// LatestTS returns End as a Matrix timestamp, for use as the latest
 // bound of a conversations.history or conversations.replies request.
 func (w Window) LatestTS() string {
 	return formatTS(w.End)
 }
 
-// TimeFromTS converts a Slack timestamp ("1700000001.000100") to a
+// TimeFromTS converts a Matrix timestamp ("1700000001.000100") to a
 // time.Time at whole-second precision. The fractional part is a
 // per-second sequence number rather than a clock reading, so it is
 // dropped. ok is false for empty or malformed input.
@@ -112,7 +112,7 @@ func TimeFromTS(ts string) (time.Time, bool) {
 	return time.Unix(sec, 0), true
 }
 
-// formatTS renders t as a Slack timestamp with a zero sequence number.
+// formatTS renders t as a Matrix timestamp with a zero sequence number.
 func formatTS(t time.Time) string {
 	return fmt.Sprintf("%d.000000", t.Unix())
 }

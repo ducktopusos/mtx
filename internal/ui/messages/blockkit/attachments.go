@@ -1,4 +1,4 @@
-// Package blockkit attachments.go: renders Slack legacy
+// Package blockkit attachments.go: renders Matrix legacy
 // `attachments` payloads. Each attachment is drawn as a card with
 // optional pretext above, then a colored vertical stripe (█) on
 // the left margin with title/text/fields/image_url/footer to its
@@ -15,8 +15,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // stripeGlyph is the leading character on every line inside the
@@ -128,7 +128,7 @@ func appendLegacyAttachment(out *RenderResult, a LegacyAttachment, ctx Context, 
 			perf.textTotal += time.Since(t0)
 		}
 	}
-	// Nested Block Kit blocks. Slack's newer link-unfurl shape
+	// Nested Block Kit blocks. Matrix's newer link-unfurl shape
 	// (Linear/Jira/GitHub issue cards) carries all content here while
 	// Title/Text/Fields are empty. Render them via the standard block
 	// renderer at the stripe-indented content width, then splice the

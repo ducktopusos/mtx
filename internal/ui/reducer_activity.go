@@ -17,10 +17,10 @@
 //	                            rows show what the activity actually was.
 //	ActivityToggleUnreadMsg   - flip the unread-only filter and re-fetch
 //	                            with the new flag (the server filters).
-//	ActivityReadSetMsg        - Slack answered a read-state change: send
+//	ActivityReadSetMsg        - Matrix answered a read-state change: send
 //	                            the newest state if the user changed it
 //	                            meanwhile; on error, undo to the state
-//	                            Slack holds and toast.
+//	                            Matrix holds and toast.
 //	ActivitySelectedMsg       - user pressed Enter on a row: open the
 //	                            underlying thread (ThreadTS set) or the
 //	                            channel message (jump to TS), reusing
@@ -34,8 +34,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core"
+	"mtx/internal/ids"
 )
 
 // activityRefs groups a page of activity items' (channel, ts) refs by
@@ -64,14 +64,14 @@ func activityRefs(items []core.ActivityItem) map[string][]string {
 // activity.feed page. Matches the desktop client's default page size.
 const activityFeedPageLimit = 50
 
-// activityRead tracks one Activity item's read-state requests to Slack.
+// activityRead tracks one Activity item's read-state requests to Matrix.
 // At most one is in flight per item: two concurrent requests could reach
-// Slack in either order and leave it holding the older state.
+// Matrix in either order and leave it holding the older state.
 type activityRead struct {
 	team      ids.TeamID // the workspace the item belongs to
 	item      core.ActivityItem
 	want      bool // the read state the user asked for last
-	confirmed bool // the read state Slack holds, as far as we know
+	confirmed bool // the read state Matrix holds, as far as we know
 	inFlight  bool
 }
 
@@ -82,9 +82,9 @@ func activityReadKey(teamID, itemKey string) string {
 
 // setActivityItemRead applies an Activity item's new read state at once
 // (its dot and the sidebar badge) and returns the command that asks
-// Slack for it, or nil when a request for the item is already in flight:
+// Matrix for it, or nil when a request for the item is already in flight:
 // the ActivityReadSetMsg arm sends the newest state when that returns,
-// and undoes the change if Slack refuses.
+// and undoes the change if Matrix refuses.
 func (a *App) setActivityItemRead(it core.ActivityItem, read bool) tea.Cmd {
 	if a.activeTeamID == "" {
 		return nil
@@ -139,13 +139,13 @@ func (a *App) sendActivityRead(r *activityRead) tea.Cmd {
 }
 
 // activateUnopenableActivity is Enter on an item with no conversation (a
-// Slack reminder, or a type slk does not know): there is nothing to
+// Matrix reminder, or a type mtx does not know): there is nothing to
 // open, so acknowledge it by marking it read, and say why nothing
 // opened.
 func (a *App) activateUnopenableActivity(it core.ActivityItem) tea.Cmd {
-	text := "slk can't open this activity item yet"
+	text := "mtx can't open this activity item yet"
 	if it.Type == "saved_reminder" {
-		text = "Reminder: open Slack to see it"
+		text = "Reminder: open Matrix to see it"
 	}
 	toast := toastWithClear(a, text, 3*time.Second)
 	if !it.IsUnread {
@@ -258,7 +258,7 @@ var reduceActivity reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// workspace on screen, so this is safe either way.
 		a.adjustActivityBadge(m.TeamID, r.confirmed)
 		// Another workspace's view is not on screen, so there is no dot
-		// to undo; its feed reloads from Slack when the user returns.
+		// to undo; its feed reloads from Matrix when the user returns.
 		if m.TeamID != a.activeTeamID {
 			return nil, true
 		}

@@ -10,8 +10,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/cache"
+	"mtx/internal/ids"
 )
 
 // marksPersistForTest returns a MarksPersistStore over a fresh
@@ -230,13 +230,16 @@ func TestMarksStore_ListMergesTiers(t *testing.T) {
 	}
 }
 
-// An uppercase mark with no persistence backend must surface the
-// failure: it has no session copy, so a silent drop would make the
-// mark appear set when it does not exist.
-func TestMarksStore_Set_UppercaseWithoutPersistReportsError(t *testing.T) {
+// An uppercase mark with no persistence backend is kept in the session
+// (session-only fallback) so global marks still work when persistence is not wired.
+func TestMarksStore_Set_UppercaseWithoutPersistFallsBackToSession(t *testing.T) {
 	s := newMarksStore() // persist stays nil
-	if err := s.Set("T1", "A", testMark("A", "C1", "1.0")); err == nil {
-		t.Fatal("expected an error for an uppercase mark with no persistence backend")
+	if err := s.Set("T1", "A", testMark("A", "C1", "1.0")); err != nil {
+		t.Fatalf("Set A: %v", err)
+	}
+	got, ok, err := s.Load("T1", "A")
+	if err != nil || !ok || got.ChannelID != "C1" {
+		t.Fatalf("Load A = (%+v, %v, %v), want C1", got, ok, err)
 	}
 	// A lowercase mark still works session-only.
 	if err := s.Set("T1", "a", testMark("a", "C1", "1.0")); err != nil {

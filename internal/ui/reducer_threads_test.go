@@ -7,10 +7,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // TestApp_WorkspaceReadyAndActivationBothEnsureSubscriptions pins where
@@ -46,7 +46,7 @@ func TestApp_WorkspaceReadyAndActivationBothEnsureSubscriptions(t *testing.T) {
 			t.Errorf("workspace-ready ensured subscriptions for %q; want T1", team)
 		}
 	case <-time.After(100 * time.Millisecond):
-		t.Fatal("workspace-ready did not ensure subscriptions; a workspace slk never opens the Threads view on stays stale for the whole session")
+		t.Fatal("workspace-ready did not ensure subscriptions; a workspace mtx never opens the Threads view on stays stale for the whole session")
 	}
 
 	app.activeTeamID = "T1"
@@ -106,7 +106,7 @@ type markSentinelMsg struct{}
 // task: it is what persists the read cursor and hands
 // ThreadMarkedLocalMsg back to the reducer. If the reducer drops it,
 // MarkThread still fires but the cursor is never written locally and
-// slk regresses to the stale-cursor bug. Asserting only that Mark was
+// mtx regresses to the stale-cursor bug. Asserting only that Mark was
 // called cannot see that, so this asserts the cmd reaches the caller
 // and yields the sentinel.
 func TestThreadRepliesLoaded_ReturnsMarkCmd(t *testing.T) {

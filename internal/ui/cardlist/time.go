@@ -25,7 +25,7 @@ func RelTimeAt(now, t time.Time) string {
 	}
 }
 
-// RelTimeTS parses a Slack "seconds.micros" timestamp and formats it
+// RelTimeTS parses a Matrix "seconds.micros" timestamp and formats it
 // with RelTimeAt against time.Now. Empty or unparseable input is "".
 func RelTimeTS(ts string) string {
 	if ts == "" {

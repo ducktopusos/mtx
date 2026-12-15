@@ -3,8 +3,8 @@ package messages
 // RemovablePreview is a link preview on a message that its author can
 // remove (chat.deleteAttachment): a legacy attachment that unfurls a URL.
 type RemovablePreview struct {
-	// AttachmentID is what Slack's removal call names the attachment by:
-	// its own id, or its 1-based position when Slack sent none.
+	// AttachmentID is what Matrix's removal call names the attachment by:
+	// its own id, or its 1-based position when Matrix sent none.
 	AttachmentID int
 	// URL is the link the attachment unfurls (from_url, else original_url).
 	URL string
@@ -24,7 +24,7 @@ func (p RemovablePreview) Label() string {
 // legacy attachment counts when it carries a URL it unfurls (FromURL or
 // OriginalURL); bot cards without either are left alone. A message the
 // user shared (forwarded) carries from_url too and is listed: it cannot
-// be told apart, and Slack refuses what it does not allow.
+// be told apart, and Matrix refuses what it does not allow.
 func RemovablePreviews(msg MessageItem) []RemovablePreview {
 	var out []RemovablePreview
 	for i, att := range msg.LegacyAttachments {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // BenchmarkViewScrollScale is BenchmarkViewScroll at 200 and 1000 replies:

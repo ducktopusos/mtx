@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func TestOpenCloseVisibility(t *testing.T) {

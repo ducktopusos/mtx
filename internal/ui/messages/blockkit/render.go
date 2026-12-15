@@ -9,9 +9,9 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/buttonrow"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/buttonrow"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // narrowBreakpoint is the width below which renderers collapse
@@ -387,7 +387,7 @@ func appendContext(out *RenderResult, c ContextBlock, ctx Context, width int) {
 	}
 }
 
-// appendInput draws a Slack input block read-only: its label, the
+// appendInput draws a Matrix input block read-only: its label, the
 // value the view carries or the placeholder the app would show, and its
 // hint. Forms cannot be filled in yet, but the dialog must still be
 // readable.
@@ -466,7 +466,7 @@ func appendActions(out *RenderResult, a ActionsBlock, ctx Context, width int, re
 	out.Lines = append(out.Lines, buttonrow.Rows(placed, gapW)...)
 }
 
-// appendImageBlock renders a Slack image block: an optional bold
+// appendImageBlock renders a Matrix image block: an optional bold
 // title line followed by either an inline image (kitty/sixel/half-
 // block) or, when image rendering is unavailable, a single OSC-8
 // hyperlinked "[image] <url>" fallback line.

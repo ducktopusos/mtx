@@ -31,7 +31,7 @@ func TestChooseKittyPlacement(t *testing.T) {
 		{"WezTerm started from kitty", Env{TermProgram: "WezTerm", KittyWindowID: "1", Term: "xterm-256color"}, "auto", KittyEmulated},
 		{"unknown terminal forced emulated", Env{TermProgram: "Nash"}, "emulated", KittyEmulated},
 		{"config is case and space insensitive", Env{}, " Emulated ", KittyEmulated},
-		// Emulated placements are positioned on the terminal slk talks
+		// Emulated placements are positioned on the terminal mtx talks
 		// to, so they never run inside a multiplexer, even when forced.
 		{"tmux WezTerm", Env{TMUX: "/tmp/tmux", TermProgram: "WezTerm"}, "auto", KittyNative},
 		{"tmux forced emulated", Env{TMUX: "/tmp/tmux"}, "emulated", KittyNative},

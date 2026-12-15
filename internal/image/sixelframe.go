@@ -8,15 +8,15 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 )
 
-// frameTitleMarker is the private suffix slk appends to Bubble Tea's
+// frameTitleMarker is the private suffix mtx appends to Bubble Tea's
 // window title to carry the exact frame ID through the renderer. The US
 // byte (0x1f) is chosen because no terminal displays it and the real
 // window title never contains it; FrameOutput strips the suffix before
 // any byte reaches the terminal.
-const frameTitleMarker = "\x1fslk-sixel-frame="
+const frameTitleMarker = "\x1fmtx-sixel-frame="
 
 // SixelFrame is one published snapshot of the placements the App's
 // View() produced for a single screen. The frame store correlates it
@@ -127,7 +127,7 @@ func parseFrameTitle(title string) (real string, id uint64, ok bool) {
 //   - treats a short write as io.ErrShortWrite and commits painter and
 //     title state only after a full successful write.
 //
-// Writes without a valid slk frame marker pass through unchanged and
+// Writes without a valid mtx frame marker pass through unchanged and
 // do not mutate painter state.
 type FrameOutput struct {
 	mu        sync.Mutex

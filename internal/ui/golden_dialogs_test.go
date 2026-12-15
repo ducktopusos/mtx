@@ -8,19 +8,19 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/bubbles/linkpicker"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/draftlist"
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/marks"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/newmessagepicker"
-	"github.com/gammons/slk/internal/ui/reactionsview"
-	"github.com/gammons/slk/internal/ui/searchresults"
-	"github.com/gammons/slk/internal/ui/suppresslist"
-	"github.com/gammons/slk/internal/ui/workspacefinder"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/draftlist"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/marks"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/newmessagepicker"
+	"mtx/internal/ui/reactionsview"
+	"mtx/internal/ui/searchresults"
+	"mtx/internal/ui/suppresslist"
+	"mtx/internal/ui/workspacefinder"
 )
 
 // dialogGolden is one dialog or composer popup drawn over the standard
@@ -142,7 +142,7 @@ func dialogGoldens() []dialogGolden {
 
 	openHelp := func(t *testing.T, a *App) {
 		a.help.SetEntries(help.FromKeyMap(a.keys))
-		a.help.SetFooter("slk golden")
+		a.help.SetFooter("mtx golden")
 		a.help.Open()
 		repeat(25, func() { a.help.HandleKey("j") })
 		a.SetMode(ModeHelp)
@@ -151,7 +151,7 @@ func dialogGoldens() []dialogGolden {
 		a.openLinkPicker("Open link", []linkpicker.Item{
 			{URL: "https://example.com/a", Label: "Example"},
 			{URL: "https://example.com/a/very/long/path/that/will/not/fit/inside/the/link/picker/box?query=1"},
-			{URL: "https://slack.com/archives/C1/p1", InApp: true},
+			{URL: "https://matrix.com/archives/C1/p1", InApp: true},
 			{URL: "https://example.com/report.pdf", Label: "report.pdf", Detail: "1.2 MB"},
 		})
 		a.linkPicker.HandleKey("j")
@@ -180,7 +180,7 @@ func dialogGoldens() []dialogGolden {
 							{Kind: "button", Label: "Request budget increase", ActionID: "req_open"},
 						}},
 					},
-					Actions: []core.AppHomeAction{
+					Actions: []core.AppAction{
 						{ActionID: "req_open", BlockID: "b1", Label: "Request budget increase"},
 					},
 				})
@@ -208,7 +208,7 @@ func dialogGoldens() []dialogGolden {
 			},
 		},
 		{
-			name: "dialog_workspace_finder", want: "Switch Workspace", shown: wsShown,
+			name: "dialog_workspace_finder", want: "Switch Space", shown: wsShown,
 			open: func(t *testing.T, a *App) {
 				items := make([]workspacefinder.Item, 0, 14)
 				for i, n := range numbered("Workspace", 14) {
@@ -223,7 +223,7 @@ func dialogGoldens() []dialogGolden {
 			},
 		},
 		{
-			name: "dialog_workspace_finder_no_match", want: "No matching workspaces", shown: wsShown,
+			name: "dialog_workspace_finder_no_match", want: "No matching spaces", shown: wsShown,
 			open: func(t *testing.T, a *App) {
 				a.workspaceFinder.SetItems([]workspacefinder.Item{{ID: "T1", Name: "Acme", Initials: "A"}})
 				a.workspaceFinder.Open()
@@ -256,14 +256,7 @@ func dialogGoldens() []dialogGolden {
 				a.SetMode(ModePresenceMenu)
 			},
 		},
-		{
-			name: "dialog_open_slack_link", want: "Open Slack link",
-			shown: func(a *App) bool { return a.mode == ModeOpenSlackLink },
-			open: func(t *testing.T, a *App) {
-				a.slackLinkInput = "https://acme.slack.com/archives/C1/p1700000000000000"
-				a.SetMode(ModeOpenSlackLink)
-			},
-		},
+
 		{
 			name: "dialog_status", want: "Set a status — Acme",
 			shown: func(a *App) bool { return a.mode == ModeStatusDialog },

@@ -3,7 +3,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // Defaults so the App can dispatch to a service before one is wired
@@ -16,7 +16,6 @@ var (
 	noopReactionService    = core.NewReactionService(nil, nil, nil, nil)
 	noopInteractionService = core.NewInteractionService(core.InteractionServiceFuncs{})
 	noopCommandService     = core.NewCommandService(core.CommandServiceFuncs{})
-	noopAppHomeService     = core.NewAppHomeService(core.AppHomeServiceFuncs{})
 	noopAppViewService     = core.NewAppViewService(core.AppViewServiceFuncs{})
 	noopSearchService      = core.NewSearchService(core.SearchServiceFuncs{})
 	noopDesktopService     = core.NewDesktopService(core.DesktopServiceFuncs{})

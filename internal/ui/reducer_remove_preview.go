@@ -12,7 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 var reduceRemovePreview reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -28,7 +28,7 @@ var reduceRemovePreview reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) 
 			return nil, true
 		}
 		if m.Err == nil {
-			// Slack did it. The message_changed echo shows the result; if
+			// Matrix did it. The message_changed echo shows the result; if
 			// it never comes the removal stays confirmed, not expired, so a
 			// second x cannot name a renumbered id.
 			r.confirmed = true
@@ -41,13 +41,13 @@ var reduceRemovePreview reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) 
 			a.clearPreviewRemoval(m.ChannelID, m.TS)
 			return toastWithClear(a, "Could not remove the preview: "+refused.Reason, 4*time.Second), true
 		}
-		// A timeout, a 5xx, a lost or unreadable answer: Slack may still
+		// A timeout, a 5xx, a lost or unreadable answer: Matrix may still
 		// have acted. The removal stays pending until the echo, a reload
-		// or the timeout: a resend could hit an id Slack has renumbered.
+		// or the timeout: a resend could hit an id Matrix has renumbered.
 		if errors.Is(m.Err, context.DeadlineExceeded) {
 			return toastWithClear(a, "Removing the preview timed out, check the message", 4*time.Second), true
 		}
-		return toastWithClear(a, "No clear answer from Slack, check the message", 4*time.Second), true
+		return toastWithClear(a, "No clear answer from Matrix, check the message", 4*time.Second), true
 	}
 	return nil, false
 }

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
 // manySummaries returns n distinct summaries whose timestamps are far

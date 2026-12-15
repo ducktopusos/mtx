@@ -3,7 +3,7 @@ package ui
 import (
 	"maps"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // The deactivated-user set is global and immutable once published: every
@@ -85,7 +85,7 @@ func (a *App) SetHideDeactivatedUsers(hide bool) {
 func (a *App) publishDeactivatedUsers(set map[string]bool) {
 	a.deactivatedUsers = set
 	a.refilterDeactivated()
-	// Slack takes no messages for a deactivated account, whatever the
+	// Matrix takes no messages for a deactivated account, whatever the
 	// option says.
 	a.syncComposeDisabled("deactivated_users")
 }
@@ -122,7 +122,7 @@ func (a *App) refilterDeactivated() {
 	if len(a.userNames) > 0 {
 		a.SetUserNames(a.userNames)
 	}
-	// The unread count skips hidden rows, so the title and $SLK_UNREAD
+	// The unread count skips hidden rows, so the title and $MTX_UNREAD
 	// change with the set too. Before a workspace is ready there is no
 	// count to report, and WorkspaceReadyMsg reports the first one.
 	if a.activeTeamID != "" {

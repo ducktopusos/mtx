@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/help"
+	"mtx/internal/core"
+	"mtx/internal/ui/help"
 )
 
 // dialogBenchChannelCount is the size of the channel finder's item list: a
@@ -104,7 +104,7 @@ func BenchmarkAppViewDialog(b *testing.B) {
 			name: "help",
 			open: func(b *testing.B, a *App) {
 				a.help.SetEntries(help.FromKeyMap(a.keys))
-				a.help.SetFooter("slk bench")
+				a.help.SetFooter("mtx bench")
 				a.help.Open()
 				a.SetMode(ModeHelp)
 			},

@@ -91,7 +91,7 @@ func TestProfileService_CachedNilFuncIsAMiss(t *testing.T) {
 }
 
 func TestProfileService_CachedDelegates(t *testing.T) {
-	want := UserProfile{UserID: "U1", HuddleChannelID: "C9"}
+	want := UserProfile{UserID: "U1", TeamID: "T1"}
 	svc := NewProfileService(ProfileServiceFuncs{
 		Cached: func(teamID, userID string) (UserProfile, bool) { return want, teamID == "T1" && userID == "U1" },
 	})

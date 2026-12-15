@@ -5,8 +5,8 @@ import (
 
 	xansi "github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/buttonrow"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/buttonrow"
+	"mtx/internal/bubbles/chrome"
 )
 
 // Box width as a share of the terminal, and the bounds it is clamped to.

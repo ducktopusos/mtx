@@ -8,37 +8,36 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
+	bubblesansi "mtx/internal/bubbles/ansi"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 
 // Default section names used when an item has no custom Section assigned.
 // These always sort after any user-defined custom sections.
 const (
+	defaultUnreadsSection  = "Unreads"
 	defaultChannelsSection = "Channels"
 	defaultDMSection       = "Direct Messages"
-	// defaultAppsSection groups DMs whose peer is a Slack app or bot,
-	// matching the behavior of the official Slack desktop client. Falls
-	// between "Direct Messages" (humans) and "Channels" (firehose).
+	// defaultAppsSection groups DMs whose peer is an app or bot.
 	defaultAppsSection = "Apps"
 )
 
-// mentionBadgeCap matches Slack: counts above it render as "99+", which
+// mentionBadgeCap matches Matrix: counts above it render as "99+", which
 // bounds the badge text at three characters. The badge replaces the
 // trailing unread dot, so the row's width budget must account for
 // whichever is present; View computes that cost exactly from the
 // rendered text rather than always charging the three-digit maximum.
 const mentionBadgeCap = 99
 
-// formatMentionBadge renders n as Slack does: the bare number up to
+// formatMentionBadge renders n as Matrix does: the bare number up to
 // mentionBadgeCap, then "99+". Returns "" for n <= 0.
 func formatMentionBadge(n int) string {
 	switch {
@@ -61,7 +60,7 @@ type ChannelItem struct {
 	// sourced from the SectionDef "<pattern>:<N>" suffix syntax. >0
 	// means the channel sorts ahead of un-annotated peers (which fall
 	// back to alphabetical order); among annotated channels, lower wins.
-	// Always 0 in Slack-native sections mode (config-glob feature only).
+	// Always 0 in Matrix-native sections mode (config-glob feature only).
 	ChannelOrder int
 	IsStarred    bool
 	Presence     string // for DMs: active, away, dnd
@@ -70,7 +69,7 @@ type ChannelItem struct {
 	// by UpdateStatusByUser / UpdateDNDByUser the same way Presence is.
 	Status peerstatus.Status
 	// IsMuted reports whether the user has muted this channel (via
-	// Slack's muted_channels user pref). Muted channels render with a
+	// Matrix's muted_channels user pref). Muted channels render with a
 	// dimmer foreground and suppress their unread dot; they also do
 	// not contribute to the unread half of a collapsed section
 	// header's aggregate.
@@ -100,7 +99,7 @@ func (item ChannelItem) IsVisiblyUnread(state core.ReadState) bool {
 //
 // Two differences from IsVisiblyUnread:
 //
-//   - It ignores IsMuted. Slack keeps a muted channel grey and unbolded
+//   - It ignores IsMuted. Matrix keeps a muted channel grey and unbolded
 //     for ordinary traffic but still badges an explicit @-mention; that
 //     escape hatch is what makes muting safe on a busy channel.
 //   - It requires HasUnread, so a stale non-zero mention_count cannot
@@ -120,16 +119,16 @@ func (item ChannelItem) MentionBadge(state core.ReadState) int {
 
 // sectionFor is the package-level back-compat shim for callers
 // (including tests) that don't have a *Model. It always uses
-// config-mode logic. The Slack-mode dispatcher is *Model.sectionFor.
+// config-mode logic. The Matrix-mode dispatcher is *Model.sectionFor.
 func sectionFor(item ChannelItem) string {
 	return sectionForLegacy(item)
 }
 
 // sectionForLegacy returns the config-mode section name an item belongs
 // to, applying default fallback rules for items that have no explicit
-// Section set. The Slack-mode dispatcher is the *Model.sectionFor
+// Section set. The Matrix-mode dispatcher is the *Model.sectionFor
 // method; this function is the back-compat path for callers without a
-// Model and the implementation Slack-mode delegates to when no
+// Model and the implementation Matrix-mode delegates to when no
 // provider is wired.
 // isDMRow reports whether item is a one-to-one or group DM, the rows
 // whose order follows activity rather than name.
@@ -156,7 +155,7 @@ func sectionForLegacy(item ChannelItem) string {
 
 // orderedSections is the package-level back-compat shim. Tests and
 // other call sites that don't have a *Model continue to use this; it
-// always uses config-mode logic. The Slack-mode dispatcher is
+// always uses config-mode logic. The Matrix-mode dispatcher is
 // *Model.modelOrderedSections.
 func orderedSections(items []ChannelItem, filtered []int) []string {
 	return orderedSectionsLegacy(items, filtered, nil)
@@ -177,7 +176,7 @@ type SectionDefault struct {
 // sections that have an order in defaults, come first, sorted by order
 // ascending then by first-appearance for ties. The remaining built-in
 // fallback sections are appended at the end in this order: "Direct
-// Messages" (humans you talk to one-on-one), "Apps" (Slack apps and bots),
+// Messages" (humans you talk to one-on-one), "Apps" (Matrix apps and bots),
 // then "Channels" (the firehose).
 func orderedSectionsLegacy(items []ChannelItem, filtered []int, defaults map[string]SectionDefault) []string {
 	type placedInfo struct {
@@ -231,15 +230,10 @@ func orderedSectionsLegacy(items []ChannelItem, filtered []int, defaults map[str
 }
 
 // syntheticView is a destination of the message pane that is not a channel.
-// Adding one means adding a value here and a synthetic row that View() draws
-// as active when it is the model's activeView.
 type syntheticView int
 
 const (
 	viewNone syntheticView = iota
-	viewThreads
-	viewDrafts
-	viewActivity
 )
 
 // navKind identifies the type of stop the cursor is sitting on. The
@@ -248,10 +242,7 @@ const (
 type navKind int
 
 const (
-	navThreads navKind = iota
-	navDrafts
-	navActivity
-	navHeader
+	navHeader navKind = iota
 	navChannel
 )
 
@@ -298,7 +289,7 @@ type Model struct {
 	// child has unreads.
 	collapsed map[string]bool
 
-	// sectionsProvider is the Slack-native sections data source. Nil
+	// sectionsProvider is the Matrix-native sections data source. Nil
 	// means "use config-glob behavior". When non-nil and Ready, the
 	// orderedSections function returns the provider's verbatim order
 	// and headers are keyed by section ID instead of name.
@@ -311,7 +302,7 @@ type Model struct {
 	// revealShown is revealUnreadHidden's scratch membership slice,
 	// kept to avoid an allocation per Invalidate.
 	revealShown []bool
-	// collapseByID parallels `collapsed` for Slack-mode (ID-keyed).
+	// collapseByID parallels `collapsed` for Matrix-mode (ID-keyed).
 	// Renames preserve collapse state because the ID is stable.
 	// Populated lazily; lookups treat nil as empty. Used in Task 9.
 	collapseByID map[string]bool
@@ -333,22 +324,22 @@ type Model struct {
 	// channelIndent shifts rows under a section header right by that
 	// many cells ([sidebar] channel_indent).
 	channelIndent int
-	// slackStyle draws headers and rows as Slack does and sorts names
-	// ignoring punctuation ([sidebar] slack_style).
-	slackStyle bool
+	// matrixStyle draws headers and rows as Matrix does and sorts names
+	// ignoring punctuation ([sidebar] matrix_style).
+	matrixStyle bool
 	// privateGlyph replaces "◆" before private channels when set
 	// ([sidebar] private_glyph).
 	privateGlyph string
 	// activeOnly hides conversations inactive for activeOnlyWindow in
-	// every section, like Slack's "Active only" ([sidebar] active_only).
+	// every section, like Matrix's "Active only" ([sidebar] active_only).
 	activeOnly bool
 	// sortDMsByRecency orders dm/group_dm rows by activity instead of
-	// by name, as Slack does ([sidebar] sort_dms_by_recency). The
+	// by name, as Matrix does ([sidebar] sort_dms_by_recency). The
 	// Direct Messages header's control toggles it at runtime.
 	sortDMsByRecency bool
 	// sortChannelsByRecency orders channel/private rows by activity
-	// ([sidebar] sort_channels, or Slack's channel_sort pref), and
-	// boostUnreads puts the unread ones first (Slack's boost_unreads).
+	// ([sidebar] sort_channels, or Matrix's channel_sort pref), and
+	// boostUnreads puts the unread ones first (Matrix's boost_unreads).
 	sortChannelsByRecency bool
 	boostUnreads          bool
 
@@ -407,27 +398,6 @@ type Model struct {
 	cacheValid  bool
 	cacheWidth  int
 	cacheFiller string // pre-rendered empty row for vertical padding
-
-	// Synthetic "Threads" row state. The Threads row is rendered at the
-	// very top of the sidebar and is the first entry in nav. It is
-	// selectable via j/k like a channel, but it is NOT a channel — when
-	// the cursor sits on it, SelectedItem/SelectedID return zero / empty
-	// and the App layer activates the threads view instead.
-	threadsUnread int
-
-	// Synthetic "Drafts" row state. Rendered directly below the Threads
-	// row. Like the Threads row it is selectable via j/k but is NOT a
-	// channel — when the cursor sits on it, SelectedItem/SelectedID
-	// return zero / empty and the App layer activates the Drafts view.
-	// draftsCount is how many drafts the workspace has (the badge), not
-	// an unread count.
-	draftsCount int
-
-	// Synthetic "Activity" row state. Rendered directly below the
-	// Drafts row. Like the Threads row it is selectable via j/k but is
-	// NOT a channel — when the cursor sits on it, SelectedItem/SelectedID
-	// return zero / empty and the App layer activates the Activity view.
-	activityUnread int
 
 	// focused tracks whether this panel currently has user focus. When
 	// false, the cursor "▌" glyph dims from Accent to TextMuted (via
@@ -518,7 +488,7 @@ func (m *Model) flushEmojiUploads() {
 	m.pendingFlushes = nil
 }
 
-// SetSectionsProvider injects a Slack-native sections data source.
+// SetSectionsProvider injects a Matrix-native sections data source.
 // When non-nil and Ready, the sidebar renders sections in the
 // provider's order and keys collapse state by section ID. Pass nil
 // to revert to config-glob behavior.
@@ -571,7 +541,7 @@ func (m *Model) UnreadChannelCount() int {
 // MentionTotal is the sum of the mention badges in the sidebar
 // (ChannelItem.MentionBadge): @-mentions, broadcasts and unread DMs,
 // muted channels included, hidden deactivated DMs left out. 0 when no
-// reader is installed. status_command gets it as $SLK_MENTIONS.
+// reader is installed. status_command gets it as $MTX_MENTIONS.
 func (m *Model) MentionTotal() int {
 	if m.readStateReader == nil {
 		return 0
@@ -770,15 +740,15 @@ func (m *Model) hiddenByCollapse(section string, item ChannelItem, readState map
 	return !item.IsVisiblyUnread(state) && item.MentionBadge(state) == 0
 }
 
-// useSlackSections reports whether Slack-mode rendering is active.
+// useMatrixSections reports whether Matrix-mode rendering is active.
 // True iff a non-nil provider is set AND it currently Ready.
-func (m *Model) useSlackSections() bool {
+func (m *Model) useMatrixSections() bool {
 	return m.sectionsProvider != nil && m.sectionsProvider.Ready()
 }
 
-// sectionFor returns the section key (Slack section ID in Slack mode,
+// sectionFor returns the section key (Matrix section ID in Matrix mode,
 // section name in config mode) an item belongs to. Items without an
-// explicit Section get a default based on type: in Slack mode, the
+// explicit Section get a default based on type: in Matrix mode, the
 // default is whichever provider-returned section has the matching
 // type (direct_messages / recent_apps / channels). In config mode,
 // the existing string constants apply.
@@ -786,10 +756,10 @@ func (m *Model) sectionFor(item ChannelItem) string {
 	if item.Section != "" {
 		return item.Section
 	}
-	if m.useSlackSections() {
+	if m.useMatrixSections() {
 		// Find the appropriate default-type section in the provider.
 		var dmID, appsID, channelsID string
-		for _, meta := range m.sectionsProvider.OrderedSlackSections() {
+		for _, meta := range m.sectionsProvider.OrderedMatrixSections() {
 			switch meta.Type {
 			case "direct_messages":
 				if dmID == "" {
@@ -821,14 +791,14 @@ func (m *Model) sectionFor(item ChannelItem) string {
 }
 
 // modelOrderedSections returns the section keys in display order for
-// the current model state. Slack mode: provider's verbatim list,
+// the current model state. Matrix mode: provider's verbatim list,
 // returning IDs of sections that have at least one filtered item OR
 // are standard-typed. Config mode: legacy algorithm.
 func (m *Model) modelOrderedSections(filtered []int) []string {
-	if !m.useSlackSections() {
+	if !m.useMatrixSections() {
 		return orderedSectionsLegacy(m.items, filtered, m.sectionDefaults)
 	}
-	metas := m.sectionsProvider.OrderedSlackSections()
+	metas := m.sectionsProvider.OrderedMatrixSections()
 	hasItem := map[string]bool{}
 	for _, idx := range filtered {
 		hasItem[m.sectionFor(m.items[idx])] = true
@@ -926,11 +896,11 @@ func (m *Model) SetChannelIndent(n int) {
 // sidebar.
 const maxChannelIndent = 6
 
-// SetSlackStyle turns on Slack's sidebar look: no "▾" on expanded
+// SetMatrixStyle turns on Matrix's sidebar look: no "▾" on expanded
 // headers, regular-weight headers, no unread dot (bold is enough), and
 // names sorted ignoring punctuation.
-func (m *Model) SetSlackStyle(enabled bool) {
-	m.slackStyle = enabled
+func (m *Model) SetMatrixStyle(enabled bool) {
+	m.matrixStyle = enabled
 	m.refilter()
 }
 
@@ -943,7 +913,7 @@ func (m *Model) SetPrivateGlyph(glyph string) {
 }
 
 // SetActiveOnly hides conversations with no activity in
-// activeOnlyWindow, whatever their section, as Slack's "Active only"
+// activeOnlyWindow, whatever their section, as Matrix's "Active only"
 // sidebar filter does.
 func (m *Model) SetActiveOnly(enabled bool) {
 	m.activeOnly = enabled
@@ -1013,50 +983,17 @@ func (m *Model) SetActiveChannelID(id string) {
 	m.dirty()
 }
 
-// SetThreadsActive marks the synthetic "Threads" row as the active
-// destination in the message pane. Mirrors SetActiveChannelID for normal
-// channels.
-func (m *Model) SetThreadsActive() { m.setViewActive(viewThreads) }
-
-// SetDraftsActive marks the synthetic "Drafts" row as the active
-// destination in the message pane.
-func (m *Model) SetDraftsActive() { m.setViewActive(viewDrafts) }
-
-// SetActivityActive marks the synthetic "Activity" row as the active
-// destination in the message pane.
-func (m *Model) SetActivityActive() { m.setViewActive(viewActivity) }
-
-// ClearActiveView hands the active marker back to the active channel,
-// for when the message pane returns to it from a synthetic view.
-func (m *Model) ClearActiveView() { m.setViewActive(viewNone) }
-
-// setViewActive makes v the displayed synthetic view, replacing any other.
-func (m *Model) setViewActive(v syntheticView) {
-	if m.activeView == v {
-		return
-	}
-
-	m.activeView = v
-	m.dirty()
-}
+// ClearActiveView hands the active marker back to the active channel.
+func (m *Model) ClearActiveView() { m.activeView = viewNone; m.dirty() }
 
 // isActiveRow reports whether r is the destination the message pane shows.
 func (m *Model) isActiveRow(r renderRow) bool {
 	if r.active == "" {
 		return false
 	}
-
-	switch m.activeView {
-	case viewThreads:
-		return r.isThreadsRow
-	case viewDrafts:
-		return r.isDraftsRow
-	case viewActivity:
-		return r.isActivityRow
-	default:
-		return r.channelID != "" && r.channelID == m.activeID
-	}
+	return r.channelID != "" && r.channelID == m.activeID
 }
+
 
 // Version returns a counter that increments any time the View() output could
 // change. Callers can compare against a previously-seen version to know
@@ -1077,69 +1014,24 @@ func New(items []ChannelItem) Model {
 
 // IsThreadsSelected reports whether the synthetic "Threads" row is the
 // selected entry.
-func (m *Model) IsThreadsSelected() bool {
-	if m.cursor < 0 || m.cursor >= len(m.nav) {
-		return false
-	}
-	return m.nav[m.cursor].kind == navThreads
-}
+
 
 // SelectThreadsRow moves the cursor to the synthetic Threads row.
-func (m *Model) SelectThreadsRow() {
-	for i, n := range m.nav {
-		if n.kind == navThreads {
-			if m.cursor != i {
-				m.cursor = i
-				m.dirty()
-			}
-			return
-		}
-	}
-}
+
 
 // IsDraftsSelected reports whether the synthetic "Drafts" row is the
 // selected entry. Mirrors IsThreadsSelected.
-func (m *Model) IsDraftsSelected() bool {
-	if m.cursor < 0 || m.cursor >= len(m.nav) {
-		return false
-	}
-	return m.nav[m.cursor].kind == navDrafts
-}
+
 
 // SelectDraftsRow moves the cursor to the synthetic Drafts row.
-func (m *Model) SelectDraftsRow() {
-	for i, n := range m.nav {
-		if n.kind == navDrafts {
-			if m.cursor != i {
-				m.cursor = i
-				m.dirty()
-			}
-			return
-		}
-	}
-}
+
 
 // IsActivitySelected reports whether the synthetic "Activity" row is
 // the selected entry. Mirrors IsThreadsSelected.
-func (m *Model) IsActivitySelected() bool {
-	if m.cursor < 0 || m.cursor >= len(m.nav) {
-		return false
-	}
-	return m.nav[m.cursor].kind == navActivity
-}
+
 
 // SelectActivityRow moves the cursor to the synthetic Activity row.
-func (m *Model) SelectActivityRow() {
-	for i, n := range m.nav {
-		if n.kind == navActivity {
-			if m.cursor != i {
-				m.cursor = i
-				m.dirty()
-			}
-			return
-		}
-	}
-}
+
 
 // IsSectionHeaderSelected reports whether the cursor is on a section
 // header. When ok is true, name is the section name (e.g. "Channels",
@@ -1156,7 +1048,7 @@ func (m *Model) IsSectionHeaderSelected() (name string, ok bool) {
 }
 
 // IsCollapsed reports whether the named section is currently collapsed.
-// In Slack mode, the section parameter is a section ID and lookup uses
+// In Matrix mode, the section parameter is a section ID and lookup uses
 // collapseByID (so renames preserve state). In config mode, it's a
 // section name and lookup uses collapsed. A config-mode section never
 // toggled takes its [sections] entry's collapsed value when set. Failing
@@ -1168,7 +1060,7 @@ func (m *Model) IsCollapsed(section string) bool {
 		return c
 	}
 
-	if !m.useSlackSections() {
+	if !m.useMatrixSections() {
 		if c := m.sectionDefaults[section].Collapsed; c != nil {
 			return *c
 		}
@@ -1193,7 +1085,7 @@ func (m *Model) SetSectionDefaults(defaults map[string]SectionDefault) {
 
 // collapseState is the toggled-state map for the current mode.
 func (m *Model) collapseState() map[string]bool {
-	if m.useSlackSections() {
+	if m.useMatrixSections() {
 		if m.collapseByID == nil {
 			m.collapseByID = map[string]bool{}
 		}
@@ -1220,7 +1112,7 @@ func (m *Model) SetStartCollapsed(on bool) {
 // ToggleCollapse flips the collapsed state of the named section. The
 // cursor stays on the section's header (if it was already there) so a
 // subsequent toggle just expands again. Dispatches to collapseByID in
-// Slack mode (ID-keyed; survives renames), collapsed in config mode.
+// Matrix mode (ID-keyed; survives renames), collapsed in config mode.
 func (m *Model) ToggleCollapse(section string) {
 	collapsed := m.IsCollapsed(section)
 	m.collapseState()[section] = !collapsed
@@ -1245,51 +1137,24 @@ func (m *Model) ToggleCollapseSelected() bool {
 
 // SetThreadsUnreadCount updates the badge count shown next to the Threads row.
 // Invalidates the render cache when the count changes.
-func (m *Model) SetThreadsUnreadCount(n int) {
-	if n < 0 {
-		n = 0
-	}
-	if m.threadsUnread != n {
-		m.threadsUnread = n
-		m.cacheValid = false
-		m.dirty()
-	}
-}
+
 
 // ThreadsUnreadCount returns the current Threads-row unread badge count.
-func (m *Model) ThreadsUnreadCount() int { return m.threadsUnread }
+
 
 // SetDraftsCount updates the badge count shown next to the Drafts row.
 // Zero hides the badge, the same as an unread count of zero.
-func (m *Model) SetDraftsCount(n int) {
-	if n < 0 {
-		n = 0
-	}
-	if m.draftsCount != n {
-		m.draftsCount = n
-		m.cacheValid = false
-		m.dirty()
-	}
-}
+
 
 // DraftsCount returns the current Drafts-row badge count.
-func (m *Model) DraftsCount() int { return m.draftsCount }
+
 
 // SetActivityUnreadCount updates the badge count shown next to the
 // Activity row. Mirrors SetThreadsUnreadCount.
-func (m *Model) SetActivityUnreadCount(n int) {
-	if n < 0 {
-		n = 0
-	}
-	if m.activityUnread != n {
-		m.activityUnread = n
-		m.cacheValid = false
-		m.dirty()
-	}
-}
+
 
 // ActivityUnreadCount returns the current Activity-row unread badge count.
-func (m *Model) ActivityUnreadCount() int { return m.activityUnread }
+
 
 // SetItems replaces the sidebar's channel list. It does NOT reset the
 // cursor to the Threads row — SetItems is called on every routine
@@ -1383,15 +1248,15 @@ func (m *Model) UpsertItem(item ChannelItem) {
 
 // SetItemStarred moves channelID's row into or out of the Starred
 // section: the optimistic half of /star and /unstar, applied before
-// Slack answers and reverted by the ChannelStarSetMsg arm when it
+// Matrix answers and reverted by the ChannelStarSetMsg arm when it
 // refuses. Starring sets the item's Section to the provider's stars
-// section (Slack-native sections mode; the engine side updates the
+// section (Matrix-native sections mode; the engine side updates the
 // same membership in its SectionStore). Un-starring clears the
 // Section, which drops the row into its type's default section — a
 // channel that was in a custom section before it was starred lands
 // there instead, until the next section refresh re-resolves it.
 // Without a stars section (config-glob sections, or a workspace whose
-// Slack sections have not loaded) the Section is left alone: there is
+// Matrix sections have not loaded) the Section is left alone: there is
 // no Starred group to move the row into, and erasing a configured
 // section would silently ungroup it. Reports whether the item was
 // found.
@@ -1426,7 +1291,7 @@ func (m *Model) SetItemStarred(channelID string, starred bool) bool {
 
 // ItemStarState returns channelID's starred flag and section, for the
 // star paths that snapshot a row before an optimistic move and restore
-// it when Slack refuses.
+// it when Matrix refuses.
 func (m *Model) ItemStarState(channelID string) (starred bool, section string, ok bool) {
 	for i := range m.items {
 		if m.items[i].ID == channelID {
@@ -1462,15 +1327,15 @@ func (m *Model) SetItemStarState(channelID string, starred bool, section string)
 }
 
 // starsSectionID returns the provider's stars section ID, or "" when
-// there is none (no Slack sections, or the workspace has no stars
+// there is none (no Matrix sections, or the workspace has no stars
 // section). An empty ID leaves the item's Section empty, so a star in
 // a workspace without the section changes nothing visually - matching
 // what the section store does with the membership.
 func (m *Model) starsSectionID() string {
-	if !m.useSlackSections() || m.sectionsProvider == nil {
+	if !m.useMatrixSections() || m.sectionsProvider == nil {
 		return ""
 	}
-	for _, meta := range m.sectionsProvider.OrderedSlackSections() {
+	for _, meta := range m.sectionsProvider.OrderedMatrixSections() {
 		if meta.Type == "stars" {
 			return meta.ID
 		}
@@ -1783,14 +1648,6 @@ func (m *Model) UpdateStatusByUser(userID, emoji, text string, expires time.Time
 	m.setStatus(userID, m.statusFor(userID).WithStatus(emoji, text, expires))
 }
 
-// UpdateHuddleByUser records a user's huddle state; see
-// UpdateStatusByUser. Status and DND are left as they were.
-func (m *Model) UpdateHuddleByUser(userID, state string, expires time.Time) {
-	if userID == "" {
-		return
-	}
-	m.setStatus(userID, m.statusFor(userID).WithHuddle(state, expires))
-}
 
 // UpdateDNDByUser records a user's DND state; see UpdateStatusByUser.
 // The custom status is left as it was.
@@ -1898,7 +1755,7 @@ func (m *Model) rebuildFilter() {
 	// synchronous SQLite GetWorkspaceReadState) and runs a sort over the
 	// channel list. It's called on every channel switch via
 	// SetActiveChannelID -- one of two readStateReader hits per switch
-	// (the other is inside buildCache). SLK_DEBUG-gated.
+	// (the other is inside buildCache). MTX_DEBUG-gated.
 	var perfStart time.Time
 	if debuglog.Enabled() {
 		perfStart = time.Now()
@@ -1948,7 +1805,7 @@ func (m *Model) rebuildFilter() {
 func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 	// Sort filtered indices to match the visual section display order so that
 	// j/k navigation traverses items in the same order they're rendered.
-	// Within the real Slack stars section, channels form one block before
+	// Within the real Matrix stars section, channels form one block before
 	// people/app/group conversations. Within each block (and other sections):
 	//   1. Channels with ChannelOrder > 0 come first, sorted ascending
 	//      (from SectionDef "<pattern>:<N>" suffixes; config-mode only).
@@ -1961,7 +1818,7 @@ func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 	// Names are presentation only: a custom section named Starred is ordinary.
 	stars := make(map[string]bool)
 	if m.sectionsProvider != nil && m.sectionsProvider.Ready() {
-		for _, sec := range m.sectionsProvider.OrderedSlackSections() {
+		for _, sec := range m.sectionsProvider.OrderedMatrixSections() {
 			if sec.Type == "stars" {
 				stars[sec.ID] = true
 			}
@@ -1996,8 +1853,8 @@ func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 			return oa < ob
 		}
 		na, nb := text.Fold(m.items[ia].Name), text.Fold(m.items[ib].Name)
-		if m.slackStyle {
-			if ka, kb := slackSortKey(na), slackSortKey(nb); ka != kb {
+		if m.matrixStyle {
+			if ka, kb := matrixSortKey(na), matrixSortKey(nb); ka != kb {
 				return ka < kb
 			}
 		}
@@ -2068,8 +1925,8 @@ func (m *Model) recentBefore(a, b ChannelItem, unreadFirst bool, readState map[s
 	if unreadFirst && da.HasUnread != db.HasUnread {
 		return da.HasUnread
 	}
-	ta, oka := parseSlackTS(dmActivityTS(da))
-	tb, okb := parseSlackTS(dmActivityTS(db))
+	ta, oka := parseMatrixTS(dmActivityTS(da))
+	tb, okb := parseMatrixTS(dmActivityTS(db))
 	if oka && okb && !ta.Equal(tb) {
 		return ta.After(tb)
 	}
@@ -2077,8 +1934,8 @@ func (m *Model) recentBefore(a, b ChannelItem, unreadFirst bool, readState map[s
 		return oka
 	}
 	na, nb := text.Fold(a.Name), text.Fold(b.Name)
-	if m.slackStyle {
-		if ka, kb := slackSortKey(na), slackSortKey(nb); ka != kb {
+	if m.matrixStyle {
+		if ka, kb := matrixSortKey(na), matrixSortKey(nb); ka != kb {
 			return ka < kb
 		}
 	}
@@ -2111,12 +1968,6 @@ func (m *Model) currentCursorKey() (cursorKey, bool) {
 	}
 	n := m.nav[m.cursor]
 	switch n.kind {
-	case navThreads:
-		return cursorKey{kind: navThreads}, true
-	case navDrafts:
-		return cursorKey{kind: navDrafts}, true
-	case navActivity:
-		return cursorKey{kind: navActivity}, true
 	case navHeader:
 		return cursorKey{kind: navHeader, header: n.header}, true
 	case navChannel:
@@ -2135,25 +1986,45 @@ func (m *Model) currentCursorKey() (cursorKey, bool) {
 func (m *Model) rebuildNav() {
 	sectionOrder := m.modelOrderedSections(m.filtered)
 
-	// Bucket filter indices by section in display order.
-	bucket := map[string][]int{}
-	for fi, idx := range m.filtered {
-		key := m.sectionFor(m.items[idx])
-		bucket[key] = append(bucket[key], fi)
-	}
-
 	var readState map[string]core.ReadState
-	if m.showUnreadInCollapsed && m.readStateReader != nil {
+	if m.readStateReader != nil {
 		readState = m.readStateReader()
 	}
 
-	nav := make([]navItem, 0, 3+len(sectionOrder))
-	nav = append(nav, navItem{kind: navThreads})
-	nav = append(nav, navItem{kind: navDrafts})
-	nav = append(nav, navItem{kind: navActivity})
+	// Bucket filter indices by section in display order.
+	bucket := map[string][]int{}
+	for fi, idx := range m.filtered {
+		item := m.items[idx]
+		key := m.sectionFor(item)
+		if !m.useMatrixSections() && readState != nil {
+			rs := readState[item.ID]
+			if item.IsVisiblyUnread(rs) || item.MentionBadge(rs) > 0 {
+				key = defaultUnreadsSection
+			}
+		}
+		bucket[key] = append(bucket[key], fi)
+	}
+	if len(bucket[defaultUnreadsSection]) > 0 {
+		has := false
+		for _, n := range sectionOrder {
+			if n == defaultUnreadsSection {
+				has = true
+				break
+			}
+		}
+		if !has {
+			sectionOrder = append([]string{defaultUnreadsSection}, sectionOrder...)
+		}
+	}
+
+	nav := make([]navItem, 0, len(sectionOrder))
 	for _, name := range sectionOrder {
+		items := bucket[name]
+		if len(items) == 0 {
+			continue
+		}
 		nav = append(nav, navItem{kind: navHeader, header: name})
-		for _, fi := range bucket[name] {
+		for _, fi := range items {
 			if m.hiddenByCollapse(name, m.items[m.filtered[fi]], readState) {
 				continue
 			}
@@ -2186,15 +2057,6 @@ func (m *Model) rebuildNavWithCursor(key cursorKey, hadKey bool) {
 	}
 	for i, n := range m.nav {
 		switch {
-		case key.kind == navThreads && n.kind == navThreads:
-			m.cursor = i
-			return
-		case key.kind == navDrafts && n.kind == navDrafts:
-			m.cursor = i
-			return
-		case key.kind == navActivity && n.kind == navActivity:
-			m.cursor = i
-			return
 		case key.kind == navHeader && n.kind == navHeader && n.header == key.header:
 			m.cursor = i
 			return
@@ -2234,7 +2096,7 @@ func (m *Model) rebuildNavWithCursor(key cursorKey, hadKey bool) {
 //
 // unread is the count of channels-with-unreads. Muted channels are
 // excluded so the aggregate matches the per-row treatment (no dot, dim
-// foreground) — the user has explicitly asked Slack to ignore those
+// foreground) — the user has explicitly asked Matrix to ignore those
 // channels' unread activity. After the read-state sync rewrite, integer
 // unread counts are abandoned in favor of a boolean has_unread per
 // channel; this aggregate counts channels-with-unreads instead of
@@ -2339,7 +2201,7 @@ func (m *Model) buildCache(width int) {
 	// (second SQLite GetWorkspaceReadState per channel switch), and
 	// produces a styled row per visible item. Called on every channel
 	// switch via View() after the cache is invalidated by
-	// SetActiveChannelID. SLK_DEBUG-gated.
+	// SetActiveChannelID. MTX_DEBUG-gated.
 	var perfStart time.Time
 	if debuglog.Enabled() {
 		perfStart = time.Now()
@@ -2370,17 +2232,8 @@ func (m *Model) buildCache(width int) {
 	// keyed by section name; channels by their filter idx.
 	headerNavIdx := map[string]int{}
 	channelNavIdx := map[int]int{} // filter idx -> nav idx
-	threadsIdx := -1
-	draftsIdx := -1
-	activityIdx := -1
 	for i, n := range m.nav {
 		switch n.kind {
-		case navThreads:
-			threadsIdx = i
-		case navDrafts:
-			draftsIdx = i
-		case navActivity:
-			activityIdx = i
 		case navHeader:
 			headerNavIdx[n.header] = i
 		case navChannel:
@@ -2420,12 +2273,12 @@ func (m *Model) buildCache(width int) {
 	// overrides ChannelNormal's TextMuted foreground and made read
 	// private rows appear lighter than read public rows.
 	privatePrefixMuted := privateGlyph + " "
-	if m.slackStyle {
+	if m.matrixStyle {
 		privatePrefix = privatePrefixMuted
 	}
 	dmActivePrefix := styles.PresenceOnline.Render("● ")
 	dmAwayPrefix := styles.PresenceAway.Render("○ ")
-	// DND replaces the presence dot, like Slack's badge on the avatar.
+	// DND replaces the presence dot, like Matrix's badge on the avatar.
 	dmDNDPrefix := lipgloss.NewStyle().Foreground(styles.Warning).Render(peerstatus.DNDGlyph + " ")
 	statusNow := time.Now()
 	// Apps use a filled square glyph to visually distinguish them from
@@ -2439,123 +2292,6 @@ func (m *Model) buildCache(width int) {
 	appPrefix := lipgloss.NewStyle().Foreground(styles.Warning).Render("▣ ")
 	appPrefixMuted := "▣ "
 	groupDMPrefix := styles.PresenceAway.Render("● ")
-
-	// Synthetic "Threads" row, always rendered at the very top of the sidebar
-	// (before any section). Selectable like a channel; the App layer activates
-	// the threads view when IsThreadsSelected() is true.
-	threadsLabel := " ⚑ Threads"
-	threadsCursor := cursorSelected + "⚑ Threads"
-	threadsActiveLabel := activeBorder + "⚑ Threads"
-	if m.threadsUnread > 0 {
-		badge := m.countBadge(threadsLabel, m.threadsUnread, width, dotStyle)
-		threadsLabel += badge
-		threadsCursor += badge
-		threadsActiveLabel += badge
-	}
-	threadsAttrs := bgAnsi
-	if m.threadsUnread > 0 {
-		threadsAttrs += "\x1b[1m"
-	}
-	threadsPill := threadsLabel
-	threadsLabel = messages.ReapplyBgAfterResets(threadsLabel, threadsAttrs)
-	threadsCursor = messages.ReapplyBgAfterResets(threadsCursor, threadsAttrs)
-	threadsActiveLabel = messages.ReapplyBgAfterResets(threadsActiveLabel, threadsAttrs)
-	threadsBaseStyle := styles.ChannelNormal
-	if m.threadsUnread > 0 {
-		threadsBaseStyle = styles.ChannelUnread
-	}
-	threadsNormal := threadsBaseStyle.Width(width - 2).Render(threadsLabel)
-	threadsSelectedRow := styles.ChannelSelected.Width(width - 2).Render(threadsCursor)
-	if pillAttrs != "" {
-		threadsSelectedRow = pillRow(threadsPill, width, pillAttrs)
-	}
-	threadsActiveRow := styles.ChannelSelected.Width(width - 2).Render(threadsActiveLabel)
-	m.cacheRows = append(m.cacheRows, renderRow{
-		normal:       threadsNormal,
-		selected:     threadsSelectedRow,
-		active:       threadsActiveRow,
-		height:       1,
-		navIdx:       threadsIdx,
-		isThreadsRow: true,
-	})
-
-	// Synthetic "Drafts" row, rendered directly below Threads. The App
-	// activates the Drafts view when IsDraftsSelected() is true. The
-	// count is how many drafts exist, not an unread: it stays in the
-	// row's own style (no bold, no ChannelUnread, no accent "•"),
-	// however large it is. Selection and the active-view bar still use
-	// their own styles, below.
-	draftsLabel := " ✎ Drafts"
-	draftsCursor := cursorSelected + "✎ Drafts"
-	draftsActiveLabel := activeBorder + "✎ Drafts"
-	if m.draftsCount > 0 {
-		suffix := " " + fmt.Sprintf("%d", m.draftsCount)
-		draftsLabel += suffix
-		draftsCursor += suffix
-		draftsActiveLabel += suffix
-	}
-	draftsAttrs := bgAnsi
-	draftsPill := draftsLabel
-	draftsLabel = messages.ReapplyBgAfterResets(draftsLabel, draftsAttrs)
-	draftsCursor = messages.ReapplyBgAfterResets(draftsCursor, draftsAttrs)
-	draftsActiveLabel = messages.ReapplyBgAfterResets(draftsActiveLabel, draftsAttrs)
-	draftsNormal := styles.ChannelNormal.Width(width - 2).Render(draftsLabel)
-	draftsSelectedRow := styles.ChannelSelected.Width(width - 2).Render(draftsCursor)
-	if pillAttrs != "" {
-		draftsSelectedRow = pillRow(draftsPill, width, pillAttrs)
-	}
-	draftsActiveRow := styles.ChannelSelected.Width(width - 2).Render(draftsActiveLabel)
-	m.cacheRows = append(m.cacheRows, renderRow{
-		normal:      draftsNormal,
-		selected:    draftsSelectedRow,
-		active:      draftsActiveRow,
-		height:      1,
-		navIdx:      draftsIdx,
-		isDraftsRow: true,
-	})
-
-	// Synthetic "Activity" row, rendered directly below the Drafts row.
-	// Same treatment as the Threads row (see above): the App layer
-	// activates the Activity view when IsActivitySelected() is true.
-	activityLabel := " ◉ Activity"
-	activityCursor := cursorSelected + "◉ Activity"
-	activityActiveLabel := activeBorder + "◉ Activity"
-	if m.activityUnread > 0 {
-		badge := m.countBadge(activityLabel, m.activityUnread, width, dotStyle)
-		activityLabel += badge
-		activityCursor += badge
-		activityActiveLabel += badge
-	}
-	activityAttrs := bgAnsi
-	if m.activityUnread > 0 {
-		activityAttrs += "\x1b[1m"
-	}
-	activityPill := activityLabel
-	activityLabel = messages.ReapplyBgAfterResets(activityLabel, activityAttrs)
-	activityCursor = messages.ReapplyBgAfterResets(activityCursor, activityAttrs)
-	activityActiveLabel = messages.ReapplyBgAfterResets(activityActiveLabel, activityAttrs)
-	activityBaseStyle := styles.ChannelNormal
-	if m.activityUnread > 0 {
-		activityBaseStyle = styles.ChannelUnread
-	}
-	activityNormal := activityBaseStyle.Width(width - 2).Render(activityLabel)
-	activitySelectedRow := styles.ChannelSelected.Width(width - 2).Render(activityCursor)
-	if pillAttrs != "" {
-		activitySelectedRow = pillRow(activityPill, width, pillAttrs)
-	}
-	activityActiveRow := styles.ChannelSelected.Width(width - 2).Render(activityActiveLabel)
-	m.cacheRows = append(m.cacheRows, renderRow{
-		normal:        activityNormal,
-		selected:      activitySelectedRow,
-		active:        activityActiveRow,
-		height:        1,
-		navIdx:        activityIdx,
-		isActivityRow: true,
-	})
-
-	// Blank separator between the Threads/Drafts/Activity rows and the first
-	// section (or below them when there are no channels at all).
-	m.cacheRows = append(m.cacheRows, renderRow{height: 1, navIdx: -1})
 
 	// Pre-build the per-section channel rows so we can flatten with
 	// section headers below. Channels in a collapsed section are still
@@ -2591,7 +2327,7 @@ func (m *Model) buildCache(width int) {
 		// hasUnread is the rendering-facing boolean: "should this row
 		// pop visually?" It's a function of the DB's has_unread for
 		// this channel AND the user's mute pref. Muted channels never
-		// pop, even when they have new messages — Slack's contract is
+		// pop, even when they have new messages — Matrix's contract is
 		// "muted = no notification surface". The dimmer ChannelMuted
 		// style below distinguishes muted-with-unreads from a fully
 		// read row visually. Predicate lives on ChannelItem so the
@@ -2601,7 +2337,7 @@ func (m *Model) buildCache(width int) {
 		// Trailing indicator: a mention badge when the channel has
 		// unread direct mentions, otherwise the unread dot, otherwise
 		// blank. Never both -- the badge subsumes the dot, matching
-		// Slack and costing no extra glyph slot.
+		// Matrix and costing no extra glyph slot.
 		//
 		// badgeText is computed from item.MentionBadge rather than
 		// hasUnread because the two predicates disagree on muted rows
@@ -2629,7 +2365,7 @@ func (m *Model) buildCache(width int) {
 			// Charging a 1-digit badge the 3-digit worst case would
 			// truncate a name by two columns for nothing.
 			trailerCells = len(badgeText) + 2
-		} else if hasUnread && !m.slackStyle {
+		} else if hasUnread && !m.matrixStyle {
 			unreadDot = unreadDotStr
 		}
 
@@ -2815,7 +2551,7 @@ func (m *Model) buildCache(width int) {
 	// Flatten into a single row list with section headers.
 	// Add a blank line between sections for visual separation.
 	headerStyle := styles.SectionHeader
-	if m.slackStyle {
+	if m.matrixStyle {
 		headerStyle = headerStyle.Bold(false)
 	}
 	for i, name := range sectionOrder {
@@ -2842,16 +2578,16 @@ func (m *Model) buildCache(width int) {
 }
 
 // sectionDisplayMeta returns the user-visible name and emoji shortcode
-// for a section as currently identified in the nav. In Slack mode the
+// for a section as currently identified in the nav. In Matrix mode the
 // nav header is the section ID; in config mode it's the section name
 // (no emoji available).
 func (m *Model) sectionDisplayMeta(sectionKey string) (name, emoji string) {
-	if m.useSlackSections() {
-		for _, meta := range m.sectionsProvider.OrderedSlackSections() {
+	if m.useMatrixSections() {
+		for _, meta := range m.sectionsProvider.OrderedMatrixSections() {
 			if meta.ID == sectionKey {
 				name = meta.Name
 				if name == "" {
-					// Built-in sections Slack sends without a user-set
+					// Built-in sections Matrix sends without a user-set
 					// name need a friendly fallback. Today only "stars"
 					// reaches this branch (other unnamed system types
 					// are filtered by SectionStore.includeInSidebar).
@@ -2877,7 +2613,7 @@ func (m *Model) sectionDisplayMeta(sectionKey string) (name, emoji string) {
 // direct mentions, both sourced from the read-state DB via
 // readStateReader.
 //
-// In Slack mode, the `name` parameter is a section ID — we look up the
+// In Matrix mode, the `name` parameter is a section ID — we look up the
 // user-visible name and (if any) emoji shortcode from the provider and
 // prepend the resolved emoji: an image in image mode (custom emoji
 // included), else the glyph, else the ":code:" text.
@@ -2922,7 +2658,7 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 	}
 
 	glyph := "▾" // expanded
-	if m.slackStyle {
+	if m.matrixStyle {
 		glyph = " "
 	}
 	if m.IsCollapsed(name) {
@@ -3007,10 +2743,10 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 	// reset, as the channel rows do: SectionHeader is bold, and bgAnsi
 	// alone would draw the rest of the header regular. Not on the normal
 	// variant: there it would also land inside the mention badge's
-	// padding resets and make its digits bold. Slack style headers are
+	// padding resets and make its digits bold. Matrix style headers are
 	// never bold.
 	selectedAttrs := bgAnsi
-	if !m.slackStyle {
+	if !m.matrixStyle {
 		selectedAttrs += "\x1b[1m"
 	}
 	return messages.ReapplyBgAfterResets(label, bgAnsi),
@@ -3020,10 +2756,10 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 // isDMSection reports whether section is the Direct Messages section,
 // whose header carries the sort control.
 func (m *Model) isDMSection(section string) bool {
-	if !m.useSlackSections() {
+	if !m.useMatrixSections() {
 		return section == defaultDMSection
 	}
-	for _, meta := range m.sectionsProvider.OrderedSlackSections() {
+	for _, meta := range m.sectionsProvider.OrderedMatrixSections() {
 		if meta.ID == section {
 			return meta.Type == "direct_messages"
 		}
@@ -3078,7 +2814,7 @@ func sectionHeaderNameBudget(width, emojiCells, aggregateCells int) int {
 
 // countBadge is the Threads or Activity count after left: "•N" (one
 // span, so tests find it), or the mention badge at the row's end under
-// right_align_badges, as Slack draws it.
+// right_align_badges, as Matrix draws it.
 func (m *Model) countBadge(left string, n, width int, dotStyle lipgloss.Style) string {
 	if !m.rightAlignBadges {
 		return " " + dotStyle.Render("•"+fmt.Sprintf("%d", n))
@@ -3250,7 +2986,7 @@ func (m *Model) View(height, width int) string {
 	return strings.Join(visible, "\n")
 }
 
-// mentionPill is Slack's "Unread mentions" pill, centred on a sidebar row,
+// mentionPill is Matrix's "Unread mentions" pill, centred on a sidebar row,
 // pointing at a mentioned channel scrolled out of view.
 func mentionPill(arrow string, width int) string {
 	badge := styles.MentionBadgeStyle().Bold(true)
@@ -3327,7 +3063,7 @@ func (m *Model) ClickAt(y int) (ChannelItem, bool) {
 }
 
 const (
-	defaultWidth = 30
+	defaultWidth = 24
 	minWidth     = 20
 	maxWidth     = 60
 	widthStep    = 5

@@ -8,8 +8,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/cache"
+	"mtx/internal/core"
 )
 
 func deactivatedFixture() []ChannelItem {
@@ -63,7 +63,7 @@ func TestDeactivatedActiveConversationStays(t *testing.T) {
 	}
 }
 
-// Starred, section-pinned and unread DMs get no exemption: Slack hides
+// Starred, section-pinned and unread DMs get no exemption: Matrix hides
 // them too.
 func TestDeactivatedHidesStarredAndUnreadDMs(t *testing.T) {
 	items := deactivatedFixture()
@@ -104,9 +104,9 @@ func TestDeactivatedKeepsCursorOnTheSameItem(t *testing.T) {
 	}
 }
 
-// In Slack-sections mode (the default) the rendered sidebar leaves out a
+// In Matrix-sections mode (the default) the rendered sidebar leaves out a
 // deactivated DM in the Direct Messages section, not just VisibleItems.
-func TestDeactivatedDMIsNotRenderedInSlackSections(t *testing.T) {
+func TestDeactivatedDMIsNotRenderedInMatrixSections(t *testing.T) {
 	items := []ChannelItem{
 		{ID: "C1", Name: "general", Type: "channel", Section: "CH"},
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1", Section: "DMS"},
@@ -123,7 +123,7 @@ func TestDeactivatedDMIsNotRenderedInSlackSections(t *testing.T) {
 	m.SetDeactivatedUsers(map[string]bool{"U2": true})
 	view := ansi.Strip(m.View(30, 40))
 	if strings.Contains(view, "Ghosted") {
-		t.Fatalf("deactivated DM still rendered in Slack-sections mode:\n%s", view)
+		t.Fatalf("deactivated DM still rendered in Matrix-sections mode:\n%s", view)
 	}
 	if !strings.Contains(view, "Alice") {
 		t.Fatalf("the other DM disappeared too:\n%s", view)
@@ -149,7 +149,7 @@ func TestDeactivatedDMStaysHiddenWhenUnread(t *testing.T) {
 	}
 }
 
-// With Slack style and Active only on, a deactivated person's DM with
+// With Matrix style and Active only on, a deactivated person's DM with
 // recent unread activity stays hidden, including on the refilter that
 // Active only runs on every read-state change.
 func TestDeactivatedDMStaysHiddenWithActiveOnly(t *testing.T) {
@@ -159,7 +159,7 @@ func TestDeactivatedDMStaysHiddenWithActiveOnly(t *testing.T) {
 		{ID: "D-gone", Name: "gone", Type: "dm", DMUserID: "U2"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
-	m.SetSlackStyle(true)
+	m.SetMatrixStyle(true)
 	m.SetActiveOnly(true)
 	if got := visibleIDs(&m); !reflect.DeepEqual(got, []string{"C-general", "D-gone"}) {
 		t.Fatalf("fixture: visible = %v, want the DM shown before hiding", got)

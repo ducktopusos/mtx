@@ -12,7 +12,7 @@ import (
 type TypingSendFunc func(channelID string)
 
 // clipboardWriter creates a Bubble Tea command that copies text. The default
-// emits OSC 52; cmd/slk can supply a host-specific writer without UI-side I/O.
+// emits OSC 52; cmd/mtx can supply a host-specific writer without UI-side I/O.
 type clipboardWriter func(text string) tea.Cmd
 
 // defaultClipboardWriter is overridable per-App via SetClipboardWriter.

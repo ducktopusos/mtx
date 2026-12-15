@@ -14,7 +14,7 @@ import (
 	"maunium.net/go/mautrix/pushrules"
 )
 
-// Muted rooms. A conversation muted on the remote network (Slack's
+// Muted rooms. A conversation muted on the remote network (Matrix's
 // muted_channels pref) reaches Matrix through the bridge's double
 // puppet in one of two forms (bridgev2's MuteRoom): com.beeper.mute
 // room account data where the homeserver supports it (Beeper), else a
@@ -25,7 +25,7 @@ import (
 // hicli evaluates push rules, so a push-rule mute already keeps its
 // events out of notifications and unread notification counts; it does
 // not know com.beeper.mute, so notify and ReadStates filter those.
-// Mentions pierce a mute, as in Slack.
+// Mentions pierce a mute, as in Matrix.
 
 // mutedLocked reports whether roomID is muted at now.
 func (b *Backend) mutedLocked(roomID id.RoomID, now time.Time) bool {

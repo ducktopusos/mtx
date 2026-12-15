@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // narrowWidths are the content widths the fallback-line tests sweep:
@@ -48,7 +48,7 @@ func assertLinesFit(t *testing.T, what string, lines []string, width int) {
 }
 
 // heldPolicyCtx is a context that renders inline images but holds back
-// anything off a Slack host.
+// anything off a Matrix host.
 func heldPolicyCtx(proto imgpkg.Protocol) Context {
 	ctx := imageCtx(proto)
 	ctx.Policy = imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil)

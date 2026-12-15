@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 func TestChannelMention_ConversationOpenedRefreshesRenderedContent(t *testing.T) {

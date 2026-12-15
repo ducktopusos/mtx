@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func rgb(c color.Color) (uint8, uint8, uint8) {

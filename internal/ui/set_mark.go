@@ -12,7 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/ids"
 )
 
 // isMarkLetter reports whether b names a mark letter (a-z, A-Z).

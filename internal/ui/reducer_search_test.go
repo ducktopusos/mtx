@@ -12,12 +12,12 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/searchresults"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/searchresults"
+	"mtx/internal/ui/styles"
 )
 
 func searchTestApp(t *testing.T) *App {
@@ -409,7 +409,7 @@ func TestWorkspaceHighlightTermsDerivation(t *testing.T) {
 	}{
 		// Plain terms are folded (lowercased, diacritics stripped).
 		{"Deploy Café", []string{"deploy", "cafe"}},
-		// Slack modifiers (anything with a ':') are skipped.
+		// Matrix modifiers (anything with a ':') are skipped.
 		{"deploy from:@bob in:#general before:2026-01-01", []string{"deploy"}},
 		// Modifiers-only query yields no highlightable terms.
 		{"from:@bob in:#general", nil},

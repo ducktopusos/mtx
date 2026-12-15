@@ -1,0 +1,40 @@
+[tools]
+# Matches buildGo126Module; adjust patch version if you pin a specific 1.26.x release
+go = "1.26"
+"go:golang.org/x/tools/gopls" = "latest"
+"aqua:go-delve/delve" = "latest"
+golangci-lint = "latest"
+vhs = "latest"
+
+[env]
+# goolm,sqlite_fts5 compile in the Matrix engine (mtx --matrix); see
+# internal/matrix. Set TAGS= for a Matrix-only build.
+TAGS = "goolm,sqlite_fts5"
+BINARY = "mtx"
+BUILD_DIR = "bin"
+PKG = "./cmd/mtx"
+
+[tasks.build]
+description = "Build mtx binary into bin/mtx"
+run = "go build -tags \"$TAGS\" -ldflags=\"-s -w\" -trimpath -o \"$BUILD_DIR/$BINARY\" \"$PKG\""
+
+[tasks.install]
+description = "Install mtx binary into GOPATH/bin"
+run = "go install -tags \"$TAGS\" -ldflags=\"-s -w\" -trimpath \"$PKG\""
+
+[tasks.test]
+description = "Run mtx tests with race detector"
+run = "go test -tags \"$TAGS\" ./... -v -race"
+
+[tasks.lint]
+description = "Lint mtx codebase"
+run = "golangci-lint run --build-tags \"$TAGS\" ./..."
+
+[tasks.run]
+description = "Build and run mtx"
+depends = ["build"]
+run = "./\"$BUILD_DIR/$BINARY\""
+
+[tasks.clean]
+description = "Remove build artifacts"
+run = "rm -rf \"$BUILD_DIR\""

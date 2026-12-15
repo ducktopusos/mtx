@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // manyItems returns n distinct activity items (cycling through the

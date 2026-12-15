@@ -1,7 +1,7 @@
 // internal/ui/reducer_app_view.go
 //
-// Reducer for app modals: installing a view Slack sent, fetching one
-// Slack only announced, and handling a pressed button's result. The
+// Reducer for app modals: installing a view Matrix sent, fetching one
+// Matrix only announced, and handling a pressed button's result. The
 // showing, chooser and press plumbing live in app_view.go.
 package ui
 
@@ -10,11 +10,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
-// appViewRefreshDelay is how long after a press slk asks for the
-// modal's content. Slack usually publishes the result itself over the
+// appViewRefreshDelay is how long after a press mtx asks for the
+// modal's content. Matrix usually publishes the result itself over the
 // WebSocket; one bounded fetch covers an app that only answers through
 // views.get. Tests shorten it.
 var appViewRefreshDelay = 1200 * time.Millisecond
@@ -73,7 +73,7 @@ var reduceAppView reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return toastWithClear(a, "Could not refresh dialog: "+m.Err.Error(), 4*time.Second), true
 		}
 		if m.View == nil {
-			// Slack no longer has the view; there is nothing to show.
+			// Matrix no longer has the view; there is nothing to show.
 			a.closeAppView()
 			return nil, true
 		}
@@ -97,7 +97,7 @@ var reduceAppView reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if m.err != nil {
 			return toastWithClear(a, "Could not press "+m.label+": "+m.err.Error(), 4*time.Second), true
 		}
-		// Slack re-publishes the view after a press; fetch once after
+		// Matrix re-publishes the view after a press; fetch once after
 		// the app has had time to finish handling it, in case the
 		// inline update never comes.
 		team, viewID := m.teamID, m.viewID

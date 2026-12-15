@@ -59,7 +59,7 @@ func TestResolveEditor_NoneConfiguredReturnsNotOk(t *testing.T) {
 func TestReduceEditorFinished_LoadsContentIntoChannelCompose(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.setEditorForTest()
-	f, err := os.CreateTemp(t.TempDir(), "slk-compose-*.md")
+	f, err := os.CreateTemp(t.TempDir(), "mtx-compose-*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestReduceEditorFinished_LoadsContentIntoChannelCompose(t *testing.T) {
 func TestReduceEditorFinished_RoutesToThreadCompose(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.setEditorForTest()
-	f, err := os.CreateTemp(t.TempDir(), "slk-compose-*.md")
+	f, err := os.CreateTemp(t.TempDir(), "mtx-compose-*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestReduceEditorFinished_MissingFileLeavesComposeUntouched(t *testing.T) {
 	a.setEditorForTest()
 	a.compose.SetValue("original draft")
 
-	reduceComposeEditorFinished(a, ComposeEditorFinishedMsg{Panel: PanelMessages, Path: "/nonexistent/slk-compose-does-not-exist.md"})
+	reduceComposeEditorFinished(a, ComposeEditorFinishedMsg{Panel: PanelMessages, Path: "/nonexistent/mtx-compose-does-not-exist.md"})
 
 	if got := a.compose.Value(); got != "original draft" {
 		t.Fatalf("want original draft preserved on read failure, got %q", got)
@@ -158,7 +158,7 @@ func TestOpenComposeInEditor_ClearsLockAndPlaceholder(t *testing.T) {
 func TestReduceEditorFinished_LaunchFailureShowsToast(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.setEditorForTest()
-	f, err := os.CreateTemp(t.TempDir(), "slk-compose-*.md")
+	f, err := os.CreateTemp(t.TempDir(), "mtx-compose-*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestReduceEditorFinished_LaunchFailureShowsToast(t *testing.T) {
 func TestReduceEditorFinished_NonZeroExitDoesNotToast(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.setEditorForTest()
-	f, err := os.CreateTemp(t.TempDir(), "slk-compose-*.md")
+	f, err := os.CreateTemp(t.TempDir(), "mtx-compose-*.md")
 	if err != nil {
 		t.Fatal(err)
 	}

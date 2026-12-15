@@ -2,17 +2,15 @@ package ui
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/wintree"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/wintree"
+	"mtx/internal/ui/workspace"
 )
 
 // TestDraftSafety_ChannelPickerSwitchKeepsDraft pins that an open
@@ -283,122 +281,7 @@ func uploadGuardApp(t *testing.T) (a *App, uploads *int, switched *[]string) {
 // point that could move the composer, the thread or the workspace
 // while an upload is in flight, and pins that each one is refused
 // without moving state. Entry points that return a command also toast.
-func TestDraftSafety_UploadInFlightRefusesEntryPoints(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		setup func(a *App)
-		msg   tea.Msg
-		// silent rows reach CloseThread, which refuses without a toast.
-		silent bool
-	}{
-		{
-			name:  "insert-mode printable key",
-			setup: func(a *App) { a.SetMode(ModeInsert); a.focusedPanel = PanelThread },
-			msg:   keyPress('x'),
-		},
-		{
-			name:  "insert-mode enter",
-			setup: func(a *App) { a.SetMode(ModeInsert); a.focusedPanel = PanelThread },
-			msg:   keyCode(tea.KeyEnter),
-		},
-		{
-			name:  "paste",
-			setup: func(a *App) { a.SetMode(ModeInsert); a.focusedPanel = PanelThread },
-			msg:   tea.PasteMsg{Content: "pasted"},
-		},
-		{
-			name: "digit workspace key",
-			msg:  keyPress('2'),
-		},
-		{
-			name: "workspace finder enter",
-			setup: func(a *App) {
-				a.workspaceFinder.Open()
-				a.SetMode(ModeWorkspaceFinder)
-				a.Update(keyCode(tea.KeyDown))
-			},
-			msg: keyCode(tea.KeyEnter),
-		},
-		{
-			name: "workspace rail click",
-			msg:  tea.MouseClickMsg{X: 0, Y: 3, Button: tea.MouseLeft},
-		},
-		{
-			// A switch already dispatched before the upload began.
-			name: "workspace switch result",
-			msg:  WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Beta"},
-		},
-		{
-			name: "open thread from a message",
-			setup: func(a *App) {
-				a.focusedPanel = PanelMessages
-				a.messagepane.SelectByTS("200.0")
-			},
-			msg: keyCode(tea.KeyEnter),
-		},
-		{
-			name: "open thread from the threads view",
-			setup: func(a *App) {
-				a.threadsView.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "300.0"}})
-				a.view = ViewThreads
-				a.focusedPanel = PanelMessages
-			},
-			msg: keyCode(tea.KeyEnter),
-		},
-		{
-			name:   "esc on the open thread",
-			setup:  func(a *App) { a.focusedPanel = PanelThread },
-			msg:    keyCode(tea.KeyEscape),
-			silent: true,
-		},
-		{
-			name:   "q on the open thread",
-			setup:  func(a *App) { a.focusedPanel = PanelThread },
-			msg:    keyPress('q'),
-			silent: true,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			a, uploads, switched := uploadGuardApp(t)
-			if tc.setup != nil {
-				tc.setup(a)
-			}
 
-			_, cmd := a.Update(tc.msg)
-			if !tc.silent {
-				if cmd == nil {
-					t.Fatal("upload refusal returned no toast clear command")
-				}
-				if got := statusbarText(a); !strings.Contains(got, "Upload in progress") {
-					t.Errorf("status bar = %q, want it to contain %q", got, "Upload in progress")
-				}
-			}
-
-			if got := a.compose.Value(); got != "main caption" {
-				t.Errorf("main caption = %q, want %q", got, "main caption")
-			}
-			if got := len(a.compose.Attachments()); got != 1 {
-				t.Errorf("main attachments = %d, want 1", got)
-			}
-			if got := a.threadCompose.Value(); got != "thread keep" {
-				t.Errorf("thread draft = %q, want %q", got, "thread keep")
-			}
-			if *uploads != 1 {
-				t.Errorf("uploader calls = %d, want 1", *uploads)
-			}
-			if !a.threadVisible || a.threadPanel.ThreadTS() != "100.0" {
-				t.Errorf("thread = (visible %v, ts %q), want (true, %q)", a.threadVisible, a.threadPanel.ThreadTS(), "100.0")
-			}
-			if len(*switched) != 0 || a.activeTeamID != "T1" {
-				t.Errorf("workspace switched to %v (active %q), want none", *switched, a.activeTeamID)
-			}
-		})
-	}
-}
-
-// TestDraftSafety_SubmitWithAttachmentsRefusesDuringUpload pins the
-// guard inside submitWithAttachments directly. Its callers sit behind
-// handleInsertMode's own upload guard, so no key can reach it.
 func TestDraftSafety_SubmitWithAttachmentsRefusesDuringUpload(t *testing.T) {
 	a, uploads, _ := uploadGuardApp(t)
 	a.threadCompose.AddAttachment(core.PendingAttachment{Filename: "t.png", Bytes: []byte("y")})

@@ -50,12 +50,10 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/slack/mrkdwn"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/debuglog"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/statusbar"
 )
 
 var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -87,7 +85,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// firing MessageSentMsg directly, or the user navigated
 		// away and back between Enter and the HTTP response --
 		// fall back to UpsertSelfSent which appends-or-replaces
-		// by Slack TS.
+		// by Matrix TS.
 		//
 		// UpsertSelfSent is also the fallback for any racing WS
 		// echo that managed to slip past selfSendInFlight: if
@@ -212,7 +210,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			a.cancelEdit()
 		}
 		// If the deleted message was the open thread's parent,
-		// close the thread panel -- Slack deletes the entire
+		// close the thread panel -- Matrix deletes the entire
 		// thread when the parent is deleted. Cancel any in-flight
 		// edit first so we don't leave the user in insert mode
 		// with a hidden compose.
@@ -255,17 +253,10 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 		closed := a.closeChangedActionPrompt(m.ChannelID, m.Message)
 		for _, mm := range a.modelsForChannel(m.ChannelID) {
 			mm.UpdateMessageInPlace(m.Message)
-			// An edit that carries no room keeps the one already held.
-			if m.Message.HuddleRoom != nil {
-				mm.SetHuddleRoom(m.Message.TS, cloneHuddleRoom(m.Message.HuddleRoom))
-			}
 		}
 		if m.ChannelID == a.threadPanel.ChannelID() {
 			a.threadPanel.UpdateMessageInPlace(m.Message)
 			a.threadPanel.UpdateParentInPlace(m.Message)
-			if m.Message.HuddleRoom != nil {
-				a.threadPanel.SetHuddleRoom(m.Message.TS, cloneHuddleRoom(m.Message.HuddleRoom))
-			}
 		}
 		return closed
 	}
@@ -279,16 +270,16 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 		return nil
 	}
 	// Early-arrival suppression: if the WS echo for an
-	// slk-originated send arrives BEFORE the chat.postMessage HTTP
+	// mtx-originated send arrives BEFORE the chat.postMessage HTTP
 	// response (and therefore before recordSelfSent could fire),
 	// drop it for self-user messages. Otherwise the WS-echo
-	// version -- which carries Slack's normalised text (paragraph
+	// version -- which carries Matrix's normalised text (paragraph
 	// breaks flattened for rich_text_block messages) -- renders
 	// briefly, then flicker-replaces with the optimistic version.
 	// See markSelfSendInFlight / selfSendInFlight comments.
 	//
 	// Cross-session messages from this user (sent via the official
-	// Slack client while slk is open) do NOT update
+	// Matrix client while mtx is open) do NOT update
 	// lastSelfSendByChannel, so they pass through this guard.
 	// An ephemeral is never an echo of chat.postMessage, so it is exempt.
 	// A forward's echo is never an echo of a compose send, so it is exempt
@@ -354,9 +345,9 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	channelDrawn, threadDrawn := a.contentPanesDrawn()
 	threadReplySeen := inOpenThreadPanel && threadDrawn
 	if m.Message.Ephemeral {
-		// Only the current user can see it, and Slack does not know it
+		// Only the current user can see it, and Matrix does not know it
 		// as a message in the conversation: no read cursor may land on
-		// its ts (Slack never returns it, so the cursor would sit
+		// its ts (Matrix never returns it, so the cursor would sit
 		// behind a ghost), it changes no read state, and it does not
 		// make the threads list dirty. Display only.
 		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=ephemeral_display_only",
@@ -376,7 +367,7 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	// Thread-eligible: a reply the user has on screen in the open
 	// thread panel. The visibility gate mirrors the channel rule --
 	// "the panel is open on this thread", not "the thread pane holds
-	// slk-internal focus". Terminal focus is NOT checked here; it
+	// mtx-internal focus". Terminal focus is NOT checked here; it
 	// gates the flush (scheduleMarkFlush), so a blurred reply stays
 	// staged until the FocusMsg catch-up.
 	if isThreadReply && threadReplySeen {
@@ -384,7 +375,7 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	}
 
 	// Channel-eligible: top-level messages and thread_broadcasts. Plain
-	// thread replies never advance the parent channel cursor on Slack.
+	// thread replies never advance the parent channel cursor on Matrix.
 	if !isThreadReply || isBroadcast {
 		switch {
 		case m.ChannelID != a.activeChannelID:
@@ -418,7 +409,7 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 				m.ChannelID, m.Message.TS)
 			a.recordChannelMark(m.ChannelID, m.Message.TS)
 		default:
-			// Selected, but slk is in a background terminal / inactive
+			// Selected, but mtx is in a background terminal / inactive
 			// tmux window or pane. The user has NOT seen this, so show
 			// the dot from the has_unread the WS handler just wrote.
 			// The advance is still staged, but scheduleMarkFlush arms
@@ -438,7 +429,7 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	} else {
 		// The reply never touches the channel's has_unread, but the WS
 		// handler cached it before sending this message, and the rail's
-		// thread half (railThreadsUnread in cmd/slk) reads that cache:
+		// thread half (railThreadsUnread in cmd/mtx) reads that cache:
 		// a subscribed thread with a newer reply is unread. Re-read now,
 		// as the channel arm does, rather than waiting for the threads
 		// list refresh scheduled below -- that fetch is dropped if the
@@ -490,21 +481,9 @@ func reduceSendMessage(a *App, m SendMessageMsg) tea.Cmd {
 	// view) no window matches and we skip the placeholder; the HTTP
 	// response will fall back to UpsertSelfSent's append path.
 	//
-	// Convert the user-typed CommonMark to Slack mrkdwn before
-	// rendering so the placeholder picks up bold / italic / code /
-	// link styling immediately. Without this, "**bold**" would
-	// render literally until the chat.postMessage HTTP response
-	// landed and the swap dropped in Slack's converted form. The
-	// converter is the same one used by client.SendMessage, so the
-	// placeholder and the swapped message render identically for
-	// the common case (no rich_text_block paragraph quirks).
+	// Optimistic render uses the typed text as-is.
 	localTS := a.selfSend.NextLocalTS()
-
 	optimisticText := m.Text
-	block := mrkdwn.Convert(m.Text)
-	if block != nil {
-		optimisticText = blockkit.RichTextToMrkdwn(blockkit.RichTextBlock{Elements: block.Elements})
-	}
 
 	for _, mm := range a.modelsForChannel(m.ChannelID) {
 		mm.AppendMessage(messages.MessageItem{
@@ -516,9 +495,14 @@ func reduceSendMessage(a *App, m SendMessageMsg) tea.Cmd {
 		})
 	}
 	messageSvc := a.messageSvc
-	chID, text := ids.ChannelID(m.ChannelID), m.Text
+	chID, text, replyToTS := ids.ChannelID(m.ChannelID), m.Text, ids.MessageTS(m.ReplyToTS)
 	return func() tea.Msg {
-		result := messageSvc.Send(chID, text)
+		var result tea.Msg
+		if replyToTS != "" {
+			result = messageSvc.Reply(chID, replyToTS, text)
+		} else {
+			result = messageSvc.Send(chID, text)
+		}
 		// Attach LocalTS so the receiving handler can swap or
 		// remove the placeholder. Senders shouldn't need to know
 		// about LocalTS themselves.

@@ -5,13 +5,13 @@ import (
 	"sort"
 	"strings"
 
-	slktext "github.com/gammons/slk/internal/text"
+	"mtx/internal/text"
 )
 
 // Frecency ranks the emoji the user has used, most frecent first (the
 // order the frecent_emoji cache table returns them in: use count
 // discounted by days since last use). Names are as recorded, which is
-// Slack's canonical short name (CanonicalSlackName). The zero value
+// a canonical short name (CanonicalEmojiName). The zero value
 // ranks nothing.
 type Frecency struct {
 	rank map[string]int
@@ -21,8 +21,8 @@ type Frecency struct {
 // order. A repeated name keeps its first (better) rank. A skin-toned
 // name ("+1::skin-tone-4") also ranks its base emoji ("+1") unless the
 // base ranks better on its own: the pickers list base names only, so
-// that is the row a toned use can lift. Only Slack's "::skin-tone-N"
-// form counts as toned, the form CanonicalSlackName records; a name
+// that is the row a toned use can lift. Only Matrix's "::skin-tone-N"
+// form counts as toned, the form CanonicalMatrixName records; a name
 // ending "_tone1" may be a custom emoji of its own.
 func NewFrecency(names []string) Frecency {
 	f := Frecency{rank: make(map[string]int, len(names))}
@@ -48,7 +48,7 @@ func (f Frecency) Len() int { return len(f.rank) }
 // spelling of a recorded emoji ("thumbsup" finds a recorded "+1",
 // "+1_tone2" a recorded "+1::skin-tone-3"); customs is the workspace's
 // custom emoji map, which shadows standard names as it does in
-// CanonicalSlackName.
+// CanonicalEmojiName.
 func (f Frecency) Rank(name string, customs map[string]string) (int, bool) {
 	if len(f.rank) == 0 {
 		return 0, false
@@ -56,7 +56,7 @@ func (f Frecency) Rank(name string, customs map[string]string) (int, bool) {
 	if r, ok := f.rank[name]; ok {
 		return r, true
 	}
-	r, ok := f.rank[CanonicalSlackName(name, customs)]
+	r, ok := f.rank[CanonicalEmojiName(name, customs)]
 	return r, ok
 }
 
@@ -90,7 +90,7 @@ type MatchOptions struct {
 // expected in alphabetical order (BuildEntries' order); name reads an
 // entry's emoji name.
 func Match[E any](entries []E, name func(E) string, query string, opt MatchOptions) []E {
-	q := slktext.Fold(query)
+	q := text.Fold(query)
 	type used struct {
 		entry     E
 		substring bool
@@ -102,7 +102,7 @@ func Match[E any](entries []E, name func(E) string, query string, opt MatchOptio
 	limit := opt.Limit
 	for i, e := range entries {
 		n := name(e)
-		folded := slktext.Fold(n)
+		folded := text.Fold(n)
 		isPrefix := strings.HasPrefix(folded, q)
 		if !isPrefix && (!opt.Substring || !strings.Contains(folded, q)) {
 			continue
@@ -146,13 +146,13 @@ func Match[E any](entries []E, name func(E) string, query string, opt MatchOptio
 	return out
 }
 
-// usedShortcodeRe matches one :shortcode: in typed text, with Slack's
+// usedShortcodeRe matches one :shortcode: in typed text, with Matrix's
 // "::skin-tone-N" suffix when it has one (so ":+1::skin-tone-2:" is one
 // emoji, not ":+1:" then ":skin-tone-2:").
 var usedShortcodeRe = regexp.MustCompile(`:([A-Za-z0-9_+\-]+(?:::skin-tone-[1-6])?):`)
 
 // UsedInText returns the emoji s uses as :shortcode:s, under the name
-// the history records them by (CanonicalSlackName), each once, in
+// the history records them by (CanonicalMatrixName), each once, in
 // order of first use. Shortcodes that name no emoji, built-in or in
 // customs (the ":30:" of "12:30:45"), are skipped. s is the text as
 // typed; a shortcode inside a code span counts too.
@@ -168,7 +168,7 @@ func UsedInText(s string, customs map[string]string) []string {
 		name := s[i+m[2] : i+m[3]]
 		base := StripSkinTone(name)
 		_, custom := customs[name]
-		_, builtin := slackCodeMap[":"+base+":"]
+		_, builtin := emojiCodeMap[":"+base+":"]
 		if !builtin {
 			// A codepoint-form name (":1f44d:") names a standard emoji
 			// too, and is what some reactions use.
@@ -181,7 +181,7 @@ func UsedInText(s string, customs map[string]string) []string {
 			continue
 		}
 		i = end
-		name = CanonicalSlackName(name, customs)
+		name = CanonicalEmojiName(name, customs)
 		if !seen[name] {
 			seen[name] = true
 			out = append(out, name)

@@ -10,10 +10,10 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/wintree"
 )
 
 func TestGlobalFanout_UserNamesReachAllWindows(t *testing.T) {

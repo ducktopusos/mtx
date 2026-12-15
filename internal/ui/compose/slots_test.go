@@ -4,7 +4,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func slotSet(m *Model) map[string]Slot {

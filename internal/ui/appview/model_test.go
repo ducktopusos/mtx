@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 func TestView_EmptyModelDrawsNothing(t *testing.T) {
@@ -28,7 +28,7 @@ func TestView_DrawsTitleAndBlocks(t *testing.T) {
 			blocks.HeaderBlock{Text: "Your AI Budget"},
 			blocks.SectionBlock{Text: "Budget: $400"},
 		},
-		Actions: []core.AppHomeAction{{Label: "Request budget increase"}},
+		Actions: []core.AppAction{{Label: "Request budget increase"}},
 	})
 	got := m.View(80, 24, blockkit.Context{})
 	for _, want := range []string{"AI Budget Support", "Your AI Budget", "Budget: $400", "b buttons", "esc close"} {
@@ -92,7 +92,7 @@ func buttonView() *core.AppView {
 				{Kind: "button", Label: "Request budget increase", ActionID: "req_open"},
 			}},
 		},
-		Actions: []core.AppHomeAction{
+		Actions: []core.AppAction{
 			{ActionID: "req_open", BlockID: "b1", Label: "Request budget increase"},
 		},
 	}

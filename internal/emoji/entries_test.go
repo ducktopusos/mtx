@@ -98,7 +98,7 @@ func TestBuildEntries_AliasToUnknownFallsBackToPlaceholder(t *testing.T) {
 
 func TestBuildEntries_URLCustomUsesPlaceholder(t *testing.T) {
 	customs := map[string]string{
-		"partyparrot": "https://emoji.slack-edge.com/T1/partyparrot/abc.gif",
+		"partyparrot": "https://emoji.matrix-edge.com/T1/partyparrot/abc.gif",
 	}
 	entries := BuildEntries(customs)
 	got := findEntry(entries, "partyparrot")
@@ -112,7 +112,7 @@ func TestBuildEntries_URLCustomUsesPlaceholder(t *testing.T) {
 
 func TestBuildEntries_CustomShadowsBuiltin(t *testing.T) {
 	customs := map[string]string{
-		"rocket": "https://emoji.slack-edge.com/T1/rocket/xyz.gif",
+		"rocket": "https://emoji.matrix-edge.com/T1/rocket/xyz.gif",
 	}
 	entries := BuildEntries(customs)
 	got := findEntry(entries, "rocket")

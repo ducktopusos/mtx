@@ -9,7 +9,7 @@ func TestModalFooter(t *testing.T) {
 	got := ModalFooter("v1.2.3")
 
 	// Version is interpolated.
-	if !strings.Contains(got, "slk v1.2.3") {
+	if !strings.Contains(got, "mtx v1.2.3") {
 		t.Errorf("footer missing version: %q", got)
 	}
 	// Attribution wording.
@@ -37,14 +37,14 @@ func TestModalFooter(t *testing.T) {
 
 func TestModalFooterUsesGivenVersion(t *testing.T) {
 	got := ModalFooter("dev")
-	if !strings.Contains(got, "slk dev") {
-		t.Errorf("expected 'slk dev' in %q", got)
+	if !strings.Contains(got, "mtx dev") {
+		t.Errorf("expected 'mtx dev' in %q", got)
 	}
 }
 
 func TestLine(t *testing.T) {
 	got := Line("v1.2.3", "abc1234", "2026-01-02T03:04:05Z")
-	want := "slk v1.2.3 (commit abc1234, built 2026-01-02T03:04:05Z)"
+	want := "mtx v1.2.3 (commit abc1234, built 2026-01-02T03:04:05Z)"
 	if got != want {
 		t.Errorf("Line() = %q, want %q", got, want)
 	}

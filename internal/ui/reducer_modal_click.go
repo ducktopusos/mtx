@@ -35,8 +35,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/userprofile"
+	"mtx/internal/bubbles/chrome"
 )
 
 // pointClickable is a chrome.Boxed modal whose hot spot is a single cell
@@ -102,17 +101,14 @@ func (a *App) activeModalClickTarget() (modalClickTarget, bool) {
 		box := confirmPromptBox{&a.confirmPrompt}
 		return modalClickTarget{box: box, point: box, onPoint: a.pressConfirmPromptHighlighted}, true
 	case ModeUserProfile:
-		// The hot spots are the email's 📋 and, when the huddle row
-		// carries one, its 📋: a click does what e / c does. Inside
+		// The hot spot is the email's 📋: a click does what e does.
+		// Inside
 		// elsewhere is a no-op. ClickAt records which hot spot it hit
 		// in the model, so the onPoint can dispatch the right copy.
 		return modalClickTarget{
 			box:   a.userProfile,
 			point: a.userProfile,
 			onPoint: func() tea.Cmd {
-				if a.userProfile.LastClickTarget() == userprofile.ClickTargetHuddle {
-					return copyProfileHuddle(a)
-				}
 				return copyProfileEmail(a)
 			},
 		}, true

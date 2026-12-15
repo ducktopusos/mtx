@@ -6,7 +6,7 @@ import (
 )
 
 // A bot author ID carries a "/" (core.BotAuthorID). The disk cache uses
-// the key as a file name, so the key must not contain one, and a Slack
+// the key as a file name, so the key must not contain one, and a Matrix
 // ID must keep its old key.
 func TestAvatarKeyEscapesBotAuthorIDs(t *testing.T) {
 	if k := fetchKey("B1/Alice", "https://example.com/a.png"); strings.Contains(k, "/") {

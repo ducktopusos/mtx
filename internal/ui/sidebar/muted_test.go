@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
 // The unread blue dot is "●" (U+25CF). Muted-with-unreads channels
-// must NOT carry it — Slack's contract is "muted = no notification
+// must NOT carry it — Matrix's contract is "muted = no notification
 // surface". The dimmer ChannelMuted style is what tells the user a
 // muted row has activity, not the dot.
 func TestMutedChannel_SuppressesUnreadDot(t *testing.T) {

@@ -6,11 +6,11 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 
@@ -277,12 +277,12 @@ func (m Model) renderBox(termWidth int) string {
 	}
 
 	f := chrome.Frame{
-		Title: "Switch Workspace",
+		Title: "Switch Space",
 		Input: m.inputLine(s),
 		Body:  list.Rows(s, m.selected, rows),
 	}
 	if m.query != "" {
-		f.Empty = "No matching workspaces"
+		f.Empty = "No matching spaces"
 	}
 	return f.Render(s, overlayWidth)
 }

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/cache"
+	"mtx/internal/ui/messages"
 )
 
 func TestSidebarView(t *testing.T) {
@@ -29,178 +29,6 @@ func TestSidebarView(t *testing.T) {
 	}
 }
 
-func TestSidebarNavigation(t *testing.T) {
-	channels := []ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
-		{ID: "C3", Name: "eng", Type: "channel"},
-	}
-
-	m := New(channels)
-	// Expand the Channels section so j/k can reach the channel rows.
-	m.ToggleCollapse("Channels")
-
-	// Nav order: Threads → Drafts → Activity → "Channels" header → C3 → C1 → C2.
-	m.MoveDown() // onto the Drafts row
-	m.MoveDown() // onto the Activity row
-	m.MoveDown() // onto the "Channels" section header
-	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Channels" {
-		t.Errorf("expected Channels header selected, got name=%q ok=%v", name, ok)
-	}
-
-	m.MoveDown()
-	if m.SelectedID() != "C3" {
-		t.Errorf("expected C3, got %q", m.SelectedID())
-	}
-
-	m.MoveDown()
-	if m.SelectedID() != "C1" {
-		t.Errorf("expected C1 after move down, got %q", m.SelectedID())
-	}
-
-	m.MoveDown()
-	m.MoveDown() // should stop at bottom (C2)
-	if m.SelectedID() != "C2" {
-		t.Errorf("expected C2 at bottom, got %q", m.SelectedID())
-	}
-
-	m.MoveUp()
-	if m.SelectedID() != "C1" {
-		t.Errorf("expected C1 after move up, got %q", m.SelectedID())
-	}
-}
-
-func TestThreadsItem_DefaultSelected(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "design", Type: "channel"},
-	})
-	if !m.IsThreadsSelected() {
-		t.Errorf("expected Threads entry to be selected by default (top of list)")
-	}
-}
-
-func TestThreadsItem_MoveDownLeavesIt(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "design", Type: "channel"},
-	})
-	m.ToggleCollapse("Channels")
-	m.MoveDown() // Drafts
-	m.MoveDown() // Activity
-	m.MoveDown() // header
-	m.MoveDown() // first channel
-	if m.IsThreadsSelected() {
-		t.Errorf("MoveDown should leave the Threads entry")
-	}
-	item, ok := m.SelectedItem()
-	if !ok || item.ID != "C2" {
-		t.Errorf("first channel should be selected, got %+v ok=%v", item, ok)
-	}
-}
-
-func TestThreadsItem_MoveUpReturnsToIt(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-	})
-	m.ToggleCollapse("Channels")
-	m.MoveDown() // header
-	m.MoveDown() // C1
-	if m.IsThreadsSelected() {
-		t.Fatalf("precondition: should be on a channel")
-	}
-	m.MoveUp() // back to header
-	m.MoveUp() // back to Threads
-	if !m.IsThreadsSelected() {
-		t.Errorf("MoveUp from first channel should land on Threads entry")
-	}
-}
-
-func TestThreadsItem_UnreadBadgeRenders(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	m.SetThreadsUnreadCount(3)
-	out := m.View(10, 30)
-	if !strings.Contains(out, "Threads") {
-		t.Errorf("View should contain 'Threads': %q", out)
-	}
-	// Find the line containing "Threads" and assert the badge glyph and count
-	// appear together as the literal substring "•3".
-	var threadsLine string
-	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "Threads") {
-			threadsLine = line
-			break
-		}
-	}
-	if threadsLine == "" {
-		t.Fatalf("no line containing 'Threads' in view: %q", out)
-	}
-	if !strings.Contains(threadsLine, "•3") {
-		t.Errorf("Threads line should contain badge '•3', got %q", threadsLine)
-	}
-}
-
-func TestThreadsItem_VisibleWhenNoChannels(t *testing.T) {
-	m := New(nil)
-	out := m.View(10, 30)
-	if !strings.Contains(out, "Threads") {
-		t.Errorf("View should contain 'Threads' even when there are no channels: %q", out)
-	}
-	if !m.IsThreadsSelected() {
-		t.Errorf("Threads row should still be selected when there are no channels")
-	}
-}
-
-func TestSetThreadsUnreadCount_NegativeClampsToZero(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	m.SetThreadsUnreadCount(-5)
-	if got := m.ThreadsUnreadCount(); got != 0 {
-		t.Errorf("negative count should clamp to 0, got %d", got)
-	}
-}
-
-func TestSetThreadsUnreadCount_NoChangeNoVersionBump(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	m.SetThreadsUnreadCount(3)
-	v1 := m.Version()
-	m.SetThreadsUnreadCount(3) // identical -- no state change
-	v2 := m.Version()
-	if v1 != v2 {
-		t.Errorf("identical SetThreadsUnreadCount should not bump version, got %d -> %d", v1, v2)
-	}
-}
-
-func TestSetThreadsUnreadCount_ZeroRemovesBadge(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	m.SetThreadsUnreadCount(3)
-	out := m.View(10, 30)
-	if !strings.Contains(out, "•3") {
-		t.Fatalf("precondition: badge '•3' should be present, got %q", out)
-	}
-	m.SetThreadsUnreadCount(0)
-	out = m.View(10, 30)
-	if strings.Contains(out, "•") {
-		t.Errorf("badge glyph '•' should be gone after setting count to 0, got %q", out)
-	}
-}
-
-func TestThreadsItem_SelectedItemFalseWhenOnThreadsRow(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	if _, ok := m.SelectedItem(); ok {
-		t.Errorf("SelectedItem should return ok=false when Threads row is selected")
-	}
-}
-
-func TestThreadsItem_SelectByIDClearsThreadsSelection(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	if !m.IsThreadsSelected() {
-		t.Fatal("precondition")
-	}
-	m.SelectByID("C1")
-	if m.IsThreadsSelected() {
-		t.Errorf("SelectByID should clear Threads selection")
-	}
-}
 
 func TestSidebarFilter(t *testing.T) {
 	channels := []ChannelItem{
@@ -295,7 +123,7 @@ func TestUpsertItem_UpdatesExistingChannel(t *testing.T) {
 		t.Errorf("Name = %q, want %q", items[0].Name, "new name")
 	}
 	// Read state (HasUnread, LastReadTS) used to live on ChannelItem
-	// and needed preservation across upserts because Slack's mpim_open
+	// and needed preservation across upserts because Matrix's mpim_open
 	// / im_created / group_joined payloads don't carry it. Those
 	// fields are gone now -- the read-state DB is the single source of
 	// truth -- so there's nothing for UpsertItem to preserve and
@@ -355,62 +183,8 @@ func TestRender_ReadDMRow_DoesNotEmitBoldAfterReset(t *testing.T) {
 // counterpart to TestRender_UnreadDMRow_KeepsBoldAfterPrefixReset. The ⚑
 // glyph emits a mid-label ANSI reset; an unread Threads row must re-emit
 // \x1b[1m so "Threads" stays bold past the reset.
-func TestRender_UnreadThreadsRow_KeepsBoldAfterPrefixReset(t *testing.T) {
-	m := New(nil)
-	m.SetThreadsUnreadCount(3)
-	out := m.View(20, 40)
 
-	threadsIdx := strings.Index(out, "Threads")
-	if threadsIdx < 0 {
-		t.Fatalf("output missing Threads label; got: %q", out)
-	}
-	prefix := out[:threadsIdx]
-	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
-	if lastResetIdx == -1 {
-		t.Skip("no mid-label reset found before Threads; render path changed")
-	}
-	afterReset := prefix[lastResetIdx:]
-	if !strings.Contains(afterReset, "\x1b[1m") {
-		t.Errorf("bold attribute not re-emitted after ⚑ reset for unread Threads row\nafterReset=%q", afterReset)
-	}
-}
 
-// TestRender_ReadThreadsRow_DoesNotEmitBoldAfterReset locks in the negative
-// case: a Threads row with zero unread must NOT emit \x1b[1m after the
-// prefix reset, so the muted ChannelNormal style stays muted.
-func TestRender_ReadThreadsRow_DoesNotEmitBoldAfterReset(t *testing.T) {
-	m := New(nil)
-	m.SetThreadsUnreadCount(0)
-	out := m.View(20, 40)
-
-	threadsIdx := strings.Index(out, "Threads")
-	if threadsIdx < 0 {
-		t.Fatalf("output missing Threads label")
-	}
-	prefix := out[:threadsIdx]
-	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
-	if lastResetIdx == -1 {
-		return
-	}
-	afterReset := prefix[lastResetIdx:]
-	if strings.Contains(afterReset, "\x1b[1m") {
-		t.Errorf("read Threads row unexpectedly emitted bold after reset; afterReset=%q", afterReset)
-	}
-}
-
-// TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset locks in the
-// bug fix: a read DM with a colored presence prefix (● green for
-// online, ○ grey for away) emits a mid-label ANSI reset right after
-// the prefix glyph. Before the fix, ReapplyBgAfterResets re-injected
-// the BRIGHT SidebarFgANSI() for everything after that reset,
-// overriding ChannelNormal's muted foreground and making read DM
-// names render visibly brighter than read channel names (which have
-// no inline ANSI in their prefix and stay muted via the lipgloss
-// outer wrap).
-//
-// After the fix, the row attrs must re-inject the MUTED foreground
-// (matching ChannelNormal) for the post-prefix span, so read DMs
-// match read channels in brightness.
 func TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 	m := New(nil)
 	m.SetItems([]ChannelItem{
@@ -519,9 +293,9 @@ type fakeProvider struct {
 }
 
 func (f *fakeProvider) Ready() bool                         { return f.ready }
-func (f *fakeProvider) OrderedSlackSections() []SectionMeta { return f.sections }
+func (f *fakeProvider) OrderedMatrixSections() []SectionMeta { return f.sections }
 
-func TestOrderedSections_SlackMode_HonorsLinkedListOrder(t *testing.T) {
+func TestOrderedSections_MatrixMode_HonorsLinkedListOrder(t *testing.T) {
 	items := []ChannelItem{
 		{ID: "C1", Name: "ch1", Type: "channel", Section: "B"},
 		{ID: "C2", Name: "ch2", Type: "channel", Section: "A"},
@@ -537,7 +311,7 @@ func TestOrderedSections_SlackMode_HonorsLinkedListOrder(t *testing.T) {
 	}
 	m := New(items)
 	m.SetSectionsProvider(provider)
-	got := slackModeNavHeaders(&m)
+	got := matrixModeNavHeaders(&m)
 	want := []string{"A", "B", "DMS"}
 	if len(got) != len(want) {
 		t.Fatalf("len = %d, want %d (%v)", len(got), len(want), got)
@@ -551,7 +325,7 @@ func TestOrderedSections_SlackMode_HonorsLinkedListOrder(t *testing.T) {
 
 // An empty standard section keeps its header, except under a name
 // filter, where it would be a header with nothing under it.
-func TestSlackMode_FilterHidesEmptyStandardSections(t *testing.T) {
+func TestMatrixMode_FilterHidesEmptyStandardSections(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "ch1", Type: "channel", Section: "A"},
 		{ID: "C2", Name: "ch2", Type: "channel", Section: "B"},
@@ -564,16 +338,16 @@ func TestSlackMode_FilterHidesEmptyStandardSections(t *testing.T) {
 		},
 	})
 	m.SetFilter("ch2")
-	if got := slackModeNavHeaders(&m); len(got) != 1 || got[0] != "B" {
+	if got := matrixModeNavHeaders(&m); len(got) != 1 || got[0] != "B" {
 		t.Errorf("headers = %v, want [B]", got)
 	}
 	m.SetFilter("")
-	if got := slackModeNavHeaders(&m); len(got) != 2 {
+	if got := matrixModeNavHeaders(&m); len(got) != 2 {
 		t.Errorf("headers = %v, want both after clearing", got)
 	}
 }
 
-func TestSlackMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
+func TestMatrixMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
 	// Item D1 is type "dm" with no Section; should bucket into the
 	// provider's direct_messages-type section.
 	items := []ChannelItem{
@@ -590,7 +364,7 @@ func TestSlackMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
 	m := New(items)
 	m.SetSectionsProvider(provider)
 	// Force the DM section open (it defaults to expanded).
-	got := slackModeNavHeaders(&m)
+	got := matrixModeNavHeaders(&m)
 	if len(got) != 2 {
 		t.Fatalf("got %v, want both sections present", got)
 	}
@@ -639,9 +413,9 @@ func TestOrderedSections_ConfigMode_UnchangedWhenNoProvider(t *testing.T) {
 	}
 }
 
-// slackModeNavHeaders returns the header strings (section IDs in
-// Slack mode) currently in the model's nav list.
-func slackModeNavHeaders(m *Model) []string {
+// matrixModeNavHeaders returns the header strings (section IDs in
+// Matrix mode) currently in the model's nav list.
+func matrixModeNavHeaders(m *Model) []string {
 	var out []string
 	for _, n := range m.nav {
 		if n.kind == navHeader {
@@ -670,7 +444,7 @@ func TestSectionHeader_RendersEmojiPrefix(t *testing.T) {
 	}
 }
 
-// Slack sends the stars section with name="" (it's a built-in section,
+// Matrix sends the stars section with name="" (it's a built-in section,
 // not user-named). The sidebar must fall back to a friendly header
 // ("Starred") rather than rendering "(unnamed)".
 func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
@@ -711,7 +485,7 @@ func TestCollapseByID_PreservedAcrossRename(t *testing.T) {
 }
 
 func TestCollapseByID_IndependentFromConfigMode(t *testing.T) {
-	// Switching back from Slack mode to config mode should fall through
+	// Switching back from Matrix mode to config mode should fall through
 	// to the name-keyed collapse map; collapseByID entries shouldn't
 	// leak into config-mode behavior.
 	items := []ChannelItem{{ID: "C1", Name: "ch1", Type: "channel", Section: "A"}}
@@ -766,7 +540,7 @@ func TestView_RendersDotFromReadStateReader(t *testing.T) {
 // that within a section, channels with an explicit ChannelOrder > 0
 // sort ahead of un-annotated channels (alphabetical order), and that
 // annotated channels are themselves sorted by ChannelOrder ascending.
-// This is the config-mode (use_slack_sections=false) behavior driven
+// This is the config-mode (use_matrix_sections=false) behavior driven
 // by the SectionDef "<pattern>:<N>" suffix syntax.
 func TestRebuildFilter_OrdersChannelsWithinSectionByChannelOrder(t *testing.T) {
 	// Inserted in deliberately scrambled input order. All in the
@@ -825,7 +599,7 @@ func TestRebuildFilter_NoChannelOrderSortsAlphabetically(t *testing.T) {
 	}
 }
 
-func TestRebuildFilter_AlphabeticalChannelsPreserveSlackSectionOrder(t *testing.T) {
+func TestRebuildFilter_AlphabeticalChannelsPreserveMatrixSectionOrder(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "ui_ux", Type: "channel"},
 		{ID: "S1", Name: "zebra", Type: "channel", Section: "ST"},
@@ -843,7 +617,7 @@ func TestRebuildFilter_AlphabeticalChannelsPreserveSlackSectionOrder(t *testing.
 			{ID: "CH", Name: "Channels", Type: "channels"},
 		},
 	})
-	if got := strings.Join(slackModeNavHeaders(&m), ","); got != "ST,CH" {
+	if got := strings.Join(matrixModeNavHeaders(&m), ","); got != "ST,CH" {
 		t.Fatalf("section order = %s, want ST,CH", got)
 	}
 	var got []string
@@ -858,7 +632,7 @@ func TestRebuildFilter_AlphabeticalChannelsPreserveSlackSectionOrder(t *testing.
 }
 
 // TestView_MutedChannelNoDot confirms that a muted channel never
-// renders the unread dot even when HasUnread=true. Slack's contract:
+// renders the unread dot even when HasUnread=true. Matrix's contract:
 // muted = no notification surface.
 func TestView_MutedChannelNoDot(t *testing.T) {
 	m := New([]ChannelItem{

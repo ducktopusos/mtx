@@ -7,8 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"golang.design/x/clipboard"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/wintree"
 )
 
 // clipboardApp is an App whose channel composer is on screen and whose

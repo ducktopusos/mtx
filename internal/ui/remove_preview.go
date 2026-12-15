@@ -1,7 +1,7 @@
 // internal/ui/remove_preview.go
 //
 // x in normal mode: remove a link preview from the user's own message
-// (Slack's chat.deleteAttachment). The key opens a confirm prompt; the
+// (Matrix's chat.deleteAttachment). The key opens a confirm prompt; the
 // confirmed press comes back as RemovePreviewMsg, which re-checks the
 // message and calls MessageService.RemoveAttachment. Both that message
 // and the call's AttachmentRemovedMsg are reduced in
@@ -9,10 +9,10 @@
 // message_changed echo updates the message (and ends the pending state
 // once the preview is gone, see reduceNewMessage).
 //
-// Slack renumbers the attachments after a removal, so an id is only
+// Matrix renumbers the attachments after a removal, so an id is only
 // good against the list it was read from. Four guards follow from
 // that: one removal per message at a time (previewRemovals), kept until
-// Slack surely refused or the message shows the result; a re-check of
+// Matrix surely refused or the message shows the result; a re-check of
 // the id and its URL when the prompt is confirmed; the team the key was
 // pressed in travels with the request; and each removal's seq, so the
 // answer of one never lands on another. A message can also be on screen
@@ -31,9 +31,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // previewRemovalTimeout is how long a removal blocks another on the same
@@ -65,9 +65,9 @@ type RemovePreviewMsg struct {
 // The wait ends when the message shows fewer of that URL (the echo, or a
 // reload), on a definite refusal, or after previewRemovalTimeout.
 // Counting, not looking for the (id, URL) pair, handles two previews of
-// one URL: Slack renumbers the twin into the removed one's id, so the pair
+// one URL: Matrix renumbers the twin into the removed one's id, so the pair
 // is still there after the removal.
-// confirmed is set once Slack answered ok: Slack has acted and the echo
+// confirmed is set once Matrix answered ok: Matrix has acted and the echo
 // is only late, so the timeout no longer applies.
 //
 // seq names the removal: the result of the call carries it back, and a
@@ -145,7 +145,7 @@ func (a *App) startPreviewRemoval(channelID, ts string, p messages.RemovablePrev
 
 // pendingPreviewRemoval is the removal in flight for the message if its
 // seq is seq, read as is (no expiry: the answer of an expired removal
-// still says what Slack did).
+// still says what Matrix did).
 func (a *App) pendingPreviewRemoval(channelID, ts string, seq uint64) (previewRemoval, bool) {
 	r, ok := a.previewRemovals[previewRemovalKey(channelID, ts)]
 	return r, ok && r.seq == seq
@@ -176,7 +176,7 @@ const staleCopyToast = "This message changed, close and reopen the thread"
 // any view: it is not necessarily newer, but it can be acted on again as
 // soon as the view returns.
 // Copies that disagree mean one is stale, and a stale id may now name
-// another preview (Slack renumbers them after a removal).
+// another preview (Matrix renumbers them after a removal).
 //
 // Callers check this before previewRemovalState: the stale copy must not
 // end a removal that the fresh one still shows, nor the fresh one end it

@@ -84,7 +84,7 @@ func TestDetect_TmuxRecoversKittyViaClientTerm(t *testing.T) {
 	}
 }
 
-// WezTerm as the tmux client is not a kitty host for slk: it lacks the
+// WezTerm as the tmux client is not a kitty host for mtx: it lacks the
 // unicode-placeholder extension the kitty renderer draws with, so it
 // falls through to halfblock like any unknown outer terminal.
 func TestDetect_TmuxWezTermClientIsHalfBlock(t *testing.T) {

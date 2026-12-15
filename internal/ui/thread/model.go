@@ -12,16 +12,16 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/usergroups"
+	"mtx/internal/bubbles/entrylist"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
+	"mtx/internal/usergroups"
 )
 
 var thickLeftBorder = lipgloss.Border{Left: "▌"}
@@ -125,7 +125,7 @@ type Model struct {
 	// handlers subtract it from pane-local rows.
 	chromeHeight int
 
-	// unreadBoundaryTS is the Slack timestamp the user has already read up
+	// unreadBoundaryTS is the Matrix timestamp the user has already read up
 	// to in this thread. Replies whose TS > unreadBoundaryTS are considered
 	// new; a "── new ──" landmark is inserted between the last read reply
 	// and the first new one. Empty string disables the landmark. Set via
@@ -147,7 +147,7 @@ type Model struct {
 	sixelPaints []imgpkg.SixelPaint
 
 	// emojiCtx bundles the emoji-image rendering dependencies. Threaded
-	// through RenderSlackMarkdownWith for reply body text and consulted
+	// through RenderMatrixMarkdownWith for reply body text and consulted
 	// directly when building reply reaction pills. Configured at startup
 	// via Model.SetEmojiContext (mirrors messages.Model).
 	emojiCtx messages.EmojiContext
@@ -196,7 +196,7 @@ func (m *Model) SetImageContext(ctx imgrender.ImageContext) {
 }
 
 // SetEmojiContext configures emoji-image rendering for the parent and replies.
-// Should be called once at startup (cmd/slk/main.go) and again after
+// Should be called once at startup (cmd/mtx/main.go) and again after
 // CustomEmojisLoadedMsg arrives (via SetEmojiCustoms). Mirrors
 // messages.Model.SetEmojiContext.
 func (m *Model) SetEmojiContext(ctx messages.EmojiContext) {
@@ -343,9 +343,8 @@ func (m *Model) SetBreadcrumb(channelName, channelType string) {
 // breadcrumbAuthor is the parent's display name: the parent's own
 // UserName, else the userNames entry for its UserID.
 func (m *Model) breadcrumbAuthor() string {
-	// A huddle with replies is its starter's message (messages.HuddleView).
-	if p := m.huddleView(m.parent); p.UserName != "" {
-		return p.UserName
+	if m.parent.UserName != "" {
+		return m.parent.UserName
 	}
 	return m.userNames[m.parent.UserID]
 }
@@ -383,7 +382,7 @@ func (m *Model) AddReply(msg messages.MessageItem) {
 // SwapLocalSentReply replaces an optimistic placeholder identified
 // by localTS (an internal "local:..." id assigned when the user
 // pressed Enter on a thread reply, before chat.postMessage returned
-// the real Slack TS) with the authoritative msg. Returns true if a
+// the real Matrix TS) with the authoritative msg. Returns true if a
 // row matching localTS was found and swapped, false otherwise.
 // Mirrors messages.Model.SwapLocalSent, except that a pane at the bottom
 // stays there (HoldBottom) instead of re-snapping to the reply: the
@@ -432,7 +431,7 @@ func (m *Model) RemoveLocalSentReply(localTS string) bool {
 // REPLACES that entry's contents with msg. Otherwise it appends.
 //
 // Mirrors messages.Model.UpsertSelfSent — see that method for the
-// motivating bug (Slack's WS-echo Text may flatten paragraph breaks
+// motivating bug (Matrix's WS-echo Text may flatten paragraph breaks
 // for rich_text_block messages). A replacement keeps a pane at the
 // bottom there, as SwapLocalSentReply does.
 func (m *Model) UpsertSelfSentReply(msg messages.MessageItem) {
@@ -550,25 +549,6 @@ func (m *Model) UpdateMessageInPlace(item messages.MessageItem) bool {
 	return false
 }
 
-// SetHuddleRoom replaces the huddle room of the reply or parent with the
-// given TS. The room is treated as immutable. Returns true if found.
-func (m *Model) SetHuddleRoom(ts string, room *messages.HuddleRoom) bool {
-	found := false
-	for i := range m.replies {
-		if m.replies[i].TS == ts {
-			m.replies[i].HuddleRoom = room
-			found = true
-		}
-	}
-	if m.parent.TS == ts {
-		m.parent.HuddleRoom = room
-		found = true
-	}
-	if found {
-		m.InvalidateCache()
-	}
-	return found
-}
 
 // RemoveMessageByTS removes a reply by TS, adjusting the selected
 // index so it remains valid. Returns true if found.
@@ -807,7 +787,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	}
 	m.userNames[userID] = displayName
 	// The render cache stores rows with their mentions already resolved
-	// (RenderSlackMarkdown consults userNames at render time), so any
+	// (RenderMatrixMarkdown consults userNames at render time), so any
 	// cached row that mentioned <@userID> is now stale. Mirror
 	// SetUserNames's behavior: invalidate unconditionally on map change.
 	// Bump userNamesV so chromeCache (which renders the parent message
@@ -1163,7 +1143,7 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	}
 
 	// Chrome: header + separator + parent message + separator. Cached
-	// because the parent's full markdown pipeline (RenderSlackMarkdown +
+	// because the parent's full markdown pipeline (RenderMatrixMarkdown +
 	// WordWrap + reactions + attachments) is expensive and identical
 	// frame-to-frame on a plain j/k. Mirrors internal/ui/messages's
 	// chromeCache.
@@ -1678,7 +1658,6 @@ func (m *Model) DraftRenderOptions(userID string) messages.RenderOptions {
 // preview, and sixel rows so View can paint sixel images, as in the
 // channel pane.
 func (m *Model) renderMessage(msg messages.MessageItem, width int, isSelected bool) messages.RenderedMessage {
-	msg = m.huddleView(msg)
 	opt := messages.RenderOptions{IsSelected: isSelected, ImageHits: true, SixelRows: true}
 	if !m.compact && m.showAvatars && m.avatarFn != nil {
 		opt.Avatar = m.avatarFn(msg.UserID)
@@ -1687,15 +1666,6 @@ func (m *Model) renderMessage(msg messages.MessageItem, width int, isSelected bo
 	return messages.RenderMessage(msg, width, m.renderContext(), opt)
 }
 
-// huddleView is the render copy of a huddle announcement: a message by
-// its starter when the thread has replies (the parent's own ReplyCount may
-// lag behind the loaded replies), else unchanged. See messages.HuddleView.
-func (m *Model) huddleView(msg messages.MessageItem) messages.MessageItem {
-	if msg.TS == m.parent.TS && len(m.replies) > msg.ReplyCount {
-		msg.ReplyCount = len(m.replies)
-	}
-	return messages.HuddleView(msg, m.userNames)
-}
 
 // SixelPlacements returns the placements the most recent View wants
 // painted, in the pane's local frame (row 0 is the first row under the

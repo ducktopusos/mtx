@@ -2,7 +2,7 @@ package cache
 
 import "testing"
 
-// FillUserAvatarURL backfills a user Slack's edge endpoints left without
+// FillUserAvatarURL backfills a user Matrix's edge endpoints left without
 // an avatar (they only carry image_original, absent for users who never
 // uploaded one). It must fill only an empty URL: a real one written in
 // the meantime, e.g. by an edge revalidation, wins.

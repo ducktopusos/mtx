@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 const (
@@ -182,7 +182,7 @@ func DefaultChannelDir(channelName string, w Window) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("slk-channel-%s-%s-to-%s", sanitizeForFilename(channelName), w.Since.Format(dateLayout), w.Until.Format(dateLayout))
+	name := fmt.Sprintf("mtx-channel-%s-%s-to-%s", sanitizeForFilename(channelName), w.Since.Format(dateLayout), w.Until.Format(dateLayout))
 	return filepath.Join(base, name), nil
 }
 
@@ -205,7 +205,7 @@ func ensureEmptyDir(dir string) error {
 	return nil
 }
 
-// compareConversations orders conversations by parent timestamp. Slack
+// compareConversations orders conversations by parent timestamp. Matrix
 // timestamps are fixed-width, so byte order is chronological order.
 func compareConversations(a, b Conversation) int {
 	return strings.Compare(a.Parent.TS, b.Parent.TS)
@@ -236,7 +236,7 @@ func stampMessage(msg messages.MessageItem, w Window) messages.MessageItem {
 }
 
 // conversationFilename names a conversation's file after its parent:
-// the local date and time for readability, then the Slack sequence
+// the local date and time for readability, then the Matrix sequence
 // number so two messages posted in the same second stay distinct. A TS
 // that does not parse yields a name that uniqueFilename must separate.
 func conversationFilename(ts string, w Window) string {

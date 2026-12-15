@@ -61,10 +61,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ids"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/debuglog"
+	"mtx/internal/ids"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/sidebar"
 )
 
 var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -96,22 +96,6 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 				a.pendingLinkNav = nil
 			}
 			return cmd, true
-		}
-		if m.Type == "app" {
-			// An app DM may publish a Home tab; fetch it while the
-			// messages load. Fetching is what decides the view: the
-			// reducer switches to ViewAppHome only when one arrives.
-			//
-			// A navigation to a specific message or thread keeps the
-			// messages on screen: the Home tab is fetched for t, but
-			// must not hide the message the jump is landing on.
-			landOnMessage := false
-			if nav := a.pendingLinkNav; nav != nil && string(nav.ChannelID) == m.ID {
-				landOnMessage = nav.MessageTS != "" || nav.ThreadTS != ""
-			}
-			cmd = tea.Batch(cmd, a.fetchAppHomeCmd(a.activeTeamID, m.ID, m.Name, !landOnMessage))
-		} else {
-			a.clearAppHome()
 		}
 		// Permalink completion. !fetchFired means no MessagesLoadedMsg
 		// is coming (tier-1 fresh cache), so complete authoritatively
@@ -166,7 +150,7 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// reported the ts here; record it on this one so the echo does
 		// not overwrite the pre-mark LastReadTS installed below. Empty
 		// for loads that issued no mark. Recorded before the no-window
-		// early return: slk sent the mark either way, and a window may
+		// early return: mtx sent the mark either way, and a window may
 		// open before the echo lands. See selfMarkDedup.
 		a.selfMarks.record(selfMarkKey{channelID: m.ChannelID, ts: m.MarkedTS})
 		// Fan out to every window viewing the channel, focused or
@@ -185,7 +169,7 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			// not an empty channel (empty channels return
 			// []messages.MessageItem{}). On failure, preserve whatever
 			// the cache already rendered so a transient blip doesn't
-			// blank a working view. The Slack-side fetcher logs the
+			// blank a working view. The Matrix-side fetcher logs the
 			// error before returning nil. cloneMessageItems gives each
 			// window its own copy — two same-channel windows must not
 			// alias one slice (in-place model writes would cross-leak).
@@ -267,7 +251,7 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 
 	case ChannelMarkedRemoteMsg:
-		// Echo path: may be slk's own mark coming back. See
+		// Echo path: may be mtx's own mark coming back. See
 		// applyChannelMarkEcho.
 		a.applyChannelMarkEcho(m.ChannelID, m.TS, m.UnreadCount)
 		return nil, true
@@ -328,6 +312,45 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		}
 		return toastWithClear(a, text, 4*time.Second), true
 
+	case ChannelLeftMsg:
+		items := a.sidebar.Items()
+		filtered := make([]sidebar.ChannelItem, 0, len(items))
+		for _, it := range items {
+			if it.ID != m.ID {
+				filtered = append(filtered, it)
+			}
+		}
+		a.SetChannels(filtered)
+		name := m.Name
+		if name == "" {
+			name = m.ID
+		}
+		if a.activeChannelID == m.ID {
+			a.activeChannelID = ""
+			a.messagepane.SetMessages(nil)
+			a.messagepane.SetChannel("", "")
+			a.compose.Blur()
+			if len(filtered) > 0 {
+				next := filtered[0]
+				id, n, t := next.ID, next.Name, next.Type
+				return tea.Batch(toastWithClear(a, "Left #"+name, 3*time.Second), func() tea.Msg {
+					return ChannelSelectedMsg{ID: id, Name: n, Type: t}
+				}), true
+			}
+		}
+		return toastWithClear(a, "Left #"+name, 3*time.Second), true
+
+	case ChannelLeaveFailedMsg:
+		name := m.Name
+		if name == "" {
+			name = m.ID
+		}
+		text := "Could not leave #" + name
+		if m.Err != nil {
+			text += ": " + m.Err.Error()
+		}
+		return toastWithClear(a, text, 4*time.Second), true
+
 	case ChannelStarSetMsg:
 		key := m.TeamID + "\x00" + m.ChannelID
 		// A reply that no longer matches the channel's latest request
@@ -346,10 +369,10 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		if m.Err != nil {
-			// Slack refused: restore the row's pre-request state, not
+			// Matrix refused: restore the row's pre-request state, not
 			// the opposite of the request (a /star on an already
 			// starred channel that fails must not read as un-starred).
-			// Slack holds no intermediate state, and the engine-side
+			// Matrix holds no intermediate state, and the engine-side
 			// SectionStore and cache are only written on success, so
 			// the row is all there is to undo.
 			if snap, pending := a.starSnapshots[key]; pending {
@@ -584,7 +607,7 @@ func reduceChannelSelected(a *App, m ChannelSelectedMsg) (tea.Cmd, bool) {
 		channels := a.channels
 		chID := ids.ChannelID(m.ID)
 		latestTS := ids.MessageTS(cached[len(cached)-1].TS)
-		// Record before issuing: Slack echoes this mark back as
+		// Record before issuing: Matrix echoes this mark back as
 		// channel_marked, and applying that echo would drag the
 		// divider off the pre-entry cursor. See selfMarkDedup.
 		a.selfMarks.record(selfMarkKey{channelID: m.ID, ts: string(latestTS)})

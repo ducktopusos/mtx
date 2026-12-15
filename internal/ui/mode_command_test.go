@@ -7,8 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 func typeCommand(a *App, s string) {
@@ -35,7 +35,7 @@ func TestCommandMode_TypingBuildsBufferAndPrompt(t *testing.T) {
 func TestCommandMode_EscapeCancels(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "ws")
+	typeCommand(a, "spaces")
 	_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyEscape})
 	if a.mode != ModeNormal {
 		t.Fatalf("mode = %v, want ModeNormal", a.mode)
@@ -83,10 +83,10 @@ func TestCommandMode_EnterExecutesUnknownCommandToast(t *testing.T) {
 	}
 }
 
-func TestCommandMode_EnterExecutesWS(t *testing.T) {
+func TestCommandMode_EnterExecutesSpaces(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "ws")
+	typeCommand(a, "spaces")
 	_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if a.mode != ModeWorkspaceFinder {
 		t.Fatalf("mode = %v, want ModeWorkspaceFinder", a.mode)
@@ -108,7 +108,7 @@ func TestCommandMode_EnterOnEmptyJustExits(t *testing.T) {
 func TestCommandMode_ExternalModeChangeClearsPrompt(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "ws")
+	typeCommand(a, "spaces")
 	// Simulate command mode being yanked away by a global intercept
 	// (e.g. ctrl+c quit-confirm) or an async reducer.
 	a.SetMode(ModeConfirm)
@@ -213,7 +213,7 @@ func TestCommandMode_ModifiedSpecialKeysStillDispatch(t *testing.T) {
 	t.Run("shift+enter executes", func(t *testing.T) {
 		a := NewApp()
 		a.enterCommandMode()
-		typeCommand(a, "ws")
+		typeCommand(a, "spaces")
 		_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift})
 		if a.mode != ModeWorkspaceFinder {
 			t.Errorf("mode = %v, want ModeWorkspaceFinder", a.mode)
@@ -222,7 +222,7 @@ func TestCommandMode_ModifiedSpecialKeysStillDispatch(t *testing.T) {
 	t.Run("shift+esc cancels", func(t *testing.T) {
 		a := NewApp()
 		a.enterCommandMode()
-		typeCommand(a, "ws")
+		typeCommand(a, "spaces")
 		_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyEscape, Mod: tea.ModShift})
 		if a.mode != ModeNormal {
 			t.Errorf("mode = %v, want ModeNormal", a.mode)
@@ -234,10 +234,10 @@ func TestCommandMode_ModifiedSpecialKeysStillDispatch(t *testing.T) {
 	t.Run("shift+backspace edits", func(t *testing.T) {
 		a := NewApp()
 		a.enterCommandMode()
-		typeCommand(a, "ws")
+		typeCommand(a, "spaces")
 		_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyBackspace, Mod: tea.ModShift})
-		if a.cmdline != "w" {
-			t.Errorf("cmdline = %q, want %q", a.cmdline, "w")
+		if a.cmdline != "space" {
+			t.Errorf("cmdline = %q, want %q", a.cmdline, "space")
 		}
 	})
 }
@@ -328,13 +328,13 @@ func TestCommandMode_TabCompletesName(t *testing.T) {
 		{
 			name:  "empty buffer starts at the last name backwards",
 			typed: "",
-			steps: []tabStep{{true, "ws"}},
+			steps: []tabStep{{true, "vsp"}},
 		},
 		{
 			// Wrapping needs a list longer than two to tell apart.
 			name:  "backwards wraps first to last",
 			typed: "",
-			steps: []tabStep{{true, "ws"}, {false, "activity"}, {true, "ws"}},
+			steps: []tabStep{{true, "vsp"}, {false, "activity"}, {true, "vsp"}},
 		},
 		{
 			name:  "no match leaves the line alone",

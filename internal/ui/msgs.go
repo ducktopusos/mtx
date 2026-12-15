@@ -19,14 +19,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/searchresults"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/core"
+	emojiutil "mtx/internal/emoji"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/searchresults"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/workspace"
 )
 
 // EmojiImageReadyMsg re-exports emoji.EmojiImageReadyMsg so reducers
@@ -86,7 +86,7 @@ type (
 		// MarkedTS is the ts the fetcher already marked the channel
 		// read at, or "" if it marked nothing. ChannelService.Fetch
 		// marks on entry and sets this; the reconnect refresh
-		// (rtmEventHandler.refreshChannel in cmd/slk/main.go) reuses
+		// (rtmEventHandler.refreshChannel in cmd/mtx/main.go) reuses
 		// this message but deliberately does not mark, and leaves it
 		// empty. The reducer records it
 		// as a self-mark so the resulting channel_marked echo does not
@@ -128,7 +128,7 @@ type (
 		Err       error
 	}
 	// WorkspaceSearchResultsMsg delivers server-side search.messages
-	// results for the ctrl+f modal. Total is Slack's reported total match
+	// results for the ctrl+f modal. Total is Matrix's reported total match
 	// count (may exceed len(Items); v1 fetches the first page only).
 	WorkspaceSearchResultsMsg struct {
 		Query string
@@ -141,7 +141,7 @@ type (
 		Message   messages.MessageItem
 		// Changed marks a message_changed echo of a message already
 		// shown: the panes update it in place instead of appending. It
-		// is not Message.IsEdited, which only says Slack stamped the
+		// is not Message.IsEdited, which only says Matrix stamped the
 		// message "edited" (an unfurl is a change nobody edited).
 		Changed bool
 	}
@@ -163,6 +163,7 @@ type (
 	SendMessageMsg struct {
 		ChannelID string
 		Text      string
+		ReplyToTS string
 	}
 	ThreadOpenedMsg struct {
 		ChannelID string
@@ -173,8 +174,8 @@ type (
 		ThreadTS string
 		Replies  []messages.MessageItem
 		// FromCache marks the instant render from SQLite that precedes
-		// the network fetch. It only renders: the cache can lag Slack
-		// (or hold rows Slack dropped), so marking the thread read from
+		// the network fetch. It only renders: the cache can lag Matrix
+		// (or hold rows Matrix dropped), so marking the thread read from
 		// it raced the fetched result's mark with a stale cursor. The
 		// zero value is the fetched result, which alone marks.
 		FromCache bool
@@ -183,9 +184,9 @@ type (
 		ChannelID string
 		ThreadTS  string
 		Text      string
-		// Broadcast is Slack's "Also send to #channel": the reply is
+		// Broadcast is Matrix's "Also send to #channel": the reply is
 		// additionally posted to the parent channel feed
-		// (reply_broadcast=true; Slack echoes it with the
+		// (reply_broadcast=true; Matrix echoes it with the
 		// thread_broadcast subtype).
 		Broadcast bool
 	}
@@ -268,24 +269,6 @@ type (
 		TeamID string
 		Item   core.ActivityItem
 	}
-	// AppHomeLoadedMsg carries an app DM's Home tab, fetched when the
-	// conversation was opened. Home is nil with Err nil when the
-	// conversation has no Home tab (a plain bot DM, or a member
-	// workspace Slack does not serve a home view for); the pane then
-	// keeps showing messages. A non-nil Err means the fetch itself
-	// failed: whether the tab exists is unknown, so the App keeps the
-	// tab it already has. The App ignores a result for a channel or
-	// workspace it has left.
-	AppHomeLoadedMsg struct {
-		TeamID    string
-		ChannelID string
-		Home      *core.AppHome
-		Err       error
-		// Seq is the press generation that asked for this fetch (0 for
-		// the channel-open fetch), so a stale press's result cannot end
-		// the current press's progress dots.
-		Seq uint64
-	}
 	// AppViewOpenedMsg carries a modal an app opened for the user
 	// (view_opened). The App shows it over everything else; a view for
 	// a workspace no longer on screen is ignored.
@@ -302,9 +285,9 @@ type (
 		View   *core.AppView
 	}
 	// AppViewLoadedMsg carries a modal's fetched content, either
-	// because Slack asked for a refresh (view_updated without an inline
+	// because Matrix asked for a refresh (view_updated without an inline
 	// view) or after a pressed button. View is nil with Err nil when
-	// Slack no longer has the view: the App dismisses it. A non-nil Err
+	// Matrix no longer has the view: the App dismisses it. A non-nil Err
 	// leaves what is on screen alone.
 	AppViewLoadedMsg struct {
 		TeamID string
@@ -315,12 +298,12 @@ type (
 		// result from before a newer frame is dropped. Fetch orders the
 		// fetches among themselves: a fetch started before one already
 		// applied is dropped. Both are 0 for a message that did not
-		// come from a fetch slk started.
+		// come from a fetch mtx started.
 		Gen   uint64
 		Fetch uint64
 	}
 	// AppViewNeedsRefreshMsg asks the App to fetch a modal's content
-	// after Slack signalled an update that carried no inline view.
+	// after Matrix signalled an update that carried no inline view.
 	AppViewNeedsRefreshMsg struct {
 		TeamID string
 		ViewID string
@@ -350,7 +333,7 @@ type (
 		TeamID string
 		Total  int
 	}
-	// ActivityReadSetMsg reports the result of asking Slack to mark one
+	// ActivityReadSetMsg reports the result of asking Matrix to mark one
 	// Activity item read (Read=true) or unread. The App changed the
 	// item before asking; a non-nil Err makes it undo that change.
 	// Ignored if TeamID is not the active team.
@@ -392,7 +375,7 @@ type (
 	DMNameResolvedMsg struct {
 		ChannelID   string
 		DisplayName string
-		// IsBot is true when the resolved peer is a Slack app or bot.
+		// IsBot is true when the resolved peer is a Matrix app or bot.
 		// On first run (before the background users.list fetch has
 		// landed), bot DMs are initially classified as Type="dm" and
 		// the resolveUser path discovers the IsBot flag asynchronously
@@ -409,7 +392,7 @@ type (
 		TeamID      string
 		UserID      string
 		DisplayName string
-		// Username is the Slack handle when the resolving call knew it
+		// Username is the Matrix handle when the resolving call knew it
 		// (a profile fetch does); empty when only a cached name was
 		// learned, in which case the workspace's UserHandles map
 		// already has it.
@@ -423,7 +406,7 @@ type (
 		ChannelID string
 		Name      string
 	}
-	// UserExternalMsg flags a single user as external (Slack Connect /
+	// UserExternalMsg flags a single user as external (Matrix Connect /
 	// shared-channel guest). Emitted by the user-resolution path when a
 	// users.info response shows team_id != workspace TeamID. The App
 	// updates externalUsers and re-pushes user-list state to the pickers only
@@ -435,7 +418,7 @@ type (
 		IsExternal bool
 	}
 	// UserDeactivatedMsg reports that a user's deactivated state changed or
-	// was freshly observed: true when Slack says the account is
+	// was freshly observed: true when Matrix says the account is
 	// deactivated, false when a profile shows it active again. Unlike
 	// UserExternalMsg it carries no TeamID, because an account is
 	// deactivated everywhere; the App updates its one global set and
@@ -451,12 +434,12 @@ type (
 	WorkspaceSwitchedMsg struct {
 		TeamID   string
 		TeamName string
-		// Domain is the workspace's slack.com subdomain (e.g.
+		// Domain is the workspace's matrix.com subdomain (e.g.
 		// "truelist-workspace"), from auth.test. Used to decide
 		// whether an archive permalink belongs to this workspace.
 		Domain           string
 		PermalinkDomains []string // configured aliases for archive permalink routing
-		// UserHandles maps user ID -> Slack handle for every cached
+		// UserHandles maps user ID -> Matrix handle for every cached
 		// user, across workspaces: the @ picker matches handles as
 		// well as display names, and a Grid user's row is stored
 		// under the workspace that first cached it.
@@ -473,14 +456,14 @@ type (
 		// and delivers it as UserDNDChangeMsg.
 		UserStatuses map[string]peerstatus.Status
 		// ExternalUsers maps userID -> true for users this workspace
-		// considers Slack Connect / shared-channel guests. Hydrated from
+		// considers Matrix Connect / shared-channel guests. Hydrated from
 		// the target workspace's cache projection (DB.ExternalUsers), not
 		// another workspace's stored flag, before new userResolver lookups
 		// fire. Order matters: the App handler applies this BEFORE
 		// SetUserNames so the picker rebuild sees the external flags.
 		ExternalUsers map[string]bool
 		// DeactivatedUsers is the global set of deactivated user IDs (the
-		// cache's, plus this workspace's IM peers Slack flagged). Merged
+		// cache's, plus this workspace's IM peers Matrix flagged). Merged
 		// into the App's set BEFORE SetChannels, the finder items and
 		// SetUserNames, so those are filtered on first build.
 		DeactivatedUsers map[string]bool
@@ -492,14 +475,14 @@ type (
 		CustomEmoji    map[string]string
 		UserGroups     map[string]string
 		SelfUserGroups map[string]bool // usergroup IDs the user is in
-		// SectionsProvider supplies Slack-native sidebar sections for this
+		// SectionsProvider supplies Matrix-native sidebar sections for this
 		// workspace. Nil means "use config-glob behavior" (the App's
 		// sidebar reverts to its existing name-keyed buckets).
 		SectionsProvider sidebar.SectionsProvider
 		// SectionDefaults are the workspace's [sections] ordering and
 		// collapse defaults, read-only, for the sidebar's config mode.
 		SectionDefaults map[string]sidebar.SectionDefault
-		// ChannelSort and BoostUnreads are the workspace's Slack sidebar
+		// ChannelSort and BoostUnreads are the workspace's Matrix sidebar
 		// sort prefs, which [sidebar] sort_channels = "auto" follows.
 		ChannelSort  string
 		BoostUnreads bool
@@ -513,7 +496,7 @@ type (
 		// this workspace and delivers results as UserDNDChangeMsg.
 		RefreshPeerDND tea.Cmd
 		// AfterSwitch, if set, is appended to reduceWorkspaceSwitched's
-		// batch after activeTeamID is updated, like RefreshPeerDND. cmd/slk
+		// batch after activeTeamID is updated, like RefreshPeerDND. cmd/mtx
 		// uses it to start reporting the workspace's newly learned user
 		// names as UserResolvedMsg; any sent before the switch applied
 		// would be dropped as belonging to an inactive workspace.
@@ -536,7 +519,7 @@ type (
 		WorkspaceID string
 		ChannelID   string
 	}
-	// ConversationOpenedMsg is sent when Slack delivers an mpim_open,
+	// ConversationOpenedMsg is sent when Matrix delivers an mpim_open,
 	// im_created, group_joined, or channel_joined event. The TeamID
 	// disambiguates events for inactive workspaces; only events whose
 	// TeamID matches the currently-active workspace mutate the live
@@ -547,7 +530,7 @@ type (
 		Item       sidebar.ChannelItem
 		FinderItem core.ChannelFinderItem
 	}
-	// SectionsRefreshedMsg is sent when a workspace's Slack-native
+	// SectionsRefreshedMsg is sent when a workspace's Matrix-native
 	// section state has mutated (via channel_section_* WS events) and
 	// the channel list needs to be re-bucketed in the sidebar. Channels
 	// carries a fresh slice with updated Section fields. The App only
@@ -570,12 +553,12 @@ type (
 	WorkspaceReadyMsg struct {
 		TeamID   string
 		TeamName string
-		// Domain is the workspace's slack.com subdomain (e.g.
+		// Domain is the workspace's matrix.com subdomain (e.g.
 		// "truelist-workspace"), from auth.test. Used to decide
 		// whether an archive permalink belongs to this workspace.
 		Domain           string
 		PermalinkDomains []string // configured aliases for archive permalink routing
-		// UserHandles maps user ID -> Slack handle for every cached
+		// UserHandles maps user ID -> Matrix handle for every cached
 		// user, across workspaces: the @ picker matches handles as
 		// well as display names, and a Grid user's row is stored
 		// under the workspace that first cached it.
@@ -591,14 +574,14 @@ type (
 		// names. DM peers' DND arrives separately after connect.
 		UserStatuses map[string]peerstatus.Status
 		// ExternalUsers maps userID -> true for users this workspace
-		// considers Slack Connect / shared-channel guests. Hydrated from
+		// considers Matrix Connect / shared-channel guests. Hydrated from
 		// the target workspace's cache projection (DB.ExternalUsers) so the
 		// picker flags externals on startup before new lookups fire. Order
 		// matters: the App handler applies this BEFORE SetUserNames so
 		// the picker rebuild sees the external flags.
 		ExternalUsers map[string]bool
 		// DeactivatedUsers is the global set of deactivated user IDs (the
-		// cache's, plus this workspace's IM peers Slack flagged). Merged
+		// cache's, plus this workspace's IM peers Matrix flagged). Merged
 		// into the App's set BEFORE SetChannels, the finder items and
 		// SetUserNames, so those are filtered on first build.
 		DeactivatedUsers map[string]bool
@@ -610,14 +593,14 @@ type (
 		CustomEmoji    map[string]string
 		UserGroups     map[string]string
 		SelfUserGroups map[string]bool // usergroup IDs the user is in
-		// SectionsProvider supplies Slack-native sidebar sections for this
+		// SectionsProvider supplies Matrix-native sidebar sections for this
 		// workspace. Nil means "use config-glob behavior" (the App's
 		// sidebar reverts to its existing name-keyed buckets).
 		SectionsProvider sidebar.SectionsProvider
 		// SectionDefaults are the workspace's [sections] ordering and
 		// collapse defaults, read-only, for the sidebar's config mode.
 		SectionDefaults map[string]sidebar.SectionDefault
-		// ChannelSort and BoostUnreads are the workspace's Slack sidebar
+		// ChannelSort and BoostUnreads are the workspace's Matrix sidebar
 		// sort prefs, which [sidebar] sort_channels = "auto" follows.
 		ChannelSort  string
 		BoostUnreads bool
@@ -662,7 +645,7 @@ type (
 		TeamName string
 	}
 	// WorkspacesChangedMsg replaces the workspace rail's entries after
-	// startup (slk: a space was joined, left or renamed). The active
+	// startup (mtx: a space was joined, left or renamed). The active
 	// workspace stays selected; switching away from one that vanished is
 	// the sender's job.
 	WorkspacesChangedMsg struct {
@@ -694,7 +677,7 @@ type (
 		UserID      string
 		WorkspaceID string
 	}
-	// BotStatusMsg is an app's "working" indicator on a thread (Slack's
+	// BotStatusMsg is an app's "working" indicator on a thread (Matrix's
 	// ai_assistant_status). An empty Status clears it.
 	BotStatusMsg struct {
 		WorkspaceID string
@@ -717,10 +700,6 @@ type (
 		Emoji   string
 		Text    string
 		Expires time.Time
-		// Huddle is Slack's huddle_state; HuddleExpires its expiry, zero
-		// when unset. See peerstatus.Status.InHuddle.
-		Huddle        string
-		HuddleExpires time.Time
 	}
 	// UserDNDChangeMsg carries another user's DND state for one
 	// workspace. EndTS is the zero time when DND is off or its end is
@@ -757,12 +736,12 @@ type (
 	// download state through the generic toast-clear reducer.
 	downloadFailureClearMsg struct{ Seq uint64 }
 	// CustomThemesReloadedMsg carries the custom theme files read again
-	// after something rewrote them (a palette generator signals slk).
+	// after something rewrote them (a palette generator signals mtx).
 	// The App registers them and reapplies the selected theme.
 	CustomThemesReloadedMsg struct{ Themes []styles.CustomTheme }
 
 	// CellMetricsChangedMsg tells the App the terminal's cell size in
-	// pixels changed and cmd/slk already re-pointed the image-encoding
+	// pixels changed and cmd/mtx already re-pointed the image-encoding
 	// globals and the avatar cache. A terminal can report a transient
 	// cell size while its fonts settle shortly after launch (foot on a
 	// fractional-scaled output loads at the legacy scale first), and a
@@ -856,7 +835,7 @@ type MessageDeletedMsg struct {
 // the message_changed echo updates the message. TS is the message's.
 // Seq names the removal it answers; the UI sets it (adapters leave it 0).
 // Err is *core.AttachmentRefusedError when the preview was certainly not
-// removed; any other Err leaves it unknown whether Slack acted.
+// removed; any other Err leaves it unknown whether Matrix acted.
 type AttachmentRemovedMsg struct {
 	ChannelID string
 	TS        string
@@ -864,24 +843,12 @@ type AttachmentRemovedMsg struct {
 	Err       error
 }
 
-// OpenLinkMsg requests that a URL be opened. This is the single
-// routing point for all link opens (issue #62): the reduceLinks
-// reducer either navigates in-app (Slack archive permalinks for the
-// active workspace) or launches the OS browser. Dispatched by the
-// `o` keybinding (directly for single-link messages) and by the link
-// picker modal. A link whose scheme is not http(s), mailto or tel is
-// confirmed first; Confirmed marks the message the prompt sends back.
+// OpenLinkMsg requests that a URL be opened. The reducer either navigates
+// in-app or launches the OS browser. A link whose scheme is not http(s),
+// mailto or tel is confirmed first; Confirmed marks the prompt's answer.
 type OpenLinkMsg struct {
 	URL       string
 	Confirmed bool
-}
-
-// OpenSlackLinkMsg opens a Slack archive permalink sent from outside the
-// TUI (`slk --open`). It takes the Open Slack link dialog's path: in-app
-// navigation, a switch to the workspace the link belongs to, or the
-// browser for anything slk cannot resolve.
-type OpenSlackLinkMsg struct {
-	URL string
 }
 
 // DownloadFileMsg requests download + OS-open of a file attachment.
@@ -920,7 +887,7 @@ type MessageMarkedUnreadMsg struct {
 }
 
 // ChannelMarkedRemoteMsg is dispatched by the WS event handler when
-// Slack pushes a channel_marked / im_marked / group_marked / mpim_marked
+// Matrix pushes a channel_marked / im_marked / group_marked / mpim_marked
 // event (read state changed in another client, or via this client's own
 // mark echoing back). The handler has already persisted the new
 // last_read_ts to SQLite via cache.UpdateChannelReadState; the App's
@@ -932,8 +899,8 @@ type ChannelMarkedRemoteMsg struct {
 }
 
 // ThreadMarkedRemoteMsg is dispatched by the WS event handler when
-// Slack pushes a thread_marked event (a thread's read cursor moved in
-// another client, or via slk's own subscriptions.thread.mark echoing
+// Matrix pushes a thread_marked event (a thread's read cursor moved in
+// another client, or via mtx's own subscriptions.thread.mark echoing
 // back — the arm routes through applyThreadMarkEcho, which tells the
 // two apart). LastRead is the thread's new read cursor; whether that
 // means read or unread is decided by comparing it against the thread's
@@ -944,7 +911,7 @@ type ThreadMarkedRemoteMsg struct {
 	LastRead  string
 }
 
-// ThreadMarkedLocalMsg reports the outcome of an slk-initiated
+// ThreadMarkedLocalMsg reports the outcome of an mtx-initiated
 // subscriptions.thread.mark. Err is nil on success, in which case
 // thread_subscriptions.last_read has already been advanced to TS.
 type ThreadMarkedLocalMsg struct {
@@ -1010,9 +977,22 @@ type ChannelJoinFailedMsg struct {
 	Err  error
 }
 
+// ChannelLeftMsg is sent after the user leaves a channel.
+type ChannelLeftMsg struct {
+	ID   string
+	Name string
+}
+
+// ChannelLeaveFailedMsg is sent when leaving a channel fails.
+type ChannelLeaveFailedMsg struct {
+	ID   string
+	Name string
+	Err  error
+}
+
 // ChannelStarSetMsg is the answer to a /star or /unstar (the
-// ChannelService.SetStarred command). Starred is the state Slack now
-// holds; Err set means Slack refused and the optimistic sidebar move
+// ChannelService.SetStarred command). Starred is the state Matrix now
+// holds; Err set means Matrix refused and the optimistic sidebar move
 // the requesting path already made must be reverted. TeamID is the
 // workspace the request ran in: a reply for a workspace the user has
 // since switched away from settles its bookkeeping without touching
@@ -1070,12 +1050,12 @@ type EnterNewMessageMsg struct{}
 // NewMessageOpenedMsg carries the result of a successful
 // ChannelService.OpenConversation call. RequestID identifies which
 // submit this is the response to so the reducer can drop late
-// arrivals from cancelled submits. AlreadyOpen=true means Slack
+// arrivals from cancelled submits. AlreadyOpen=true means Matrix
 // returned an existing DM/MPIM; the reducer skips the
 // minimal-channel-record insert in that case (Task 12).
 //
 // Distinct from the existing ConversationOpenedMsg in this file,
-// which is dispatched by the WS event handler for Slack's
+// which is dispatched by the WS event handler for Matrix's
 // mpim_open / im_created events (channel side-effect of someone
 // being added to a conversation). The new-message flow has its own
 // type because it carries the in-flight RequestID and we need

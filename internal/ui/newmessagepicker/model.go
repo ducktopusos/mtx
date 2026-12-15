@@ -12,8 +12,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/messages"
 )
 
 var _ interface {
@@ -21,13 +21,13 @@ var _ interface {
 	chrome.Clickable
 } = (*Model)(nil)
 
-// MaxRecipients is Slack's hard cap on the number of OTHER users in
-// a multi-person direct message (MPIM). Slack itself caps total
+// MaxRecipients is Matrix's hard cap on the number of OTHER users in
+// a multi-person direct message (MPIM). Matrix itself caps total
 // MPIM participants at 9, so up to 8 other users plus self.
 const MaxRecipients = 8
 
 // User is one row in the picker's list. DisplayName is the
-// human-friendly name shown to the user; Username is the Slack handle
+// human-friendly name shown to the user; Username is the Matrix handle
 // (without the leading @). Recency is the unix-second timestamp of
 // the most recent activity tied to this user; higher values sort
 // earlier under empty-query and break ties under a query. IsExternal
@@ -85,7 +85,7 @@ func (m *Model) SetUsers(users []User) {
 // SetTypedUserIDs makes a complete Matrix user ID typed into the
 // query ("@localpart:server") selectable even when it is not in the
 // user list, so a DM can be started with someone not met yet. Off by
-// default: Slack user IDs are never typed.
+// default: Matrix user IDs are never typed.
 func (m *Model) SetTypedUserIDs(on bool) {
 	m.typedIDs = on
 }

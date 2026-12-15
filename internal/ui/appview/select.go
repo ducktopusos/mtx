@@ -5,9 +5,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/bubbles/selection"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/bubbles/selection"
+	"mtx/internal/ui/styles"
 )
 
 // Text selection inside a modal: the dialog body is not an entrylist,

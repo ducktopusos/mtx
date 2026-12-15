@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/gammons/slk/internal/core"
+import "mtx/internal/core"
 
 // applyPresenceAction applies a presence choice for the workspace on
 // screen. Presence/DND is optimistic: the cached status and the status

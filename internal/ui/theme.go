@@ -10,8 +10,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/themeswitcher"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/themeswitcher"
 )
 
 // themeSaveDelay is how long a cycle waits after the last press before
@@ -92,7 +92,7 @@ func (a *App) cycleTheme(step int) tea.Cmd {
 // the workspace it belongs to. Its callers are the save tick; a later
 // press for another workspace; switchWorkspace, so a switch back to
 // that workspace reads the new theme; the theme switcher, so its own
-// save lands last; and cmd/slk after the program exits, so quitting
+// save lands last; and cmd/mtx after the program exits, so quitting
 // within themeSaveDelay of the last press keeps the theme.
 func (a *App) SavePendingTheme() {
 	p := a.pendingTheme

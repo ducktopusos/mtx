@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
 )
 
 // The values that cross between the engine and the TUI. Most began life
 // in a TUI package, which still exposes them under their old names as
 // aliases.
 
-// ForwardResult identifies the message Slack posted in the destination.
+// ForwardResult identifies the message Matrix posted in the destination.
 // Text is the source permalink; preview attachments arrive via WebSocket.
 type ForwardResult struct {
 	TS   ids.MessageTS
@@ -29,8 +29,8 @@ type MessageItem struct {
 	DateStr    string // date string for grouping (e.g. "2026-04-23")
 	ThreadTS   string
 	ReplyCount int
-	// ReplyUsers are the thread's repliers (Slack's reply_users), drawn
-	// as small avatars on the channel pane's reply row.
+	// ReplyUsers are the thread's repliers, drawn as small avatars on
+	// the channel pane's reply row.
 	ReplyUsers  []string
 	Reactions   []ReactionItem
 	Attachments []Attachment
@@ -39,35 +39,28 @@ type MessageItem struct {
 	// services that report it (bridged networks such as Signal). The
 	// zero value shows nothing.
 	Delivery Delivery
-	// Subtype mirrors Slack's `subtype` field on a message event.
-	// We act on "thread_broadcast" (a thread reply that was also sent to
-	// the channel), to render a label above it, and on "me_message" (a
-	// /me line), to render its body in italics.
+	// Subtype is an optional engine-supplied message kind. The Matrix
+	// engine leaves it empty; the field is kept for other engines and
+	// for stored data.
 	Subtype string
 
-	// Blocks holds parsed Slack Block Kit blocks. Rendered between
-	// the body Text and the file Attachments by Phase 5.
+	// Blocks holds parsed rich blocks for engines that send them (Slack
+	// Block Kit, as used by some bridges). The Matrix engine does not
+	// populate it.
 	Blocks []blocks.Block
 
-	// LegacyAttachments holds parsed entries from the legacy
-	// `attachments` field (color stripe + title + fields style bot
-	// cards). Rendered after Blocks.
+	// LegacyAttachments holds parsed entries from a legacy `attachments`
+	// field (color stripe + title + fields style bot cards). The Matrix
+	// engine does not populate it.
 	LegacyAttachments []blocks.LegacyAttachment
 
-	// Ephemeral is set for a message only the current user can see
-	// (Slack's is_ephemeral). It is never cached and never a
-	// read-marking target; Slack does not return it from history.
+	// Ephemeral marks a message only the current user can see. The
+	// Matrix engine does not emit ephemeral timeline events.
 	Ephemeral bool
 
-	// BotID is the Slack bot_id of the app that posted the message, empty
-	// for a person's message. Sent as service_id when one of its buttons
-	// is pressed.
+	// BotID is the app or bot ID that posted the message, empty for a
+	// person's message.
 	BotID string
-
-	// HuddleRoom is the room object of a huddle_thread message (nil
-	// for every other message, and for a huddle message whose room was
-	// never captured).
-	HuddleRoom *HuddleRoom
 }
 
 // ApplyChange takes the content fields of c, a message_changed echo of
@@ -124,17 +117,17 @@ type Attachment struct {
 
 	// DownloadURL is the auth-gated url_private, used by the `d`
 	// download keybinding. Size is the file size in bytes (0 when
-	// Slack didn't provide one); shown in the file picker.
+	// Matrix didn't provide one); shown in the file picker.
 	DownloadURL string
 	Size        int64
 
 	// Populated only for Kind == "image":
-	FileID string      // Slack file ID for cache key
+	FileID string      // Matrix file ID for cache key
 	Mime   string      // e.g. "image/png"
 	Thumbs []ThumbSpec // sorted ascending; empty for non-image
 }
 
-// ThumbSpec is one Slack thumbnail variant.
+// ThumbSpec is one Matrix thumbnail variant.
 //
 // This is intentionally distinct from image.ThumbSpec in the internal/image
 // package to avoid coupling message data to the image package's internal
@@ -208,7 +201,7 @@ const (
 	PresenceSetVacation // custom status preset: "On vacation"
 	PresenceClearStatus // clears the profile status text/emoji; leaves presence/DND alone
 	PresenceSetCustom   // opens the status dialog; the status itself goes through SetCustomStatus
-	PresenceSetRecent   // re-applies a recent status from Slack's list; goes through SetCustomStatus
+	PresenceSetRecent   // re-applies a recent status from Matrix's list; goes through SetCustomStatus
 )
 
 // ThemeScope identifies whether a theme selection should be saved to
@@ -233,17 +226,17 @@ type ReadState struct {
 	LatestTS string
 	// MentionCount is the number of unread direct mentions: an explicit
 	// @user or an @here/@channel/@everyone broadcast. For DMs and group
-	// DMs (Slack's ims and mpims), client.counts is believed to report
+	// DMs (Matrix's ims and mpims), client.counts is believed to report
 	// every unread message here, which is what makes the sidebar badge
 	// match the official client without a client-side branch — that
 	// reading is unverified against a live capture; see UnreadInfo's doc
-	// in internal/slack/client.go. Rendering gates it on HasUnread.
+	// in internal/matrix/client.go. Rendering gates it on HasUnread.
 	MentionCount int
 }
 
 // ThreadSummary is one row in the Threads view: a thread the user is
 // involved in (authored, replied to, or @-mentioned in). Computed from
-// the local cache; v1 has no Slack-side authoritative data.
+// the local cache; v1 has no Matrix-side authoritative data.
 type ThreadSummary struct {
 	ChannelID    string
 	ChannelName  string
@@ -258,43 +251,42 @@ type ThreadSummary struct {
 	Unread       bool
 }
 
-// ActivityItem is a flattened, UI-friendly representation of a single
-// activity.feed entry. The per-type extraction happens in the Slack
-// client so the UI never touches the raw (and wildly type-dependent)
+// ActivityItem is a flattened, UI-friendly representation of one entry
+// in the Activity view. The Matrix engine answers it from the local
+// database (mentions and highlights), so the UI never touches raw event
 // JSON.
 type ActivityItem struct {
 	Key       string // stable dedupe/selection id
-	Type      string // at_user, at_channel, thread_v2, message_reaction, dm, bot_dm_bundle, ...
+	Type      string // entry kind; the Matrix engine reports "at_user"
 	IsUnread  bool
 	IsBot     bool
 	FeedTS    string // sort key (newest first)
-	ChannelID string // resolved target channel (from message OR bundle payload)
-	TS        string // resolved target message ts (may be "")
-	ThreadTS  string // set for thread_v2 (== thread root)
-	AuthorID  string // message author (mentions); "" when unknown
-	Reaction  string // emoji short name, for message_reaction only
-	Subtype   string // saved_reminder's item_type ("reminder"); "" for other types
+	ChannelID string // resolved target channel
+	TS        string // resolved target message ts
+	ThreadTS  string // set when the event is a thread reply (thread root)
+	AuthorID  string // message author; "" when unknown
+	Reaction  string // emoji short name, for a reaction entry
+	Subtype   string // engine-specific subtype; "" for Matrix
 }
 
 // ActivityMessage is a hydrated message body for one activity ref
-// (channel + ts). The Activity feed itself returns only references; the
-// body text and author are fetched separately via messages.list.
+// (channel + ts). The Matrix engine resolves the body from the event
+// it already stores; other engines may fetch it separately.
 type ActivityMessage struct {
 	Text   string
 	UserID string
 }
 
 // ActivityMsgKey is the map key for a hydrated activity message,
-// combining channel ID and message ts. Shared by the Slack client and
+// combining channel ID and message ts. Shared by the Matrix client and
 // the activity view so both sides agree on the lookup key.
 func ActivityMsgKey(channelID, ts string) string {
 	return channelID + "\x00" + ts
 }
 
-// UserProfile is a Slack user's profile, as fetched by ProfileService.
-// Handle, RealName and DisplayName are the identity fields that come
-// back from the fetch (users.info); the UI caches only display names it
-// already has locally.
+// UserProfile is a Matrix user's profile, as returned by
+// ProfileService. Handle, RealName and DisplayName are the identity
+// fields; the UI caches only display names it already has locally.
 type UserProfile struct {
 	UserID, TeamID, Handle, RealName, DisplayName string
 	Title, Pronouns, Email, Phone                 string
@@ -302,15 +294,10 @@ type UserProfile struct {
 	TZAbbrev                                      string // "PDT"; "" when none or numeric
 	TZOffset                                      int    // seconds east of UTC
 	IsBot, Deleted                                bool
-	// HuddleChannelID is the conversation the user's huddle is in,
-	// from users.info's huddle_state_channel_id. Empty when they are
-	// not in a huddle or Slack did not send it; the huddle state
-	// itself decides whether a link may be offered, never this field.
-	HuddleChannelID string
 }
 
 // ChannelInfo is a conversation's details, as fetched by
-// ChannelService.Info. Topic and Purpose are Slack mrkdwn; zero fields
+// ChannelService.Info. Topic and Purpose are Matrix mrkdwn; zero fields
 // are unknown or unset.
 type ChannelInfo struct {
 	Topic, Purpose string
@@ -318,8 +305,8 @@ type ChannelInfo struct {
 	Created        time.Time
 }
 
-// RateLimitedError is how adapters report Slack rate limiting, so the
-// UI never imports slack-go.
+// RateLimitedError is how adapters report Matrix rate limiting, so the
+// UI never imports matrix-go.
 type RateLimitedError struct {
 	RetryAfter time.Duration
 }
@@ -328,9 +315,9 @@ func (e *RateLimitedError) Error() string {
 	return fmt.Sprintf("rate limited, retry after %s", e.RetryAfter)
 }
 
-// CommandError is how adapters report Slack refusing a slash command
+// CommandError is how adapters report Matrix refusing a slash command
 // (chat.command's {"ok":false,"error":Code}), so the UI never parses
-// Slack error strings. Code is Slack's, e.g. "unknown_command".
+// Matrix error strings. Code is Matrix's, e.g. "unknown_command".
 type CommandError struct {
 	Code string
 }
@@ -338,10 +325,10 @@ type CommandError struct {
 func (e *CommandError) Error() string { return e.Code }
 
 // AttachmentRefusedError is how adapters report that a link preview was
-// certainly not removed: Slack refused (an ok:false that leaves nothing
+// certainly not removed: Matrix refused (an ok:false that leaves nothing
 // done), rate limited the call, or the call was never sent. Reason is
-// Slack's error code, or a few words when there is none. Any other error
-// from MessageService.RemoveAttachment leaves it unknown whether Slack
+// Matrix's error code, or a few words when there is none. Any other error
+// from MessageService.RemoveAttachment leaves it unknown whether Matrix
 // acted.
 type AttachmentRefusedError struct {
 	Reason string
@@ -363,7 +350,7 @@ type Theme struct {
 	Border      string `toml:"border"`
 }
 
-// RecentStatus is one entry of the user's recent statuses, as Slack's
+// RecentStatus is one entry of the user's recent statuses, as Matrix's
 // own clients list them (users.customStatus.list). Emoji is ":name:" or
 // "". Created and Expire are Unix seconds; Expire is 0 when the status
 // never cleared.

@@ -3,7 +3,7 @@ package core
 import (
 	"strings"
 
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/text"
 )
 
 // ChannelNameMatcher returns the test for "is this conversation the

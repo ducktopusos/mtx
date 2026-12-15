@@ -257,7 +257,7 @@ func TestReplaceWorkspaceReadState_ClearsChannelsAbsentFromSnapshot(t *testing.T
 	_ = db.UpdateChannelReadState("D1", "1.0003", true)
 
 	// Fresh authoritative snapshot for T1: only C3 is unread now.
-	// C1 was read in the official client while slk was closed and is
+	// C1 was read in the official client while mtx was closed and is
 	// therefore ABSENT from the snapshot; it must be cleared. C2 is
 	// explicitly reported read. C3 becomes unread.
 	updates := []ChannelReadStateUpdate{
@@ -480,7 +480,7 @@ func TestBatchUpdateChannelReadState_WritesMentionCount(t *testing.T) {
 }
 
 // Boot applies an authoritative full snapshot. A channel the user read in
-// another client while slk was closed is simply absent from
+// another client while mtx was closed is simply absent from
 // client.counts, so the workspace-wide reset must clear its mention count
 // as well as its unread flag — otherwise a stale badge survives forever.
 func TestReplaceWorkspaceReadState_ZeroesAbsentChannelMentionCount(t *testing.T) {

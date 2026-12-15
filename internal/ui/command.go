@@ -7,7 +7,7 @@
 // executeCommand parses a command line (without the leading ':')
 // and dispatches through the commands map — the designated
 // extension point for :commands (ws, marks, sp, vsp, q, only, activity,
-// huddle, help, version).
+// help, version).
 package ui
 
 import (
@@ -17,8 +17,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/wintree"
 )
 
 // commandArgs is a command line after its name. Fields is the remainder
@@ -37,24 +36,21 @@ type commandArgs struct {
 type commandFunc func(a *App, args commandArgs) tea.Cmd
 
 // commands maps a command name to its handler. Names are matched
-// exactly (no prefix matching); aliases get their own entries.
+// exactly (no prefix matching).
 var commands = map[string]commandFunc{
-	"ws":         cmdWorkspaceFinder,
+	"spaces":     cmdWorkspaceFinder,
 	"marks":      cmdMarks,
 	"delmarks":   cmdDelMarks,
 	"sp":         cmdSplit,
 	"vsp":        cmdVSplit,
 	"q":          cmdCloseWindow,
 	"only":       cmdOnlyWindow,
-	"on":         cmdOnlyWindow,
 	"activity":   cmdActivity,
-	"huddle":     cmdHuddle,
 	"help":       cmdHelp,
 	"compact":    cmdCompact,
 	"version":    cmdVersion,
 	"suppress":   cmdSuppress,
 	"suppressed": cmdSuppressed,
-	"drafts":     cmdDrafts,
 }
 
 // cmdVersion toasts the running build's version and short commit (see
@@ -63,7 +59,7 @@ var commands = map[string]commandFunc{
 func cmdVersion(a *App, _ commandArgs) tea.Cmd {
 	info := a.buildInfo
 	if info == "" {
-		info = "slk (unknown build)"
+		info = "mtx (unknown build)"
 	}
 	return toastWithClear(a, info, 5*time.Second)
 }
@@ -86,48 +82,6 @@ func cmdCompact(a *App, _ commandArgs) tea.Cmd {
 func cmdActivity(a *App, _ commandArgs) tea.Cmd {
 	a.sidebar.SelectActivityRow()
 	return func() tea.Msg { return ActivityViewActivatedMsg{} }
-}
-
-// cmdHuddle copies the huddle deep link for the conversation on
-// screen — https://app.slack.com/huddle/<TEAM>/<CHANNEL>, the same
-// link Slack's own "Copy huddle link" produces. The link is always
-// copied: opening it with no huddle active is what Slack's web client
-// itself does (it shows the conversation's huddle panel), so knowing
-// whether a huddle is live is not a precondition.
-//
-// Which conversation "on screen" means, in priority order: a focused
-// thread pane names its own parent channel (the Threads view opens
-// threads without moving a.activeChannelID); in the Threads, Drafts
-// or Activity view, the highlighted row's channel (there PanelMessages
-// focus is the list's convention, and the active channel is stale);
-// otherwise the active channel. An empty answer — no pane, no
-// highlighted row, no active channel — refuses. The H key calls this
-// same handler.
-func cmdHuddle(a *App, _ commandArgs) tea.Cmd {
-	var channelID string
-	switch {
-	case a.focusedPanel == PanelThread:
-		channelID = a.threadPanel.ChannelID()
-	case a.view == ViewThreads:
-		if sum, ok := a.threadsView.SelectedSummary(); ok {
-			channelID = sum.ChannelID
-		}
-	case a.view == ViewDrafts:
-		if i, ok := a.draftsView.Selected(); ok && i < len(a.draftListItems) {
-			channelID = a.draftListItems[i].Key.ChannelID
-		}
-	case a.view == ViewActivity:
-		if it, ok := a.activityView.SelectedItem(); ok {
-			channelID = it.ChannelID
-		}
-	default:
-		channelID = a.activeChannelID
-	}
-	if channelID == "" {
-		return toastWithClear(a, "No conversation open", 2*time.Second)
-	}
-	url := slackurl.HuddleURL(a.activeTeamID, channelID)
-	return tea.Batch(a.clipboardWrite(url), toastWithClear(a, "Copied huddle link", 2*time.Second))
 }
 
 // cmdSplit / cmdVSplit create a stacked / side-by-side split of the

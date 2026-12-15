@@ -7,10 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // stackedApp is normalOpts at w×30, sized through the real
@@ -42,7 +41,7 @@ func assertFront(t *testing.T, a *App, wantChannel, wantThread bool) {
 func TestStacked_FocusDecidesWhichPaneIsDrawn(t *testing.T) {
 	a := stackedApp(t, 120)
 
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	if !a.threadVisible || a.focusedPanel != PanelThread {
 		t.Fatalf("Enter: threadVisible=%v focus=%v, want open and focused", a.threadVisible, a.focusedPanel)
 	}
@@ -81,7 +80,7 @@ func TestStacked_FocusDecidesWhichPaneIsDrawn(t *testing.T) {
 
 func TestStacked_WideTerminalShowsBoth(t *testing.T) {
 	a := stackedApp(t, 200)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	assertFront(t, a, true, true)
 	if w := a.layout.threadEnd - a.layout.msgEnd; w != 82 {
 		t.Errorf("thread band = %d cols, want 82 (80 + border)", w)
@@ -99,7 +98,7 @@ func TestStacked_RepliesLandAt120(t *testing.T) {
 		return ThreadRepliesLoadedMsg{ThreadTS: selected.TS, Replies: []messages.MessageItem{reply}}
 	})
 
-	_, cmd := a.Update(keyCode(tea.KeyEnter))
+	_, cmd := a.Update(keyMod(tea.KeyEnter, tea.ModAlt))
 	_ = a.View()
 	for _, msg := range drainBatch(cmd) {
 		if msg != nil {
@@ -114,37 +113,11 @@ func TestStacked_RepliesLandAt120(t *testing.T) {
 	}
 }
 
-func TestStacked_ThreadsViewKeepsTheListInFront(t *testing.T) {
-	sums := []cache.ThreadSummary{{
-		ChannelID: "C1", ChannelName: "general", ChannelType: "channel",
-		ThreadTS: "50.0", ParentTS: "50.0", ParentUserID: "U1",
-		ParentText: "hello", ReplyCount: 1,
-	}}
-	a := stackedApp(t, 120, withThreadsView(sums))
-
-	updateAndRender(t, a, ThreadsViewActivatedMsg{})
-	if a.view != ViewThreads || !a.threadVisible || a.focusedPanel != PanelMessages {
-		t.Fatalf("activation: view=%v threadVisible=%v focus=%v", a.view, a.threadVisible, a.focusedPanel)
-	}
-	assertFront(t, a, true, false)
-
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
-	if a.focusedPanel != PanelThread {
-		t.Fatalf("Enter: focus=%v, want PanelThread", a.focusedPanel)
-	}
-	assertFront(t, a, false, true)
-
-	updateAndRender(t, a, keyCode(tea.KeyEscape))
-	if a.threadVisible || a.view != ViewThreads {
-		t.Fatalf("Esc: threadVisible=%v view=%v, want closed, still in the Threads view", a.threadVisible, a.view)
-	}
-	assertFront(t, a, true, false)
-}
 
 func TestStacked_ViewDoesNotMutateState(t *testing.T) {
 	for _, w := range []int{80, 120, 200} {
 		a := stackedApp(t, w)
-		updateAndRender(t, a, keyCode(tea.KeyEnter))
+		updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 		type snap struct {
 			visible bool
 			focus   Panel
@@ -162,7 +135,7 @@ func TestStacked_ViewDoesNotMutateState(t *testing.T) {
 // Review focus 1.
 func TestStacked_ResizeAcrossThreshold(t *testing.T) {
 	a := stackedApp(t, 200)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift))
 	assertFront(t, a, true, true)
 
@@ -179,7 +152,7 @@ func TestStacked_ResizeAcrossThreshold(t *testing.T) {
 // Review focus 2.
 func TestStacked_ChannelSwitchClosesThread(t *testing.T) {
 	a := stackedApp(t, 120)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	assertFront(t, a, false, true)
 
 	updateAndRender(t, a, ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
@@ -192,7 +165,7 @@ func TestStacked_ChannelSwitchClosesThread(t *testing.T) {
 // Review focus 3.
 func TestStacked_SidebarToggleUnstacks(t *testing.T) {
 	a := stackedApp(t, 140)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	assertFront(t, a, false, true)
 
 	a.ToggleSidebar()
@@ -203,7 +176,7 @@ func TestStacked_SidebarToggleUnstacks(t *testing.T) {
 // Review focus 4.
 func TestStacked_InsertModeKeepsThreadInFront(t *testing.T) {
 	a := stackedApp(t, 80)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyPress('i'))
 	if a.mode != ModeInsert || a.focusedPanel != PanelThread {
 		t.Fatalf("i: mode=%v focus=%v, want insert in the thread", a.mode, a.focusedPanel)
@@ -216,7 +189,7 @@ func TestStacked_InsertModeKeepsThreadInFront(t *testing.T) {
 // jump the channel back in front.
 func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 	a := stackedApp(t, 120)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
@@ -232,7 +205,7 @@ func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 // sidebar with both panes drawn still goes to the channel compose.
 func TestStacked_InsertFromSidebarSideBySideGoesToChannel(t *testing.T) {
 	a := stackedApp(t, 200)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
@@ -248,7 +221,7 @@ func TestStacked_InsertFromSidebarSideBySideGoesToChannel(t *testing.T) {
 // back in front.
 func TestStacked_ToggleSidebarHideKeepsLoneThreadInFront(t *testing.T) {
 	a := stackedApp(t, 120)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
@@ -268,7 +241,7 @@ func TestStacked_ToggleSidebarHideKeepsLoneThreadInFront(t *testing.T) {
 func TestStacked_TinyTerminalsRender(t *testing.T) {
 	for w := 30; w <= 60; w++ {
 		a := stackedApp(t, w)
-		updateAndRender(t, a, keyCode(tea.KeyEnter))
+		updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 		if !a.threadVisible || a.layout.threadEnd <= a.layout.msgEnd {
 			t.Fatalf("width %d: thread not drawn", w)
 		}

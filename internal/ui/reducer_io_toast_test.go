@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/ui/statusbar"
 )
 
 // The tests here run the real clear ticks that toastWithClear (and so

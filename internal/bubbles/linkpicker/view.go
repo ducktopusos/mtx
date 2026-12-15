@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 	"github.com/muesli/reflow/truncate"
 )
 
@@ -50,7 +50,7 @@ func (m *Model) View() string {
 		text := strings.Join(parts, "  ")
 		badge := ""
 		if it.InApp {
-			badge = " [slk]"
+			badge = " [mtx]"
 		}
 		budget := list.ContentWidth(innerWidth) - lipgloss.Width(badge)
 		if budget < 1 {

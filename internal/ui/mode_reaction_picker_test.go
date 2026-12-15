@@ -7,9 +7,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // reactionCalls records what the injected ReactionService was asked to
@@ -254,8 +254,8 @@ func TestReactionPickerModeKeys(t *testing.T) {
 		},
 		{
 			// The picker offers iamcal aliases; the handler stores the
-			// name Slack records. "thumbsup" is an alias of "+1".
-			name:     "the chosen emoji is canonicalised to its Slack name",
+			// name Matrix records. "thumbsup" is an alias of "+1".
+			name:     "the chosen emoji is canonicalised to its Matrix name",
 			opts:     reactionPickerOpts(false),
 			setup:    openReactionPicker(&calls, "thumbsup"),
 			key:      keyCode(tea.KeyEnter),
@@ -465,7 +465,7 @@ func TestReactionPickerModeKeys(t *testing.T) {
 				// those that only contain it, however late in the
 				// alphabet the query is (the old 50-candidate scan
 				// cap let "a..." substring matches crowd them out:
-				// https://github.com/gammons/slk/issues/193).
+				// https://mtx/issues/193).
 				if got := highlightedEmoji(t, a); got != "tada" {
 					t.Errorf("row 0 = %q, want the used prefix match \"tada\"", got)
 				}

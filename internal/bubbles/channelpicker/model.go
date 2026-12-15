@@ -10,7 +10,7 @@
 //     same channels you see on the left".
 //   - DMs and group DMs are accepted in the channel set but are
 //     rendered with their presence/group glyphs and resolve, on send,
-//     to <#CHANNELID> just like ordinary channels (Slack accepts the
+//     to <#CHANNELID> just like ordinary channels (Matrix accepts the
 //     same wire form for any conversation ID).
 package channelpicker
 
@@ -19,8 +19,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/text"
 )
 
 var _ chrome.Dialog = (*Model)(nil)

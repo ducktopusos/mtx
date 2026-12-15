@@ -102,7 +102,7 @@ func resetDerivedTints() {
 }
 
 // Mention colors: the theme's values when set (Apply), otherwise derived
-// on first use from Warning, the gold Slack uses for the same thing.
+// on first use from Warning, the gold Matrix uses for the same thing.
 var selfMentionBg, selfMentionFg, mentionHighlightBg, mentionHighlightBar color.Color
 
 // SelfMentionColors is the background and foreground of an @mention

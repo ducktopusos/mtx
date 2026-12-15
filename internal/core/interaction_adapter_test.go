@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
 )
 
 func TestInteractionServiceNilFuncIsUnsupported(t *testing.T) {

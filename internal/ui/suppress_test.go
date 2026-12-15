@@ -7,9 +7,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 // fakeSuppression is an in-memory SuppressionService for team T1 whose
@@ -464,7 +464,7 @@ func TestRuleRemovalReloadKeepsMessagesOutsideTheRange(t *testing.T) {
 // ephemeral messages are never cached, so replacing the range with the
 // cache read dropped them.
 func TestRuleRemovalReloadKeepsEphemerals(t *testing.T) {
-	eph := suppressMsg("2.5", "USLACKBOT")
+	eph := suppressMsg("2.5", "UMATRIXBOT")
 	eph.Ephemeral = true
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), eph, suppressMsg("4.0", "U3")}
 	a := reloadInto(t, shown, channelHistory(), nil)

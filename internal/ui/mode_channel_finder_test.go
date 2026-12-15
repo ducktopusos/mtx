@@ -6,11 +6,10 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/sidebar"
 )
 
 // ---------------------------------------------------------------------
@@ -101,8 +100,8 @@ func assertFinderOpen(t *testing.T, a *App) {
 	if got := a.channelFinder.Query(); got != "" {
 		t.Fatalf("precondition: finder query = %q, want empty", got)
 	}
-	if got := len(a.channelFinder.FilteredItems()); got != 5 {
-		t.Fatalf("precondition: %d filtered items, want 5 (3 channels + the synthetic Threads and Drafts rows)", got)
+	if got := len(a.channelFinder.FilteredItems()); got != 4 {
+		t.Fatalf("precondition: %d filtered items, want 4 (3 channels + the synthetic Threads row)", got)
 	}
 	if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Threads") {
 		t.Fatalf("precondition: highlighted row = %q, want it to contain %q", got, "Threads")
@@ -114,13 +113,10 @@ func assertFinderOpen(t *testing.T, a *App) {
 }
 
 // parkOnGeneral moves the highlight off the pinned synthetic rows onto
-// the first real channel, and asserts it landed. Rows that act on a
-// channel need this; a row that acted on Threads or Drafts by accident
-// would activate that view and fail confusingly.
+// the first real channel, and asserts it landed.
 func parkOnGeneral(t *testing.T, a *App) {
 	t.Helper()
 	assertFinderOpen(t, a)
-	a.channelFinder.HandleKey("down") // Drafts
 	a.channelFinder.HandleKey("down") // general
 	if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "general") {
 		t.Fatalf("precondition: highlighted row = %q, want it parked on %q", got, "general")
@@ -309,14 +305,14 @@ func TestChannelFinderModeKeys(t *testing.T) {
 
 		// ---- navigation --------------------------------------------
 		{
-			name:     "down moves the highlight to the next row",
+				name:     "down moves the highlight to the next row",
 			opts:     channelFinderOpts(),
 			setup:    assertFinderOpen,
 			key:      keyCode(tea.KeyDown),
 			wantMode: ModeChannelFinder,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
-				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Drafts") {
-					t.Errorf("highlighted row = %q, want it to contain %q", got, "Drafts")
+				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "general") {
+					t.Errorf("highlighted row = %q, want it to contain %q", got, "general")
 				}
 				// Navigation does not change the query, so no server
 				// search is scheduled.
@@ -330,14 +326,14 @@ func TestChannelFinderModeKeys(t *testing.T) {
 			// to reach the widget for the highlight to move, and the
 			// unnormalised "shift+down" would be dropped as a 10-rune
 			// non-printable.
-			name:     "shift+down moves the highlight: normalizeFinderKey strips the modifier",
+				name:     "shift+down moves the highlight: normalizeFinderKey strips the modifier",
 			opts:     channelFinderOpts(),
 			setup:    assertFinderOpen,
 			key:      keyMod(tea.KeyDown, tea.ModShift),
 			wantMode: ModeChannelFinder,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Drafts") {
-					t.Errorf("highlighted row = %q, want %q: the down arm did not normalise", got, "Drafts")
+				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "general") {
+					t.Errorf("highlighted row = %q, want %q: the down arm did not normalise", got, "general")
 				}
 			},
 		},
@@ -347,14 +343,14 @@ func TestChannelFinderModeKeys(t *testing.T) {
 			// move is observable. An up row starting at the top would
 			// be inert and could not tell normalisation from a dropped
 			// key.
-			name:     "shift+up moves the highlight back: normalizeFinderKey strips the modifier",
+				name:     "shift+up moves the highlight back: normalizeFinderKey strips the modifier",
 			opts:     channelFinderOpts(),
 			setup:    parkOnGeneral,
 			key:      keyMod(tea.KeyUp, tea.ModShift),
 			wantMode: ModeChannelFinder,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Drafts") {
-					t.Errorf("highlighted row = %q, want %q: the up arm did not normalise", got, "Drafts")
+				if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Threads") {
+					t.Errorf("highlighted row = %q, want %q: the up arm did not normalise", got, "Threads")
 				}
 			},
 		},
@@ -451,8 +447,8 @@ func TestChannelFinderModeKeys(t *testing.T) {
 			name: "backspace to an empty query bumps the generation but schedules nothing",
 			opts: channelFinderOpts(),
 			setup: func(t *testing.T, a *App) {
-				// "d" matches Drafts, design, Threads and random.
-				typeFinderQuery("d", 4)(t, a)
+				// "d" matches design, Threads and random.
+				typeFinderQuery("d", 3)(t, a)
 			},
 			key:      keyCode(tea.KeyBackspace),
 			wantMode: ModeChannelFinder,
@@ -551,108 +547,9 @@ func TestChannelFinderModeKeys(t *testing.T) {
 // The Switch Channel picker lists Drafts under Threads, the same way the
 // sidebar does. A draft count is inventory: it never badges or bolds the
 // picker row.
-func TestChannelFinder_DraftsAppearsUnderThreadsWithoutCountHighlight(t *testing.T) {
-	a := newTestApp(t, append(channelFinderOpts(), withMode(ModeChannelFinder))...)
-	a.sidebar.SetDraftsCount(46)
-
-	threadsAt, draftsAt := -1, -1
-	for i, it := range a.channelFinder.FilteredItems() {
-		switch it.Name {
-		case "Threads":
-			threadsAt = i
-		case "Drafts":
-			draftsAt = i
-		}
-	}
-	if draftsAt < 0 {
-		t.Fatal("Drafts is not in the Switch Channel picker")
-	}
-	if threadsAt < 0 || !(threadsAt < draftsAt) {
-		t.Fatalf("picker order threads=%d drafts=%d, want Drafts under Threads", threadsAt, draftsAt)
-	}
-
-	var raw string
-	for _, line := range strings.Split(a.channelFinder.View(120), "\n") {
-		if strings.Contains(ansi.Strip(line), "Drafts") {
-			raw = line
-			break
-		}
-	}
-	plain := ansi.Strip(raw)
-	if !strings.Contains(plain, "✎ Drafts") {
-		t.Fatalf("picker row = %q, want the Drafts destination", plain)
-	}
-	if strings.Contains(plain, "46") {
-		t.Fatalf("picker shows the drafts count: %q", plain)
-	}
-	if strings.Contains(raw, "\x1b[1m") || strings.Contains(raw, "\x1b[1;") {
-		t.Fatalf("the unselected Drafts row is bold:\n%q", raw)
-	}
-}
 
 // Typing a prefix of "Drafts" surfaces it, the same way "thr" surfaces Threads.
-func TestChannelFinder_QueryDraSurfacesDrafts(t *testing.T) {
-	a := newTestApp(t, append(channelFinderOpts(), withMode(ModeChannelFinder))...)
-	for _, r := range "dra" {
-		a.Update(keyPress(r))
-	}
-	if got := a.channelFinder.Query(); got != "dra" {
-		t.Fatalf("query = %q, want dra", got)
-	}
-	found := false
-	for _, it := range a.channelFinder.FilteredItems() {
-		if it.Name == "Drafts" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("typing dra did not surface Drafts")
-	}
-	if got := modalHighlightedRow(t, a.channelFinder.View(120)); !strings.Contains(got, "Drafts") {
-		t.Fatalf("highlighted row = %q, want Drafts", got)
-	}
-}
 
 // Selecting the Drafts row opens the Drafts view, the same way Enter on
 // the sidebar's Drafts row does.
-func TestChannelFinder_SelectingDraftsOpensTheDraftsView(t *testing.T) {
-	a := newTestApp(t, append(channelFinderOpts(), withMode(ModeChannelFinder), withActiveTeam("T1"))...)
-	a.SetDraftService(core.NewDraftService(core.DraftServiceFuncs{
-		Load: func(string) ([]core.Draft, error) { return nil, nil },
-	}))
-	a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 
-	for _, r := range "dra" {
-		a.Update(keyPress(r))
-	}
-	_, cmd := a.Update(keyCode(tea.KeyEnter))
-	if cmd == nil {
-		t.Fatal("Enter on Drafts produced no command")
-	}
-	a.Update(cmd())
-
-	if a.view != ViewDrafts || a.focusedPanel != PanelMessages {
-		t.Fatalf("view %v focus %v, want the Drafts view with the list focused", a.view, a.focusedPanel)
-	}
-	if a.channelFinder.IsVisible() || a.mode != ModeNormal {
-		t.Fatalf("finder visible=%v mode=%v, want closed and back to normal", a.channelFinder.IsVisible(), a.mode)
-	}
-	if !strings.Contains(ansi.Strip(a.View().Content), "no drafts") {
-		t.Fatal("the Drafts view did not open")
-	}
-}
-
-// With draft sync off, the picker refuses the same way the sidebar row does.
-func TestChannelFinder_SelectingDraftsRefusesWhenSyncIsOff(t *testing.T) {
-	a := newTestApp(t, append(channelFinderOpts(), withMode(ModeChannelFinder))...)
-	for _, r := range "dra" {
-		a.Update(keyPress(r))
-	}
-	_, cmd := a.Update(keyCode(tea.KeyEnter))
-	if cmd != nil {
-		a.Update(cmd())
-	}
-	if a.view != ViewChannels || !strings.Contains(statusbarText(a), "sync_drafts") {
-		t.Fatalf("view %v toast %q, want to stay put and say sync is off", a.view, statusbarText(a))
-	}
-}

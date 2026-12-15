@@ -5,9 +5,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/mentionpicker"
 )
 
 // Keys for the draft preview go through a.Update, not runKeyCases, so
@@ -101,7 +101,7 @@ func TestSendClosesPreview(t *testing.T) {
 }
 
 // Esc out of the box closes its draft preview, and i again opens the
-// box without it (Grant on SLK-908).
+// box without it (Grant on MTX-908).
 func TestEscClosesPreview(t *testing.T) {
 	for _, thread := range []bool{false, true} {
 		a := previewKeysApp(t)

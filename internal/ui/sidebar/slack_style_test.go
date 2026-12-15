@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
-func TestSlackStyle_HeadersDotsAndSort(t *testing.T) {
+func TestMatrixStyle_HeadersDotsAndSort(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "eng-gazette", Type: "channel", Section: "Must Read"},
 		{ID: "C2", Name: "eng_announcements", Type: "channel", Section: "Must Read"},
@@ -25,7 +25,7 @@ func TestSlackStyle_HeadersDotsAndSort(t *testing.T) {
 		t.Fatalf("default look changed:\n%s", off)
 	}
 
-	m.SetSlackStyle(true)
+	m.SetMatrixStyle(true)
 	raw := m.View(10, 40)
 	on := plain(raw)
 	if strings.Contains(on, "▾") {

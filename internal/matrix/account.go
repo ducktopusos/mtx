@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"go.mau.fi/gomuks/pkg/hicli/jsoncmd"
@@ -32,6 +33,22 @@ func DiscoverHomeserver(ctx context.Context, userID id.UserID) (string, error) {
 // keys.
 func (b *Backend) Login(ctx context.Context, homeserverURL string, userID id.UserID, password string) error {
 	return b.cli.LoginPassword(ctx, strings.TrimRight(homeserverURL, "/"), string(userID), password)
+}
+
+// LoginToken logs in with an m.login.token (SSO redirect callback token)
+// and registers this device's encryption keys.
+func (b *Backend) LoginToken(ctx context.Context, homeserverURL string, token string) error {
+	homeserverURL = strings.TrimRight(homeserverURL, "/")
+	u, err := url.Parse(homeserverURL)
+	if err != nil {
+		return fmt.Errorf("invalid homeserver URL: %w", err)
+	}
+	b.cli.Client.HomeserverURL = u
+	b.cli.Client.OAuthSetServerMetadata(nil)
+	return b.cli.Login(ctx, &mautrix.ReqLogin{
+		Type:  mautrix.AuthTypeToken,
+		Token: strings.TrimSpace(token),
+	})
 }
 
 // Verification reports the device's cross-signing state.

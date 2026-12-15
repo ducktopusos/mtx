@@ -3,7 +3,7 @@ package messages
 // ApplyReaction applies one reaction event to msg, idempotently: the
 // optimistic local update and the WebSocket echo of the same event must
 // not double-count. A removal by a user not among the listed reactors is
-// ignored, unless Slack truncated the list (Count > len(UserIDs)), in
+// ignored, unless Matrix truncated the list (Count > len(UserIDs)), in
 // which case it is real. HasReacted tracks currentUserID only.
 func ApplyReaction(msg *MessageItem, emojiName, userID, currentUserID string, remove bool) {
 	if remove {

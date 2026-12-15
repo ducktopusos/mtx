@@ -13,10 +13,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/compose"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/text"
+	"mtx/internal/ui/compose"
 )
 
 // parseSlashCommand splits composer text into a slash command's name and
@@ -54,7 +54,7 @@ func isCommandNameByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-'
 }
 
-// slashCommands are the slash built-ins slk runs itself, because Slack's
+// slashCommands are the slash built-ins mtx runs itself, because Matrix's
 // web client handles them locally rather than through chat.command
 // (spec §3.3). Keys are lowercased names with their slash. Anything not
 // here runs remotely.
@@ -63,34 +63,25 @@ var slashCommands = map[string]commandFunc{
 	"/active": slashActive,
 	"/status": slashStatus,
 	"/open":   slashOpen("/open"),
-	"/join":   slashOpen("/join"),
 	"/msg":    slashMsg("/msg"),
-	"/dm":     slashMsg("/dm"),
 	"/star":   slashStar,
 	"/unstar": slashUnstar,
-	"/leave":  slashUnsupported("/leave"),
-	"/close":  slashUnsupported("/close"),
-	"/part":   slashUnsupported("/part"),
+	"/leave":  slashLeave,
 }
 
 // builtinSlashCommands is the picker catalog for slashCommands. Aliases
-// carry AliasOf so the popup hides them; typing the alias still runs.
 // Descriptions are one line. A workspace list that already has the same
-// name wins, so Slack's usage and description replace these.
+// name wins, so Matrix's usage and description replace these.
 func builtinSlashCommands() []core.SlashCommand {
 	return []core.SlashCommand{
 		{Name: "/away", Desc: `Toggle your "away" status`},
 		{Name: "/active", Desc: "Mark yourself as active"},
 		{Name: "/status", Usage: "away | active", Desc: "Set your presence"},
 		{Name: "/open", Usage: "[channel]", Desc: "Open a channel"},
-		{Name: "/join", Usage: "[channel]", Desc: "Open a channel", AliasOf: "/open"},
 		{Name: "/msg", Usage: "@user [message]", Desc: "Open a DM"},
-		{Name: "/dm", Usage: "@user [message]", Desc: "Open a DM", AliasOf: "/msg"},
 		{Name: "/star", Desc: "Star this conversation"},
 		{Name: "/unstar", Desc: "Unstar this conversation"},
 		{Name: "/leave", Desc: "Leave the current channel"},
-		{Name: "/close", Desc: "Leave the current channel", AliasOf: "/leave"},
-		{Name: "/part", Desc: "Leave the current channel", AliasOf: "/leave"},
 	}
 }
 
@@ -98,7 +89,7 @@ func builtinSlashCommands() []core.SlashCommand {
 // workspace list (the fetch has not landed, or it failed) returns nil,
 // so the picker stays closed and commands still run as typed. Otherwise
 // it is client.appCommands, then any built-in that list does not already
-// name. Workspace entries win on a shared name. The picker hides AliasOf.
+// name. Workspace entries win on a shared name.
 func (a *App) slashCommandsForPicker() []core.SlashCommand {
 	var listed []core.SlashCommand
 	if a != nil && a.commandSvc != nil {

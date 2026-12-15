@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
 )
 
 // benchChannels and benchMessages are the fixed 100-channel / 200-message
@@ -99,7 +99,7 @@ func BenchmarkAppViewIdle(b *testing.B) {
 }
 
 // makeWideScrollApp builds a NORMAL-mode app at an ultrawide terminal size
-// (477x130, matching a real user's session in slk-debug.log) with focus on
+// (477x130, matching a real user's session in mtx-debug.log) with focus on
 // the messages pane -- the j/k scroll hot path. This is the case the
 // compositor memo does NOT help: every scroll bumps messagepane.Version, so
 // the bordered top region re-renders and the screen re-composites.

@@ -8,17 +8,17 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/linkpicker"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/userprofile"
+	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/userprofile"
 )
 
 // promptInFrame reports whether the quit prompt can be read in the
 // composited overlays, which is what a modal drawn over it would prevent.
 func promptInFrame(a *App) bool {
 	blank := strings.TrimSuffix(strings.Repeat(strings.Repeat(" ", a.width)+"\n", a.height), "\n")
-	return strings.Contains(ansi.Strip(a.applyOverlays(blank)), "Quit slk?")
+	return strings.Contains(ansi.Strip(a.applyOverlays(blank)), "Quit mtx?")
 }
 
 // Ctrl+C leaves a modal's mode through the global quit intercept, not through
@@ -87,10 +87,7 @@ func TestQuitPromptClosesEveryModal(t *testing.T) {
 			func(a *App) { a.suppressList.Open() },
 			func(a *App) bool { return a.suppressList.IsVisible() },
 		},
-		ModeOpenSlackLink: {
-			func(a *App) { a.slackLinkInput = "https://example.slack.com" },
-			nil,
-		},
+
 		ModeStatusDialog: {
 			func(a *App) { a.statusDialog.Open("Acme") },
 			func(a *App) bool { return a.statusDialog.IsVisible() },

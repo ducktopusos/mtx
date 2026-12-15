@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 // A message that grows in place (an unfurl, an edit, a first reaction,

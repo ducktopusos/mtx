@@ -35,7 +35,7 @@ func TestSuppressionHidesMessageByAuthor(t *testing.T) {
 	if !s.HidesMessage("C1", MessageItem{UserID: "B1"}) {
 		t.Error("a bot message attributed to a suppressed bot ID should be hidden")
 	}
-	// The author is the ID slk attributes the message to: a bot posting
+	// The author is the ID mtx attributes the message to: a bot posting
 	// as a user is that user, wherever the message came from.
 	if s.HidesMessage("C1", MessageItem{UserID: "U9", BotID: "B1"}) {
 		t.Error("only the author ID is matched")

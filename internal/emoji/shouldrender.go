@@ -10,7 +10,7 @@ import (
 // graphemeClusters records that the terminal reported unicode core
 // mode (DECRQM 2027): it measures text by grapheme cluster, as lipgloss
 // does, so a multi-codepoint emoji (base+VS16, ZWJ, flags, skin tones)
-// takes the same cells on screen as in slk's width math.
+// takes the same cells on screen as in mtx's width math.
 //
 // Process-global like the image mode (imagemode.go), because the glyph
 // rule is read from render code with no App in reach. Set from the

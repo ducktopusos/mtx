@@ -19,45 +19,43 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/bubbles/linkpicker"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ids"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/activityview"
-	"github.com/gammons/slk/internal/ui/apphome"
-	"github.com/gammons/slk/internal/ui/appview"
-	"github.com/gammons/slk/internal/ui/channelfinder"
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/draftlist"
-	"github.com/gammons/slk/internal/ui/draftsview"
-	"github.com/gammons/slk/internal/ui/emojipicker"
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/marks"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/newmessagepicker"
-	"github.com/gammons/slk/internal/ui/presencemenu"
-	"github.com/gammons/slk/internal/ui/reactionpicker"
-	"github.com/gammons/slk/internal/ui/reactionsview"
-	"github.com/gammons/slk/internal/ui/searchresults"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/statusbar"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/suppresslist"
-	"github.com/gammons/slk/internal/ui/themeswitcher"
-	"github.com/gammons/slk/internal/ui/thread"
-	"github.com/gammons/slk/internal/ui/threadsview"
-	"github.com/gammons/slk/internal/ui/userprofile"
-	"github.com/gammons/slk/internal/ui/wintree"
-	"github.com/gammons/slk/internal/ui/workspace"
-	"github.com/gammons/slk/internal/ui/workspacefinder"
-	"github.com/gammons/slk/internal/usergroups"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/core"
+	"mtx/internal/debuglog"
+	"mtx/internal/emoji"
+	"mtx/internal/ids"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/activityview"
+	"mtx/internal/ui/appview"
+	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/draftlist"
+	"mtx/internal/ui/draftsview"
+	"mtx/internal/ui/emojipicker"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/marks"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/newmessagepicker"
+	"mtx/internal/ui/presencemenu"
+	"mtx/internal/ui/reactionpicker"
+	"mtx/internal/ui/reactionsview"
+	"mtx/internal/ui/searchresults"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/statusbar"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/suppresslist"
+	"mtx/internal/ui/themeswitcher"
+	"mtx/internal/ui/thread"
+	"mtx/internal/ui/threadsview"
+	"mtx/internal/ui/userprofile"
+	"mtx/internal/ui/wintree"
+	"mtx/internal/ui/workspace"
+	"mtx/internal/ui/workspacefinder"
+	"mtx/internal/usergroups"
 )
 
 type Panel int
@@ -82,10 +80,6 @@ const (
 	// ViewActivity swaps the pane's contents for the Activity feed
 	// (mentions, thread replies, reactions to your messages, DMs).
 	ViewActivity
-	// ViewAppHome swaps the pane's contents for an app DM's Home tab.
-	// It is per conversation: picking another channel returns to
-	// ViewChannels.
-	ViewAppHome
 )
 
 const (
@@ -111,7 +105,7 @@ const channelSearchDebounceDelay = 300 * time.Millisecond
 // defaultMarkFlushDebounce is the App.markFlushDebounce NewApp starts
 // with, and the fallback scheduleMarkFlush uses for a zero field.
 //
-// conversations.mark is a Tier 3 method — Slack budgets those at
+// conversations.mark is a Tier 3 method — Matrix budgets those at
 // roughly 50 requests a minute. This interval is the ceiling on how
 // often the flush spends one: 60/5 = 12 a minute, with room left for
 // the entry marks and mark-unread presses that call it on other paths. One second, the value this started at, put a
@@ -121,7 +115,7 @@ const channelSearchDebounceDelay = 300 * time.Millisecond
 // auto-marking exists to prevent.
 //
 // Five seconds is not felt by the user: nothing on screen changes when
-// the flush fires. It moves Slack's server-side cursor, and the local
+// the flush fires. It moves Matrix's server-side cursor, and the local
 // divider deliberately stays put (again, see flushPendingMarks).
 const defaultMarkFlushDebounce = 5 * time.Second
 
@@ -154,20 +148,13 @@ type App struct {
 	draftsView       draftsview.Model
 	activityView     activityview.Model
 	// appHome is the Home tab of the app DM on screen, shown in place of
-	// the messages pane while view is ViewAppHome. appHomeChannelID is
 	// the conversation it was fetched for, so a result for a channel the
 	// user has left is dropped.
-	appHome          apphome.Model
-	appHomeChannelID string
-	// appHomeAutoShow asks AppHomeLoadedMsg to switch to the Home tab
 	// when it arrives. Set by the fetch a channel switch starts, so a
 	// refetch after a button press never pulls the user back from the
 	// Messages tab they chose.
-	appHomeAutoShow bool
-	// appHomeBusy is the status-bar progress dots for a pressed Home
 	// button, the feedback the web client gets from the app's own
 	// spinner view.
-	appHomeBusy appHomeBusyState
 
 	// State
 	mode           Mode
@@ -288,7 +275,7 @@ type App struct {
 	// See docs/superpowers/specs/2026-05-21-tab-title-unread-indicator-design.md.
 	windowTitle string
 	// Callbacks
-	// channels is the App's ChannelService collaborator (Slack
+	// channels is the App's ChannelService collaborator (Matrix
 	// channels API + local cache + session bookkeeping). See
 	// internal/ui/services.go. Defaulted to a no-op adapter in
 	// NewApp so call sites can dispatch without nil-checks.
@@ -326,7 +313,7 @@ type App struct {
 	desktop core.DesktopService
 
 	// clipboardWrite creates copy commands for message, permalink and drag-copy
-	// actions. cmd/slk wires the host backend; tests inject fakes.
+	// actions. cmd/mtx wires the host backend; tests inject fakes.
 	clipboardWrite clipboardWriter
 
 	// threads is the App's ThreadService collaborator (fetch / mark /
@@ -337,13 +324,13 @@ type App struct {
 	threads core.ThreadService
 
 	// activity is the App's ActivityService collaborator: fetches the
-	// Slack Activity feed (mentions, thread replies, reactions, DMs)
+	// Matrix Activity feed (mentions, thread replies, reactions, DMs)
 	// for the Activity view. Defaulted to a no-op adapter in NewApp so
 	// call sites can dispatch without nil-checks.
 	activity core.ActivityService
 
 	// activityReads holds the Activity items with a read-state request
-	// to Slack under way, keyed by activityReadKey. Update goroutine
+	// to Matrix under way, keyed by activityReadKey. Update goroutine
 	// only.
 	activityReads map[string]*activityRead
 
@@ -387,7 +374,7 @@ type App struct {
 	// callers — do not coordinate.
 	threadsListFetchScheduled bool
 
-	// terminalFocused tracks whether the terminal running slk currently
+	// terminalFocused tracks whether the terminal running mtx currently
 	// has focus. Maintained by reduceFocus from tea.FocusMsg /
 	// tea.BlurMsg, which the terminal only emits once View sets
 	// ReportFocus.
@@ -403,7 +390,7 @@ type App struct {
 	// reporting and read state".
 	terminalFocused bool
 
-	// inTmux records whether slk is running inside tmux, captured once
+	// inTmux records whether mtx is running inside tmux, captured once
 	// in NewApp from $TMUX. It exists because tmux swallows focus
 	// events unless `set -g focus-events on`, which defaults off — so
 	// inside tmux the assume-focused default is not safe on its own.
@@ -434,7 +421,7 @@ type App struct {
 	pendingThreadMark  pendingThreadMarkState
 
 	// selfMarks and selfThreadMarks record the channel and thread marks
-	// slk issued itself so their Slack-broadcast echoes can be told
+	// mtx issued itself so their Matrix-broadcast echoes can be told
 	// apart from a mark made in another client. Two sets rather than
 	// one so a burst on either side cannot evict the other's records.
 	// See selfMarkDedup.
@@ -473,7 +460,7 @@ type App struct {
 	// thread panel parent's UserName without round-tripping through any
 	// sub-component's API.
 	userNames map[string]string
-	// userHandles is the user-id -> Slack handle map from the active
+	// userHandles is the user-id -> Matrix handle map from the active
 	// workspace, used by the @ picker's username matching.
 	userHandles map[string]string
 
@@ -481,22 +468,23 @@ type App struct {
 	// values pushed through the App-level Set* forwarders, kept so
 	// newWindowModel can configure late-created window models
 	// identically to the root model. See internal/ui/winmodels.go.
-	avatarFn      messages.AvatarFunc
-	sixelAvatarFn messages.SixelAvatarFunc // nil unless the service draws sixel avatars
-	replyAvatarFn messages.AvatarFunc
-	replyAvatars  bool
-	imageCtx      imgrender.ImageContext
-	emojiCtx      messages.EmojiContext
-	emojiCustoms  map[string]string
-	channelNames  map[string]string // UI-owned mention names, independent of sidebar membership
-	userGroups    map[string]string
-	selfGroups    map[string]bool // usergroups the current user is in
+	avatarFn         messages.AvatarFunc
+	sixelAvatarFn    messages.SixelAvatarFunc // nil unless the service draws sixel avatars
+	replyAvatarFn    messages.AvatarFunc
+	replyAvatars     bool
+	coloredUsernames bool
+	imageCtx         imgrender.ImageContext
+	emojiCtx         messages.EmojiContext
+	emojiCustoms     map[string]string
+	channelNames     map[string]string // UI-owned mention names, independent of sidebar membership
+	userGroups       map[string]string
+	selfGroups       map[string]bool // usergroups the current user is in
 
 	// buildInfo is the build identity :version shows: version and short
 	// commit (version.Short). Set once at startup by main.
 	buildInfo string
 
-	// externalUsers tracks which user IDs are Slack Connect / shared-channel
+	// externalUsers tracks which user IDs are Matrix Connect / shared-channel
 	// guests. Populated by main.go via SetExternalUsers as users are
 	// resolved. Read by SetUserNames when building the mention-picker User
 	// slice so IsExternal is set on each entry.
@@ -519,7 +507,7 @@ type App struct {
 	// Last (channelID, threadTS) auto-opened from the threads view.
 	// openSelectedThreadCmd compares against these to dedup repeat calls
 	// (j/k keystrokes and ThreadsListLoadedMsg refreshes both fire
-	// openSelectedThreadCmd; without dedup we'd hammer the Slack API and
+	// openSelectedThreadCmd; without dedup we'd hammer the Matrix API and
 	// clobber the right thread panel mid-read). Cleared whenever the
 	// user leaves the threads view (ChannelSelectedMsg, CloseThread,
 	// workspace switch).
@@ -624,13 +612,12 @@ type App struct {
 	// time.Now directly.
 	now func() time.Time
 	// reactions is the App's ReactionService collaborator (add/remove
-	// reactions on Slack + load/record frecent emoji history). See
+	// reactions on Matrix + load/record frecent emoji history). See
 	// internal/ui/services.go. Defaulted to a no-op adapter in NewApp
 	// so call sites can dispatch without nil-checks.
 	reactions    core.ReactionService
 	interactions core.InteractionService
 	commandSvc   core.CommandService
-	appHomeSvc   core.AppHomeService
 	// draftSvc is the App's DraftService collaborator (drafts.go). nil
 	// when draft sync is off: no draft calls are made, drafts stay in
 	// memory only, and :drafts refuses.
@@ -673,7 +660,7 @@ type App struct {
 	// longer in the list.
 	lastChannelByTeam map[string]string
 
-	// workspaceDomains maps teamID -> auth.test's slack.com subdomain.
+	// workspaceDomains maps teamID -> auth.test's matrix.com subdomain.
 	// permalinkDomains adds configured aliases for Enterprise Grid archive
 	// links. Both are recorded from WorkspaceReadyMsg / WorkspaceSwitchedMsg
 	// and read only on the Update goroutine.
@@ -687,20 +674,13 @@ type App struct {
 	// walks) records its target here via applyLocation.
 	pendingLinkNav *pendingLinkNav
 
-	// pendingFinderPermalink is an archive link chosen in the channel
 	// finder whose workspace is not the one on screen. Nil when
 	// nothing is waiting. takeFinderPermalink navigates once that
 	// workspace is active, and only when FinderPermalinkSeq on the
 	// switch matches the request's seq. A newer paste replaces the
 	// pointer. finderPermalinkSeq is the counter and outlives a
 	// cleared request; zero is never a live seq.
-	pendingFinderPermalink *pendingFinderPermalink
-	finderPermalinkSeq     uint64
-
-	// slackLinkInput is the Open Slack link dialog's single line.
-	// slackLinkError is the inline validation message; empty hides it.
-	slackLinkInput string
-	slackLinkError string
+	finderPermalinkSeq uint64
 
 	// statusDialog is the Ctrl+S "Set a status..." dialog.
 	// statusEmojiPick is set while the reaction picker is open on its
@@ -763,7 +743,7 @@ type App struct {
 
 	// navHistory owns the per-workspace ctrl+h / ctrl+l browser-style
 	// jump list. See internal/ui/navhistory.go. Lazy-initialized on
-	// first push for each team. Cleared only when slk exits — the
+	// first push for each team. Cleared only when mtx exits — the
 	// stacks are session-only by design.
 	navHistory *navHistoryStore
 
@@ -771,12 +751,12 @@ type App struct {
 	// sidebarResizeFrom is the width a drag started at, 0 when none is on.
 	sidebarMouseResize bool
 	sidebarResizeFrom  int
-	// sortChannels is [sidebar] sort_channels, and slackChannelSort and
-	// slackBoostUnreads the active workspace's Slack prefs it follows
+	// sortChannels is [sidebar] sort_channels, and matrixChannelSort and
+	// matrixBoostUnreads the active workspace's Matrix prefs it follows
 	// when "auto" (see applyChannelSort).
-	sortChannels      string
-	slackChannelSort  string
-	slackBoostUnreads bool
+	sortChannels       string
+	matrixChannelSort  string
+	matrixBoostUnreads bool
 
 	// settings persists the theme choice and sidebar width. Nil until wired.
 	settings core.SettingsService
@@ -806,7 +786,7 @@ type App struct {
 	// guard, and the custom-snooze numeric input buffer. See
 	// internal/ui/presence.go.
 	presence *presenceController
-	// presenceSvc sets the user's status on Slack and sends typing
+	// presenceSvc sets the user's status on Matrix and sends typing
 	// events. Nil until wired.
 	presenceSvc core.PresenceService
 
@@ -821,8 +801,8 @@ type App struct {
 	// Falls back to 3 when unset (matches the pre-config behavior).
 	mouseWheelLines int
 
-	// selfSend tracks slk-originated message sends so WS echoes can
-	// be suppressed (preventing the visible flicker between Slack's
+	// selfSend tracks mtx-originated message sends so WS echoes can
+	// be suppressed (preventing the visible flicker between Matrix's
 	// normalised echo text and the optimistic instant-display text).
 	// See internal/ui/selfsend.go. Used for both channel-level
 	// in-flight suppression (before chat.postMessage's response
@@ -960,7 +940,7 @@ type pendingThreadMarkState struct {
 
 // selfMarkLimit caps the number of DISTINCT keys ONE selfMarkDedup
 // holds (App keeps two: one for channel marks, one for thread marks).
-// slk issues at most one mark per channel or thread entry and one per
+// mtx issues at most one mark per channel or thread entry and one per
 // markFlushDebounce, and each echo consumes its entry within a round
 // trip, so a live set is normally one or two. The cap only exists so a
 // session whose echoes never arrive — a WebSocket that dropped and
@@ -968,7 +948,7 @@ type pendingThreadMarkState struct {
 // process. Oldest entries are evicted first.
 const selfMarkLimit = 64
 
-// selfMarkKey identifies one read mark slk issued. threadTS is empty
+// selfMarkKey identifies one read mark mtx issued. threadTS is empty
 // for a channel mark (conversations.mark) and set for a thread mark
 // (subscriptions.thread.mark); ts is the cursor the mark carried, which
 // is what the matching echo reports back.
@@ -978,13 +958,13 @@ type selfMarkKey struct {
 	ts        string
 }
 
-// selfMarkDedup records the read marks slk issued itself so the echo
-// helpers can tell slk's own channel_marked / thread_marked echo from
-// one raised by another Slack client.
+// selfMarkDedup records the read marks mtx issued itself so the echo
+// helpers can tell mtx's own channel_marked / thread_marked echo from
+// one raised by another Matrix client.
 //
-// Slack broadcasts both events to every connected client including the
-// issuer, so each mark slk sends comes back a round trip later as a
-// ChannelMarkedRemoteMsg or ThreadMarkedRemoteMsg carrying the ts slk
+// Matrix broadcasts both events to every connected client including the
+// issuer, so each mark mtx sends comes back a round trip later as a
+// ChannelMarkedRemoteMsg or ThreadMarkedRemoteMsg carrying the ts mtx
 // just set. Applying that echo would drag the on-screen "── new ──"
 // divider to the newest message — deleting the user's place moments
 // after they looked at it. A mark from another client carries no such
@@ -1006,7 +986,7 @@ type selfMarkKey struct {
 // sites call ThreadService.Mark, which only BUILDS a tea.Cmd. The
 // channel sites call ChannelService.MarkRead, which returns a tea.Msg
 // and issues the mark itself; they wrap that call in a closure, and
-// the closure has not run yet. Either way nothing has reached Slack
+// the closure has not run yet. Either way nothing has reached Matrix
 // when the record lands.
 //
 // The one exposed site is MessagesLoadedMsg.MarkedTS: ChannelService's
@@ -1020,7 +1000,7 @@ type selfMarkKey struct {
 // ThreadMarkedLocalMsg arm, say) would expose every thread mark to the
 // race, including the mark-on-open whose echo is exactly what this
 // dedup exists to suppress. The cost of recording early instead is that
-// a mark Slack rejects leaves a record with no echo to consume it — as
+// a mark Matrix rejects leaves a record with no echo to consume it — as
 // does a mark issued in one workspace whose echo arrives after a switch
 // to another, since OnChannelMarked returns before dispatching
 // ChannelMarkedRemoteMsg when its workspace is not active. Both leak
@@ -1039,7 +1019,7 @@ type selfMarkDedup struct {
 	order []selfMarkKey
 }
 
-// record notes that slk has issued the mark k. A key missing the
+// record notes that mtx has issued the mark k. A key missing the
 // channel or the cursor identifies nothing and is dropped: callers
 // record unconditionally from paths that may not have issued a mark at
 // all (see MessagesLoadedMsg.MarkedTS).
@@ -1060,7 +1040,7 @@ func (d *selfMarkDedup) record(k selfMarkKey) {
 	}
 }
 
-// consume reports whether k matches a mark slk issued and has not yet
+// consume reports whether k matches a mark mtx issued and has not yet
 // seen echoed, decrementing that mark's count if so.
 func (d *selfMarkDedup) consume(k selfMarkKey) bool {
 	n, ok := d.counts[k]
@@ -1105,7 +1085,6 @@ func NewApp() *App {
 		threadsView:           threadsview.New(nil, ""),
 		draftsView:            draftsview.New(),
 		activityView:          activityview.New(nil, ""),
-		appHome:               apphome.New(),
 		appView:               appview.New(),
 		linkPicker:            linkpicker.New(),
 		reactionPicker:        reactionpicker.New(),
@@ -1120,7 +1099,7 @@ func NewApp() *App {
 		keys:                  DefaultKeyMap(),
 		selfSend:              newSelfSendDedup(),
 		bootstrap:             newWorkspaceBootstrap(),
-		windowTitle:           "slk",
+		windowTitle:           "mtx",
 		threadsDirtyDebounce:  defaultThreadsDirtyDebounce,
 		terminalFocused:       true,
 		inTmux:                os.Getenv("TMUX") != "",
@@ -1140,7 +1119,6 @@ func NewApp() *App {
 		reactions:             noopReactionService,
 		interactions:          noopInteractionService,
 		commandSvc:            noopCommandService,
-		appHomeSvc:            noopAppHomeService,
 		appViewSvc:            noopAppViewService,
 		threads:               noopThreadService,
 		activity:              noopActivityService,
@@ -1186,21 +1164,12 @@ func NewApp() *App {
 	app.compose.SetEmojiEntries(emoji.BuildEntries(nil))
 	app.threadCompose.SetEmojiEntries(emoji.BuildEntries(nil))
 	app.wireSlashCompletion()
-	// Seed the channel finder with the Threads and Drafts view shortcuts
-	// so users can jump to either from the same overlay they use to
-	// switch channels (ctrl+t / ctrl+p). Order matches the sidebar.
-	// Selecting a row dispatches its view message in handleChannelFinderMode.
+	// Seed the channel finder with the Threads shortcut.
 	app.channelFinder.SetSyntheticItems([]core.ChannelFinderItem{
 		{
 			ID:     channelfinder.ThreadsViewID,
 			Name:   "Threads",
 			Type:   "threads",
-			Joined: true,
-		},
-		{
-			ID:     channelfinder.DraftsViewID,
-			Name:   "Drafts",
-			Type:   "drafts",
 			Joined: true,
 		},
 	})
@@ -1223,7 +1192,7 @@ func (a *App) defaultHelpHint() string {
 // declareGraphemeWidths asks bubbletea's renderer to measure cells with
 // grapheme widths.
 //
-// Every frame slk draws is composed with lipgloss v2, which measures and
+// Every frame mtx draws is composed with lipgloss v2, which measures and
 // pads with grapheme widths (ansi.GraphemeWidth). The renderer starts on
 // wcwidth and switches only when the terminal answers the DECRPM 2027
 // query; on a terminal that does not answer, a character whose two
@@ -1353,7 +1322,7 @@ func (a *App) contentPanesDrawn() (channel, thread bool) {
 	// An app's Home tab fills the messages region: messages arriving in
 	// the conversation behind it are not on screen, so they must stay
 	// unread exactly as if the pane were hidden by a stacked layout.
-	channelDrawn := f.MsgWidth > 0 && a.view != ViewAppHome
+	channelDrawn := f.MsgWidth > 0
 	return channelDrawn, a.threadVisible && f.ThreadWidth > 0
 }
 
@@ -1381,7 +1350,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		reduceThreads,
 		reduceActivity,
 		reduceRecentStatuses,
-		reduceAppHome,
 		reduceAppView,
 		reduceFocus,
 		reduceSend,
@@ -1664,7 +1632,7 @@ func (a *App) openReactionsView() tea.Cmd {
 // nothing.
 const noProfileToast = "No profile for this message"
 
-// noProfileLinkToast refuses a slack://user link that names no person.
+// noProfileLinkToast refuses a matrix://user link that names no person.
 const noProfileLinkToast = "This link names no person"
 
 // openUserProfile shows the sidebar's selected row when the sidebar has
@@ -1672,7 +1640,7 @@ const noProfileLinkToast = "This link names no person"
 // person?" modal for the selected message's author (main pane) or
 // selected reply's author (thread pane), like openReactionsView. It
 // rejects no selection, an empty UserID, and a UserID starting with "B"
-// (cmd/slk/history.go's bot-ID substitute for a message with no human
+// (cmd/mtx/history.go's bot-ID substitute for a message with no human
 // author): it opens nothing, shows noProfileToast, and returns that
 // toast's clear tick.
 // On success it seeds the modal from the App's own cached identity,
@@ -1683,17 +1651,6 @@ func (a *App) openUserProfile() tea.Cmd {
 		return a.openSidebarInfo()
 	}
 	_, _, _, userID, _, ok := a.selectedMessageContext()
-	if ok {
-		// A huddle announcement is stored under Slackbot; the person to
-		// show is whoever started the huddle.
-		if p, _, focused := a.focusedContentPane(); focused {
-			if msg, sel := p.SelectedMessage(); sel {
-				if starter := messages.HuddleStarter(msg); starter != "" && msg.Subtype == core.SubtypeHuddleThread {
-					userID = starter
-				}
-			}
-		}
-	}
 	if !ok {
 		return toastWithClear(a, noProfileToast, 2*time.Second)
 	}
@@ -1701,7 +1658,7 @@ func (a *App) openUserProfile() tea.Cmd {
 }
 
 // hasProfile reports whether userID names a person the profile dialog
-// can show: not empty, and not a bot ID ("B…", cmd/slk/history.go's
+// can show: not empty, and not a bot ID ("B…", cmd/mtx/history.go's
 // stand-in for a message with no human author).
 func hasProfile(userID string) bool {
 	return userID != "" && !strings.HasPrefix(userID, "B")
@@ -1709,7 +1666,7 @@ func hasProfile(userID string) bool {
 
 // openUserProfileFor opens the profile dialog for userID in the active
 // workspace: the body of openUserProfile once it has a person, shared
-// with a slack://user link. An empty id or a bot ID ("B…") opens
+// with a matrix://user link. An empty id or a bot ID ("B…") opens
 // nothing and toasts refusal.
 func (a *App) openUserProfileFor(userID, refusal string) tea.Cmd {
 	if !hasProfile(userID) {
@@ -1726,7 +1683,7 @@ func (a *App) openUserProfileFor(userID, refusal string) tea.Cmd {
 
 	svc := a.profileSvc
 	// Show the last fetch at once, then refresh behind it: a cached
-	// profile can be minutes old, and the huddle a person is in is
+	// profile can be minutes old, and the state a person is in is
 	// worth more fresh than the dialog is worth skipping one request.
 	if cached, ok := svc.Cached(teamID, userID); ok {
 		a.userProfile.SetProfile(teamID, userID, cached)
@@ -1772,7 +1729,7 @@ func (a *App) toggleReactionOnSelected(p contentPane, channelID, emojiName strin
 // click-on-pill path, which identifies the target message by its
 // rendered hit rect rather than by selection, and by
 // toggleReactionOnSelected: optimistic in-memory update + an async
-// tea.Cmd that issues the Slack add/remove call.
+// tea.Cmd that issues the Matrix add/remove call.
 func (a *App) toggleReactionOnMessageItem(channelIDStr string, msg messages.MessageItem, emojiName string) tea.Cmd {
 	remove := false
 	for _, r := range msg.Reactions {
@@ -1846,9 +1803,15 @@ func (a *App) copyMessageText(text string) tea.Cmd {
 	)
 }
 
+// permalinkResultMsg carries a resolved message permalink for the
+// reducer to copy to the clipboard and toast.
+type permalinkResultMsg struct {
+	url string
+	err error
+}
+
 // copyPermalinkOfSelected resolves the currently-selected message or thread
-// reply, calls the permalink fetcher, and returns a tea.Cmd that writes the
-// URL to the clipboard and emits a status-bar toast.
+// reply and returns a cmd that fetches its permalink.
 func (a *App) copyPermalinkOfSelected() tea.Cmd {
 	permalink, ok := a.selectedPermalink()
 	if !ok {
@@ -1856,20 +1819,7 @@ func (a *App) copyPermalinkOfSelected() tea.Cmd {
 	}
 	return func() tea.Msg {
 		url, err := permalink()
-		if err != nil {
-			log.Printf("copy permalink: %v", err)
-			return statusbar.PermalinkCopyFailedMsg{}
-		}
-		if url == "" {
-			// No permalink wired (noop service) or Slack returned an
-			// empty URL. Silent no-op rather than copying "" with a
-			// false success toast.
-			return nil
-		}
-		return tea.Batch(
-			a.clipboardWrite(url),
-			func() tea.Msg { return statusbar.PermalinkCopiedMsg{} },
-		)()
+		return permalinkResultMsg{url: url, err: err}
 	}
 }
 
@@ -1992,22 +1942,10 @@ func (a *App) downloadFilesOfSelected() tea.Cmd {
 }
 
 // linkOpensInApp reports whether routeLink would navigate this URL
-// inside slk (used for the picker's "[slk]" badge). Mirrors the
+// inside mtx (used for the picker's "[mtx]" badge). Mirrors the
 // guards at the top of routeLink.
 func (a *App) linkOpensInApp(rawURL string) bool {
-	// slk's own slack:// links are handled in-app (or refused with a
-	// toast); the picker must not label them as external. Recognize the
-	// scheme by prefix, like openInternalLink: a malformed slack: string
-	// must not be badged as an external link either.
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawURL)), "slack:") {
-		return true
-	}
-	pl, ok := slackurl.Parse(rawURL)
-	if !ok || !a.permalinkBelongsToActiveWorkspace(pl) {
-		return false
-	}
-	_, _, found := a.channels.Lookup(pl.ChannelID)
-	return found
+	return false
 }
 
 func (a *App) saveThreadToFile() tea.Cmd {
@@ -2023,7 +1961,7 @@ func (a *App) saveThreadToFile() tea.Cmd {
 	// thread panel's userNames is written on the UI goroutine by
 	// PatchUserName. Handing the live map across is the
 	// concurrent-map race the 2026-10-02 crash fix removed from
-	// cmd/slk; channelNames is cloned for the same reason.
+	// cmd/mtx; channelNames is cloned for the same reason.
 	userNames := maps.Clone(a.threadPanel.UserNames())
 	channelNames := maps.Clone(a.threadPanel.ChannelNames())
 
@@ -2081,8 +2019,7 @@ func (a *App) handleDown() tea.Cmd {
 			a.activityView.MoveDown()
 			return nil
 		}
-		if a.view == ViewAppHome {
-			a.appHome.ScrollDown(1)
+		if false {
 			return nil
 		}
 		return a.coalesceContentScroll(+1)
@@ -2112,8 +2049,7 @@ func (a *App) handleUp() tea.Cmd {
 			a.activityView.MoveUp()
 			return nil
 		}
-		if a.view == ViewAppHome {
-			a.appHome.ScrollUp(1)
+		if false {
 			return nil
 		}
 		return a.coalesceContentScroll(-1)
@@ -2242,8 +2178,7 @@ func (a *App) handleGoToTop() tea.Cmd {
 			a.activityView.GoToTop()
 			return nil
 		}
-		if a.view == ViewAppHome {
-			a.appHome.GoToTop()
+		if false {
 			return nil
 		}
 		a.messagepane.GoToTop()
@@ -2274,8 +2209,7 @@ func (a *App) handleGoToBottom() tea.Cmd {
 			a.activityView.GoToBottom()
 			return nil
 		}
-		if a.view == ViewAppHome {
-			a.appHome.GoToBottom()
+		if false {
 			return nil
 		}
 		a.messagepane.GoToBottom()
@@ -2359,11 +2293,9 @@ func (a *App) scrollFocusedPanel(delta int) tea.Cmd {
 			} else {
 				a.activityView.ScrollDown(n)
 			}
-		} else if a.view == ViewAppHome {
+		} else if false {
 			if delta < 0 {
-				a.appHome.ScrollUp(n)
 			} else {
-				a.appHome.ScrollDown(n)
 			}
 		} else {
 			if delta < 0 {
@@ -2410,13 +2342,13 @@ func (a *App) maybeFetchOlderHistory(atTop bool) tea.Cmd {
 	)
 }
 
-// openQuitConfirm raises the centered "Quit slk?" overlay. Called from
+// openQuitConfirm raises the centered "Quit mtx?" overlay. Called from
 // both lowercase `q` and Ctrl+C (the latter intercepted globally so an
 // accidental Ctrl+C in any mode never silently kills the app).
 func (a *App) openQuitConfirm() {
 	a.openConfirmPrompt(
-		"Quit slk?",
-		"All workspace connections will close.",
+		"Quit mtx?",
+		"All space connections will close.",
 		func() tea.Msg { return tea.Quit() },
 	)
 }
@@ -2455,15 +2387,7 @@ func (a *App) handleEnter() tea.Cmd {
 	}
 	if a.focusedPanel == PanelSidebar {
 		keep := a.enterKeepsFocus
-		if a.sidebar.IsThreadsSelected() {
-			return func() tea.Msg { return ThreadsViewActivatedMsg{KeepFocus: keep} }
-		}
-		if a.sidebar.IsDraftsSelected() {
-			return func() tea.Msg { return DraftsViewActivatedMsg{KeepFocus: keep} }
-		}
-		if a.sidebar.IsActivitySelected() {
-			return func() tea.Msg { return ActivityViewActivatedMsg{KeepFocus: keep} }
-		}
+
 		// A section header? Toggle its collapse state and stay in
 		// place. Section headers are also navigable via j/k so the
 		// user can expand/collapse the firehose Channels section
@@ -2508,7 +2432,7 @@ func (a *App) handleEnter() tea.Cmd {
 		return func() tea.Msg { return ActivitySelectedMsg{TeamID: team, Item: it} }
 	}
 
-	if a.focusedPanel == PanelMessages && a.view == ViewAppHome {
+	if a.focusedPanel == PanelMessages && false {
 		// The pane shows the Home tab, not a message: there is nothing
 		// to open. b presses its buttons.
 		return nil
@@ -2535,6 +2459,42 @@ func (a *App) handleEnter() tea.Cmd {
 	}
 
 	return nil
+}
+
+// startDirectReply starts a direct reply to the selected message in the
+// main composer (Matrix reply, not a thread).
+func (a *App) startDirectReply() tea.Cmd {
+	if a.composeDisabled {
+		return toastWithClear(a, a.composeBlockedText(), 2*time.Second)
+	}
+	msg, ok := a.messagepane.SelectedMessage()
+	if !ok {
+		return nil
+	}
+	if cmd, blocked := ephemeralGuard(msg); blocked {
+		return cmd
+	}
+	if !messages.CanOpenThread(msg) {
+		return a.cantReplyToNotice()
+	}
+	preview := strings.TrimSpace(msg.Text)
+	preview = strings.Join(strings.Fields(preview), " ")
+	name := msg.UserName
+	if name == "" {
+		name = msg.UserID
+	}
+	if preview == "" {
+		preview = name
+	} else {
+		preview = name + ": " + preview
+	}
+	r := []rune(preview)
+	if len(r) > 60 {
+		preview = string(r[:60]) + "…"
+	}
+	a.compose.SetReplyTarget(msg.TS, preview)
+	a.focusedPanel = PanelMessages
+	return a.beginInsertMode(false)
 }
 
 // openThreadForSelectedMessage opens the thread panel for the message
@@ -2764,9 +2724,6 @@ func (a *App) closeModal(mode Mode) {
 		a.draftList.Close()
 	case ModeSuppressed:
 		a.suppressList.Close()
-	case ModeOpenSlackLink:
-		a.slackLinkInput = ""
-		a.slackLinkError = ""
 	case ModeStatusDialog:
 		// Tab hands over to the emoji picker; the dialog waits behind it.
 		if !a.statusEmojiPick {
@@ -2803,7 +2760,7 @@ func (a *App) exitInsertAfterSend() {
 
 // exitInsert is the Esc-from-insert exit: ModeNormal, both composers
 // blurred, and their draft previews closed, since leaving the box puts
-// the preview away (SLK-908). This is the unconditioned exit that
+// the preview away (MTX-908). This is the unconditioned exit that
 // exitInsertAfterSend applies when the option is off, and that the
 // upload branches of handleInsertMode apply whatever the option says,
 // since the composer is busy for the duration of an upload and must not
@@ -2814,6 +2771,7 @@ func (a *App) exitInsert() {
 	a.threadCompose.Blur()
 	a.compose.SetPreview(false)
 	a.threadCompose.SetPreview(false)
+	a.compose.ClearReplyTarget()
 }
 
 // clearSelections drops any active mouse selection from every
@@ -3041,7 +2999,7 @@ func (a *App) CloseThread() {
 //
 // No-op if the list is empty, no thread fetcher is wired, OR the selected
 // thread is already the one open in the right panel (dedup: avoids
-// hammering the Slack API and clobbering an in-progress read on every j/k
+// hammering the Matrix API and clobbering an in-progress read on every j/k
 // press or list reload).
 func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
@@ -3090,10 +3048,9 @@ func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	a.applyThreadUnreadBoundary(sum.ChannelID, sum.ThreadTS)
 	// Local mark-as-read for the threads list: opening a thread should
 	// clear its unread flag in the threads-view list and the sidebar
-	// badge. This is presentation-only — it does not call Slack's
+	// badge. This is presentation-only — it does not call Matrix's
 	// conversations.mark or advance the parent channel's last_read_ts.
 	if a.threadsView.MarkSelectedRead() {
-		a.sidebar.SetThreadsUnreadCount(a.threadsView.UnreadCount())
 	}
 	threads := a.threads
 	chID, threadTS := sum.ChannelID, sum.ThreadTS
@@ -3163,7 +3120,7 @@ func (a *App) scheduleThreadsDirty() tea.Cmd {
 
 // recordChannelMark stages a channel read-cursor advance. Newest-wins:
 // an older ts for the same channel is ignored, so out-of-order arrivals
-// can never roll the cursor backward. Slack timestamps are decimal
+// can never roll the cursor backward. Matrix timestamps are decimal
 // strings of equal shape, so the string comparison orders them
 // correctly without parsing.
 func (a *App) recordChannelMark(channelID, ts string) {
@@ -3202,10 +3159,10 @@ func (a *App) recordThreadMark(channelID, threadTS, ts string) {
 // Inside tmux that default is not safe on its own: tmux forwards focus
 // events only when `set -g focus-events on`, which defaults off, so
 // such a user never produces a BlurMsg, terminalFocused stays true for
-// the whole session, and slk would advance Slack's read cursor while
+// the whole session, and mtx would advance Matrix's read cursor while
 // the pane sat in the background. Requiring one observed focus event
 // proves reporting is wired up. With the setting on, the first focus
-// change arms this; without it slk never auto-marks and keeps its
+// change arms this; without it mtx never auto-marks and keeps its
 // pre-branch behavior of marking read on channel entry only.
 func (a *App) autoMarkArmed() bool {
 	return !a.inTmux || a.focusEverReported
@@ -3240,14 +3197,14 @@ func (a *App) scheduleMarkFlush() tea.Cmd {
 
 // flushPendingMarks clears both slots and returns the commands that
 // issue their marks. Clearing before issuing is deliberate: a mark
-// Slack rejects is not retried here, it is reconciled by the next
+// Matrix rejects is not retried here, it is reconciled by the next
 // arrival, the next channel entry, or reconnect sync. Retrying a
 // rejected mark risks hammering a rate-limited endpoint.
 //
 // Neither leg of this moves an on-screen "── new ──" divider.
 // ChannelService.MarkRead yields ChannelMarkedReadMsg, whose reducer
 // arm only calls notifyReadStateChanged and never touches
-// SetLastReadTS. Slack then broadcasts the channel mark back as a
+// SetLastReadTS. Matrix then broadcasts the channel mark back as a
 // channel_marked event, which DOES reach SetLastReadTS via
 // applyChannelMark — hence the selfMarks.record below, which is what
 // makes applyChannelMarkEcho recognise and skip its own echo. The
@@ -3276,7 +3233,7 @@ func (a *App) flushPendingMarks() tea.Cmd {
 			// Recorded before the cmd runs, symmetrically with the
 			// channel leg above: Mark only builds the cmd, so the mark
 			// has not been issued yet and this record cannot lose the
-			// race against Slack's thread_marked broadcast. A nil cmd
+			// race against Matrix's thread_marked broadcast. A nil cmd
 			// means no mark, hence no echo to suppress.
 			//
 			// Converted, not aliased: the types stay distinct (staged
@@ -3293,7 +3250,7 @@ func (a *App) flushPendingMarks() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// userNameFor returns the display name for a Slack user ID, falling back
+// userNameFor returns the display name for a Matrix user ID, falling back
 // to the raw ID when the names map has no entry. Returns empty string for
 // an empty userID.
 func (a *App) userNameFor(userID string) string {
@@ -3307,7 +3264,7 @@ func (a *App) userNameFor(userID string) string {
 }
 
 // SetLoadingWorkspaces seeds the startup overlay. Called from
-// cmd/slk/main.go at program start. Delegates to workspaceBootstrap;
+// cmd/mtx/main.go at program start. Delegates to workspaceBootstrap;
 // kept as an App method for backwards-compatible wiring.
 func (a *App) SetLoadingWorkspaces(names []string) {
 	a.bootstrap.SetWorkspaces(names)
@@ -3397,7 +3354,6 @@ func (a *App) setChannelNames(names map[string]string) {
 	a.activityView.SetChannelNames(names)
 	// The Home tab renders channel and user mentions through the same
 	// names; its cached frame must not outlive them.
-	a.appHome.Invalidate()
 }
 
 // pushChannelPicks gives both composers the "#" autocomplete list built
@@ -3421,7 +3377,7 @@ func (a *App) pushChannelPicks() {
 }
 
 // SetChannelService wires the App's ChannelService collaborator
-// (Slack channels API + local cache + session bookkeeping). Build
+// (Matrix channels API + local cache + session bookkeeping). Build
 // one via NewChannelService from a ChannelServiceFuncs bundle.
 func (a *App) SetChannelService(s core.ChannelService) {
 	if s == nil {
@@ -3430,7 +3386,7 @@ func (a *App) SetChannelService(s core.ChannelService) {
 	a.channels = s
 }
 
-// SetSearchService injects the search backend (wired by cmd/slk).
+// SetSearchService injects the search backend (wired by cmd/mtx).
 // Build one via NewSearchService from a SearchServiceFuncs bundle.
 func (a *App) SetSearchService(s core.SearchService) {
 	if s == nil {
@@ -3559,7 +3515,7 @@ func (a *App) SetThreadService(s core.ThreadService) {
 }
 
 // SetActivityService wires the App's ActivityService collaborator
-// (Slack Activity-feed fetch). Build one via core.NewActivityService.
+// (Matrix Activity-feed fetch). Build one via core.NewActivityService.
 func (a *App) SetActivityService(s core.ActivityService) {
 	if s == nil {
 		s = noopActivityService
@@ -3604,7 +3560,7 @@ func (a *App) SetAvatarService(s core.AvatarService) {
 	a.threadPanel.SetSixelAvatarFunc(sixelFn)
 }
 
-// SetReplyAvatars switches the reply row under thread parents to Slack's
+// SetReplyAvatars switches the reply row under thread parents to Matrix's
 // look: the repliers' avatars, then "N replies" ([appearance]
 // reply_avatars). Needs the avatar service.
 func (a *App) SetReplyAvatars(enabled bool) {
@@ -3626,6 +3582,7 @@ func (a *App) replyAvatarFunc() messages.AvatarFunc {
 // SetColoredUsernames enables or disables deterministic per-user coloring
 // of usernames across all message panes and the thread panel.
 func (a *App) SetColoredUsernames(enabled bool) {
+	a.coloredUsernames = enabled
 	for _, m := range a.allWinModels() {
 		m.SetColoredUsernames(enabled)
 	}
@@ -3976,7 +3933,6 @@ func (a *App) SetUserNames(names map[string]string) {
 	a.userNames = names
 	a.threadsView.SetUserNames(names)
 	a.activityView.SetUserNames(names)
-	a.appHome.Invalidate()
 	for _, m := range a.allWinModels() {
 		m.SetUserNames(names)
 	}
@@ -4064,7 +4020,7 @@ func (a *App) seedNewMessagePicker() {
 	a.newMessagePicker.SetUsers(users)
 }
 
-// SetExternalUsers replaces the set of user IDs known to be Slack
+// SetExternalUsers replaces the set of user IDs known to be Matrix
 // Connect / shared-channel guests. Sticky: subsequent SetUserNames
 // calls consult this map when building mention-picker entries.
 // Pass an empty map (or nil) to clear.
@@ -4161,16 +4117,6 @@ func (a *App) SetCommandService(s core.CommandService) {
 	a.commandSvc = s
 }
 
-// SetAppHomeService wires the service that fetches an app DM's Home tab
-// and presses its buttons. A nil s restores the no-op, which reports no
-// Home tab and refuses presses.
-func (a *App) SetAppHomeService(s core.AppHomeService) {
-	if s == nil {
-		s = noopAppHomeService
-	}
-	a.appHomeSvc = s
-}
-
 // SetAppViewService wires the service that refreshes an app modal and
 // presses its buttons. A nil s restores the no-op, which refuses both.
 func (a *App) SetAppViewService(s core.AppViewService) {
@@ -4182,7 +4128,7 @@ func (a *App) SetAppViewService(s core.AppViewService) {
 
 // SetProfileService wires the App's ProfileService collaborator, used
 // by the K-opened user-profile dialog. A nil s restores the no-op
-// default, so a caller can pass through cmd/slk's wiring unconditionally.
+// default, so a caller can pass through cmd/mtx's wiring unconditionally.
 func (a *App) SetProfileService(s core.ProfileService) {
 	if s == nil {
 		s = noopProfileService
@@ -4277,30 +4223,7 @@ func (a *App) activeTeamName() string {
 	if a.activeTeamID != "" {
 		return a.activeTeamID
 	}
-	return "this workspace"
-}
-
-// permalinkBelongsToActiveWorkspace reports whether a parsed archive link
-// uses either the active workspace's auth.test domain or a configured alias.
-func (a *App) permalinkBelongsToActiveWorkspace(pl slackurl.Permalink) bool {
-	return a.permalinkBelongsToTeam(a.activeTeamID, pl)
-}
-
-// permalinkBelongsToTeam reports whether pl's subdomain is teamID's
-// auth.test domain or one of its configured aliases.
-func (a *App) permalinkBelongsToTeam(teamID string, pl slackurl.Permalink) bool {
-	if pl.Subdomain == "" || teamID == "" {
-		return false
-	}
-	if domain := a.workspaceDomains[teamID]; domain != "" && pl.Subdomain == domain {
-		return true
-	}
-	for _, domain := range a.permalinkDomains[teamID] {
-		if pl.Subdomain == domain {
-			return true
-		}
-	}
-	return false
+	return "this space"
 }
 
 // workspaceNameForActive returns the display name of the active workspace
@@ -4360,7 +4283,7 @@ func (a *App) SetMouseWheelLines(n int) {
 	a.mouseWheelLines = n
 }
 
-// SetMentionPills shows Slack's "Unread mentions" pills on the sidebar
+// SetMentionPills shows Matrix's "Unread mentions" pills on the sidebar
 // edges ([sidebar] mention_pills).
 func (a *App) SetMentionPills(enabled bool) {
 	a.sidebar.SetMentionPills(enabled)
@@ -4387,17 +4310,17 @@ func (a *App) SetChannelIndent(n int) {
 
 // SidebarStyle is the [sidebar] look and behaviour switches.
 type SidebarStyle struct {
-	Slack            bool   // slack_style
+	Matrix           bool   // matrix_style
 	PrivateGlyph     string // private_glyph
 	ActiveOnly       bool   // active_only
 	MouseResize      bool   // mouse_resize
 	SortDMsByRecency bool   // sort_dms_by_recency
-	SortChannels     string // sort_channels: auto, recent or alphabetical
+	SortChannels     string // sort_channels: recent or alphabetical
 }
 
 // SetSidebarStyle applies the [sidebar] switches.
 func (a *App) SetSidebarStyle(s SidebarStyle) {
-	a.sidebar.SetSlackStyle(s.Slack)
+	a.sidebar.SetMatrixStyle(s.Matrix)
 	a.sidebar.SetPrivateGlyph(s.PrivateGlyph)
 	a.sidebar.SetActiveOnly(s.ActiveOnly)
 	a.sidebar.SetSortDMsByRecency(s.SortDMsByRecency)
@@ -4406,22 +4329,10 @@ func (a *App) SetSidebarStyle(s SidebarStyle) {
 	a.sidebarMouseResize = s.MouseResize
 }
 
-// setSlackChannelSort records the active workspace's Slack sidebar sort
-// prefs and applies them.
-func (a *App) setSlackChannelSort(channelSort string, boostUnreads bool) {
-	a.slackChannelSort = channelSort
-	a.slackBoostUnreads = boostUnreads
-	a.applyChannelSort()
-}
-
 // applyChannelSort orders channels by recent activity when [sidebar]
-// sort_channels is "recent", or when it is "auto" and the workspace's
-// Slack channel_sort pref is "recent". Unread channels go first when
-// Slack's boost_unreads pref is on.
+// sort_channels is "recent".
 func (a *App) applyChannelSort() {
-	recent := a.sortChannels == "recent" ||
-		(a.sortChannels != "alphabetical" && a.slackChannelSort == "recent")
-	a.sidebar.SetChannelSort(recent, a.slackBoostUnreads)
+	a.sidebar.SetChannelSort(a.sortChannels == "recent", false)
 }
 
 // SetSidebarStartCollapsed starts every sidebar section collapsed.
@@ -4479,7 +4390,7 @@ func (a *App) View() tea.View {
 	// Perf instrumentation: wall-clock the main View() path so we can
 	// correlate user-visible latency (i / arrow keys / thread open-close)
 	// with the cache rebuilds logged from messages.Model.View and
-	// thread.Model.View. SLK_DEBUG=1 only; zero cost otherwise.
+	// thread.Model.View. MTX_DEBUG=1 only; zero cost otherwise.
 	var viewPerfStart time.Time
 	if debuglog.Enabled() {
 		viewPerfStart = time.Now()
@@ -4907,7 +4818,7 @@ func (a *App) tryAttachFromClipboard(target *compose.Model, pathCandidate string
 				3*time.Second,
 			)
 		}
-		filename := "slk-paste-" + time.Now().Format("2006-01-02-15-04-05") + ".png"
+		filename := "mtx-paste-" + time.Now().Format("2006-01-02-15-04-05") + ".png"
 		target.AddAttachment(core.PendingAttachment{
 			Filename: filename,
 			Bytes:    imgBytes,
@@ -5017,14 +4928,14 @@ func (a *App) notifyReadStateChanged() {
 // the sidebar, which re-derives its own display from its channel
 // state, and the aggregate that reaches the window title and status
 // report comes from a.sidebar.UnreadChannelCount(). The parameter is
-// kept rather than dropped because logging the count Slack reported
-// next to the state slk derives is what makes a divergence between
+// kept rather than dropped because logging the count Matrix reported
+// next to the state mtx derives is what makes a divergence between
 // them debuggable.
 //
 // This ALWAYS moves the on-screen cursor. Two callers: the local
 // mark-unread press (reducer_send.go's MessageMarkedUnreadMsg arm),
 // which is a deliberate user action, and applyChannelMarkEcho, which
-// has already decided the inbound channel_marked is not slk's own.
+// has already decided the inbound channel_marked is not mtx's own.
 //
 // Idempotent: calling twice with the same values is a no-op past the
 // first one (the underlying setters short-circuit on equality).
@@ -5039,20 +4950,20 @@ func (a *App) applyChannelMark(channelID, ts string, unreadCount int) {
 
 // applyChannelMarkEcho handles an inbound channel_marked WS event.
 //
-// Slack broadcasts channel_marked to every connected client INCLUDING
+// Matrix broadcasts channel_marked to every connected client INCLUDING
 // the one that issued the mark, so this arrives both for marks made in
-// another Slack client and for slk's own. Applying slk's own would drag
-// the "── new ──" divider to the newest message a round trip after slk
+// another Matrix client and for mtx's own. Applying mtx's own would drag
+// the "── new ──" divider to the newest message a round trip after mtx
 // marked it, deleting the user's place moments after they looked at it.
 // Those are suppressed: the read-state notification still runs, so the
 // sidebar dot and workspace rail clear, but the cursor is left alone.
-// A mark slk did not issue carries no record and still moves the
+// A mark mtx did not issue carries no record and still moves the
 // cursor, which is correct — the user really did read the channel
 // elsewhere. See selfMarkDedup.
 //
 // The dedup lives here rather than inside applyChannelMark because that
 // helper is shared with the local mark-unread press, which must move
-// the divider unconditionally. Those two can collide on ts: slk
+// the divider unconditionally. Those two can collide on ts: mtx
 // auto-marks at the newest message, and "mark this newest message
 // unread so I deal with it later" targets that same ts. Consuming there
 // would silently swallow the user's explicit action for as long as the
@@ -5076,7 +4987,7 @@ func (a *App) applyChannelMarkEcho(channelID, ts string, unreadCount int) {
 // This applies lastRead to the panel unconditionally whenever the panel
 // is open on this thread — there is no self-echo check here. Its sole
 // caller is applyThreadMarkEcho, which has already decided the inbound
-// thread_marked is not slk's own. Mirrors applyChannelMark; see
+// thread_marked is not mtx's own. Mirrors applyChannelMark; see
 // applyThreadMarkEcho for why the dedup does not live here.
 func (a *App) applyThreadMark(channelID, threadTS, lastRead string) {
 	debuglog.Cache("applyThreadMark: channel=%s thread_ts=%s last_read=%s active=%s",
@@ -5096,24 +5007,23 @@ func (a *App) applyThreadMark(channelID, threadTS, lastRead string) {
 // without touching an open thread panel's landmark.
 //
 // Three callers. applyThreadMark runs it as its own tail, after moving
-// the landmark for a mark slk did not issue. The other two are the two
-// ways slk sees its OWN mark: ThreadMarkedLocalMsg, the HTTP call
+// the landmark for a mark mtx did not issue. The other two are the two
+// ways mtx sees its OWN mark: ThreadMarkedLocalMsg, the HTTP call
 // reporting success, and applyThreadMarkEcho's suppressed branch,
-// Slack's broadcast of that same mark coming back. For those two the
+// Matrix's broadcast of that same mark coming back. For those two the
 // panel is on screen, the user is reading it, and its boundary was
 // deliberately set on open from the pre-open cursor (see
-// openSelectedThreadCmd); the mark carries the cursor slk just set —
+// openSelectedThreadCmd); the mark carries the cursor mtx just set —
 // the newest reply — so applying it to the panel would erase the
 // landmark. The read state itself is real, though, so the list flag and
 // the badge must still settle, which is what this does.
 func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
 	if a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, lastRead) {
-		a.sidebar.SetThreadsUnreadCount(a.threadsView.UnreadCount())
 	}
 	// The cursor is already in thread_subscriptions -- markThreadRead
 	// writes it before ThreadMarkedLocalMsg, OnThreadMarked before
 	// ThreadMarkedRemoteMsg -- and the rail's thread half reads that
-	// table (railThreadsUnread in cmd/slk), so recompute the rail here,
+	// table (railThreadsUnread in cmd/mtx), so recompute the rail here,
 	// whether or not the list had a row to settle: after a workspace
 	// switch the list is empty but the cursor still moved.
 	//
@@ -5128,16 +5038,16 @@ func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
 
 // applyThreadMarkEcho handles an inbound thread_marked WS event.
 //
-// Slack broadcasts thread_marked to every connected client INCLUDING
+// Matrix broadcasts thread_marked to every connected client INCLUDING
 // the one that issued the mark, so ThreadMarkedRemoteMsg does NOT mean
-// "another client": it carries slk's own marks back too, chiefly the
+// "another client": it carries mtx's own marks back too, chiefly the
 // mark-on-open from reducer_threads' ThreadRepliesLoadedMsg arm and the
 // auto-mark from flushPendingMarks. Those echoes carry the newest
 // reply, and the panel renders no landmark once its boundary reaches
 // the newest reply — so applying one wipes the "── new ──" divider a
 // round trip after the user opened the thread to look at it. They are
 // suppressed: the threads-list flag and sidebar badge still settle, but
-// the landmark is left where opening the thread put it. A mark slk did
+// the landmark is left where opening the thread put it. A mark mtx did
 // not issue carries no record and still moves the landmark, which is
 // correct — the user really did read the thread elsewhere. See
 // selfMarkDedup.
@@ -5147,7 +5057,7 @@ func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
 // subscriptions.thread.mark endpoint with read=0, so it broadcasts back
 // here exactly as the read marks do. It is deliberately NOT recorded,
 // so its echo is treated as foreign and moves the landmark. That is
-// correct: Slack rolls the cursor back to just before the ts the user
+// correct: Matrix rolls the cursor back to just before the ts the user
 // picked, so applying it renders the landmark exactly where the press
 // asked for it. Do not "complete" the recording sites
 // by adding it: that would suppress the press's own effect, the
@@ -5176,7 +5086,7 @@ func (a *App) applyThreadMarkEcho(channelID, threadTS, lastRead string) {
 
 // applyThreadMarkUnread forces a thread unread from boundaryTS. Used by
 // the user-initiated mark-unread flow, which knows its own intent.
-// It does not go through applyThreadMark's cursor comparison: Slack sets
+// It does not go through applyThreadMark's cursor comparison: Matrix sets
 // the cursor to just BEFORE boundaryTS, so comparing boundaryTS against
 // the newest reply would wrongly report the thread read whenever the
 // boundary is that newest reply.
@@ -5189,7 +5099,6 @@ func (a *App) applyThreadMarkUnread(channelID, threadTS, boundaryTS string) {
 		a.threadPanel.SetLastReadTS(boundaryTS)
 	}
 	if a.threadsView.MarkByThreadTSUnread(channelID, threadTS) {
-		a.sidebar.SetThreadsUnreadCount(a.threadsView.UnreadCount())
 	}
 }
 
@@ -5307,7 +5216,7 @@ func (a *App) markUnreadOfSelected() tea.Cmd {
 
 // openImagePreviewOfSelected dispatches OpenImagePreviewMsg for the
 // first previewable image attachment on the currently-selected message in
-// the focused pane (messages or thread). An image Slack made no thumbnail
+// the focused pane (messages or thread). An image Matrix made no thumbnail
 // for (SVG) has nothing to preview, so it is downloaded and opened in the
 // system viewer instead, through DownloadFileMsg. Returns nil if no message
 // is selected or the selected message has no image attachment.

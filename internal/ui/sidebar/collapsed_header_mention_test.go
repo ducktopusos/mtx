@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/cache"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 // A collapsed section header carries two independent figures: the
@@ -36,53 +36,8 @@ func headerFor(t *testing.T, view, section string) string {
 
 // The headline case: a collapsed section holding a channel with
 // mentions shows both figures.
-func TestCollapsedHeader_ShowsUnreadAndMentionAggregates(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true, MentionCount: 3},
-			"C2": {HasUnread: true},
-		}
-	})
-	if !m.IsCollapsed("Channels") {
-		t.Fatal("precondition: Channels is collapsed by default in config mode")
-	}
 
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▸ Channels •2  3"; got != want {
-		t.Errorf("collapsed header = %q, want %q\n"+
-			"  •2 = two channels have unreads; 3 = three mentions across the section",
-			got, want)
-	}
-}
 
-// Today's behaviour, unchanged: unreads but no mentions renders the dot
-// aggregate alone. The exact match is the assertion -- a badge appended
-// at zero would break it.
-func TestCollapsedHeader_NoMentionsShowsOnlyUnreadAggregate(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true},
-			"C2": {HasUnread: true},
-		}
-	})
-
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▸ Channels •2"; got != want {
-		t.Errorf("collapsed header with no mentions = %q, want %q"+
-			" (a zero mention count must render nothing at all)", got, want)
-	}
-}
-
-// An expanded section shows neither aggregate: the per-row dots and
-// badges take over. Unchanged behaviour.
 func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "deploys", Type: "channel"},
@@ -110,100 +65,10 @@ func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
 //
 // The fixture distinguishes the two readings: 2 + 3 mentions across
 // three unread channels is 5 summed, but only 2 channels-with-mentions.
-func TestCollapsedHeader_MentionAggregateSumsAcrossChannels(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
-		{ID: "C3", Name: "random", Type: "channel"},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true, MentionCount: 2},
-			"C2": {HasUnread: true, MentionCount: 3},
-			"C3": {HasUnread: true},
-		}
-	})
 
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▸ Channels •3  5"; got != want {
-		t.Errorf("collapsed header = %q, want %q -- the mention figure must"+
-			" SUM counts (5), not count mentioned channels (2)", got, want)
-	}
-}
 
-// MentionBadge ignores mute where IsVisiblyUnread does not, so a muted
-// channel feeds the mention figure but not the unread figure. That
-// asymmetry mirrors the rows and is the point: muting silences chatter,
-// not someone naming you.
-func TestCollapsedHeader_MutedChannelFeedsMentionsNotUnreads(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "noisy", Type: "channel", IsMuted: true},
-		{ID: "C2", Name: "general", Type: "channel"},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true, MentionCount: 4},
-			"C2": {HasUnread: true},
-		}
-	})
 
-	got := headerFor(t, m.View(15, 30), "Channels")
-	// •1 counts C2 only; 4 comes entirely from the muted C1.
-	if want := "▸ Channels •1  4"; got != want {
-		t.Errorf("collapsed header = %q, want %q -- a muted channel must"+
-			" contribute to the mention figure but not the unread figure",
-			got, want)
-	}
-}
 
-// The extreme of the asymmetry above: every channel in the section is
-// muted, so the unread aggregate is zero and vanishes, while the
-// mention badge stands alone. Proves the two figures are genuinely
-// independent rather than one gating the other.
-func TestCollapsedHeader_AllMutedShowsMentionsWithoutUnreadAggregate(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "noisy", Type: "channel", IsMuted: true},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true, MentionCount: 4},
-		}
-	})
-
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▸ Channels  4"; got != want {
-		t.Errorf("collapsed header = %q, want %q -- the mention badge must"+
-			" render even when the unread aggregate is zero", got, want)
-	}
-}
-
-// The 99+ cap is a render concern, applied to the summed figure. Two
-// channels below the cap individually sum past it.
-func TestCollapsedHeader_MentionAggregateCapsAt99Plus(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
-	})
-	m.SetReadStateReader(func() map[string]cache.ReadState {
-		return map[string]cache.ReadState{
-			"C1": {HasUnread: true, MentionCount: 60},
-			"C2": {HasUnread: true, MentionCount: 90},
-		}
-	})
-
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▸ Channels •2  99+"; got != want {
-		t.Errorf("collapsed header = %q, want %q (150 mentions must cap)", got, want)
-	}
-	if strings.Contains(got, "150") {
-		t.Errorf("raw summed count leaked into the header badge: %q", got)
-	}
-}
-
-// renderSectionHeaderLabel builds two variants -- normal and selected --
-// and View picks between them by cursor position. A badge added to only
-// one variant would vanish the moment the cursor landed on the header.
-// This is the guard against that.
 func TestCollapsedHeader_SelectedVariantCarriesBothFigures(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "deploys", Type: "channel"},

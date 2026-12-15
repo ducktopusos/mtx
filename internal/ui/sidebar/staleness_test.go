@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
 func TestIsStale(t *testing.T) {
@@ -13,8 +13,8 @@ func TestIsStale(t *testing.T) {
 	threshold := 30 * 24 * time.Hour
 
 	tsAt := func(t time.Time) string {
-		// Slack ts format: "<seconds>.<microseconds>"
-		return formatSlackTS(t)
+		// Matrix ts format: "<seconds>.<microseconds>"
+		return formatMatrixTS(t)
 	}
 
 	cases := []struct {
@@ -87,7 +87,7 @@ func TestIsStale(t *testing.T) {
 			want:       false,
 		},
 		{
-			// Slack's client.counts only returns dm/group_dm entries
+			// Matrix's client.counts only returns dm/group_dm entries
 			// for currently-open conversations. Absence (empty
 			// lastReadTS) is the canonical "this conversation is
 			// closed/stale" signal for these types.
@@ -134,19 +134,19 @@ func TestIsStale(t *testing.T) {
 			want:       false,
 		},
 		{
-			// Slack uses "0000000000.000000" as the LastRead value for
+			// Matrix uses "0000000000.000000" as the LastRead value for
 			// channels the user has never read. These should be
 			// treated as the most-stale of all (never opened) and
-			// auto-hidden. Regression: previously parseSlackTS
+			// auto-hidden. Regression: previously parseMatrixTS
 			// rejected sec<=0, so these stayed visible forever.
-			name:       "Slack 'never read' sentinel '0000000000.000000' is stale",
+			name:       "Matrix 'never read' sentinel '0000000000.000000' is stale",
 			item:       ChannelItem{ID: "MPDM1"},
 			lastReadTS: "0000000000.000000",
 			threshold:  threshold,
 			want:       true,
 		},
 		{
-			name:       "Slack 'never read' bare zero '0' is stale",
+			name:       "Matrix 'never read' bare zero '0' is stale",
 			item:       ChannelItem{ID: "MPDM2"},
 			lastReadTS: "0",
 			threshold:  threshold,
@@ -179,9 +179,9 @@ func TestIsStale(t *testing.T) {
 	}
 }
 
-// formatSlackTS converts a time.Time to a Slack-style timestamp string
-// ("<seconds>.<microseconds>"). Mirrors the format Slack delivers.
-func formatSlackTS(t time.Time) string {
+// formatMatrixTS converts a time.Time to a Matrix-style timestamp string
+// ("<seconds>.<microseconds>"). Mirrors the format Matrix delivers.
+func formatMatrixTS(t time.Time) string {
 	sec := t.Unix()
 	usec := t.Nanosecond() / 1000
 	return formatTSPair(sec, usec)
@@ -193,7 +193,7 @@ func formatSlackTS(t time.Time) string {
 // visible.
 func TestSidebar_HidesStaleChannels(t *testing.T) {
 	now := time.Date(2026, 4, 29, 12, 0, 0, 0, time.UTC)
-	tsAt := func(t time.Time) string { return formatSlackTS(t) }
+	tsAt := func(t time.Time) string { return formatMatrixTS(t) }
 	stale := tsAt(now.Add(-90 * 24 * time.Hour))
 	fresh := tsAt(now.Add(-1 * 24 * time.Hour))
 
@@ -306,7 +306,7 @@ func TestSidebar_RevealKeepsAgedSelectedRow(t *testing.T) {
 	now := time.Date(2026, 4, 29, 12, 0, 0, 0, time.UTC)
 	threshold := 30 * 24 * time.Hour
 	readState := map[string]cache.ReadState{
-		"D-old": {LastReadTS: formatSlackTS(now.Add(-threshold + time.Hour))},
+		"D-old": {LastReadTS: formatMatrixTS(now.Add(-threshold + time.Hour))},
 	}
 	m := New([]ChannelItem{
 		{ID: "C-general", Name: "general", Type: "channel"},

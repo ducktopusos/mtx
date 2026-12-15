@@ -5,7 +5,7 @@ import (
 
 	xansi "github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/bubbles/scrollbar"
+	"mtx/internal/bubbles/scrollbar"
 )
 
 func TestWindow(t *testing.T) {

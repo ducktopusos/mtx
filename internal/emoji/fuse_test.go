@@ -8,10 +8,10 @@ func TestStripSkinTone(t *testing.T) {
 		in   string
 		want string
 	}{
-		// Slack-style suffix.
-		{"slack +1 tone 2", "+1::skin-tone-2", "+1"},
-		{"slack thumbsup tone 5", "thumbsup::skin-tone-5", "thumbsup"},
-		{"slack wave tone 3", "wave::skin-tone-3", "wave"},
+		// Matrix-style suffix.
+		{"matrix +1 tone 2", "+1::skin-tone-2", "+1"},
+		{"matrix thumbsup tone 5", "thumbsup::skin-tone-5", "thumbsup"},
+		{"matrix wave tone 3", "wave::skin-tone-3", "wave"},
 
 		// kyokomi-style suffix.
 		{"kyokomi thumbsup_tone1", "thumbsup_tone1", "thumbsup"},
@@ -34,10 +34,10 @@ func TestStripSkinTone(t *testing.T) {
 		{"single char", "a", "a"},
 		{"five chars", "abcde", "abcde"},
 
-		// Slack-style as exact prefix-only is unusual; still pass through.
-		{"slack form alone", "::skin-tone-2", ""}, // base becomes empty
+		// Matrix-style as exact prefix-only is unusual; still pass through.
+		{"matrix form alone", "::skin-tone-2", ""}, // base becomes empty
 
-		// Slack form first overrides if both somehow present.
+		// Matrix form first overrides if both somehow present.
 		{"both forms", "thumbsup_tone1::skin-tone-2", "thumbsup_tone1"},
 	}
 
@@ -74,14 +74,14 @@ func TestStripSkinToneFromText(t *testing.T) {
 			want: "see :raised_back_of_hand: there",
 		},
 
-		// Slack-style suffix in body text.
+		// Matrix-style suffix in body text.
 		{
-			name: "slack form in text",
+			name: "matrix form in text",
 			in:   ":+1::skin-tone-2: looks good",
 			want: ":+1: looks good",
 		},
 		{
-			name: "slack form thumbsup",
+			name: "matrix form thumbsup",
 			in:   "great :thumbsup::skin-tone-5:",
 			want: "great :thumbsup:",
 		},
@@ -104,12 +104,12 @@ func TestStripSkinToneFromText(t *testing.T) {
 		// must stop at the end of one shortcode, or the toned one's
 		// strip cuts off everything after it.
 		{
-			name: "emoji after a slack-toned emoji",
+			name: "emoji after a matrix-toned emoji",
 			in:   ":+1::skin-tone-5::tada:",
 			want: ":+1::tada:",
 		},
 		{
-			name: "two slack-toned emoji in a row",
+			name: "two matrix-toned emoji in a row",
 			in:   ":wave::skin-tone-2::wave::skin-tone-3:",
 			want: ":wave::wave:",
 		},

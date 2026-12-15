@@ -18,8 +18,8 @@ import (
 	"maunium.net/go/mautrix/id"
 	"maunium.net/go/mautrix/pushrules"
 
-	"github.com/gammons/slk/internal/ui"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui"
+	"mtx/internal/ui/sidebar"
 )
 
 func notifyActions() pushrules.PushActionArray {
@@ -73,7 +73,7 @@ func TestMutedChannels(t *testing.T) {
 	b.cli.PushRules.Store(roomRules(&pushrules.PushRule{RuleID: "!dm", Enabled: true}))
 
 	muted := map[string]bool{}
-	for _, ws := range []string{string(testMe), "!slack", "!signal"} {
+	for _, ws := range []string{string(testMe), "!matrix", "!signal"} {
 		for _, it := range b.channelList(ws) {
 			muted[it.ID] = it.IsMuted
 		}
@@ -92,7 +92,7 @@ func TestMutedChannels(t *testing.T) {
 	b.rooms["!shared"].UnreadMessages = 1
 	got := b.UnreadWorkspaces()
 	slices.Sort(got)
-	if want := []string{"!signal", "!slack"}; !slices.Equal(got, want) {
+	if want := []string{"!matrix", "!signal"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

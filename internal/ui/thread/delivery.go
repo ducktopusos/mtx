@@ -1,12 +1,12 @@
 package thread
 
 import (
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/ui/messages"
 )
 
 // Delivery status on own messages, for engines that report it (Matrix
-// bridges such as Signal; see core.Delivery). Slack reports none, so
+// bridges such as Signal; see core.Delivery). Matrix reports none, so
 // these are never called there.
 
 // SetDelivery records a delivery status for the parent or reply with

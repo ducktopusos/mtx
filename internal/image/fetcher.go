@@ -18,11 +18,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/slackhttp"
+	"mtx/internal/debuglog"
 
 	"golang.org/x/image/draw"
-	// Register WebP decoder with the stdlib image registry. Slack's
+	// Register WebP decoder with the stdlib image registry. Matrix's
 	// avatar CDN (and increasingly its file CDN) serves many images
 	// as image/webp; without this blank import the download succeeds
 	// but image.Decode returns "image: unknown format" and the cache
@@ -49,7 +48,7 @@ type FetchRequest struct {
 	// a fetch is refused with ErrNotAllowed unless the fetcher's
 	// LoadPolicy decides Load for the URL; one loaded because its host
 	// is trusted (not because the user allowed it) must also stay on
-	// allowed hosts through every redirect. Avatars and custom emoji, whose URLs Slack assigns,
+	// allowed hosts through every redirect. Avatars and custom emoji, whose URLs Matrix assigns,
 	// are not gated.
 	Gated bool
 }
@@ -60,9 +59,9 @@ var ErrNotAllowed = errors.New("image: not allowed by image_loading policy")
 
 // maxImageBytes caps a downloaded image body, and maxImagePixels the
 // width*height an image may declare before it is decoded. Both bound the
-// memory one image can make slk allocate: a few-KB PNG can declare a
+// memory one image can make mtx allocate: a few-KB PNG can declare a
 // 100k x 100k canvas, and Go aborts the whole process when an allocation
-// that large fails. Slack's largest thumbnails are far below both.
+// that large fails. Matrix's largest thumbnails are far below both.
 //
 // The pixel cap is on the *declared* canvas, not on bytes, so the figure
 // has to allow for the widest pixel format: a 16-bit RGBA PNG decodes to
@@ -82,20 +81,13 @@ type FetchResult struct {
 	Mime   string
 }
 
-// TeamAuth aliases slackhttp.TeamAuth so existing callers keep
-// compiling; new code should use slackhttp.TeamAuth directly.
-type TeamAuth = slackhttp.TeamAuth
-
 // Fetcher downloads images, stores raw bytes in Cache, decodes, and
 // downscales. Concurrent fetches for the same Key are deduplicated;
 // across-key concurrency is bounded by a semaphore so a channel full
-// of images doesn't trigger Slack's CDN rate limiter (HTTP 429).
+// of images doesn't trigger the server's rate limiter (HTTP 429).
 //
-// For files.slack.com URLs the fetcher attaches per-team auth (xoxc
-// Bearer + 'd' cookie). When the URL's team isn't in our token map
-// (Slack Connect / shared channels), the fetcher tries each registered
-// team's auth in order until one succeeds, then caches the result so
-// subsequent fetches for that foreign team skip the search.
+// For Matrix media, a Downloader set with SetDownloader fetches through
+// the client (credentials, decryption); plain HTTP is used otherwise.
 type Fetcher struct {
 	cache *Cache
 	http  *http.Client
@@ -132,11 +124,6 @@ type Fetcher struct {
 	prerenderProto Protocol
 	prerenderKitty *KittyRenderer // non-nil when prerenderProto == ProtoKitty
 
-	// resolver decides which workspace credentials authenticate a
-	// files.slack.com fetch (per-team map + Slack Connect fallback
-	// retry + learned foreign-team mapping).
-	resolver *slackhttp.AuthResolver
-
 	// policy gates FetchRequest.Gated fetches; nil gates nothing.
 	policy atomic.Pointer[LoadPolicy]
 	// downloader, when set, replaces the HTTP download (see
@@ -161,14 +148,14 @@ func (f *Fetcher) SetDownloader(d Downloader) {
 type redirectGuardKey struct{}
 
 // fetchConcurrencyLimit caps the number of in-flight HTTP fetches.
-// Slack's files.slack.com CDN rate-limits aggressive scraping (HTTP 429).
+// Matrix media servers can rate-limit aggressive scraping (HTTP 429).
 // 4 is the empirical sweet spot: large enough to keep the messages-pane
 // responsive on a fresh channel switch, small enough to stay under the
 // rate limit even when a busy channel has 20+ image attachments visible.
 const fetchConcurrencyLimit = 4
 
 // rateLimitMaxRetries / rateLimitInitialBackoff / rateLimitMaxBackoff
-// govern automatic retry on HTTP 429 from files.slack.com. Slack's
+// govern automatic retry on HTTP 429 from a media server. The
 // rate-limit window is short (a few seconds); exponential backoff
 // recovers without user intervention. Cap at 3 attempts so a stuck
 // 429 doesn't block forever.
@@ -179,7 +166,7 @@ const (
 )
 
 // NewFetcher constructs a Fetcher. If client is nil, a default with a
-// 10-second timeout is used. Auth is empty until SetAuths is called.
+// 10-second timeout is used.
 func NewFetcher(cache *Cache, client *http.Client) *Fetcher {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
@@ -204,19 +191,8 @@ func NewFetcher(cache *Cache, client *http.Client) *Fetcher {
 		cache:       cache,
 		http:        &c,
 		sem:         make(chan struct{}, fetchConcurrencyLimit),
-		resolver:    slackhttp.NewAuthResolver(nil),
 		prerendered: &sync.Map{},
 	}
-}
-
-// SetAuths configures the per-workspace credentials used to
-// authenticate files.slack.com fetches. Each TeamAuth must have a
-// non-empty TeamID. The slice's order determines the order in which
-// fallback auths are tried for foreign-team URLs (Slack Connect).
-// Safe to call once at startup; not safe to mutate the input slice
-// afterward.
-func (f *Fetcher) SetAuths(auths []TeamAuth) {
-	f.resolver = slackhttp.NewAuthResolver(auths)
 }
 
 // SetLoadPolicy installs the policy that gates FetchRequest.Gated
@@ -464,70 +440,25 @@ func (f *Fetcher) maybePrerender(key string, img image.Image, cellT image.Point)
 }
 
 // download fetches url and returns its body bytes + Content-Type.
-//
-// For files.slack.com URLs the fetcher attaches per-team auth. If the
-// URL's team isn't in our token map (Slack Connect), each registered
-// team's auth is tried in order; the winning auth is cached for that
-// foreign team. Auth failures are detected by either a 401/403 status
-// or a 200 with a text/html body (Slack's login page).
-//
-// HTTP 429 responses are retried with exponential backoff up to
-// rateLimitMaxRetries times before giving up.
-func (f *Fetcher) download(ctx context.Context, url string) (body []byte, contentType string, err error) {
-	authsToTry := f.resolver.AuthsForURL(url)
-	// Always try at least one attempt; if we have no auths it's still
-	// fine to fetch unauthenticated URLs (avatars on slack-edge.com).
-	if len(authsToTry) == 0 {
-		authsToTry = []slackhttp.TeamAuth{{}}
-	}
-
-	teamID := slackhttp.TeamIDFromFilesURL(url)
-	var lastErr error
-	for _, auth := range authsToTry {
-		body, ct, status, err := f.tryDownloadWithBackoff(ctx, url, auth)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		if status == http.StatusOK && strings.HasPrefix(strings.ToLower(ct), "image/") {
-			// Success. Remember which auth worked for foreign-team URLs.
-			if teamID != "" && auth.TeamID != "" {
-				debuglog.ImgFetch("file auth: learned team %q is reachable via team %q's auth", teamID, auth.TeamID)
-			}
-			f.resolver.Learn(teamID, auth)
-			return body, ct, nil
-		}
-		// Auth failure (HTML response or 401/403) — try next auth.
-		lastErr = fmt.Errorf("fetch %s: HTTP %d ct=%q (auth failure?)", url, status, ct)
-		debuglog.ImgFetch("file auth: attempt with team %q failed for %s (status=%d ct=%q); trying next",
-			auth.TeamID, url, status, ct)
-	}
-	if lastErr == nil {
-		lastErr = fmt.Errorf("fetch %s: no auth succeeded", url)
-	}
-	return nil, "", lastErr
-}
-
-// tryDownloadWithBackoff issues one logical fetch with rate-limit
-// retry. Returns (body, content-type, status, err). On HTTP 429 the
-// request is retried with exponential backoff up to rateLimitMaxRetries
-// times. On any other terminal status (success or non-429 failure) it
-// returns immediately.
-func (f *Fetcher) tryDownloadWithBackoff(ctx context.Context, url string, auth TeamAuth) ([]byte, string, int, error) {
+func (f *Fetcher) download(ctx context.Context, url string) ([]byte, string, error) {
 	backoff := rateLimitInitialBackoff
 	for attempt := 0; attempt <= rateLimitMaxRetries; attempt++ {
-		body, ct, status, err := f.tryDownload(ctx, url, auth)
+		body, ct, status, err := f.tryDownload(ctx, url)
+		if err != nil {
+			return nil, "", err
+		}
 		if status != http.StatusTooManyRequests {
-			return body, ct, status, err
+			if status != http.StatusOK {
+				return nil, "", fmt.Errorf("fetch %s: HTTP %d", url, status)
+			}
+			return body, ct, nil
 		}
 		if attempt == rateLimitMaxRetries {
-			return body, ct, status, fmt.Errorf("fetch %s: HTTP 429 after %d retries", url, attempt+1)
+			return nil, "", fmt.Errorf("fetch %s: HTTP 429 after %d retries", url, attempt+1)
 		}
-		debuglog.ImgFetch("file auth: HTTP 429 for %s (attempt %d/%d); backing off %s",
-			url, attempt+1, rateLimitMaxRetries+1, backoff)
 		select {
 		case <-ctx.Done():
-			return nil, "", 0, ctx.Err()
+			return nil, "", ctx.Err()
 		case <-time.After(backoff):
 		}
 		backoff *= 2
@@ -535,44 +466,22 @@ func (f *Fetcher) tryDownloadWithBackoff(ctx context.Context, url string, auth T
 			backoff = rateLimitMaxBackoff
 		}
 	}
-	return nil, "", 0, fmt.Errorf("fetch %s: unreachable", url)
+	return nil, "", fmt.Errorf("fetch %s: unreachable", url)
 }
 
-// tryDownload issues a single HTTP GET with the given auth attached
-// (if non-empty). Returns (body, content-type, status-code, err).
-// Body is nil for non-200 responses; caller decides whether to treat
-// them as terminal or retry.
-func (f *Fetcher) tryDownload(ctx context.Context, url string, auth TeamAuth) ([]byte, string, int, error) {
-	httpStart := time.Now()
-	debuglog.ImgFetch("http-try: url=%s auth_team=%q has_token=%v",
-		url, auth.TeamID, auth.Token != "")
+func (f *Fetcher) tryDownload(ctx context.Context, url string) ([]byte, string, int, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		debuglog.ImgFetch("http-result: url=%s dur_ms=%d newrequest_err=%v",
-			url, time.Since(httpStart).Milliseconds(), err)
 		return nil, "", 0, err
-	}
-	if auth.Token != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+auth.Token)
-	}
-	if auth.DCookie != "" {
-		// Inline cookie header: a shared cookie jar can hold only one
-		// 'd' value at a time but workspaces may have different ones.
-		httpReq.Header.Set("Cookie", "d="+auth.DCookie)
 	}
 	resp, err := f.http.Do(httpReq)
 	if err != nil {
-		debuglog.ImgFetch("http-result: url=%s dur_ms=%d transport_err=%v",
-			url, time.Since(httpStart).Milliseconds(), err)
 		return nil, "", 0, fmt.Errorf("fetch %s: %w", url, err)
 	}
 	defer resp.Body.Close()
 	ct := resp.Header.Get("Content-Type")
 	if resp.StatusCode != http.StatusOK {
-		// Drain body for connection reuse, but we don't return it.
 		_, _ = io.Copy(io.Discard, resp.Body)
-		debuglog.ImgFetch("http-result: url=%s status=%d ct=%q dur_ms=%d body_drained",
-			url, resp.StatusCode, ct, time.Since(httpStart).Milliseconds())
 		return nil, ct, resp.StatusCode, nil
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
@@ -580,18 +489,14 @@ func (f *Fetcher) tryDownload(ctx context.Context, url string, auth TeamAuth) ([
 		err = fmt.Errorf("fetch %s: body larger than %d bytes", url, maxImageBytes)
 	}
 	if err != nil {
-		debuglog.ImgFetch("http-result: url=%s status=%d ct=%q dur_ms=%d body_read_err=%v",
-			url, resp.StatusCode, ct, time.Since(httpStart).Milliseconds(), err)
 		return nil, ct, resp.StatusCode, err
 	}
-	debuglog.ImgFetch("http-result: url=%s status=%d ct=%q dur_ms=%d bytes=%d",
-		url, resp.StatusCode, ct, time.Since(httpStart).Milliseconds(), len(body))
 	return body, ct, resp.StatusCode, nil
 }
 
 // safeDecode decodes an image whose declared size is within
 // maxImagePixels. A decoder panic on malformed input is returned as an
-// error: it runs on a fetch goroutine, where a panic would end slk.
+// error: it runs on a fetch goroutine, where a panic would end mtx.
 func safeDecode(r io.ReadSeeker) (img image.Image, err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -682,7 +587,7 @@ func (f *Fetcher) Bytes(key string) ([]byte, error) {
 // first channel visit of a new session: the previous behavior would
 // open + image.Decode + downscale synchronously on the bubbletea
 // Update goroutine for every memo miss with a disk hit -- ~100-200ms
-// per image at typical Slack thumbnail sizes, summing to multi-second
+// per image at typical Matrix thumbnail sizes, summing to multi-second
 // stalls on image-heavy channels. The async Fetch path that callers
 // now drive achieves the same end state (decoded image memoized)
 // without blocking the UI thread.
@@ -707,7 +612,7 @@ func decodedMemoKey(key string, target image.Point) string {
 	return fmt.Sprintf("%s|%dx%d", key, target.X, target.Y)
 }
 
-// ThumbSpec is one Slack thumbnail variant.
+// ThumbSpec is one Matrix thumbnail variant.
 type ThumbSpec struct {
 	URL string
 	W   int

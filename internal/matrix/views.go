@@ -11,12 +11,12 @@ import (
 	"go.mau.fi/gomuks/pkg/hicli/database"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui"
 )
 
-// The TUI's Threads and Activity views were built on Slack's
+// The TUI's Threads and Activity views were built on Matrix's
 // subscriptions.thread and activity.feed APIs. Matrix has neither, so both
 // are answered from the local database: Threads lists the threads the user
 // started or replied to, and Activity lists events that highlighted the

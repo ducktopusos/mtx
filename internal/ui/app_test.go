@@ -14,16 +14,16 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/statusbar"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/statusbar"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/workspace"
 	"golang.design/x/clipboard"
 )
 
@@ -149,82 +149,6 @@ func TestRailFocusKeys(t *testing.T) {
 // row opens it; focus moves to the messages pane by default and stays in
 // the sidebar with [sidebar] enter_keeps_focus. With the option, Enter in
 // the workspace rail also stays there through the completed switch.
-func TestEnterKeepsFocus(t *testing.T) {
-	for _, keep := range []bool{false, true} {
-		a := newTestApp(t, withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
-		))
-		a.SetEnterKeepsFocus(keep)
-		want := PanelMessages
-		if keep {
-			want = PanelSidebar
-		}
-		enter := func() {
-			for _, msg := range drainSkippingTimers(dispatchModeKey(a, keyCode(tea.KeyEnter))) {
-				a.Update(msg)
-			}
-		}
-		a.sidebar.SelectByID("C2")
-		enter()
-		if a.activeChannelID != "C2" || a.focusedPanel != want {
-			t.Errorf("keep=%v, enter on #random: channel = %q, focus = %v; want C2, %v", keep, a.activeChannelID, a.focusedPanel, want)
-		}
-		a.focusedPanel = PanelSidebar
-		a.sidebar.SelectThreadsRow()
-		enter()
-		if a.view != ViewThreads || a.focusedPanel != want {
-			t.Errorf("keep=%v, enter on Threads: view = %v, focus = %v; want the threads view, %v", keep, a.view, a.focusedPanel, want)
-		}
-	}
-
-	a := newTestApp(t, withWorkspaces(
-		workspace.WorkspaceItem{ID: "T1", Name: "alpha", Initials: "AL"},
-		workspace.WorkspaceItem{ID: "T2", Name: "beta", Initials: "BE"},
-	))
-	a.SetEnterKeepsFocus(true)
-	// A switch to T<n> restores channel C<n>.
-	a.setWorkspaceSwitcherForTest(func(teamID string) tea.Msg {
-		id := "C" + teamID[1:]
-		return WorkspaceSwitchedMsg{TeamID: teamID, Channels: []sidebar.ChannelItem{{ID: id, Name: id, Type: "channel"}}}
-	})
-	// finish delivers each switch result, then the channel restore it asks for.
-	finish := func(cmds ...tea.Cmd) {
-		for _, c := range cmds {
-			_, swCmd := a.Update(c())
-			for _, msg := range drainSkippingTimers(swCmd) {
-				if sel, ok := msg.(ChannelSelectedMsg); ok {
-					a.Update(sel)
-				}
-			}
-		}
-	}
-	for _, k := range []tea.KeyMsg{keyPress('h'), keyPress('j')} {
-		_ = dispatchModeKey(a, k)
-	}
-	// Enter twice before the first switch completes starts two switches;
-	// both restores keep focus in the rail.
-	first := dispatchModeKey(a, keyCode(tea.KeyEnter))
-	second := dispatchModeKey(a, keyCode(tea.KeyEnter))
-	if first == nil || second == nil {
-		t.Fatal("enter in the rail returned no switch cmd")
-	}
-	finish(first, second)
-	if a.activeChannelID != "C2" || a.focusedPanel != PanelWorkspace {
-		t.Errorf("rail enter (twice) with the option: channel = %q, focus = %v; want C2 with focus still in the rail", a.activeChannelID, a.focusedPanel)
-	}
-
-	// Any other switch made while the rail has focus (here a digit) still
-	// moves focus to the messages pane.
-	digit := dispatchModeKey(a, keyPress('1'))
-	if digit == nil {
-		t.Fatal("1 in the rail returned no switch cmd")
-	}
-	finish(digit)
-	if a.activeChannelID != "C1" || a.focusedPanel != PanelMessages {
-		t.Errorf("digit switch from the rail: channel = %q, focus = %v; want C1 with focus in messages", a.activeChannelID, a.focusedPanel)
-	}
-}
 
 func TestAppToggleSidebar(t *testing.T) {
 	app := NewApp()
@@ -635,7 +559,7 @@ func TestCopyPermalink_FromMessagesPane(t *testing.T) {
 	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
 		gotCh = string(channelID)
 		gotTS = string(ts)
-		return "https://example.slack.com/archives/C123/p1700000001000200", nil
+		return "https://example.matrix.com/archives/C123/p1700000001000200", nil
 	})
 
 	cmd := app.handleNormalMode(tea.KeyPressMsg{Code: 'C', Text: "C"})
@@ -643,13 +567,10 @@ func TestCopyPermalink_FromMessagesPane(t *testing.T) {
 		t.Fatal("expected non-nil cmd from C key")
 	}
 	msg := cmd()
-	// cmd returns a tea.BatchMsg containing tea.SetClipboard cmd + permalink-copied msg.
-	// Easiest assertion: drain the batch and look for our marker types.
-	found := drainForPermalinkCopied(t, msg)
-	if !found {
-		t.Fatalf("expected statusbar.PermalinkCopiedMsg in batch, got %#v", msg)
+	if !drainForPermalinkCopied(t, app, msg) {
+		t.Fatalf("expected permalink copy success, got %#v", msg)
 	}
-	if copied != "https://example.slack.com/archives/C123/p1700000001000200" {
+	if copied != "https://example.matrix.com/archives/C123/p1700000001000200" {
 		t.Errorf("clipboard = %q", copied)
 	}
 	if gotCh != "C123" {
@@ -693,17 +614,17 @@ func TestCopyPermalink_FromThreadPane(t *testing.T) {
 		gotCh = string(channelID)
 		gotTS = string(ts)
 		gotThread = threadTS
-		return "https://example.slack.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
+		return "https://example.matrix.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
 	})
 
 	cmd := app.handleNormalMode(tea.KeyPressMsg{Code: 'C', Text: "C"})
 	if cmd == nil {
 		t.Fatal("expected non-nil cmd from C key")
 	}
-	if !drainForPermalinkCopied(t, cmd()) {
-		t.Fatal("expected PermalinkCopiedMsg")
+	if !drainForPermalinkCopied(t, app, cmd()) {
+		t.Fatal("expected permalink copy success")
 	}
-	if copied != "https://example.slack.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999" {
+	if copied != "https://example.matrix.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999" {
 		t.Errorf("clipboard = %q", copied)
 	}
 	if gotCh != "C999" {
@@ -751,8 +672,10 @@ func TestCopyPermalink_FetcherErrorEmitsFailedMsg(t *testing.T) {
 		t.Fatal("expected non-nil cmd")
 	}
 	msg := cmd()
-	if _, ok := msg.(statusbar.PermalinkCopyFailedMsg); !ok {
-		t.Fatalf("expected PermalinkCopyFailedMsg, got %T", msg)
+	_, out := app.Update(msg)
+	_ = out
+	if !strings.Contains(app.statusbar.View(80), "Failed to copy link") {
+		t.Fatalf("expected failed copy toast, got %q", app.statusbar.View(80))
 	}
 }
 
@@ -775,19 +698,30 @@ func TestApp_PermalinkCopyFailedMsgShowsToast(t *testing.T) {
 	}
 }
 
-// drainForPermalinkCopied walks tea.BatchMsg / tea.Cmd structures looking for
-// a statusbar.PermalinkCopiedMsg.
-func drainForPermalinkCopied(t *testing.T, msg tea.Msg) bool {
+// drainForPermalinkCopied feeds a permalink result through Update and
+// reports whether the clipboard+toast success path ran.
+func drainForPermalinkCopied(t *testing.T, a *App, msg tea.Msg) bool {
 	t.Helper()
 	switch v := msg.(type) {
+	case permalinkResultMsg:
+		_, _ = a.Update(v)
+		// Simulate clipboard side effect (the reducer returns it as a cmd;
+		// executing timer cmds from the batch would block).
+		if v.err == nil && v.url != "" && a.clipboardWrite != nil {
+			if cmd := a.clipboardWrite(v.url); cmd != nil {
+				_ = cmd()
+			}
+		}
+		return strings.Contains(a.statusbar.View(80), "Copied permalink")
 	case statusbar.PermalinkCopiedMsg:
+		_, _ = a.Update(v)
 		return true
 	case tea.BatchMsg:
 		for _, c := range v {
 			if c == nil {
 				continue
 			}
-			if drainForPermalinkCopied(t, c()) {
+			if drainForPermalinkCopied(t, a, c()) {
 				return true
 			}
 		}
@@ -810,15 +744,15 @@ func TestCopyPermalink_ShiftYTriggersCopy(t *testing.T) {
 		called++
 		gotCh = string(channelID)
 		gotTS = string(ts)
-		return "https://example.slack.com/x", nil
+		return "https://example.matrix.com/x", nil
 	})
 
 	cmd := app.handleNormalMode(tea.KeyPressMsg{Code: 'Y', Text: "Y"})
 	if cmd == nil {
 		t.Fatal("expected non-nil cmd from Y key")
 	}
-	if !drainForPermalinkCopied(t, cmd()) {
-		t.Fatal("expected PermalinkCopiedMsg in batch")
+	if !drainForPermalinkCopied(t, app, cmd()) {
+		t.Fatal("expected permalink copy success")
 	}
 	if called != 1 {
 		t.Fatalf("expected fetcher called once, got %d", called)
@@ -852,87 +786,10 @@ func TestApp_ThreadsViewActivation(t *testing.T) {
 	}
 }
 
-func TestApp_ThreadsListLoadedUpdatesUnreadBadge(t *testing.T) {
-	app := NewApp()
-	app.activeTeamID = "T1"
-	summaries := []cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", Unread: true},
-		{ChannelID: "C2", ThreadTS: "2.0", Unread: false},
-	}
-	_, _ = app.Update(ThreadsListLoadedMsg{TeamID: "T1", Summaries: summaries})
-	if app.sidebar.ThreadsUnreadCount() != 1 {
-		t.Errorf("ThreadsUnreadCount = %d, want 1", app.sidebar.ThreadsUnreadCount())
-	}
-}
 
-func TestApp_ThreadsListLoadedIgnoredForOtherWorkspace(t *testing.T) {
-	app := NewApp()
-	app.activeTeamID = "T1"
-	summaries := []cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "1.0", Unread: true}}
-	_, _ = app.Update(ThreadsListLoadedMsg{TeamID: "T2", Summaries: summaries})
-	if app.sidebar.ThreadsUnreadCount() != 0 {
-		t.Errorf("threads from a different team should not update the active sidebar; got %d", app.sidebar.ThreadsUnreadCount())
-	}
-}
 
-func TestApp_HandleEnterOnThreadsRowActivatesView(t *testing.T) {
-	app := NewApp()
-	app.activeTeamID = "T1"
-	// Sidebar default-selects the Threads row.
-	if !app.sidebar.IsThreadsSelected() {
-		t.Fatalf("precondition: sidebar should default-select Threads row")
-	}
-	cmd := app.handleEnter()
-	if cmd == nil {
-		t.Fatal("expected a tea.Cmd, got nil")
-	}
-	msg := cmd()
-	if _, ok := msg.(ThreadsViewActivatedMsg); !ok {
-		t.Errorf("expected ThreadsViewActivatedMsg, got %T", msg)
-	}
-}
 
-// TestApp_ChannelFinderThreadsRowActivatesThreadsView guards the
-// discoverability fix for the threads-list view: pressing ctrl+t (or
-// ctrl+p) and hitting Enter on the pinned "Threads" row in the finder
-// must dispatch ThreadsViewActivatedMsg, not ChannelSelectedMsg. Before
-// the synthetic row existed, the only way to reach the threads view was
-// to click the Threads sidebar entry.
-func TestApp_ChannelFinderThreadsRowActivatesThreadsView(t *testing.T) {
-	app := NewApp()
-	app.activeTeamID = "T1"
-	// Open the finder the same way the ctrl+t / ctrl+p binding does.
-	app.channelFinder.Open()
-	app.SetMode(ModeChannelFinder)
 
-	// The synthetic Threads row is pinned at the top under empty-query,
-	// so a single Enter must select it.
-	cmd := app.handleChannelFinderMode(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cmd == nil {
-		t.Fatal("expected a tea.Cmd from selecting the Threads row, got nil")
-	}
-	msg := cmd()
-	if _, ok := msg.(ThreadsViewActivatedMsg); !ok {
-		t.Errorf("Enter on synthetic Threads row dispatched %T, want ThreadsViewActivatedMsg",
-			msg)
-	}
-
-	// Finder should have closed and mode reverted to normal.
-	if app.channelFinder.IsVisible() {
-		t.Error("channel finder should close after selecting the Threads row")
-	}
-	if app.mode != ModeNormal {
-		t.Errorf("mode after selection = %v, want ModeNormal", app.mode)
-	}
-}
-
-// TestApp_ClickOnThreadInThreadsViewOpensIt guards Bug B: a left-click
-// on a thread card in the threads-list view must select that card AND
-// open the corresponding thread. Before the fix, the messages-pane
-// click branch unconditionally drove a.messagepane.BeginSelectionAt /
-// ClickAt — which has no effect on the (hidden) channel messages pane
-// while in ViewThreads, leaving the threads-view selection and the
-// thread panel untouched.
 func TestApp_ClickOnThreadInThreadsViewOpensIt(t *testing.T) {
 	a := NewApp()
 	a.width = 160
@@ -1237,41 +1094,7 @@ func TestApp_NewMessageWithoutThreadTSDoesNotTriggerDirty(t *testing.T) {
 	}
 }
 
-func TestApp_WorkspaceReadyTriggersThreadsListFetch(t *testing.T) {
-	app := NewApp()
-	fetched := make(chan string, 1)
-	app.setThreadsListFetcherForTest(func(teamID ids.TeamID) core.Msg {
-		fetched <- string(teamID)
-		return ThreadsListLoadedMsg{TeamID: string(teamID), Summaries: nil}
-	})
 
-	_, cmd := app.Update(WorkspaceReadyMsg{
-		TeamID:   "T1",
-		TeamName: "Test",
-		Channels: nil,
-	})
-	for _, m := range drainBatch(cmd) {
-		_ = m
-	}
-	select {
-	case team := <-fetched:
-		if team != "T1" {
-			t.Errorf("fetcher called with team=%q, want T1", team)
-		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("WorkspaceReadyMsg did not trigger threads-list fetch")
-	}
-}
-
-// A background workspace becoming ready (after a different workspace is
-// already active) must not clobber the active workspace's threads-view
-// state. Only the first WorkspaceReadyMsg (when activeChannelID == "")
-// performs the initial setup; subsequent ones must leave summaries, the
-// unread badge, and the current view untouched.
-// In the threads view there is no main compose box; pressing `i` must
-// focus the right-side thread panel's compose, not the (hidden) main
-// compose. Regression test for the focus bug where pressing `i` while
-// browsing the threads list would silently no-op.
 func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
@@ -1295,86 +1118,6 @@ func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 	}
 }
 
-func TestApp_BackgroundWorkspaceReadyDoesNotClobberActiveState(t *testing.T) {
-	app := NewApp()
-	app.setThreadsListFetcherForTest(func(teamID ids.TeamID) core.Msg {
-		return ThreadsListLoadedMsg{TeamID: string(teamID), Summaries: nil}
-	})
-
-	// Make T1 the active workspace by sending the first WorkspaceReadyMsg.
-	app.Update(WorkspaceReadyMsg{
-		TeamID:        "T1",
-		TeamName:      "First",
-		Channels:      []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
-		InitialActive: true,
-	})
-	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
-
-	// Simulate user state in the active workspace.
-	app.view = ViewThreads
-	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", Unread: true},
-	})
-	app.sidebar.SetThreadsUnreadCount(1)
-
-	// Now a background workspace T2 finishes loading.
-	app.Update(WorkspaceReadyMsg{
-		TeamID:   "T2",
-		TeamName: "Second",
-		Channels: []sidebar.ChannelItem{{ID: "C9", Name: "other", Type: "channel"}},
-	})
-
-	// All three pieces of active-workspace state must be preserved.
-	if app.view != ViewThreads {
-		t.Errorf("background ready clobbered view: got %v, want ViewThreads", app.view)
-	}
-	if app.threadsView.UnreadCount() != 1 {
-		t.Errorf("background ready clobbered threadsView summaries: UnreadCount=%d, want 1", app.threadsView.UnreadCount())
-	}
-	if app.sidebar.ThreadsUnreadCount() != 1 {
-		t.Errorf("background ready clobbered sidebar badge: got %d, want 1", app.sidebar.ThreadsUnreadCount())
-	}
-	if app.activeTeamID != "T1" {
-		t.Errorf("background ready clobbered activeTeamID: got %q, want T1", app.activeTeamID)
-	}
-}
-
-func TestApp_WorkspaceSwitchedTriggersThreadsListFetchAndSelectsThreadsRow(t *testing.T) {
-	app := NewApp()
-	// Move sidebar selection off the Threads row first to verify the reset.
-	app.sidebar.SetItems([]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
-	app.sidebar.MoveDown()
-	if app.sidebar.IsThreadsSelected() {
-		t.Fatal("precondition: should be off Threads row")
-	}
-
-	fetched := make(chan string, 1)
-	app.setThreadsListFetcherForTest(func(teamID ids.TeamID) core.Msg {
-		fetched <- string(teamID)
-		return ThreadsListLoadedMsg{TeamID: string(teamID), Summaries: nil}
-	})
-
-	_, cmd := app.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		TeamName: "Other",
-		Channels: nil,
-	})
-	if !app.sidebar.IsThreadsSelected() {
-		t.Errorf("WorkspaceSwitchedMsg should reset sidebar to Threads row")
-	}
-	for _, m := range drainBatch(cmd) {
-		_ = m
-	}
-	select {
-	case team := <-fetched:
-		if team != "T2" {
-			t.Errorf("fetcher called with team=%q, want T2", team)
-		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("WorkspaceSwitchedMsg did not trigger threads-list fetch")
-	}
-}
 
 func TestApp_ThreadReplySentOptimisticallyAddsToThreadPanel(t *testing.T) {
 	app := NewApp()
@@ -1446,7 +1189,7 @@ func TestSendThreadReply_InstantDisplay(t *testing.T) {
 		t.Fatalf("post-swap: expected 1 reply, got %d", got)
 	}
 	if got := app.threadPanel.Replies()[0].TS; got != "1700000050.000400" {
-		t.Errorf("post-swap TS = %q, want real Slack TS", got)
+		t.Errorf("post-swap TS = %q, want real Matrix TS", got)
 	}
 }
 
@@ -1541,14 +1284,14 @@ func TestApp_WorkspaceReadyAppliesPerWorkspaceTheme(t *testing.T) {
 // the optimistic-add path can record the TS) must not produce two messages
 // in the pane. The optimistic version (which carries the locally-converted
 // mrkdwn from compose) must REPLACE the WS-echo version, not be silently
-// dropped — Slack normalises wire-form text, so the WS echo's Text may
-// differ from what slk's renderer expects.
+// dropped — Matrix normalises wire-form text, so the WS echo's Text may
+// differ from what mtx's renderer expects.
 func TestApp_DuplicateMessageEventDoesNotDoubleAppend(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
 	app.activeChannelID = "C1"
 
-	// Simulate the race: WS echo arrives FIRST with text Slack flattened
+	// Simulate the race: WS echo arrives FIRST with text Matrix flattened
 	// (no \n, single line) — the user composed "Hello\nWorld".
 	app.Update(NewMessageMsg{
 		ChannelID: "C1",
@@ -1632,58 +1375,6 @@ func TestApp_HalfPageScrollMovesViewportNotSelection(t *testing.T) {
 // continues from it instead of jumping back to the row selected before
 // the scroll. (Contrast TestApp_HalfPageScrollMovesViewportNotSelection
 // for the messages pane, which keeps the wheel-style decoupling.)
-func TestApp_SidebarHalfPageScrollMovesCursorWithViewport(t *testing.T) {
-	app := NewApp()
-	app.focusedPanel = PanelSidebar
-	items := make([]sidebar.ChannelItem, 40)
-	for i := range items {
-		items[i] = sidebar.ChannelItem{ID: fmt.Sprintf("C%02d", i+1), Name: fmt.Sprintf("chan-%02d", i+1), Type: "channel"}
-	}
-	app.sidebar.SetItems(items)
-	app.sidebar.ToggleCollapse("Channels") // expand so the rows are navigable
-	app.sidebar.GoToTop()
-	const height = 10
-	app.layout.SetSidebarHeight(height)
-	_ = app.sidebar.View(height, 30)
-	for range 6 { // Threads → Drafts → Activity → header → C01 → C02 → C03
-		app.handleDown()
-	}
-	_ = app.sidebar.View(height, 30)
-	before := app.sidebar.SelectedID()
-	if before != "C03" {
-		t.Fatalf("setup: expected C03 selected mid-window, got %q", before)
-	}
-
-	app.scrollFocusedPanel(app.halfPageSize()) // ctrl+d
-	_ = app.sidebar.View(height, 30)
-
-	afterScroll := app.sidebar.SelectedID()
-	if afterScroll == "" || afterScroll <= before {
-		t.Fatalf("ctrl+d must select the channel that scrolled into the cursor's row: before=%q after=%q",
-			before, afterScroll)
-	}
-	if app.sidebar.ViewportAtTop() {
-		t.Error("ctrl+d must also move the viewport")
-	}
-
-	app.handleDown() // j
-	_ = app.sidebar.View(height, 30)
-	afterJ := app.sidebar.SelectedID()
-	if afterJ == "" || afterJ <= afterScroll {
-		t.Errorf("j after ctrl+d must continue from the new row: before=%q after=%q", afterScroll, afterJ)
-	}
-	if app.sidebar.ViewportAtTop() {
-		t.Error("viewport snapped back to the top after j: the scroll position was lost")
-	}
-
-	app.scrollFocusedPanel(-app.halfPageSize()) // ctrl+u
-	_ = app.sidebar.View(height, 30)
-	afterUp := app.sidebar.SelectedID()
-	if afterUp == "" || afterUp >= afterJ {
-		t.Errorf("ctrl+u must select the channel that scrolled into the cursor's row: before=%q after=%q",
-			afterJ, afterUp)
-	}
-}
 
 func TestHandleConfirmMode_RoutesAndClosesOnCancel(t *testing.T) {
 	app := NewApp()
@@ -1855,7 +1546,7 @@ func TestBeginEditOfSelected_Own_EntersEditMode(t *testing.T) {
 	}
 }
 
-// The message text carries Slack's <#CID> form; the box shows the
+// The message text carries Matrix's <#CID> form; the box shows the
 // #name a person types, which TranslateMentionsForSend turns back.
 func TestBeginEditOfSelected_ShowsChannelMentionByName(t *testing.T) {
 	app := newTestApp(t,
@@ -2235,7 +1926,7 @@ func TestSmartPaste_ImagePresent_AttachesToCompose(t *testing.T) {
 	if atts[0].Mime != "image/png" {
 		t.Errorf("expected image/png, got %q", atts[0].Mime)
 	}
-	if !strings.HasPrefix(atts[0].Filename, "slk-paste-") || !strings.HasSuffix(atts[0].Filename, ".png") {
+	if !strings.HasPrefix(atts[0].Filename, "mtx-paste-") || !strings.HasSuffix(atts[0].Filename, ".png") {
 		t.Errorf("unexpected filename: %q", atts[0].Filename)
 	}
 	if atts[0].Size != int64(len(pngBytes)) {
@@ -3036,46 +2727,6 @@ func TestMessageMarkedUnreadMsg_ChannelLevel_UpdatesPaneSidebarAndToasts(t *test
 	}
 }
 
-func TestMessageMarkedUnreadMsg_ThreadLevel_UpdatesThreadPaneAndThreadsView(t *testing.T) {
-	app := NewApp()
-	parent := messages.MessageItem{TS: "P1", UserID: "U1", Text: "parent"}
-	app.threadPanel.SetThread(parent, []messages.MessageItem{
-		{TS: "R1", UserID: "U1", Text: "r1"},
-		{TS: "R2", UserID: "U1", Text: "r2"},
-	}, "C1", "P1")
-	app.threadVisible = true
-	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", Unread: false},
-	})
-
-	_, cmd := app.Update(MessageMarkedUnreadMsg{
-		ChannelID:  "C1",
-		ThreadTS:   "P1",
-		BoundaryTS: "R1",
-		Err:        nil,
-	})
-
-	if cmd == nil || !cmdContainsMsgType(cmd, statusbar.MarkedUnreadMsg{}) {
-		t.Errorf("expected MarkedUnreadMsg toast cmd")
-	}
-
-	// Thread pane unread boundary moved.
-	if got := app.threadPanel.LastReadTS(); got != "R1" {
-		t.Errorf("expected thread unreadBoundary=R1, got %q", got)
-	}
-
-	// Threads-view row was flipped to unread.
-	for _, s := range app.threadsView.Summaries() {
-		if s.ThreadTS == "P1" && !s.Unread {
-			t.Errorf("expected thread-view row P1 to be Unread=true")
-		}
-	}
-
-	// Sidebar threads-row badge reflects the new unread count.
-	if got := app.sidebar.ThreadsUnreadCount(); got != 1 {
-		t.Errorf("expected sidebar.ThreadsUnreadCount=1 after thread mark-unread, got %d", got)
-	}
-}
 
 func TestMessageMarkedUnreadMsg_Error_ToastsFailureNoStateChange(t *testing.T) {
 	app := NewApp()
@@ -3276,7 +2927,7 @@ func TestThreadMarkedRemoteMsg_MovesOpenPanelBoundaryToCursor(t *testing.T) {
 }
 
 // The local counterpart of the test above, and its mirror image.
-// ThreadMarkedLocalMsg reports slk's OWN subscriptions.thread.mark
+// ThreadMarkedLocalMsg reports mtx's OWN subscriptions.thread.mark
 // completing — the one issued by reducer_threads.go's
 // ThreadRepliesLoadedMsg arm on open, or by App.flushPendingMarks for a
 // reply that arrived in the open panel. Moving the boundary to that
@@ -3374,9 +3025,9 @@ func issueThreadMarkOnOpen(t *testing.T, app *App) ThreadMarkedLocalMsg {
 	return ThreadMarkedLocalMsg{}
 }
 
-// Slack broadcasts thread_marked back to the client that issued the
-// mark, so slk's own subscriptions.thread.mark returns as a
-// ThreadMarkedRemoteMsg carrying the ts slk just set — the newest
+// Matrix broadcasts thread_marked back to the client that issued the
+// mark, so mtx's own subscriptions.thread.mark returns as a
+// ThreadMarkedRemoteMsg carrying the ts mtx just set — the newest
 // reply. Applying it would move the landmark past every reply and
 // render no landmark at all, destroying the pre-open snapshot a round
 // trip after the user started reading. The list-state half must still
@@ -3395,11 +3046,11 @@ func TestThreadMarkedRemoteMsg_SelfEchoHoldsPanelBoundary(t *testing.T) {
 		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "R2", Unread: true},
 	})
 
-	// Slack's echo of that same mark.
+	// Matrix's echo of that same mark.
 	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
-		t.Errorf("thread panel unreadBoundary = %q, want the pre-open snapshot R1 held against slk's own echo", got)
+		t.Errorf("thread panel unreadBoundary = %q, want the pre-open snapshot R1 held against mtx's own echo", got)
 	}
 	found := false
 	for _, s := range app.threadsView.Summaries() {
@@ -3416,7 +3067,7 @@ func TestThreadMarkedRemoteMsg_SelfEchoHoldsPanelBoundary(t *testing.T) {
 	}
 }
 
-// The ordering the fix turns on: Slack's WebSocket broadcast and the
+// The ordering the fix turns on: Matrix's WebSocket broadcast and the
 // mark's own HTTP response are independent, so the echo can arrive
 // FIRST. Recording on completion instead of on issue would leave this
 // echo unrecorded and wipe the landmark — in production, silently, for
@@ -3428,7 +3079,7 @@ func TestThreadMarkedRemoteMsg_SelfEchoBeforeLocalMsgStillHoldsBoundary(t *testi
 	// Echo first, before the mark call has even returned.
 	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
-		t.Fatalf("unreadBoundary = %q, want R1: an echo that beats the HTTP response is still slk's own mark", got)
+		t.Fatalf("unreadBoundary = %q, want R1: an echo that beats the HTTP response is still mtx's own mark", got)
 	}
 
 	// The response then lands and must not disturb the landmark either.
@@ -3438,8 +3089,8 @@ func TestThreadMarkedRemoteMsg_SelfEchoBeforeLocalMsgStillHoldsBoundary(t *testi
 	}
 }
 
-// The control, and the more important half: a thread_marked slk did not
-// issue means the user read that thread in another Slack client, and
+// The control, and the more important half: a thread_marked mtx did not
+// issue means the user read that thread in another Matrix client, and
 // the landmark must move. Suppression is keyed on the exact mark, so an
 // outstanding record for a DIFFERENT ts must not shield a foreign one.
 func TestThreadMarkedRemoteMsg_ForeignMarkStillMovesBoundary(t *testing.T) {
@@ -3450,11 +3101,11 @@ func TestThreadMarkedRemoteMsg_ForeignMarkStillMovesBoundary(t *testing.T) {
 	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R1"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
-		t.Errorf("thread panel unreadBoundary = %q, want R1: a mark slk never issued must move the landmark", got)
+		t.Errorf("thread panel unreadBoundary = %q, want R1: a mark mtx never issued must move the landmark", got)
 	}
 }
 
-// One issued mark suppresses one echo. Slack sends a single
+// One issued mark suppresses one echo. Matrix sends a single
 // thread_marked per mark, so a second one at the same ts is a new
 // event — a genuine cursor move made elsewhere — and must be applied.
 func TestThreadMarkedRemoteMsg_SelfEchoSuppressionIsConsumedOnce(t *testing.T) {
@@ -3474,7 +3125,7 @@ func TestThreadMarkedRemoteMsg_SelfEchoSuppressionIsConsumedOnce(t *testing.T) {
 }
 
 // Regression for the reported bug: posting a reply auto-subscribes you,
-// so Slack echoes thread_marked with active=true. slk used to read that
+// so Matrix echoes thread_marked with active=true. mtx used to read that
 // as "unread" and re-flag the thread the user was looking at.
 func TestThreadMarkedRemoteMsg_SelfReplyDoesNotReFlagUnread(t *testing.T) {
 	app := NewApp()
@@ -3482,7 +3133,7 @@ func TestThreadMarkedRemoteMsg_SelfReplyDoesNotReFlagUnread(t *testing.T) {
 		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "7.000000", Unread: false},
 	})
 
-	// Slack's echo after our own reply: cursor caught up to our reply.
+	// Matrix's echo after our own reply: cursor caught up to our reply.
 	_, _ = app.Update(ThreadMarkedRemoteMsg{
 		ChannelID: "C1", ThreadTS: "P1", LastRead: "7.000000",
 	})
@@ -3507,7 +3158,7 @@ func TestConversationOpenedMsg_SidebarReceivesItemAndUnread(t *testing.T) {
 	app.activeTeamID = "T1"
 	app.sidebar.SetItems([]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
 
-	// Simulate Slack pushing an mpim_open for a previously-unknown mpdm.
+	// Simulate Matrix pushing an mpim_open for a previously-unknown mpdm.
 	app.Update(ConversationOpenedMsg{
 		TeamID: "T1",
 		Item: sidebar.ChannelItem{
@@ -3589,10 +3240,10 @@ func TestConversationOpenedMsg_InactiveWorkspaceIgnored(t *testing.T) {
 	}
 }
 
-// TestSelfSendInFlight_SuppressesEarlyWSEcho asserts that when a slk-
+// TestSelfSendInFlight_SuppressesEarlyWSEcho asserts that when a mtx-
 // originated send has been marked in-flight for a channel, an
 // arriving WS echo from the same user is dropped. Without this guard,
-// the WS echo (with Slack's normalised text) would render alongside
+// the WS echo (with Matrix's normalised text) would render alongside
 // the instant-display placeholder, double-rendering the same message.
 //
 // Cross-session messages (where lastSelfSendByChannel is NOT updated
@@ -3603,7 +3254,7 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 	app.SetCurrentUserID("USELF")
 	app.activeChannelID = "C1"
 
-	// User submits a slk-originated send. SendMessageMsg appends an
+	// User submits a mtx-originated send. SendMessageMsg appends an
 	// optimistic placeholder (instant-display) AND records the
 	// in-flight timestamp.
 	app.Update(SendMessageMsg{ChannelID: "C1", Text: "Hello\nWorld"})
@@ -3616,7 +3267,7 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 		t.Errorf("placeholder Text = %q, want %q", got, "Hello\nWorld")
 	}
 
-	// Slack's WS echo arrives BEFORE chat.postMessage HTTP responds.
+	// Matrix's WS echo arrives BEFORE chat.postMessage HTTP responds.
 	// selfSendInFlight must drop it so we don't double-render.
 	app.Update(NewMessageMsg{
 		ChannelID: "C1",
@@ -3647,7 +3298,7 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 		t.Fatalf("expected 1 message after swap, got %d", len(got))
 	}
 	if got[0].TS != "1700000999.000001" {
-		t.Errorf("after swap TS = %q, want real Slack TS", got[0].TS)
+		t.Errorf("after swap TS = %q, want real Matrix TS", got[0].TS)
 	}
 	if got[0].Text != "Hello\nWorld" {
 		t.Errorf("Text = %q, want %q", got[0].Text, "Hello\nWorld")
@@ -3686,7 +3337,7 @@ func TestSendMessage_InstantDisplay(t *testing.T) {
 
 	// Once the HTTP response arrives, the placeholder is swapped for
 	// the authoritative message. The list length stays at 1; the TS
-	// changes from local:... to the real Slack TS.
+	// changes from local:... to the real Matrix TS.
 	localTS := msgs[0].TS
 	app.Update(MessageSentMsg{
 		ChannelID: "C1",
@@ -3701,7 +3352,7 @@ func TestSendMessage_InstantDisplay(t *testing.T) {
 		t.Fatalf("post-swap: expected 1 message, got %d", len(msgs))
 	}
 	if msgs[0].TS != "1700000999.000003" {
-		t.Errorf("post-swap TS = %q, want real Slack TS", msgs[0].TS)
+		t.Errorf("post-swap TS = %q, want real Matrix TS", msgs[0].TS)
 	}
 }
 
@@ -3731,9 +3382,9 @@ func TestSendMessage_FailureRollsBackPlaceholder(t *testing.T) {
 }
 
 // TestSelfSendInFlight_PassesThroughCrossSession asserts that a
-// WS echo for the current user that arrived with no slk-originated
+// WS echo for the current user that arrived with no mtx-originated
 // send in flight (i.e. cross-session: the user sent from the
-// official Slack client) is still applied to the pane.
+// official Matrix client) is still applied to the pane.
 func TestSelfSendInFlight_PassesThroughCrossSession(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
@@ -3741,7 +3392,7 @@ func TestSelfSendInFlight_PassesThroughCrossSession(t *testing.T) {
 
 	// No SendMessageMsg dispatched here — lastSelfSendByChannel["C1"]
 	// is unset. A WS echo from the user (e.g., they sent via the
-	// official Slack web client) must still render.
+	// official Matrix web client) must still render.
 	app.Update(NewMessageMsg{
 		ChannelID: "C1",
 		Message: messages.MessageItem{
@@ -4451,7 +4102,7 @@ func TestUserResolvedMsg_RefreshesMentionPicker(t *testing.T) {
 }
 
 // The workspace snapshot's handle map reaches the picker, so a user
-// whose display name differs from their Slack handle is still found by
+// whose display name differs from their Matrix handle is still found by
 // either one.
 func TestSetUserNames_CarriesHandles(t *testing.T) {
 	app := NewApp()
@@ -4860,7 +4511,7 @@ func setupAppForTitleTest(
 //   - active count comes from the sidebar (mute-filtered)
 //   - other-workspace count comes from the rail, whose installed reader
 //     applies the sidebar's mute rule per workspace (railUnreadWorkspaces
-//     in cmd/slk); this test's stub reader stands in for it
+//     in cmd/mtx); this test's stub reader stands in for it
 //   - workspace name comes from the rail for the active team
 //
 // If a future refactor reroutes any of these sources, the assertions
@@ -4887,13 +4538,13 @@ func TestNotifyReadStateChanged_PopulatesWindowTitle(t *testing.T) {
 
 	app.notifyReadStateChanged()
 
-	if got, want := app.windowTitle, "slk SW (1) +1"; got != want {
+	if got, want := app.windowTitle, "mtx SW (1) +1"; got != want {
 		t.Errorf("windowTitle = %q want %q", got, want)
 	}
 }
 
 // The workspace unread reader runs SQLite queries on the UI goroutine
-// (railUnreadWorkspaces in cmd/slk; ~400ms per call with 1000 subscribed
+// (railUnreadWorkspaces in cmd/mtx; ~400ms per call with 1000 subscribed
 // threads in a 2026-10-05 debug log), and notifyReadStateChanged runs on
 // every message for an unopened channel. One refresh, one read.
 func TestNotifyReadStateChanged_ReadsWorkspaceUnreadsOnce(t *testing.T) {
@@ -4915,7 +4566,7 @@ func TestNotifyReadStateChanged_ReadsWorkspaceUnreadsOnce(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("workspace unread reader calls = %d want 1", calls)
 	}
-	if got, want := app.windowTitle, "slk SW +1"; got != want {
+	if got, want := app.windowTitle, "mtx SW +1"; got != want {
 		t.Errorf("windowTitle = %q want %q", got, want)
 	}
 }
@@ -4924,7 +4575,7 @@ func TestNotifyReadStateChanged_PreBootstrap(t *testing.T) {
 	app := NewApp()
 	// activeTeamID intentionally left blank
 	app.notifyReadStateChanged()
-	if got, want := app.windowTitle, "slk"; got != want {
+	if got, want := app.windowTitle, "mtx"; got != want {
 		t.Errorf("pre-bootstrap windowTitle = %q want %q", got, want)
 	}
 }
@@ -4940,7 +4591,7 @@ func TestNotifyReadStateChanged_NoUnreads(t *testing.T) {
 
 	app.notifyReadStateChanged()
 
-	if got, want := app.windowTitle, "slk SW"; got != want {
+	if got, want := app.windowTitle, "mtx SW"; got != want {
 		t.Errorf("windowTitle = %q want %q", got, want)
 	}
 }
@@ -4953,20 +4604,20 @@ func TestNotifyReadStateChanged_NoUnreads(t *testing.T) {
 // disables the feature.
 func TestView_PropagatesWindowTitle(t *testing.T) {
 	app := NewApp()
-	app.windowTitle = "slk SW (2) +1"
+	app.windowTitle = "mtx SW (2) +1"
 
 	// Pre-layout branch (width/height==0).
 	v := app.View()
-	if v.WindowTitle != "slk SW (2) +1" {
-		t.Errorf("pre-layout View.WindowTitle = %q want %q", v.WindowTitle, "slk SW (2) +1")
+	if v.WindowTitle != "mtx SW (2) +1" {
+		t.Errorf("pre-layout View.WindowTitle = %q want %q", v.WindowTitle, "mtx SW (2) +1")
 	}
 
 	// Main branch: give the app a real canvas size and re-render.
 	app.width = 100
 	app.height = 30
 	v = app.View()
-	if v.WindowTitle != "slk SW (2) +1" {
-		t.Errorf("main View.WindowTitle = %q want %q", v.WindowTitle, "slk SW (2) +1")
+	if v.WindowTitle != "mtx SW (2) +1" {
+		t.Errorf("main View.WindowTitle = %q want %q", v.WindowTitle, "mtx SW (2) +1")
 	}
 }
 

@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // refreshServer serves a red /old.png and a blue /new.png, so the two

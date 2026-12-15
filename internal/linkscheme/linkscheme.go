@@ -1,8 +1,8 @@
-// Package linkscheme holds the one list of URL schemes slk treats as a
-// clickable link inside Slack's <url> and <url|label> forms.
+// Package linkscheme holds the one list of URL schemes mtx treats as a
+// clickable link inside Matrix's <url> and <url|label> forms.
 //
 // The list is an explicit allowlist, never "any scheme": javascript:, data:
-// and vbscript: must not become links. It also keeps Slack's own
+// and vbscript: must not become links. It also keeps Matrix's own
 // angle-bracket forms (<#C…|name>, <@U…>, <!…>) from matching a link regex,
 // since none of them starts with one of these schemes.
 package linkscheme
@@ -16,7 +16,7 @@ import (
 // punctuation that follows it. Scheme matching is case-sensitive.
 var Prefixes = []string{
 	"http://", "https://", "ftp://", "ftps://", "sftp://", "ssh://",
-	"file:", "mailto:", "tel:",
+	"file:", "mailto:", "tel:", "matrix:",
 }
 
 // Alternation is a regexp alternation (without a surrounding group) that

@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 // Named mode_linkpicker_test.go, not mode_link_picker_test.go: the

@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // botStatusApp is normalOpts at 200x30 (wide enough to draw the channel
@@ -102,8 +102,8 @@ func TestBotStatus_IgnoredWithTypingIndicatorsOff(t *testing.T) {
 	}
 }
 
-// Slack drops a status two minutes after it was set if the bot never
-// clears it; slk must not show it forever when the clear never comes.
+// Matrix drops a status two minutes after it was set if the bot never
+// clears it; mtx must not show it forever when the clear never comes.
 func TestBotStatus_ExpiresAfterTwoMinutes(t *testing.T) {
 	a := botStatusApp(t)
 	t0 := time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC)
@@ -164,7 +164,7 @@ func TestBotStatus_SomeoneElsesReplyKeepsIt(t *testing.T) {
 func openThreadOnSelected(t *testing.T, a *App) string {
 	t.Helper()
 	focusMessages(t, a)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	if !a.threadVisible || a.threadPanel.ChannelID() != "C1" {
 		t.Fatalf("precondition: thread visible=%v channel=%q, want a C1 thread open", a.threadVisible, a.threadPanel.ChannelID())
 	}

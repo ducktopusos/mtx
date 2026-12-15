@@ -18,7 +18,7 @@
 // '&a.panelCacheRail' to '&a.renderCache.rail' and friends.
 package ui
 
-import "github.com/gammons/slk/internal/ui/wintree"
+import "mtx/internal/ui/wintree"
 
 // panelCache stores the fully-wrapped (border + exactSize) output of
 // a single panel keyed on a tuple of inputs that affect its rendering.
@@ -90,10 +90,8 @@ type panelRenderCache struct {
 	// view (no compose). Its own slot, like activityPanel, so a view
 	// switch cannot serve the previous view's frame.
 	draftsPanel panelCache
-	// appHomePanel backs the bordered messages region in the App Home
 	// view (an app DM's Home tab, no compose). Its own slot because a
 	// view switch must not serve the previous view's cached frame.
-	appHomePanel panelCache
 	msgTop       panelCache
 	thread       panelCache
 	status       panelCache

@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/thread"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/thread"
 )
 
 // contentPane is what the App does to either message pane: the channel

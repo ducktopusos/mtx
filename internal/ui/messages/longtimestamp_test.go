@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 // longTSClock is Tuesday 2026-09-29 16:00 in the LOCAL zone. Local (not
@@ -18,7 +18,7 @@ func longTSClock() time.Time {
 	return time.Date(2026, 9, 29, 16, 0, 0, 0, time.Local)
 }
 
-// longTSAt formats t as a Slack ts.
+// longTSAt formats t as a Matrix ts.
 func longTSAt(t time.Time) string {
 	return fmt.Sprintf("%d.000100", t.Unix())
 }

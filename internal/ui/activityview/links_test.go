@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func linkModel() Model {

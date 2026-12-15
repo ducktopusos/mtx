@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/peerstatus"
 )
 
 func TestView_DNDReplacesPresenceDotAndStatusEmojiFollowsName(t *testing.T) {

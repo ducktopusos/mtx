@@ -3,13 +3,13 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/messages/blockkit"
 )
 
-// sharedPermalink is the from_url of a message shared with Slack's
+// sharedPermalink is the from_url of a message shared with Matrix's
 // "Share message" / forward action.
-const sharedPermalink = "https://myteam.slack.com/archives/C054JFCBN69/p1779284733270139"
+const sharedPermalink = "https://myteam.matrix.com/archives/C054JFCBN69/p1779284733270139"
 
 func sharedAttachment() blockkit.LegacyAttachment {
 	return blockkit.LegacyAttachment{
@@ -71,7 +71,7 @@ func TestOpenLinkKey_TextLinkAndSharedMessage_OpensPicker(t *testing.T) {
 	}
 }
 
-// A pasted permalink stays in the text and Slack unfurls it into an
+// A pasted permalink stays in the text and Matrix unfurls it into an
 // attachment with the same from_url; that is still one link.
 func TestOpenLinkKey_PastedPermalinkAndUnfurl_Dedupes(t *testing.T) {
 	app := NewApp()
@@ -91,27 +91,8 @@ func TestOpenLinkKey_PastedPermalinkAndUnfurl_Dedupes(t *testing.T) {
 	}
 }
 
-// Only Slack permalinks count: a non-Slack from_url (an ordinary link
+// Only Matrix permalinks count: a non-Matrix from_url (an ordinary link
 // unfurl) is not offered, so bot cards don't grow extra links.
-func TestOpenLinkKey_NonSlackFromURL_Ignored(t *testing.T) {
-	app := NewApp()
-	app.focusedPanel = PanelMessages
-	app.messagepane.SetMessages([]messages.MessageItem{{
-		TS:   "1.0",
-		Text: "no links here",
-		LegacyAttachments: []blockkit.LegacyAttachment{{
-			FromURL: "https://github.com/foo/bar",
-			Title:   "foo/bar",
-		}},
-	}})
-	cmd := pressO(app)
-	if cmd == nil {
-		t.Fatal("expected cmd")
-	}
-	if _, ok := cmd().(ToastMsg); !ok {
-		t.Errorf("expected ToastMsg, got %#v", cmd())
-	}
-}
 
 func TestOpenLinkKey_SharedMessage_FromThreadPanel(t *testing.T) {
 	app := NewApp()

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/bubbles/selection"
+	"mtx/internal/bubbles/selection"
 )
 
 // newTestModel returns a Model with two simple messages, with the cache

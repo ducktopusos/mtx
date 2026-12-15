@@ -7,10 +7,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/channelfinder"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/core"
+	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/workspace"
 )
 
 // deactivatedApp is an App in workspace T1 holding a person (U1), a
@@ -142,19 +142,19 @@ func TestWindowTitleFollowsTheHiddenSet(t *testing.T) {
 	})
 	a.setWorkspaceUnreadReaderForTest(func() []string { return nil })
 	a.notifyReadStateChanged()
-	if got, want := a.windowTitle, "slk SW (2)"; got != want {
+	if got, want := a.windowTitle, "mtx SW (2)"; got != want {
 		t.Fatalf("before: windowTitle = %q, want %q", got, want)
 	}
 	a.Update(UserDeactivatedMsg{UserID: "U2", Deactivated: true})
-	if got, want := a.windowTitle, "slk SW (1)"; got != want {
+	if got, want := a.windowTitle, "mtx SW (1)"; got != want {
 		t.Errorf("after a deactivation: windowTitle = %q, want %q", got, want)
 	}
 	a.SetHideDeactivatedUsers(false)
-	if got, want := a.windowTitle, "slk SW (2)"; got != want {
+	if got, want := a.windowTitle, "mtx SW (2)"; got != want {
 		t.Errorf("option off: windowTitle = %q, want %q", got, want)
 	}
 	a.SetHideDeactivatedUsers(true)
-	if got, want := a.windowTitle, "slk SW (1)"; got != want {
+	if got, want := a.windowTitle, "mtx SW (1)"; got != want {
 		t.Errorf("option back on: windowTitle = %q, want %q", got, want)
 	}
 }

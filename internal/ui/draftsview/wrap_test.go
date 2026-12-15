@@ -7,8 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/draftlist"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/draftlist"
+	"mtx/internal/ui/messages"
 )
 
 func longPreview(n int) string {

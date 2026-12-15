@@ -20,7 +20,7 @@ func TestAlternationMatchesEveryPrefix(t *testing.T) {
 }
 
 func TestAlternationIsPinned(t *testing.T) {
-	want := []string{"http://", "https://", "ftp://", "ftps://", "sftp://", "ssh://", "file:", "mailto:", "tel:"}
+	want := []string{"http://", "https://", "ftp://", "ftps://", "sftp://", "ssh://", "file:", "mailto:", "tel:", "matrix:"}
 	if len(Prefixes) != len(want) {
 		t.Fatalf("Prefixes = %q, want %q", Prefixes, want)
 	}
@@ -33,7 +33,7 @@ func TestAlternationIsPinned(t *testing.T) {
 
 func TestHasPrefix(t *testing.T) {
 	for s, want := range map[string]bool{
-		"https://a": true, "file:///x": true, "tel:+1": true, "mailto:a@b": true,
+		"https://a": true, "file:///x": true, "tel:+1": true, "mailto:a@b": true, "matrix://room/!x": true,
 		"javascript:x": false, "": false, "www.a.com": false,
 	} {
 		if got := HasPrefix(s); got != want {

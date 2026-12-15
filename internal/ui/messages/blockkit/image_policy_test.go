@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // An image the load policy holds back is neither drawn from the cache
@@ -43,11 +43,13 @@ func TestImagesHeldBackByPolicy(t *testing.T) {
 	}
 }
 
-// A Slack-hosted image still draws in trusted mode.
+// A Matrix media image (trusted scheme) still draws in trusted mode.
 func TestTrustedImageStillDraws(t *testing.T) {
 	ctx := imageCtx(imgpkg.ProtoHalfBlock)
-	ctx.Policy = imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil)
-	r := Render([]Block{ImageBlock{URL: "https://files.slack.com/files-pri/T1-F1/i.png"}}, ctx, 80)
+	p := imgpkg.NewLoadPolicy(imgpkg.LoadTrusted, nil)
+	p.TrustScheme("matrix-event", "Matrix")
+	ctx.Policy = p
+	r := Render([]Block{ImageBlock{URL: "matrix-event://room/evt"}}, ctx, 80)
 	if len(r.Hits) != 1 {
 		t.Fatalf("trusted image: %d hits, want 1", len(r.Hits))
 	}

@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
+	emojiutil "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
 )
 
 // warmInlineFetcher serves one sixel payload for url at the emoji
@@ -57,7 +57,7 @@ func containsInlineMarker(s string) bool {
 
 func TestResolveInlineEmojiSixel(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := warmInlineFetcher(url)
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: f}, 2, imgpkg.ProtoSixel)
 	m1, _ := sink.Place(url)
@@ -84,7 +84,7 @@ func TestResolveInlineEmojiSixel(t *testing.T) {
 
 func TestResolveInlineEmojiSixel_ColdReservesOnly(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/cold/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/cold/abc.png"
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: newFakePlaceFetcher()}, 2, imgpkg.ProtoSixel)
 	marker, _ := sink.Place(url)
 
@@ -101,7 +101,7 @@ func TestResolveInlineEmojiSixel_ColdReservesOnly(t *testing.T) {
 // (which have no glyph) become sixel images.
 func TestRenderMessage_InlineEmojiLeavesStandardEmojiAsGlyphs(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := warmInlineFetcher(url)
 	renderer := imgrender.NewRenderer()
 	renderer.SetContext(imgrender.ImageContext{Protocol: imgpkg.ProtoSixel})
@@ -129,7 +129,7 @@ func TestRenderMessage_InlineEmojiLeavesStandardEmojiAsGlyphs(t *testing.T) {
 // emoji's cell, and no sentinel reaches the content or plain text.
 func TestRenderMessage_InlineEmojiPlacement(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := warmInlineFetcher(url)
 	renderer := imgrender.NewRenderer()
 	renderer.SetContext(imgrender.ImageContext{Protocol: imgpkg.ProtoSixel})
@@ -172,12 +172,12 @@ func TestRenderMessage_InlineEmojiPlacement(t *testing.T) {
 	}
 }
 
-// A standard emoji with a Slack tone suffix keeps the old glyph
+// A standard emoji with a Matrix tone suffix keeps the old glyph
 // fallback: strip the tone before resolving the glyph.
 func TestRenderEmojiWith_SixelPathStripsStandardTone(t *testing.T) {
 	enableInlineSixel(t)
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: newFakePlaceFetcher()}, 2, imgpkg.ProtoSixel)
-	got := renderEmojiWith(":+1::skin-tone-5:", RenderSlackMarkdownOpts{
+	got := renderEmojiWith(":+1::skin-tone-5:", RenderMatrixMarkdownOpts{
 		InlineSixel: sink,
 		Customs:     map[string]string{"thanks-ty": "https://e/t.gif"},
 	})
@@ -193,10 +193,10 @@ func TestRenderEmojiWith_SixelPathStripsStandardTone(t *testing.T) {
 // a shortcode-looking path segment stays a path segment.
 func TestRenderEmojiWith_SixelKeepsOsc8Targets(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: warmInlineFetcher(url)}, 2, imgpkg.ProtoSixel)
 	target := "https://example.com/:thanks-ty:"
-	got := renderEmojiWith(osc8Hyperlink(target, "open"), RenderSlackMarkdownOpts{
+	got := renderEmojiWith(osc8Hyperlink(target, "open"), RenderMatrixMarkdownOpts{
 		InlineSixel: sink,
 		Customs:     map[string]string{"thanks-ty": url},
 	})
@@ -215,10 +215,10 @@ func TestRenderEmojiWith_SixelKeepsOsc8Targets(t *testing.T) {
 // protected.
 func TestRenderEmojiWith_SixelKeepsLinkLabelEmoji(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: warmInlineFetcher(url)}, 2, imgpkg.ProtoSixel)
 	target := "https://example.com/x"
-	got := renderEmojiWith(osc8Hyperlink(target, ":thanks-ty:"), RenderSlackMarkdownOpts{
+	got := renderEmojiWith(osc8Hyperlink(target, ":thanks-ty:"), RenderMatrixMarkdownOpts{
 		InlineSixel: sink,
 		Customs:     map[string]string{"thanks-ty": url},
 	})
@@ -234,7 +234,7 @@ func TestRenderEmojiWith_SixelKeepsLinkLabelEmoji(t *testing.T) {
 // consume an image or shift the real one.
 func TestResolveInlineEmojiSixel_LiteralLeadRune(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: warmInlineFetcher(url)}, 2, imgpkg.ProtoSixel)
 	marker, _ := sink.Place(url)
 	literal := string(emojiutil.InlineMarkerLead())
@@ -255,8 +255,8 @@ func TestResolveInlineEmojiSixel_LiteralLeadRune(t *testing.T) {
 // allowed to consume a later image.
 func TestResolveInlineEmojiSixel_SplitMarker(t *testing.T) {
 	enableInlineSixel(t)
-	const url0 = "https://emoji.slack-edge.com/T1/one/a.png"
-	const url1 = "https://emoji.slack-edge.com/T1/two/b.png"
+	const url0 = "https://emoji.matrix-edge.com/T1/one/a.png"
+	const url1 = "https://emoji.matrix-edge.com/T1/two/b.png"
 	f := newFakePlaceFetcher()
 	f.setPrerendered(emojiutil.EmojiCacheKey(url0), goimage.Pt(2, 1), inlineTestRender())
 	f.setPrerendered(emojiutil.EmojiCacheKey(url1), goimage.Pt(2, 1), inlineTestRender())
@@ -282,8 +282,8 @@ func TestResolveInlineEmojiSixel_SplitMarker(t *testing.T) {
 // pushed off rune zero is still found and dropped.
 func TestResolveInlineEmojiSixel_SplitMarkerInQuote(t *testing.T) {
 	enableInlineSixel(t)
-	const url0 = "https://emoji.slack-edge.com/T1/one/a.png"
-	const url1 = "https://emoji.slack-edge.com/T1/two/b.png"
+	const url0 = "https://emoji.matrix-edge.com/T1/one/a.png"
+	const url1 = "https://emoji.matrix-edge.com/T1/two/b.png"
 	f := newFakePlaceFetcher()
 	f.setPrerendered(emojiutil.EmojiCacheKey(url0), goimage.Pt(2, 1), inlineTestRender())
 	f.setPrerendered(emojiutil.EmojiCacheKey(url1), goimage.Pt(2, 1), inlineTestRender())
@@ -312,7 +312,7 @@ func TestResolveInlineEmojiSixel_SplitMarkerInQuote(t *testing.T) {
 // follows them.
 func TestResolveInlineEmojiSixel_TwoLiteralLeadRunes(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: warmInlineFetcher(url)}, 2, imgpkg.ProtoSixel)
 	marker, _ := sink.Place(url)
 	literal := string(emojiutil.InlineMarkerLead())
@@ -333,7 +333,7 @@ func TestResolveInlineEmojiSixel_TwoLiteralLeadRunes(t *testing.T) {
 // start of the body sits at contentColBase, not twice that.
 func TestRenderMessage_InlineEmojiBesideAvatar(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	renderer := imgrender.NewRenderer()
 	renderer.SetContext(imgrender.ImageContext{Protocol: imgpkg.ProtoSixel})
 	rc := &RenderContext{
@@ -359,7 +359,7 @@ func TestRenderMessage_InlineEmojiBesideAvatar(t *testing.T) {
 func TestResolveInlineEmojiSixel_OneCell(t *testing.T) {
 	emojiutil.SetSixelInlineMode(true, 1)
 	t.Cleanup(func() { emojiutil.SetSixelInlineMode(false, 2) })
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := newFakePlaceFetcher()
 	f.setPrerendered(emojiutil.EmojiCacheKey(url), goimage.Pt(1, 1), inlineTestRender())
 	sink := emojiutil.NewInlineSixel(emojiutil.PlaceContext{Fetcher: f}, 1, imgpkg.ProtoSixel)
@@ -378,7 +378,7 @@ func TestResolveInlineEmojiSixel_OneCell(t *testing.T) {
 // marker cells into a copy span.
 func TestRenderMessage_InlineEmojiCopiesAsShortcode(t *testing.T) {
 	enableInlineSixel(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := warmInlineFetcher(url)
 	renderer := imgrender.NewRenderer()
 	renderer.SetContext(imgrender.ImageContext{Protocol: imgpkg.ProtoSixel})

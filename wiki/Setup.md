@@ -1,114 +1,125 @@
 # Setup
 
-slk reads your session directly from the **Slack desktop app** — no Slack App,
-no admin approval, no OAuth flow, and no tokens to copy. The only requirement is
-that the Slack desktop app is installed and you're signed in to it.
+mtx uses one Matrix account. The account's homeserver is the source of truth;
+the local database in `~/.local/share/mtx/` is a synced copy with encryption
+keys.
 
-## 1. Sign in to the Slack desktop app
+## Before the first run
 
-Install the Slack desktop app if you haven't already, and sign in to each
-workspace you want to use in slk. Native packages, flatpak
-(`com.slack.Slack`), and snap installs are all detected on Linux.
+You need:
 
-## 2. Add your workspaces
+- Your full Matrix user ID, for example `@alice:example.org`.
+- The account password, or an account that can log in through a browser.
+- The account's recovery key if it already has encryption backup. Element
+  shows it under **Settings → Encryption → Recovery key**.
 
-```bash
-slk --add-workspace
-```
+## Log in
 
-Or just run `slk`. Onboarding launches automatically when no workspaces are
-configured.
-
-slk detects the workspaces you're signed in to in the desktop app and shows
-them in a list. Select the ones you want (all are selected by default) and
-you're done.
-
-## Linux secret stores
-
-Slack encrypts its session cookie with a key it keeps in your desktop's secret
-store, and Electron picks that store from the desktop session: **KWallet** on
-KDE Plasma, **gnome-keyring** (or any other Secret Service provider) elsewhere.
-slk reads both, so either one works and there is nothing to configure.
-
-Two cases still need you:
-
-- **"Your system keyring is locked"** — unlock it. On Plasma this means opening
-  your wallet in KWallet Manager; PAM normally unlocks it at login, so a locked
-  wallet usually means you changed your login password without changing the
-  wallet's.
-- **"No Slack entry found in your keyring or KWallet"** — Slack stored no key
-  at all. This happens when it was launched with `--password-store=basic`, which
-  falls back to a hardcoded password instead of a real secret store. Relaunch
-  Slack without that flag and sign in again.
-
-The first time slk reads KWallet, KWallet may ask you to grant access to an
-application called `slk`. Allow it once and it is remembered.
-
-## Without the desktop app
-
-On a machine without the Slack desktop app (a server, a container, an SSH
-session), or without a system keyring to decrypt its session, slk can sign in
-from your browser session instead. It offers this on its own when it cannot
-read the desktop app, or you can ask for it:
+Start mtx:
 
 ```bash
-slk --add-workspace --browser
+mtx
 ```
 
-1. Open https://app.slack.com in your browser and sign in.
-2. DevTools > Network, filter on `api/`, click a channel, then right click one
-   of the requests > Copy > Copy as cURL (the bash, cmd and PowerShell forms
-   all work).
-3. Paste it at the prompt and press Enter. Nothing is echoed.
+It asks for:
 
-The copied request carries both values slk needs: the `xoxc-` token and the
-`d` cookie, which is HttpOnly and cannot be read from the DevTools console. A
-bare `xoxc-` token also works; slk then asks for the `d` cookie (DevTools >
-Application > Cookies). The pair is checked with `auth.test` and saved like any
-other workspace.
+1. **User ID** in the form `@name:server`. A value without the leading `@` is
+   rejected.
+2. **Homeserver URL**. mtx reads the server's client discovery document and
+   offers the address it finds; press Enter to accept it, or type another URL.
 
-Such a token is not re-minted on launch: it lasts as long as the browser
-session. That holds even if the desktop app is installed later, since it may
-be signed in to the same workspace as someone else; to go back to the desktop
-session, run `slk --add-workspace` and tick the workspace: it is listed as a
-browser session and left unticked, so that adding another workspace does not
-replace it by accident. When Slack signs it out,
-run `slk --add-workspace --browser` again: it refreshes the token and leaves
-your `config.toml` as it is.
+Then it asks the homeserver which login methods it offers and uses the first
+one that works:
 
-## Removing a workspace
+### Browser login by device code
+
+When the homeserver's authorization server supports the device-code grant, mtx
+prints a URL and a code. Open the URL on any device, sign in, and approve the
+request. If the page asks for a code, type the one mtx printed.
+
+This is the preferred method for accounts on homeservers with next-generation
+authentication. mtx registers itself as an OAuth client and stores the tokens.
+It has no password for the account afterwards.
+
+### Password login
+
+If the homeserver offers password login, mtx asks for the password with echo
+off.
+
+### SSO login
+
+If the homeserver offers only browser SSO, mtx starts a temporary callback
+listener on `127.0.0.1`, prints a login URL, and waits. Finish the login in the
+browser; the callback returns to mtx.
+
+If the homeserver offers only browser OAuth without a device code, mtx reports
+that the method is not supported and stops.
+
+## Verify the device
+
+Encrypted rooms need a device that the account trusts. After login, mtx checks
+the account's cross-signing state:
+
+- **Already verified:** nothing to do.
+- **Secret storage exists:** mtx asks for the recovery key (or security
+  passphrase). You have three attempts. Verification imports the cross-signing
+  keys and the key-backup key, signs this device, and starts syncing.
+- **No secret storage:** mtx offers to set up cross-signing and key backup. It
+  prints a new recovery key. Save it in a password manager before continuing;
+  you need it to verify future devices and to restore history.
+
+On a password session, setting up encryption asks for the account password
+again. On an OAuth session, the homeserver may require you to approve the
+change on its account page first. mtx prints that page's URL and waits.
+
+Declining the setup stops mtx, because an unverified device cannot read
+encrypted rooms.
+
+## Import keys from Element
+
+If old messages stay undecryptable after verification, import a key export:
 
 ```bash
-slk --remove-workspace
+mtx --import-keys element-keys.txt
 ```
 
-Interactive picker. This deletes the saved token from
-`~/.local/share/slk/tokens/`; your `config.toml` and SQLite cache are left
-untouched.
+mtx must already be logged in. It asks for the export's passphrase, imports the
+Megolm sessions, and prints how many it imported out of the total.
 
-## Multiple workspaces
+## Log out
 
-You can add as many workspaces as you like by running `slk --add-workspace`
-again. They all stay connected in parallel for live unread badges: a dot
-left of a workspace's initials, in the rail and in the `:ws` picker. Use
-`:ws` for the picker, or `1`–`9` to jump directly. Configure rail order
-and per-workspace settings in [[Configuration]].
+```bash
+mtx --logout
+```
 
-## Token expiry
+This ends the session on the homeserver, then removes the database, its WAL
+files, `pickle.key`, and the decrypted image cache. The configuration file and
+custom themes are untouched.
 
-You don't need to do anything when a token expires. slk re-mints tokens
-automatically from the Slack desktop app on each launch (and mid-session if
-needed), so sessions stay fresh on their own.
+If the server cannot be reached, mtx keeps the local data so the session can be
+ended another way. It prints the account-management URL when the homeserver
+provides one, or tells you to remove the session in another client. Run
+`mtx --logout` again after that, or delete `~/.local/share/mtx/` yourself.
 
-If you ever sign out of the desktop app, just sign back in — slk will pick the
-session back up the next time it needs to re-mint. See the auth caveat in
-[[Tradeoffs and Non-Goals|Tradeoffs-and-Non-Goals]].
+## Troubleshooting
 
-## Enterprise Grid
+| Symptom | What to check |
+|---|---|
+| `user ID must look like @name:server` | Include the full ID, with the leading `@` and the server after `:`. |
+| Discovery finds the wrong homeserver | Type the homeserver's base URL when mtx asks. |
+| Login method not supported | The homeserver offers only OAuth without a device code. Use a client that can complete that flow, or ask the server administrator. |
+| Encrypted rooms stay empty | Verify the device, or import a key export. Late keys arrive through sync and re-render rows in place. |
+| Verification fails three times | Check the recovery key in Element. A passphrase is accepted where the server stores one. |
 
-slk reuses the **desktop app's** existing signed-in session (the same session
-your admin already sanctioned) rather than a browser session, which avoids the
-session-anomaly alerts that browser-token extraction can trigger. If you're on
-Enterprise Grid and still hit a sign-out or security alert after adding a
-workspace, please file an issue — include your OS and Slack desktop version.
-See [#5](https://github.com/gammons/slk/issues/5) for history.
+## Files created
+
+```
+~/.local/share/mtx/matrix.db        rooms, events, account and encryption state
+~/.local/share/mtx/pickle.key       key that encrypts the Olm/Megolm secrets
+~/.local/share/mtx/recent-emoji.json
+~/.cache/mtx/matrix.log             engine log
+~/.cache/mtx/images/                decrypted image cache
+```
+
+`mtx --logout` removes the account files and the image cache. The log remains
+until you delete it.

@@ -5,8 +5,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/text"
+	"mtx/internal/ui/styles"
 )
 
 // SearchHighlightSGR derives the raw open/close SGR sequences for
@@ -16,7 +16,7 @@ import (
 // The close sequence is a bare reset (\x1b[m), which in plain body text
 // would leave the terminal's default bg/fg showing until the next escape
 // or EOL. The rendered body has already been through ReapplyBgAfterResets
-// (inside RenderSlackMarkdownWith), so instead of re-scanning the whole
+// (inside RenderMatrixMarkdownWith), so instead of re-scanning the whole
 // string — which would double-inject after every pre-existing reset — we
 // append the theme bg+fg restore (the same style argument render.go uses)
 // to the close sequence itself, targeting exactly the resets the

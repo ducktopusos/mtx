@@ -9,18 +9,18 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
-	emojiutil "github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
+	emojiutil "mtx/internal/emoji"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
 )
 
 // CanOpenThread reports whether msg may be opened as a thread (and so
 // replied to). A system notice with no replies cannot: there is nothing
-// to reply to. A notice that already has replies (a huddle whose notes
+// to reply to. A notice that already has replies (a thread whose notes
 // live in its thread) stays openable. Every path that opens the thread
 // panel on a message goes through this.
 func CanOpenThread(msg MessageItem) bool {
@@ -28,12 +28,9 @@ func CanOpenThread(msg MessageItem) bool {
 }
 
 // noticeFallbackText is the notice body for a system message whose text
-// and blocks yield nothing readable. Only fixed labels: who started a
-// huddle, or for how long, is not on this data path.
+// and blocks yield nothing readable.
 func noticeFallbackText(subtype string) string {
 	switch subtype {
-	case core.SubtypeHuddleThread:
-		return "A huddle started"
 	case "tabbed_canvas_updated":
 		return "A canvas was updated"
 	}
@@ -55,7 +52,7 @@ type RenderContext struct {
 	ImageChannel     string              // the key image fetches and ImageReadyMsg use (P3)
 	SearchTerms      []string
 	Nav              ReactionNav // drawn only when RenderOptions.IsSelected
-	ReplyAvatar      AvatarFunc  // Slack-style reply row when non-nil
+	ReplyAvatar      AvatarFunc  // Matrix-style reply row when non-nil
 }
 
 // RenderOptions are the per-pane differences in how a message renders:
@@ -130,7 +127,7 @@ func BlockkitContextCounting(msg MessageItem, rc *RenderContext, emojiFlushes *[
 func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io.Writer) error, emojiImages *int) blockkit.Context {
 	imgCtx := rc.Images.Context()
 	send := imgCtx.SendMsg
-	textOpts := RenderSlackMarkdownOpts{
+	textOpts := RenderMatrixMarkdownOpts{
 		UserNames:    rc.UserNames,
 		ChannelNames: rc.ChannelNames,
 		UserGroups:   rc.UserGroups,
@@ -160,7 +157,7 @@ func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io
 		RenderText: func(s string, un map[string]string) string {
 			opts := textOpts
 			opts.UserNames = un
-			return RenderSlackMarkdownWith(s, opts)
+			return RenderMatrixMarkdownWith(s, opts)
 		},
 		RenderPlainText: func(s string) string {
 			return renderEmojiWith(s, textOpts)
@@ -172,7 +169,7 @@ func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io
 		RenderBody: func(s string, width int) string {
 			opts := textOpts
 			opts.Width = width
-			out := RenderSlackMarkdownWith(s, opts)
+			out := RenderMatrixMarkdownWith(s, opts)
 			if len(rc.SearchTerms) > 0 {
 				if hlStart, hlEnd, ok := SearchHighlightSGR(); ok {
 					out = HighlightSearchTerms(out, rc.SearchTerms, hlStart, hlEnd)
@@ -207,7 +204,7 @@ func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io
 func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOptions) RenderedMessage {
 	var out RenderedMessage
 	preAttachmentRows := 0
-	// Render as a muted system notice, not a chat bubble -- Slack's
+	// Render as a muted system notice, not a chat bubble -- Matrix's
 	// author for these is a system bot, indistinguishable otherwise.
 	// Both panes go through here, so the thread pane matches.
 	if core.IsSystemNoticeSubtype(msg.Subtype) {
@@ -215,13 +212,13 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		if noticeWidth < 20 {
 			noticeWidth = 20
 		}
-		body := RenderSlackMarkdownWith(MessageTextSource(msg), RenderSlackMarkdownOpts{
+		body := RenderMatrixMarkdownWith(MessageTextSource(msg), RenderMatrixMarkdownOpts{
 			UserNames:    rc.UserNames,
 			ChannelNames: rc.ChannelNames,
 			UserGroups:   rc.UserGroups,
 			Width:        noticeWidth,
 		})
-		// Stripped to plain text before styling: RenderSlackMarkdownWith
+		// Stripped to plain text before styling: RenderMatrixMarkdownWith
 		// re-applies TextPrimary after a mention/link span, and every
 		// join/leave message starts with one -- left unstripped, only
 		// the timestamp would actually render muted.
@@ -230,9 +227,6 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		// Hyperlinks (OSC 8) are kept: WrapRows reads the notice's mouse
 		// link rectangles off the rendered lines.
 		plain := strings.Join(strings.Fields(stripKeepingLinks(body)), " ")
-		if text := huddleNoticeText(msg, rc.UserNames); text != "" {
-			plain = text
-		}
 		if plain == "" {
 			plain = noticeFallbackText(msg.Subtype)
 		}
@@ -249,7 +243,6 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		// width-1 wide: WrapRows adds the one-column border after it.
 		rowWidth := width - 1
 		out.Content = DividerStyle(rowWidth).Render(WordWrap(msg.Timestamp+"  "+plain, noticeWidth))
-		// A huddle message is a thread parent: keep the reply count line
 		// (the channel pane's affordance) so the thread stays reachable.
 		if opt.ReplyAffordance && msg.ReplyCount > 0 {
 			word := "replies"
@@ -333,10 +326,10 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 	}
 
 	// Emoji-image opts pass through the active EmojiContext; when
-	// image mode is off (or PlaceCtx.Fetcher is nil) RenderSlackMarkdownWith
+	// image mode is off (or PlaceCtx.Fetcher is nil) RenderMatrixMarkdownWith
 	// falls through to the legacy glyph/shortcode-text path. Warm-path
 	// emoji flushes land in out.BodyFlushes.
-	bodyOpts := RenderSlackMarkdownOpts{
+	bodyOpts := RenderMatrixMarkdownOpts{
 		UserNames:    rc.UserNames,
 		ChannelNames: rc.ChannelNames,
 		UserGroups:   rc.UserGroups,
@@ -380,14 +373,14 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		editedMark = " " + styles.Timestamp.Render("(edited)")
 	}
 	// Own messages carry a delivery status where the engine reports one
-	// (Matrix bridges; see core.Delivery). Slack leaves it empty.
+	// (Matrix bridges; see core.Delivery). Matrix leaves it empty.
 	editedMark += DeliveryMark(msg.Delivery)
 	// Wrap before adding the avatar's fixed two-row gutter. Each wrapped
 	// line must restore its own styles after that gutter resets the pen.
 	headerBudget := max(1, min(contentWidth, width-contentColBase))
 	header := line + editedMark
 
-	// Blocks that render the body suppress Slack's notification-fallback
+	// Blocks that render the body suppress Matrix's notification-fallback
 	// text and its row. See BlocksCarryBody.
 	hasBody := !BlocksCarryBody(msg)
 	bodySrc := MessageTextSource(msg)
@@ -460,7 +453,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 	if stats != nil {
 		bodyT0 = time.Now()
 	}
-	rendered := RenderSlackMarkdownWith("", bodyOpts)
+	rendered := RenderMatrixMarkdownWith("", bodyOpts)
 	if hasBody {
 		rendered = renderMessageBody(msg, bodyOpts)
 	}
@@ -475,7 +468,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 	}
 	bodyStyle := styles.MessageText
 	if msg.Subtype == "me_message" {
-		// A /me line, italic as in Slack's own clients.
+		// A /me line, italic as in Matrix's own clients.
 		bodyStyle = bodyStyle.Italic(true)
 	}
 
@@ -591,7 +584,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 			rowOffset := preAttachmentRows + startInBk
 			allSixel = appendBlockSixel(allSixel, res.SixelRows, rowOffset)
 		}
-		// Only a button slk can press is clickable: one on a message
+		// Only a button mtx can press is clickable: one on a message
 		// without the app's bot ID, or a select, stays a drawing. Aux
 		// is the index the press reads back from ButtonActions.
 		for _, ah := range res.ActionHits {
@@ -952,7 +945,7 @@ func appendBlockSixel(dst []SixelImage, rows map[int]blockkit.SixelEntry, rowOff
 const maxReplyAvatars = 5
 
 // replyAvatars draws up to maxReplyAvatars repliers' small avatars, each
-// followed by a space, as Slack does before "N replies", as many as fit
+// followed by a space, as Matrix does before "N replies", as many as fit
 // in room cells: the reply row must stay one row. Repliers whose avatar
 // isn't ready are skipped.
 func replyAvatars(userIDs []string, avatar AvatarFunc, room int) string {

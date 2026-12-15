@@ -14,8 +14,8 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/ui"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui"
+	"mtx/internal/ui/sidebar"
 )
 
 func edges(children ...id.RoomID) []*database.SpaceEdge {
@@ -30,19 +30,19 @@ func edges(children ...id.RoomID) []*database.SpaceEdge {
 // into their top-level space, a room in two spaces belongs to both, and a
 // cycle in the space graph terminates.
 func TestResolveSpaces(t *testing.T) {
-	top := []id.RoomID{"!slack", "!signal"}
+	top := []id.RoomID{"!matrix", "!signal"}
 	graph := map[id.RoomID][]*database.SpaceEdge{
-		"!slack":  edges("!general", "!sub", "!shared"),
-		"!sub":    edges("!deep", "!slack"), // cycle back to the top
+		"!matrix":  edges("!general", "!sub", "!shared"),
+		"!sub":    edges("!deep", "!matrix"), // cycle back to the top
 		"!signal": edges("!dm", "!shared"),
 		"!orphan": edges("!unreached"), // a space the user isn't in
 	}
 	got := resolveSpaces(top, graph)
 	want := map[id.RoomID][]id.RoomID{
-		"!general": {"!slack"},
-		"!sub":     {"!slack"},
-		"!deep":    {"!slack"},
-		"!shared":  {"!slack", "!signal"},
+		"!general": {"!matrix"},
+		"!sub":     {"!matrix"},
+		"!deep":    {"!matrix"},
+		"!shared":  {"!matrix", "!signal"},
 		"!dm":      {"!signal"},
 	}
 	if len(got) != len(want) {
@@ -57,7 +57,7 @@ func TestResolveSpaces(t *testing.T) {
 
 func TestSpaceInitials(t *testing.T) {
 	for name, want := range map[string]string{
-		"Slack (Work)": "SW",
+		"Matrix (Work)": "MW",
 		"Signal":       "SI",
 		"🙂 Fun Club":   "FC",
 		"Équipe":       "ÉQ",
@@ -73,7 +73,7 @@ func TestSpaceInitials(t *testing.T) {
 
 const testMe = id.UserID("@me:example.com")
 
-// spacesBackend is a Backend with a home room, rooms in a Slack and a
+// spacesBackend is a Backend with a home room, rooms in a Matrix and a
 // Signal space, and one room in both.
 func spacesBackend(t *testing.T) *Backend {
 	t.Helper()
@@ -96,14 +96,14 @@ func spacesBackend(t *testing.T) *Backend {
 		room("!general", "general", 3*time.Minute),
 		room("!shared", "shared", 2*time.Minute),
 		room("!dm", "beth", time.Minute),
-		space("!slack", "Slack (Work)"),
+		space("!matrix", "Matrix (Work)"),
 		space("!signal", "Signal"),
 	} {
 		b.rooms[r.ID] = r
 	}
-	b.setSpaces([]id.RoomID{"!slack", "!signal"}, map[id.RoomID][]id.RoomID{
-		"!general": {"!slack"},
-		"!shared":  {"!slack", "!signal"},
+	b.setSpaces([]id.RoomID{"!matrix", "!signal"}, map[id.RoomID][]id.RoomID{
+		"!general": {"!matrix"},
+		"!shared":  {"!matrix", "!signal"},
 		"!dm":      {"!signal"},
 	})
 	return b
@@ -121,7 +121,7 @@ func TestWorkspaceChannels(t *testing.T) {
 	b := spacesBackend(t)
 	for ws, want := range map[string][]string{
 		string(testMe): {"!home"},
-		"!slack":       {"!shared", "!general"},
+		"!matrix":       {"!shared", "!general"},
 		"!signal":      {"!dm", "!shared"},
 	} {
 		if got := channelIDs(b.channelList(ws)); !slices.Equal(got, want) {
@@ -137,7 +137,7 @@ func TestRailItems(t *testing.T) {
 	for _, it := range items {
 		got = append(got, it.ID+"="+it.Name+"/"+it.Initials)
 	}
-	want := []string{string(testMe) + "=example.com/EX", "!slack=Slack (Work)/SW", "!signal=Signal/SI"}
+	want := []string{string(testMe) + "=example.com/EX", "!matrix=Matrix (Work)/MW", "!signal=Signal/SI"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
@@ -152,7 +152,7 @@ func TestUnreadWorkspaces(t *testing.T) {
 	b.rooms["!home"].UnreadMessages = 1
 	got := b.UnreadWorkspaces()
 	slices.Sort(got)
-	want := []string{"!signal", "!slack", string(testMe)}
+	want := []string{"!signal", "!matrix", string(testMe)}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -190,16 +190,16 @@ func TestSwitchWorkspace(t *testing.T) {
 // rail and the sidebar.
 func TestSetSpacesReportsChanges(t *testing.T) {
 	b := spacesBackend(t)
-	top := []id.RoomID{"!slack", "!signal"}
+	top := []id.RoomID{"!matrix", "!signal"}
 	// Each call gets a fresh map, as resolveSpaces returns one.
 	members := func(extra ...id.RoomID) map[id.RoomID][]id.RoomID {
 		m := map[id.RoomID][]id.RoomID{
-			"!general": {"!slack"},
-			"!shared":  {"!slack", "!signal"},
+			"!general": {"!matrix"},
+			"!shared":  {"!matrix", "!signal"},
 			"!dm":      {"!signal"},
 		}
 		for _, r := range extra {
-			m[r] = []id.RoomID{"!slack"}
+			m[r] = []id.RoomID{"!matrix"}
 		}
 		return m
 	}

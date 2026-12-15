@@ -13,11 +13,11 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/cardlist"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/usergroups"
+	"mtx/internal/core"
+	"mtx/internal/ui/cardlist"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
+	"mtx/internal/usergroups"
 )
 
 // cardContentLines is the height of a short thread card: header, one
@@ -84,7 +84,7 @@ type Model struct {
 	// rows is the shared card list (the same one Drafts uses).
 	rows cardlist.Model
 
-	// subscriptionsAvailable tracks whether Slack's
+	// subscriptionsAvailable tracks whether Matrix's
 	// subscriptions.thread.list call succeeded most recently. When
 	// false, View renders a one-line "Threads list unavailable"
 	// banner above the list/empty-state. Default is true (optimistic).
@@ -162,7 +162,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	shown := false
 	mentioned := false
 	for _, s := range m.summaries {
-		// A <@id> mention and a bare slack://user link both draw the
+		// A <@id> mention and a bare matrix://user link both draw the
 		// resolved name, so a longer name can change the wrap. A
 		// labeled link keeps its label. An author or replier name
 		// only changes the one-line header or footer.
@@ -254,7 +254,7 @@ func (m *Model) SetFocused(f bool) {
 // Focused reports whether the panel currently has keyboard focus.
 func (m *Model) Focused() bool { return m.focused }
 
-// SetSubscriptionsAvailable records whether Slack's authoritative
+// SetSubscriptionsAvailable records whether Matrix's authoritative
 // subscription state could be fetched most recently. false flips the
 // "Threads list unavailable" banner on; true clears it.
 func (m *Model) SetSubscriptionsAvailable(available bool) {
@@ -440,7 +440,7 @@ func (m *Model) ClickAt(rowY int) bool {
 // MarkSelectedRead clears the local Unread flag on the currently selected
 // summary, if any. Returns true when a flag was actually flipped (so callers
 // can refresh dependent state, e.g. the sidebar's threads-row badge). This
-// is a presentation-only update: it does not touch Slack server state and
+// is a presentation-only update: it does not touch Matrix server state and
 // does not advance the thread_subscriptions row's last_read. The next
 // refresh from cache.ListSubscribedThreads will recompute Unread from the
 // persisted per-thread LastRead; a subsequent thread_marked WS echo (or
@@ -460,7 +460,7 @@ func (m *Model) MarkSelectedRead() bool {
 // MarkByThreadTSUnread sets the local Unread flag on the summary matching
 // (channelID, threadTS) to true. Returns true when a flag was actually
 // flipped (i.e., the row existed and was previously read). Like
-// MarkByThreadTSReadAt this is presentation-only: it does not touch Slack
+// MarkByThreadTSReadAt this is presentation-only: it does not touch Matrix
 // server state. Used by the U-key mark-unread flow and by the inbound
 // thread_marked WS handler.
 //
@@ -493,7 +493,7 @@ func (m *Model) MarkByThreadTSUnread(channelID, threadTS string) bool {
 // sidebar badge refresh.
 //
 // This is the correct handler for an inbound thread_marked echo, which
-// carries a cursor. Slack's subscription `active` flag means
+// carries a cursor. Matrix's subscription `active` flag means
 // "subscribed", not "unread", and must never be used for this decision.
 // Presentation-only: the next cache.ListSubscribedThreads refresh
 // recomputes Unread from the same rule against durable state.
@@ -554,7 +554,7 @@ func (m *Model) View(height, width int) string {
 	var bannerLine string
 	bodyHeight := height
 	if !m.subscriptionsAvailable {
-		bannerText := "Threads list unavailable — Slack subscription state could not be fetched. slk will retry on the next reconnect."
+		bannerText := "Threads list unavailable — Matrix subscription state could not be fetched. mtx will retry on the next reconnect."
 		if w := lipgloss.Width(bannerText); w > width {
 			// Truncate to width.
 			runes := []rune(bannerText)
@@ -651,7 +651,7 @@ func (m *Model) styledBody(s core.ThreadSummary) string {
 	if s.ParentText == "" && s.ParentUserID == "" {
 		body = mutedStyle().Render("(parent not loaded)")
 	} else {
-		body = messages.RenderSlackMarkdownWith(s.ParentText, messages.RenderSlackMarkdownOpts{
+		body = messages.RenderMatrixMarkdownWith(s.ParentText, messages.RenderMatrixMarkdownOpts{
 			UserNames:    m.userNames,
 			ChannelNames: m.channelNames,
 			UserGroups:   m.userGroups,
@@ -690,7 +690,7 @@ func channelGlyph(channelType string) string {
 	}
 }
 
-// resolveUser maps a Slack user ID to a display label: "me" for the current
+// resolveUser maps a Matrix user ID to a display label: "me" for the current
 // user, the cached display name when known, and the raw ID otherwise.
 func (m *Model) resolveUser(uid string) string {
 	if uid == "" {
@@ -705,7 +705,7 @@ func (m *Model) resolveUser(uid string) string {
 	return uid
 }
 
-// formatRelTime parses a Slack-style "1700000000.000000" timestamp and
+// formatRelTime parses a Matrix-style "1700000000.000000" timestamp and
 // returns a coarse "Nm ago" / "Nh ago" / "Nd ago" string. Empty / unparseable
 // inputs return "".
 func formatRelTime(ts string) string { return cardlist.RelTimeTS(ts) }

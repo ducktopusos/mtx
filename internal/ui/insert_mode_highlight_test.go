@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 )
 
 // paneBorderStays is the focused pane's thick left border. Insert mode

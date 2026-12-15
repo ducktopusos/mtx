@@ -6,9 +6,9 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/mentionpicker"
 )
 
 // tabComplete types draft, moves the cursor to at (a byte offset in that

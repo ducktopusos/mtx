@@ -5,14 +5,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 // A message lands in a conversation that is open (the active channel,
 // or the thread in the open panel) but not drawn: full screen shows
 // another pane, or a narrow terminal stacks the thread over the
 // channel. The user has not seen it, so it must stay unread: no read
-// mark goes to Slack and the read state is re-read so the dot shows.
+// mark goes to Matrix and the read state is re-read so the dot shows.
 // Where the pane is drawn the arrival is still marked read.
 func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 	type arrival int
@@ -34,12 +34,12 @@ func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 		},
 		{
 			name: "stacked thread in front hides the channel", width: 120,
-			setup:   []tea.Msg{keyCode(tea.KeyEnter)},
+			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt)},
 			arrival: channelMessage,
 		},
 		{
 			name: "full-screen channel hides the thread", width: 200,
-			setup:   []tea.Msg{keyCode(tea.KeyEnter), keyMod(tea.KeyTab, tea.ModShift), keyPress('f')},
+			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyMod(tea.KeyTab, tea.ModShift), keyPress('f')},
 			arrival: threadReply,
 		},
 		{
@@ -49,12 +49,12 @@ func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 		},
 		{
 			name: "full-screen thread shows the thread", width: 200,
-			setup:   []tea.Msg{keyCode(tea.KeyEnter), keyPress('f')},
+			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyPress('f')},
 			arrival: threadReply, wantMark: true,
 		},
 		{
 			name: "side by side, sidebar focused, shows the channel", width: 200,
-			setup:   []tea.Msg{keyCode(tea.KeyEnter), keyCode(tea.KeyTab)},
+			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyCode(tea.KeyTab)},
 			arrival: channelMessage, wantMark: true,
 		},
 	}
@@ -110,18 +110,18 @@ func TestCatchUpFlushSkipsAPaneNoLongerDrawn(t *testing.T) {
 	}{
 		{
 			name:      "channel stacked behind the thread",
-			setup:     []tea.Msg{keyCode(tea.KeyEnter)}, // thread open and focused
+			setup:     []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt)}, // thread open and focused
 			whileAway: tea.WindowSizeMsg{Width: 120, Height: 30},
 		},
 		{
 			name:        "thread stacked behind the channel",
-			setup:       []tea.Msg{keyCode(tea.KeyEnter), keyMod(tea.KeyTab, tea.ModShift)},
+			setup:       []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyMod(tea.KeyTab, tea.ModShift)},
 			threadReply: true,
 			whileAway:   tea.WindowSizeMsg{Width: 120, Height: 30},
 		},
 		{
 			name:     "layout unchanged: still marked on return",
-			setup:    []tea.Msg{keyCode(tea.KeyEnter)},
+			setup:    []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt)},
 			wantMark: true,
 		},
 	}

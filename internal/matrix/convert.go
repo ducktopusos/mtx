@@ -17,8 +17,8 @@ import (
 	"maunium.net/go/mautrix/format"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/messages"
 )
 
 // effectiveType is the event type after decryption.
@@ -45,11 +45,13 @@ func parseMessage(evt *database.Event) *event.MessageEventContent {
 }
 
 // isTimelineMessage reports whether evt is shown as its own row. Edits,
-// reactions and redactions modify other rows; state events and unknown
-// types are not shown.
+// reactions and redactions modify other rows; most state events are not
+// shown. Selected membership and room state changes are shown as system
+// notices.
 func isTimelineMessage(evt *database.Event) bool {
 	if evt.StateKey != nil {
-		return false
+		_, _, ok := stateNotice(evt, nil)
+		return ok
 	}
 	switch effectiveType(evt) {
 	case event.EventMessage.Type, event.EventSticker.Type:
@@ -62,6 +64,88 @@ func isTimelineMessage(evt *database.Event) bool {
 	return false
 }
 
+func stateNotice(evt *database.Event, senderName func(id.UserID) string) (string, string, bool) {
+	if evt.StateKey == nil {
+		return "", "", false
+	}
+	switch effectiveType(evt) {
+	case event.StateMember.Type:
+		return memberNotice(evt)
+	case event.StateCreate.Type:
+		name := string(evt.Sender)
+		if senderName != nil {
+			if n := senderName(evt.Sender); n != "" {
+				name = n
+			}
+		}
+		return name + " created and configured the room", "room_create", true
+	case event.StateRoomName.Type:
+		var c event.RoomNameEventContent
+		if err := json.Unmarshal(effectiveContent(evt), &c); err != nil {
+			return "", "", false
+		}
+		name := string(evt.Sender)
+		if senderName != nil {
+			if n := senderName(evt.Sender); n != "" {
+				name = n
+			}
+		}
+		if c.Name == "" {
+			return name + " removed the room name", "room_name", true
+		}
+		return name + " changed the room name to " + c.Name, "room_name", true
+	case event.StateTopic.Type:
+		var c event.TopicEventContent
+		if err := json.Unmarshal(effectiveContent(evt), &c); err != nil {
+			return "", "", false
+		}
+		name := string(evt.Sender)
+		if senderName != nil {
+			if n := senderName(evt.Sender); n != "" {
+				name = n
+			}
+		}
+		if strings.TrimSpace(c.Topic) == "" {
+			return name + " removed the room topic", "room_topic", true
+		}
+		return name + " changed the room topic to " + c.Topic, "room_topic", true
+	}
+	return "", "", false
+}
+
+func memberNotice(evt *database.Event) (string, string, bool) {
+	if evt.StateKey == nil || effectiveType(evt) != event.StateMember.Type {
+		return "", "", false
+	}
+	var content event.MemberEventContent
+	if err := json.Unmarshal(effectiveContent(evt), &content); err != nil {
+		return "", "", false
+	}
+	var prev event.MemberEventContent
+	if len(evt.Unsigned) > 0 {
+		var u struct {
+			PrevContent event.MemberEventContent `json:"prev_content"`
+		}
+		_ = json.Unmarshal(evt.Unsigned, &u)
+		prev = u.PrevContent
+	}
+	name := content.Displayname
+	if name == "" {
+		name = string(id.UserID(*evt.StateKey))
+	}
+	switch content.Membership {
+	case event.MembershipJoin:
+		if prev.Membership == event.MembershipJoin {
+			if prev.Displayname != "" && content.Displayname != "" && prev.Displayname != content.Displayname {
+				return prev.Displayname + " changed their display name to " + content.Displayname, "display_name_change", true
+			}
+			return "", "", false
+		}
+		return name + " joined the room", "channel_join", true
+	}
+	return "", "", false
+}
+
 // threadRoot returns the root event ID if evt is a thread reply.
 func threadRoot(evt *database.Event) id.EventID {
 	if evt.RelationType == event.RelThread {
@@ -70,14 +154,14 @@ func threadRoot(evt *database.Event) id.EventID {
 	return ""
 }
 
-// slackEscape escapes the characters the TUI's Slack-markup renderer treats
-// as markup delimiters; it decodes them again after rendering.
-var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+// matrixEscape escapes the characters the TUI's markup renderer treats as
+// markup delimiters; it decodes them again after rendering.
+var matrixEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
-// htmlToSlack converts Matrix HTML (formatted_body) to the Slack mrkdwn
-// subset the TUI renders: *bold*, _italic_, ~strike~, `code`, ```blocks```,
+// htmlToMatrix converts Matrix HTML (formatted_body) to the markup subset
+// the TUI renders: *bold*, _italic_, ~strike~, `code`, ```blocks```,
 // > quotes and <url|label> links. names resolves pills to display names.
-func htmlToSlack(html string, names func(id.UserID) string) string {
+func htmlToMatrix(html string, names func(id.UserID) string) string {
 	parser := &format.HTMLParser{
 		TabsToSpaces: 4,
 		Newline:      "\n",
@@ -123,7 +207,7 @@ func htmlToSlack(html string, names func(id.UserID) string) string {
 		},
 		TextConverter: func(s string, ctx format.Context) string {
 			if ctx.TagStack.Has("a") || ctx.TagStack.Has("code") || ctx.TagStack.Has("pre") {
-				return slackEscaper.Replace(s)
+				return matrixEscaper.Replace(s)
 			}
 			return linkify(s)
 		},
@@ -131,7 +215,7 @@ func htmlToSlack(html string, names func(id.UserID) string) string {
 	return strings.TrimSpace(parser.Parse(html, format.NewContext(context.TODO())))
 }
 
-// wrapInline applies a Slack inline marker per line: the renderer's
+// wrapInline applies a Matrix inline marker per line: the renderer's
 // regexes don't span newlines.
 func wrapInline(s, marker string) string {
 	if strings.TrimSpace(s) == "" {
@@ -146,17 +230,17 @@ func wrapInline(s, marker string) string {
 	return strings.Join(lines, "\n")
 }
 
-// plainToSlack prepares an unformatted body for the Slack-markup renderer.
+// plainToMatrix prepares an unformatted body for the Matrix-markup renderer.
 // Plain bodies are typically already markdown-ish, so only bold (**x**)
 // needs translating; everything else is escaped.
 var mdBoldRe = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
 
-func plainToSlack(body string) string {
+func plainToMatrix(body string) string {
 	var b strings.Builder
 	last := 0
 	for _, loc := range mdCodeRe.FindAllStringIndex(body, -1) {
 		b.WriteString(linkify(body[last:loc[0]]))
-		b.WriteString(slackEscaper.Replace(body[loc[0]:loc[1]]))
+		b.WriteString(matrixEscaper.Replace(body[loc[0]:loc[1]]))
 		last = loc[1]
 	}
 	b.WriteString(linkify(body[last:]))
@@ -169,7 +253,7 @@ var mdCodeRe = regexp.MustCompile("```[\\s\\S]*?```|`[^`\\n]+`")
 // bareURLRe matches a URL written out in message text.
 var bareURLRe = regexp.MustCompile(`https?://[^\s<>"]+`)
 
-// linkify escapes text for the Slack-markup renderer and wraps the bare
+// linkify escapes text for the Matrix-markup renderer and wraps the bare
 // URLs in it as <url> links, which the renderer makes clickable.
 // Punctuation that more likely ends the sentence than the URL (a
 // trailing period, an unbalanced closing parenthesis, markdown emphasis
@@ -182,11 +266,11 @@ func linkify(s string) string {
 		if strings.HasSuffix(url, "://") {
 			continue
 		}
-		b.WriteString(slackEscaper.Replace(s[last:loc[0]]))
+		b.WriteString(matrixEscaper.Replace(s[last:loc[0]]))
 		b.WriteString("<" + url + ">")
 		last = loc[0] + len(url)
 	}
-	b.WriteString(slackEscaper.Replace(s[last:]))
+	b.WriteString(matrixEscaper.Replace(s[last:]))
 	return b.String()
 }
 
@@ -211,13 +295,13 @@ func messageText(content *event.MessageEventContent, senderName string, names fu
 	content.RemoveReplyFallback()
 	var text string
 	if content.Format == event.FormatHTML && content.FormattedBody != "" {
-		text = htmlToSlack(content.FormattedBody, names)
+		text = htmlToMatrix(content.FormattedBody, names)
 	} else {
-		text = plainToSlack(content.Body)
+		text = plainToMatrix(content.Body)
 	}
 	switch content.MsgType {
 	case event.MsgEmote:
-		text = "_* " + slackEscaper.Replace(senderName) + "_ " + text
+		text = "_* " + matrixEscaper.Replace(senderName) + "_ " + text
 	case event.MsgImage, event.MsgFile, event.MsgVideo, event.MsgAudio:
 		// The filename is shown by the attachment row; a caption is
 		// only present when body differs from the filename.

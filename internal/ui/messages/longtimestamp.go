@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 )
 
-// timeFromTS returns the local time of a Slack timestamp
+// timeFromTS returns the local time of a Matrix timestamp
 // ("1700000000.000100"). ok is false when the seconds part is not an
 // integer.
 func timeFromTS(ts string) (time.Time, bool) {

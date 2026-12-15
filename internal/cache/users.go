@@ -8,7 +8,7 @@ import (
 type User struct {
 	ID          string
 	WorkspaceID string
-	// HomeTeamID is Slack's user team_id, not the workspace that first
+	// HomeTeamID is Matrix's user team_id, not the workspace that first
 	// cached this globally keyed profile. Empty means unknown; placeholder
 	// upserts must not erase a known home team.
 	HomeTeamID  string
@@ -16,12 +16,12 @@ type User struct {
 	DisplayName string
 	AvatarURL   string
 	Presence    string
-	// IsBot is true for Slack apps and classic bots (the union of
-	// slack.User.IsBot and IsAppUser). Used to bucket their DMs into
+	// IsBot is true for Matrix apps and classic bots (the union of
+	// matrix.User.IsBot and IsAppUser). Used to bucket their DMs into
 	// the "Apps" sidebar section so they don't clutter the human DM
 	// list.
 	IsBot bool
-	// Deleted is Slack's deactivated flag. It is a property of the
+	// Deleted is Matrix's deactivated flag. It is a property of the
 	// account, not of a workspace membership, and a full profile
 	// overwrites it like IsBot, so a reactivated user leaves the set.
 	Deleted bool
@@ -30,13 +30,13 @@ type User struct {
 	// a legacy fallback for the workspace that first cached the profile.
 	IsExternal bool
 	// StatusEmoji, StatusText and StatusExpiration are the user's
-	// custom status as Slack last reported it. StatusExpiration is a
+	// custom status as Matrix last reported it. StatusExpiration is a
 	// Unix time; 0 means the status never expires. An expired status
 	// is stored as sent, and renderers decide whether to show it.
 	StatusEmoji      string
 	StatusText       string
 	StatusExpiration int64
-	// HuddleState and HuddleExpiration are Slack's huddle_state and
+	// HuddleState and HuddleExpiration are Matrix's huddle_state and
 	// huddle_state_expiration_ts, stored as sent like the status.
 	// "default_unset" (or empty) means the user is not in a huddle.
 	HuddleState      string
@@ -95,7 +95,7 @@ func (db *DB) StampUserUpdatedAt(id string, at int64) error {
 }
 
 // FillUserAvatarURL sets id's avatar_url only when it is empty, and
-// never creates a row. It exists for users Slack's edge endpoints
+// never creates a row. It exists for users Matrix's edge endpoints
 // left without one (they carry only image_original, which is absent
 // for users who never uploaded an avatar), backfilled from users.info.
 // A URL already stored, e.g. by an edge revalidation, is kept; the
@@ -123,7 +123,7 @@ func (db *DB) GetUser(id string) (User, error) {
 	return u, nil
 }
 
-// UserIDHandles returns user ID -> Slack handle for every cached user,
+// UserIDHandles returns user ID -> Matrix handle for every cached user,
 // across workspaces. users.workspace_id records the workspace that first
 // cached the row; on an Enterprise Grid the same person is met in several
 // workspaces, and the @ picker has to match their handle in all of them.
@@ -228,7 +228,7 @@ func (db *DB) ExternalUsers(workspaceID string) (map[string]bool, error) {
 	return external, nil
 }
 
-// DeactivatedUsers returns a caller-owned set of every cached user Slack
+// DeactivatedUsers returns a caller-owned set of every cached user Matrix
 // reports as deactivated. It is global, not per workspace: an account is
 // deactivated everywhere, and a profile is keyed by user ID alone, so the
 // workspace that first cached the row says nothing about who may see it.

@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/presencemenu"
+	"mtx/internal/core"
+	"mtx/internal/ui/presencemenu"
 )
 
 // statusCall records one invocation of the App's status setter.
@@ -107,7 +107,7 @@ func TestPresenceCustomSnoozeModeKeys(t *testing.T) {
 				if !dnd {
 					t.Error("DNDEnabled = false, want true")
 				}
-				// 30 minutes from "now", with slack for the clock
+				// 30 minutes from "now", with matrix for the clock
 				// advancing between Apply and this assertion.
 				if d := time.Until(end); d < 29*time.Minute || d > 30*time.Minute+time.Minute {
 					t.Errorf("DND ends in %v, want ~30m", d)

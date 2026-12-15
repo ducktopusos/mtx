@@ -272,13 +272,13 @@ func TestGetThreadReplies(t *testing.T) {
 	}
 }
 
-// TestPruneThreadReplies_SoftDeletesRepliesSlackNoLongerReturns is the
-// regression for a thread that could never be marked read: Slackbot
+// TestPruneThreadReplies_SoftDeletesRepliesMatrixNoLongerReturns is the
+// regression for a thread that could never be marked read: Matrixbot
 // ephemerals ("You mentioned @x, but they're not in this channel")
 // arrive over the WebSocket, get cached as thread replies, and are never
 // returned by conversations.replies. The newest one outranked the
 // thread's real newest reply, so every mark-read landed behind it.
-func TestPruneThreadReplies_SoftDeletesRepliesSlackNoLongerReturns(t *testing.T) {
+func TestPruneThreadReplies_SoftDeletesRepliesMatrixNoLongerReturns(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	const parent = "1700000001.000000"
@@ -291,7 +291,7 @@ func TestPruneThreadReplies_SoftDeletesRepliesSlackNoLongerReturns(t *testing.T)
 	}
 	put(parent, parent, 100)
 	put("1700000002.000000", parent, 100)              // real reply
-	put("1700000003.000000", parent, 100)              // ghost: Slack no longer returns it
+	put("1700000003.000000", parent, 100)              // ghost: Matrix no longer returns it
 	put("1700000009.000000", "1700000008.000000", 100) // reply in another thread
 
 	n, err := db.PruneThreadReplies("C1", parent, []string{parent, "1700000002.000000"}, 200)
@@ -343,7 +343,7 @@ func TestPruneThreadReplies_KeepsRepliesCachedDuringTheFetch(t *testing.T) {
 // TestGetMessages_IncludesThreadParents guards against the regression
 // where thread parents (top-level messages whose thread_ts equals
 // their own ts because they have replies) were excluded from
-// GetMessages by the original `thread_ts = ”` filter. Slack's
+// GetMessages by the original `thread_ts = ”` filter. Matrix's
 // conversations.history returns parents with thread_ts == ts, so an
 // active channel quickly accumulates parents that the cache view
 // silently dropped until the next network refresh masked the bug.

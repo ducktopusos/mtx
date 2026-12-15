@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/messages/blockkit"
+	"mtx/internal/ui/styles"
 )
 
 // linkHeavyWidth is the pane width from the #blacklists trace in issue 501.

@@ -14,7 +14,7 @@ import (
 func TestMouseClick_OnBreadcrumbChannelClosesThread(t *testing.T) {
 	a := newTestApp(t, append(normalOpts(), withWindowSize(200, 30))...)
 	focusMessages(t, a)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	if !a.threadVisible {
 		t.Fatal("precondition: Enter did not open the thread")
 	}
@@ -32,7 +32,7 @@ func TestMouseClick_OnBreadcrumbChannelClosesThread(t *testing.T) {
 func TestMouseClick_BreadcrumbLeavesNormalMode(t *testing.T) {
 	a := newTestApp(t, append(normalOpts(), withWindowSize(200, 30))...)
 	focusMessages(t, a)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	// Composing a thread reply: insert mode with the thread compose focused.
 	a.SetMode(ModeInsert)
 	_ = a.View()
@@ -52,7 +52,7 @@ func TestMouseClick_BreadcrumbLeavesNormalMode(t *testing.T) {
 func TestMouseClick_BreadcrumbBorderDoesNotClose(t *testing.T) {
 	a := newTestApp(t, append(normalOpts(), withWindowSize(200, 30))...)
 	focusMessages(t, a)
-	updateAndRender(t, a, keyCode(tea.KeyEnter))
+	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	_ = a.View()
 	// x = msgEnd lands on the pane's left border: px = -1, py = 0.
 	_, cmd := a.Update(tea.MouseClickMsg{X: a.layout.msgEnd, Y: 1, Button: tea.MouseLeft})

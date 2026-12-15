@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/ui/draftlist"
+	"mtx/internal/ui/draftlist"
 )
 
 func TestView_EmptySaysNoDrafts(t *testing.T) {

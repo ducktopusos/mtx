@@ -9,12 +9,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	lipgloss "charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/config"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/mentionpicker"
+	"mtx/internal/ui/styles"
 )
 
 func TestComposeViewPlaceholder(t *testing.T) {

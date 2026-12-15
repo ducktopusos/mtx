@@ -6,13 +6,13 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/muesli/reflow/truncate"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	slkemoji "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	mtxemoji "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
 )
 
 // maxBoxWidth is the box's own cap, independent of the terminal: "min(56,
@@ -36,14 +36,11 @@ const huddleFooter = "c huddle link \u00b7 K / esc / q close"
 
 // boxLayout is one rendered box and where its point hot spots landed,
 // in box-local cells (border included); a row of -1 means that hot spot
-// was not drawn (no email, no huddle link, still loading, or the rows
-// were dropped for height).
+// was not drawn (no email, still loading, or the rows were dropped for height).
 type boxLayout struct {
 	box string
 	// iconRow/iconCol is the email's 📋.
 	iconRow, iconCol int
-	// huddleRow/huddleCol is the huddle row's 📋.
-	huddleRow, huddleCol int
 	// avatarRow/avatarCol is the avatar's top-left cell, -1 when this
 	// frame draws no sixel avatar (the half-block one is text, which
 	// needs no placement).
@@ -65,9 +62,8 @@ func (m *Model) BoxSize(termW, termH int) (int, int) {
 }
 
 // ClickAt reports whether the box-local cell (x, y) is on a point hot
-// spot — the email's 📋 or, when the huddle row carries one, its 📋 —
-// as the last frame drew it. Which one it was is LastClickTarget; a
-// miss clears it.
+// spot — the email's 📋 — as the last frame drew it. Which one it
+// was is LastClickTarget; a miss clears it.
 func (m *Model) ClickAt(termW, termH, x, y int) bool {
 	if !m.visible {
 		return false
@@ -77,10 +73,7 @@ func (m *Model) ClickAt(termW, termH, x, y int) bool {
 		m.lastClickTarget = ClickTargetEmail
 		return true
 	}
-	if y == l.huddleRow && l.huddleRow >= 0 && x >= l.huddleCol && x < l.huddleCol+drawnWidth(CopyIcon) {
-		m.lastClickTarget = ClickTargetHuddle
-		return true
-	}
+
 	m.lastClickTarget = ""
 	return false
 }
@@ -207,18 +200,11 @@ func (m *Model) layout(termW, termH int, live Live) boxLayout {
 
 	nameRows := m.nameRows(innerW, live)
 	titleRow := m.titleRow(innerW)
-	statusRows, huddleIdx, huddleIconCol := m.statusRows(innerW, live)
-	detailRows, emailIdx, emailIconCol := m.detailRows(innerW, live)
-	huddleIcon := huddleIconCol >= 0
-
+	statusRows := m.statusRows(innerW, live)
+	contactRows, emailIdx, emailIconCol := m.detailRows(innerW, live)
 	footerText := "K / esc / q close"
-	switch {
-	case emailIdx >= 0 && huddleIcon:
-		footerText = "e copy email \u00b7 c huddle link \u00b7 K / esc / q close"
-	case emailIdx >= 0:
+	if emailIdx >= 0 {
 		footerText = copyFooter
-	case huddleIcon:
-		footerText = huddleFooter
 	}
 	footer := lipgloss.NewStyle().
 		Background(bg).
@@ -240,8 +226,8 @@ func (m *Model) layout(termW, termH int, live Live) boxLayout {
 	if len(statusRows) > 0 {
 		sections = append(sections, section{rows: statusRows, status: true})
 	}
-	if len(detailRows) > 0 {
-		sections = append(sections, section{rows: detailRows, details: true})
+	if len(contactRows) > 0 {
+		sections = append(sections, section{rows: contactRows, details: true})
 	}
 
 	fixedRows := 4 // title line, blank, blank-before-footer, footer
@@ -266,7 +252,6 @@ func (m *Model) layout(termW, termH int, live Live) boxLayout {
 
 	body := append([]string{}, nameRows...)
 	iconBodyIdx := -1
-	huddleBodyIdx := -1
 	for _, sec := range sections {
 		// Sections are never empty, so the separator is the only
 		// blank row that can precede them; collapse it when the body
@@ -277,9 +262,6 @@ func (m *Model) layout(termW, termH int, live Live) boxLayout {
 		if sec.details && emailIdx >= 0 {
 			iconBodyIdx = len(body) + emailIdx
 		}
-		if sec.status && huddleIdx >= 0 {
-			huddleBodyIdx = len(body) + huddleIdx
-		}
 		body = append(body, sec.rows...)
 	}
 
@@ -287,16 +269,12 @@ func (m *Model) layout(termW, termH int, live Live) boxLayout {
 	s.Box = s.Box.Padding(0, 1) // the card's own padding
 	box := chrome.Frame{Title: "Profile", Body: body, Footer: footer}.Render(s, boxW)
 
-	l := boxLayout{box: box, iconRow: -1, huddleRow: -1, avatarRow: -1, avatarCol: -1}
+	l := boxLayout{box: box, iconRow: -1, avatarRow: -1, avatarCol: -1}
 	if iconBodyIdx >= 0 {
 		// Box rows: the frame's chrome, then the body.
 		l.iconRow = chrome.BodyTop(s, false) + iconBodyIdx
 		// Box columns: left border, left padding, then the row.
 		l.iconCol = 2 + emailIconCol
-	}
-	if huddleBodyIdx >= 0 && huddleIconCol >= 0 {
-		l.huddleRow = chrome.BodyTop(s, false) + huddleBodyIdx
-		l.huddleCol = 2 + huddleIconCol
 	}
 	if drawsSixelAvatar(live) {
 		// The avatar's sixel image lands on the name row's first cells:
@@ -428,39 +406,14 @@ func (m *Model) titleRow(innerW int) string {
 		Render(padLeftTo(fit(m.profile.Title, innerW), innerW))
 }
 
-// statusRows renders the custom-status/DND/huddle block, one line per
-// active facet (Slack's own ordering: huddle, then status, then DND),
-// "" rows omitted and the whole block omitted when nothing applies.
-// huddleIdx is the index of the huddle row in rows, -1 when there is
-// none, and huddleIconCol the inner-row column a 📋 on it starts at,
-// -1 when the huddle row has no icon — which is whenever the loaded
-// profile did not name the huddle's channel, the case a copy of the
-// huddle link cannot be built for.
-func (m *Model) statusRows(innerW int, live Live) (rows []string, huddleIdx, huddleIconCol int) {
+// statusRows renders the custom-status/DND block, one line per
+// active facet (status, then DND), "" rows omitted.
+func (m *Model) statusRows(innerW int, live Live) []string {
 	st := live.Status
 	now := live.Now
 	bg := styles.ThemeBackground()
 	style := lipgloss.NewStyle().Background(bg).Foreground(styles.TextPrimary)
-
-	huddleIdx = -1
-	huddleIconCol = -1
-	if st.InHuddle(now) {
-		huddleIdx = len(rows)
-		line := peerstatus.HuddleGlyph + " In a huddle"
-		if m.state == stateLoaded && m.profile.HuddleChannelID != "" {
-			head := fit(line, innerW-1-drawnWidth(CopyIcon))
-			if head != "" {
-				pad := strings.Repeat(" ", max(0, innerW-drawnWidth(head)-1-drawnWidth(CopyIcon)))
-				huddleIconCol = drawnWidth(head) + 1
-				rows = append(rows, style.Render(head+" "+CopyIcon+pad))
-			} else {
-				// Too narrow for the icon: plain row, nothing to click.
-				rows = append(rows, style.Render(padLeftTo(fit(line, innerW), innerW)))
-			}
-		} else {
-			rows = append(rows, style.Render(padLeftTo(fit(line, innerW), innerW)))
-		}
-	}
+	var rows []string
 	if st.HasStatus(now) {
 		line := strings.TrimSpace(st.StatusGlyph(now) + " " + st.Text)
 		rows = append(rows, style.Render(padLeftTo(fit(line, innerW), innerW)))
@@ -472,7 +425,7 @@ func (m *Model) statusRows(innerW int, live Live) (rows []string, huddleIdx, hud
 		}
 		rows = append(rows, style.Render(padLeftTo(fit(line, innerW), innerW)))
 	}
-	return rows, huddleIdx, huddleIconCol
+	return rows
 }
 
 // detailRows renders local time, email and phone, one row per non-empty
@@ -523,7 +476,7 @@ func (m *Model) detailRows(innerW int, live Live) (rows []string, emailIdx, icon
 
 // padLabel right-pads label with spaces to width columns.
 func padLabel(label string, width int) string {
-	w := slkemoji.Width(label)
+	w := mtxemoji.Width(label)
 	if w >= width {
 		return label
 	}
@@ -535,7 +488,7 @@ func fit(s string, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	if slkemoji.Width(s) <= width {
+	if mtxemoji.Width(s) <= width {
 		return s
 	}
 	return truncate.StringWithTail(s, uint(width), "\u2026")
@@ -544,7 +497,7 @@ func fit(s string, width int) string {
 // padLeftTo right-pads s with spaces to exactly width display columns,
 // assuming s is already <= width.
 func padLeftTo(s string, width int) string {
-	w := slkemoji.Width(s)
+	w := mtxemoji.Width(s)
 	if w >= width {
 		return s
 	}

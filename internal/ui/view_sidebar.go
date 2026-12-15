@@ -4,7 +4,7 @@
 //
 // Renders the channel-list sidebar with its rounded border and
 // SidebarBackground panel color. Background matters: themes with
-// a distinct dark sidebar (e.g. Slack Default) need both the
+// a distinct dark sidebar (e.g. Matrix Default) need both the
 // rounded border's own background AND the right-padding fill to
 // match the sidebar's panel color rather than the message pane's
 // -- otherwise the seam between sidebar and message pane shows a
@@ -24,10 +24,10 @@ package ui
 import (
 	"charm.land/lipgloss/v2"
 
-	bubblesansi "github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	bubblesansi "mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // renderSidebar returns the composed sidebar panel string,

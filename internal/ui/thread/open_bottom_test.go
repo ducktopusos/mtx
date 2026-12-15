@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // TestSetThreadOpensAtBottom guards that opening a thread scrolls the
-// viewport to the newest reply (like the Slack app), even when the new
+// viewport to the newest reply (like the Matrix app), even when the new
 // thread's newest-reply index matches the previously-viewed thread's
 // snapped selection — the case where the missing snap-state reset left the
 // viewport stuck at the top.

@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 )
 
 func clickRows() []Row {

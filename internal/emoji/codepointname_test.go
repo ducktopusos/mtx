@@ -1,7 +1,6 @@
 package emoji
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -94,21 +93,12 @@ func TestResolveShortcodesInText_CodepointName(t *testing.T) {
 }
 
 func TestURLForShortcode_CodepointName(t *testing.T) {
-	url, ok := URLForShortcode("1f44d", nil)
-	if !ok {
-		t.Fatal("URLForShortcode(1f44d) missed")
+	// Standard unicode emoji do not use a remote CDN URL in mtx.
+	if url, ok := URLForShortcode("1f44d", nil); ok || url != "" {
+		t.Fatalf("URLForShortcode(1f44d) = (%q,%v), want no URL", url, ok)
 	}
-	if !strings.HasSuffix(url, "/1f44d.png") {
-		t.Errorf("url = %q, want the thumbsup asset", url)
-	}
-	// A bare sequence must ask for the asset Slack has: the heart is
-	// 2764-fe0f.png, and 2764.png 404s.
-	url, ok = URLForShortcode("2764", nil)
-	if !ok {
-		t.Fatal("URLForShortcode(2764) missed")
-	}
-	if !strings.HasSuffix(url, "/2764-fe0f.png") {
-		t.Errorf("url = %q, want the VS16 heart asset", url)
+	if url, ok := URLForShortcode("2764", nil); ok || url != "" {
+		t.Fatalf("URLForShortcode(2764) = (%q,%v), want no URL", url, ok)
 	}
 }
 

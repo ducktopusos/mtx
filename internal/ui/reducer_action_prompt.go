@@ -19,7 +19,7 @@ var reduceActionPrompt reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return func() tea.Msg { return ToastMsg{Text: text} }, true
 		}
 		if m.err == nil {
-			return nil, true // Slack deletes the ephemeral over the WebSocket
+			return nil, true // Matrix deletes the ephemeral over the WebSocket
 		}
 		text := fmt.Sprintf("Couldn't send %s: %v", m.label, m.err)
 		return func() tea.Msg { return ToastMsg{Text: text} }, true

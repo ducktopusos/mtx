@@ -6,7 +6,7 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 	"golang.org/x/image/draw"
 )
 

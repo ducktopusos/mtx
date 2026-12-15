@@ -14,11 +14,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/slackurl"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/peerstatus"
 )
 
 var _ interface {
@@ -36,7 +35,7 @@ type Seed struct {
 
 // Live carries the render-time inputs that can change while the modal
 // is open without the model copying them: the rendered avatar, presence,
-// custom-status/DND/huddle state, and the clock used for "local time"
+// custom-status/DND/presence state, and the clock used for "local time"
 // and status-expiry math.
 type Live struct {
 	Avatar         string // "" = not loaded
@@ -69,7 +68,7 @@ type Model struct {
 	// details move the email row).
 	lastLive Live
 	// lastClickTarget names the point hot spot the last ClickAt hit:
-	// clickEmail or clickHuddle, empty on a miss. A hit's onPoint
+	// clickEmail, empty on a miss. A hit's onPoint
 	// handler reads it to decide what a click copied.
 	lastClickTarget string
 	// lastSixel is the placement the last ViewOverlay computed for the
@@ -83,7 +82,6 @@ type Model struct {
 // click router dispatches on them.
 const (
 	ClickTargetEmail  = "email"
-	ClickTargetHuddle = "huddle"
 )
 
 // New creates an empty, hidden modal.
@@ -116,33 +114,9 @@ func (m *Model) Email() string {
 	return m.profile.Email
 }
 
-// HuddleURL returns the huddle deep link for the loaded profile's
-// huddle — https://app.slack.com/huddle/<team>/<channel>, the link
-// Slack's own "Copy huddle link" produces. "" while the fetch is
-// pending or failed, when the user is not in a huddle, or when Slack
-// did not send the huddle's channel. The seed's team is the workspace
-// the dialog opened in, which is the team the web client puts in this
-// link too.
-func (m *Model) HuddleURL() string {
-	if m.state != stateLoaded || m.profile.HuddleChannelID == "" {
-		return ""
-	}
-	return slackurl.HuddleURL(m.seed.TeamID, m.profile.HuddleChannelID)
-}
-
-// HuddleLinkOffered reports whether a copy of the huddle link may be
-// offered right now: the same conditions the view uses to draw the
-// row's 📋 — the loaded profile names a huddle channel, and the live
-// status the last frame was drawn with still says the user is in a
-// huddle. A cached profile whose huddle has since ended must not copy
-// its dead link, which is why the live condition gates the action and
-// not just the icon.
-func (m *Model) HuddleLinkOffered() bool {
-	return m.HuddleURL() != "" && m.lastLive.Status.InHuddle(m.lastLive.Now)
-}
 
 // LastClickTarget names the point hot spot the last ClickAt hit
-// (clickEmail or clickHuddle), "" on a miss.
+// (clickEmail), "" on a miss.
 func (m *Model) LastClickTarget() string { return m.lastClickTarget }
 
 // SixelPaint returns the placement the last ViewOverlay computed for

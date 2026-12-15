@@ -10,7 +10,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/help"
+	"mtx/internal/ui/help"
 )
 
 func handleHelpMode(a *App, msg tea.KeyMsg) tea.Cmd {

@@ -11,7 +11,7 @@ func TestResolveShortcodesInText(t *testing.T) {
 		{"no shortcodes", "hello world", "hello world"},
 		{"single safe emoji", "look :smile: here", "look 😄  here"},
 		{"single unsafe (ZWJ) emoji stays text", "pride :rainbow_flag: month", "pride :rainbow_flag: month"},
-		{"unsafe with slack hyphen form", "pride :rainbow-flag: month", "pride :rainbow-flag: month"},
+		{"unsafe with matrix hyphen form", "pride :rainbow-flag: month", "pride :rainbow-flag: month"},
 		{"VS16 emoji stays as shortcode", "love :heart: you", "love :heart: you"},
 		{"unknown shortcode passes through", "wat :nope: lol", "wat :nope: lol"},
 		{"multiple safe", "hi :smile: and :fire:", "hi 😄  and 🔥 "},

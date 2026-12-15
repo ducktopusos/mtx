@@ -95,10 +95,10 @@ func TestFrameOutput_StripsInternalMarker(t *testing.T) {
 	out := NewFrameOutput(&raw, frames)
 	id := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 2, 2, 1, 1)}})
 
-	if _, err := out.Write(markedFlush("slk", id, "text")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id, "text")); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	if strings.Contains(raw.String(), "slk-sixel-frame=") {
+	if strings.Contains(raw.String(), "mtx-sixel-frame=") {
 		t.Fatalf("internal marker leaked to the underlying writer: %q", raw.String())
 	}
 	if strings.Contains(raw.String(), "\x1f") {
@@ -114,18 +114,18 @@ func TestFrameOutput_SuppressesDuplicateRealTitle(t *testing.T) {
 	out := NewFrameOutput(&raw, frames)
 
 	id1 := frames.Publish(SixelFrame{})
-	if _, err := out.Write(markedFlush("slk", id1, "text-1")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id1, "text-1")); err != nil {
 		t.Fatalf("Write 1: %v", err)
 	}
 	id2 := frames.Publish(SixelFrame{})
-	if _, err := out.Write(markedFlush("slk", id2, "text-2")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id2, "text-2")); err != nil {
 		t.Fatalf("Write 2: %v", err)
 	}
 
-	if got := strings.Count(raw.String(), "\x1b]2;slk\a"); got != 1 {
+	if got := strings.Count(raw.String(), "\x1b]2;mtx\a"); got != 1 {
 		t.Fatalf("title forwarded %d times, want 1; raw %q", got, raw.String())
 	}
-	if strings.Contains(raw.String(), "slk-sixel-frame=") {
+	if strings.Contains(raw.String(), "mtx-sixel-frame=") {
 		t.Fatalf("suffix leaked: %q", raw.String())
 	}
 }
@@ -149,7 +149,7 @@ func TestFrameOutput_ForwardsChangedRealTitle(t *testing.T) {
 			t.Fatalf("missing forwarded title %q; raw %q", want, raw.String())
 		}
 	}
-	if strings.Contains(raw.String(), "slk-sixel-frame=") {
+	if strings.Contains(raw.String(), "mtx-sixel-frame=") {
 		t.Fatalf("suffix leaked: %q", raw.String())
 	}
 }
@@ -163,7 +163,7 @@ func TestFrameOutput_MissingFramePassesTextWithoutPainterMutation(t *testing.T) 
 
 	// Paint frame 1.
 	id1 := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 2, 2, 1, 1)}})
-	if _, err := out.Write(markedFlush("slk", id1, "text-1")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id1, "text-1")); err != nil {
 		t.Fatalf("Write 1: %v", err)
 	}
 	if out.painter.Live() != 1 {
@@ -171,7 +171,7 @@ func TestFrameOutput_MissingFramePassesTextWithoutPainterMutation(t *testing.T) 
 	}
 
 	// Flush a marker for a frame that was never published.
-	if _, err := out.Write(markedFlush("slk", 999, "text-2")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", 999, "text-2")); err != nil {
 		t.Fatalf("Write 2: %v", err)
 	}
 	if out.painter.Live() != 1 {
@@ -184,7 +184,7 @@ func TestFrameOutput_MissingFramePassesTextWithoutPainterMutation(t *testing.T) 
 	// Re-publish the same placement: still live, so no re-emit.
 	raw.Reset()
 	id3 := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 2, 2, 1, 1)}})
-	if _, err := out.Write(markedFlush("slk", id3, "text-3")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id3, "text-3")); err != nil {
 		t.Fatalf("Write 3: %v", err)
 	}
 	if strings.Contains(raw.String(), "\x1bPqa\x1b\\") {
@@ -200,7 +200,7 @@ func TestFrameOutput_InsertsSixelBeforeSynchronizedOutputReset(t *testing.T) {
 	out := NewFrameOutput(&raw, frames)
 	id := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 2, 2, 1, 1)}})
 
-	flush := append(markedFlush("slk", id, "diff-text"), []byte("\x1b[?2026l")...)
+	flush := append(markedFlush("mtx", id, "diff-text"), []byte("\x1b[?2026l")...)
 	if _, err := out.Write(flush); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
@@ -226,13 +226,13 @@ func TestFrameOutput_ErasePrecedesTextDiffPaintFollows(t *testing.T) {
 	out := NewFrameOutput(&raw, frames)
 
 	id1 := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 10, 5, 2, 20)}})
-	if _, err := out.Write(markedFlush("slk", id1, "first")); err != nil {
+	if _, err := out.Write(markedFlush("mtx", id1, "first")); err != nil {
 		t.Fatalf("Write 1: %v", err)
 	}
 	raw.Reset()
 
 	id2 := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 8, 5, 2, 20)}})
-	flush := append(markedFlush("slk", id2, "diff-text"), []byte("\x1b[?2026l")...)
+	flush := append(markedFlush("mtx", id2, "diff-text"), []byte("\x1b[?2026l")...)
 	if _, err := out.Write(flush); err != nil {
 		t.Fatalf("Write 2: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestFrameOutput_ReturnsInputLengthOnSuccess(t *testing.T) {
 	out := NewFrameOutput(&raw, frames)
 	id := frames.Publish(SixelFrame{Placements: []SixelPlacement{pl("a", 2, 2, 1, 1)}})
 
-	input := markedFlush("slk", id, "text")
+	input := markedFlush("mtx", id, "text")
 	n, err := out.Write(input)
 	if err != nil {
 		t.Fatalf("Write: %v", err)
@@ -327,8 +327,8 @@ func TestFrameOutput_ReturnsInputLengthOnSuccess(t *testing.T) {
 // Both OSC 2 terminators — BEL and ST — must be sanitized and framed.
 func TestFrameOutput_SupportsBELAndSTTerminatedOSC2(t *testing.T) {
 	for name, flush := range map[string][]byte{
-		"BEL": append([]byte("\x1b]2;"+FrameTitle("slk", 1)+"\a"), []byte("body-bel")...),
-		"ST":  append([]byte("\x1b]2;"+FrameTitle("slk", 1)+"\x1b\\"), []byte("body-st")...),
+		"BEL": append([]byte("\x1b]2;"+FrameTitle("mtx", 1)+"\a"), []byte("body-bel")...),
+		"ST":  append([]byte("\x1b]2;"+FrameTitle("mtx", 1)+"\x1b\\"), []byte("body-st")...),
 	} {
 		t.Run(name, func(t *testing.T) {
 			var raw bytes.Buffer
@@ -339,7 +339,7 @@ func TestFrameOutput_SupportsBELAndSTTerminatedOSC2(t *testing.T) {
 				t.Fatalf("Write: %v", err)
 			}
 			got := raw.String()
-			if strings.Contains(got, "slk-sixel-frame=") {
+			if strings.Contains(got, "mtx-sixel-frame=") {
 				t.Fatalf("marker leaked: %q", got)
 			}
 			if !strings.Contains(got, "body-"+strings.ToLower(name)) {

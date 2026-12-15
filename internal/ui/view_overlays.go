@@ -30,10 +30,10 @@ package ui
 import (
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/presencemenu"
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/userprofile"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/presencemenu"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/userprofile"
 )
 
 // applyOverlays composes any active overlays onto screen and
@@ -93,9 +93,6 @@ func (a *App) applyOverlays(screen string) string {
 	if a.mode == ModePresenceCustomSnooze {
 		screen = presencemenu.CustomSnoozeView(a.width, a.height, screen, a.presence.SnoozeBuf())
 	}
-	if a.mode == ModeOpenSlackLink {
-		screen = openSlackLinkView(a.width, a.height, screen, a.slackLinkInput, a.slackLinkError)
-	}
 	if a.mode == ModeStatusDialog {
 		screen = a.statusDialog.ViewOverlay(a.width, a.height, screen)
 	}
@@ -126,7 +123,6 @@ func (a *App) overlayActive() bool {
 		a.draftList.IsVisible() ||
 		a.suppressList.IsVisible() ||
 		a.mode == ModePresenceCustomSnooze ||
-		a.mode == ModeOpenSlackLink ||
 		a.mode == ModeStatusDialog ||
 		a.mode == ModeAppView ||
 		a.appViewBehind ||

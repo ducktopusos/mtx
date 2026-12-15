@@ -50,7 +50,7 @@ type Detector struct {
 }
 
 // New constructs a Detector. interval is the expected gap between
-// observations; threshold is the slack we allow before declaring a
+// observations; threshold is the matrix we allow before declaring a
 // jump (so normal scheduling jitter doesn't false-positive). onWake
 // is invoked synchronously on the goroutine that calls Step (or Run's
 // goroutine) when a jump is observed; it must be cheap or dispatch

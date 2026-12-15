@@ -8,17 +8,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 const ephTS = "5.000000"
 
-// mentionEphemeral is Slackbot's "not in channel" notice as Part A parses it.
+// mentionEphemeral is Matrixbot's "not in channel" notice as Part A parses it.
 func mentionEphemeral(ts string) messages.MessageItem {
 	return messages.MessageItem{
-		TS: ts, UserID: "USLACKBOT", UserName: "Slackbot", Ephemeral: true, BotID: "B01",
+		TS: ts, UserID: "UMATRIXBOT", UserName: "Matrixbot", Ephemeral: true, BotID: "B01",
 		Text: "You mentioned <@U0EXAMPLE01>, but they're not in this channel.",
 		LegacyAttachments: []blocks.LegacyAttachment{{
 			ID: 1, CallbackID: "cb", Text: "You may want to invite them.",
@@ -89,7 +89,7 @@ func TestOpenActionPromptShowsButtons(t *testing.T) {
 		t.Errorf("mode = %v, want ModeConfirm", a.mode)
 	}
 	view := a.confirmPrompt.View()
-	for _, want := range []string{"Slackbot", "not in this channel", "invite them", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
+	for _, want := range []string{"Matrixbot", "not in this channel", "invite them", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("dialog missing %q:\n%s", want, view)
 		}

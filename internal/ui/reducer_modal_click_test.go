@@ -7,11 +7,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/help"
-	"github.com/gammons/slk/internal/ui/searchresults"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/help"
+	"mtx/internal/ui/searchresults"
+	"mtx/internal/ui/sidebar"
 )
 
 func openChannelFinder(t *testing.T) *App {
@@ -50,9 +50,9 @@ func TestModalClick_OnRowActivates(t *testing.T) {
 	app := openChannelFinder(t)
 	startX, startY := channelFinderOrigin(app)
 
-	// Row offset 3 from the first list row. NewApp pins Threads and
-	// Drafts at the top, so offset 0=Threads, 1=Drafts, 2=C1, 3=C2.
-	clickY := startY + 5 + 3
+	// Row offset 2 from the first list row. NewApp pins Threads at the top,
+	// so offset 0=Threads, 1=C1, 2=C2.
+	clickY := startY + 5 + 2
 	clickX := startX + 3
 
 	cmd := reduceMouseClick(app, tea.MouseClickMsg{Button: tea.MouseLeft, X: clickX, Y: clickY})
@@ -93,13 +93,13 @@ func TestModalClick_OutsideDismisses(t *testing.T) {
 
 // TestModalClick_OutsideDismissesFilteringWorkspaceFinder: with
 // workspace_picker_vim_keys, Esc while filtering only clears the filter,
-// but one outside click still closes :ws, and, like a keyboard close,
+// but one outside click still closes :spaces, and, like a keyboard close,
 // rechecks an action dialog that queued while it was open.
 func TestModalClick_OutsideDismissesFilteringWorkspaceFinder(t *testing.T) {
 	app := newTestApp(t, workspaceFinderOpts()...)
 	app.SetWorkspacePickerVimKeys(true)
 	app.enterCommandMode()
-	typeCommand(app, "ws")
+	typeCommand(app, "spaces")
 	_ = handleCommandMode(app, tea.KeyPressMsg{Code: tea.KeyEnter})
 	for _, r := range "/be" {
 		_ = dispatchModeKey(app, keyPress(r))
@@ -108,7 +108,7 @@ func TestModalClick_OutsideDismissesFilteringWorkspaceFinder(t *testing.T) {
 		t.Fatalf("precondition: finder visible = %v, mode = %v", app.workspaceFinder.IsVisible(), app.mode)
 	}
 
-	app.actionQueue = []actionPromptRef{{channelID: "C1", ts: "1.000"}} // arrived while :ws was open
+	app.actionQueue = []actionPromptRef{{channelID: "C1", ts: "1.000"}} // arrived while :spaces was open
 
 	cmd := reduceMouseClick(app, tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
 
@@ -125,7 +125,7 @@ func TestModalClick_OutsideDismissesFilteringWorkspaceFinder(t *testing.T) {
 		}
 	}
 	if !rechecked {
-		t.Error("closing :ws by an outside click should recheck the waiting action dialog")
+		t.Error("closing :spaces by an outside click should recheck the waiting action dialog")
 	}
 }
 

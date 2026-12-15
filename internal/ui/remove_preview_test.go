@@ -11,10 +11,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 type removeCall struct {
@@ -224,8 +224,8 @@ func TestRemovePreview_RefusedOnEphemeral(t *testing.T) {
 }
 
 // While a removal is in flight, a second x on that message does nothing:
-// Slack renumbers the attachments, so a second id could name another one.
-// A timed-out call is still in flight as far as slk can tell.
+// Matrix renumbers the attachments, so a second id could name another one.
+// A timed-out call is still in flight as far as mtx can tell.
 func TestRemovePreview_SecondPressWhilePendingIsRefused(t *testing.T) {
 	a, calls := previewApp(t, timeoutErr(), ownMessage("1.0", card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")))
 	pressKeyAll(t, a, keyPress('x'))
@@ -256,7 +256,7 @@ func confirmAnswer(t *testing.T, a *App, k tea.KeyMsg) RemovePreviewMsg {
 
 // The prompt closes before its answer is reduced, so a second x can open
 // another prompt for the same message in between. The check at confirm is
-// what stops the second removal: Slack renumbers after the first, so its
+// what stops the second removal: Matrix renumbers after the first, so its
 // id could name another preview.
 func TestRemovePreview_SecondPromptConfirmedBeforeTheFirstStartsIsRefused(t *testing.T) {
 	a, calls := previewApp(t, timeoutErr(), ownMessage("1.0", card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")))
@@ -282,9 +282,9 @@ func TestRemovePreview_SecondPromptConfirmedBeforeTheFirstStartsIsRefused(t *tes
 	}
 }
 
-// Slack answered ok: the removal is done and only its echo is late, so it
+// Matrix answered ok: the removal is done and only its echo is late, so it
 // must not expire. x says so and sends nothing, however long it takes, and
-// the pane is not touched (Slack's renumbering is not verified).
+// the pane is not touched (Matrix's renumbering is not verified).
 func TestRemovePreview_ConfirmedStaysUntilThePreviewIsGone(t *testing.T) {
 	a, calls := previewApp(t, nil, ownMessage("1.0", card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")))
 	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
@@ -345,13 +345,13 @@ func TestRemovePreview_EchoEndsPending(t *testing.T) {
 		t.Fatal("x after the echo should prompt again")
 	}
 	pressKeyAll(t, a, keyPress('y'))
-	// Ids were renumbered by Slack: the remaining card is now 1.
+	// Ids were renumbered by Matrix: the remaining card is now 1.
 	if len(*calls) != 2 || (*calls)[1].id != 1 {
 		t.Errorf("calls = %+v, want a second call for the renumbered id 1", *calls)
 	}
 }
 
-// Slack refused: nothing was done, so the user may try again at once.
+// Matrix refused: nothing was done, so the user may try again at once.
 func TestRemovePreview_RefusalToastsAndClearsPending(t *testing.T) {
 	a, calls := previewApp(t, &core.AttachmentRefusedError{Reason: "cant_delete_message"}, ownMessage("1.0", card(1, "One", "https://a.example")))
 	pressKeyAll(t, a, keyPress('x'))
@@ -377,7 +377,7 @@ func TestRemovePreview_AmbiguousFailureStaysPending(t *testing.T) {
 	a.now = func() time.Time { return now }
 	pressKeyAll(t, a, keyPress('x'))
 	pressKeyAll(t, a, keyPress('y'))
-	if !toastShows(a, "No clear answer from Slack, check the message") {
+	if !toastShows(a, "No clear answer from Matrix, check the message") {
 		t.Errorf("toast = %q, want the no-clear-answer toast", statusbarText(a))
 	}
 	pressKeyAll(t, a, keyPress('x'))
@@ -506,7 +506,7 @@ func TestRemovePreview_ThreadParent(t *testing.T) {
 	}
 }
 
-func TestRemovePreview_IDIsThePositionWhenSlackSentNone(t *testing.T) {
+func TestRemovePreview_IDIsThePositionWhenMatrixSentNone(t *testing.T) {
 	a, calls := previewApp(t, nil, ownMessage("1.0",
 		blocks.LegacyAttachment{Title: "bot"},
 		blocks.LegacyAttachment{Title: "Second", FromURL: "https://b.example"},
@@ -518,7 +518,7 @@ func TestRemovePreview_IDIsThePositionWhenSlackSentNone(t *testing.T) {
 	}
 }
 
-// Two previews of the same URL: after the first is removed Slack renumbers
+// Two previews of the same URL: after the first is removed Matrix renumbers
 // the twin into its id, so (id, URL) is still on the message. The echo
 // with one fewer copy of that URL still ends the wait.
 func TestRemovePreview_TwinURLEchoEndsPending(t *testing.T) {
@@ -627,7 +627,7 @@ func focusThreadParent(t *testing.T, a *App) {
 	}
 }
 
-// reloadChannelWithoutOne is a channel reload after One was removed: Slack
+// reloadChannelWithoutOne is a channel reload after One was removed: Matrix
 // renumbered Two into id 1. The thread's parent is not reloaded.
 func reloadChannelWithoutOne(a *App) {
 	a.messagepane.SetMessages([]messages.MessageItem{ownMessage("P1", card(1, "Two", "https://b.example"))})

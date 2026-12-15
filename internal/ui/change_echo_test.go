@@ -3,8 +3,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages"
 )
 
 // withPreview is a message carrying one unfurl, one block, one file and
@@ -24,7 +24,7 @@ func withPreview(ts string) messages.MessageItem {
 	}
 }
 
-// The message_changed echo Slack sends once the preview (and here the
+// The message_changed echo Matrix sends once the preview (and here the
 // block and the file too) is gone: the text is the same, nobody edited
 // anything.
 func previewRemovedEcho(ts string) messages.MessageItem {

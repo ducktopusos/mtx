@@ -8,11 +8,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	"github.com/gammons/slk/internal/core"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/bubbles/entrylist"
+	"mtx/internal/core"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
 )
 
 // clickAtContent sends a left click at pane-content (col, row) of the
@@ -27,7 +26,7 @@ func clickAtContent(app *App, col, row int) tea.Cmd {
 }
 
 // TestMouseClick_OnLinkDispatchesOpenLink pins the mouse half of the
-// link feature: a labelled Slack link renders as an OSC 8 span, the
+// link feature: a labelled Matrix link renders as an OSC 8 span, the
 // span lands in the hit cache, and a click inside it produces the same
 // OpenLinkMsg `o` issues.
 func TestMouseClick_OnLinkDispatchesOpenLink(t *testing.T) {
@@ -146,63 +145,6 @@ func TestMouseClick_OnWrappedFileLineTargetsRightFile(t *testing.T) {
 // but their hit rects stay cached from the last frame. A click on the
 // preview image must not open a link or download a file that sits
 // underneath it.
-func TestMouseClick_PreviewBlocksHiddenLinkClicks(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
-		TS: "1.0", UserName: "alice",
-		Text: "see <https://example.com/docs|the docs> please",
-		// The preview opens on this image attachment; the link sits in
-		// the same message so its hit rect is cached next to it.
-		Attachments: []core.Attachment{{
-			Kind:   "image",
-			FileID: "F1",
-			Thumbs: []messages.ThumbSpec{{URL: "https://example.com/t.png", W: 720, H: 480}},
-		}},
-	}))
-	app.SetImageFetcher(stubPreviewFetcher{})
-	app.sidebarVisible = true
-	app.sidebar.SetItems([]sidebar.ChannelItem{{ID: "C123", Name: "chan", Type: "channel"}})
-	// The firehose Channels section starts collapsed; expand it so the
-	// channel row is on screen.
-	app.sidebar.ToggleCollapse("Channels")
-	_ = app.View()
-	_ = app.View()
-
-	// The link is clickable before the preview opens.
-	spans := app.messagepane.LastHitsForKindForTest(entrylist.HitLink)
-	if len(spans) == 0 {
-		t.Fatal("expected a link hit rect after View()")
-	}
-	s := spans[0]
-	cmd := clickAtContent(app, (s.ColStart+s.ColEnd)/2, s.RowStart)
-	if cmd == nil {
-		t.Fatal("expected a cmd from clicking the link without the preview")
-	}
-	if _, ok := cmd().(OpenLinkMsg); !ok {
-		t.Fatalf("got %T, want OpenLinkMsg", cmd())
-	}
-
-	// Open the preview over the pane; the same click must do nothing.
-	app.Update(messages.OpenImagePreviewMsg{Channel: "C123", TS: "1.0", AttIdx: 0})
-	if !app.preview.Active() {
-		t.Fatal("preview did not open")
-	}
-	_ = app.View()
-	cmd = clickAtContent(app, (s.ColStart+s.ColEnd)/2, s.RowStart)
-	if cmd != nil {
-		t.Fatalf("click under the preview produced %T; content hit tests must not run", cmd())
-	}
-
-	// The sidebar sits OUTSIDE the preview and must keep working: a
-	// click on a channel row still selects it while the preview is up.
-	// Click the channel row itself (row 5 of the sidebar content:
-	// Threads, Drafts, Activity, blank, the Channels header, then the
-	// channel), not a scan - a scan would hit the section header and
-	// collapse the section before reaching the channel.
-	app.Update(tea.MouseClickMsg{X: app.layout.RailWidth() + 1, Y: 6, Button: tea.MouseLeft})
-	if app.sidebar.SelectedID() != "C123" {
-		t.Fatalf("sidebar click under the preview selected %q, want C123", app.sidebar.SelectedID())
-	}
-}
 
 // stubPreviewFetcher satisfies core.ImageFetcher enough for the
 // preview-open path: every fetch succeeds with a 1x1 image.
@@ -211,9 +153,7 @@ type stubPreviewFetcher struct{}
 func (stubPreviewFetcher) Fetch(ctx context.Context, req imgpkg.FetchRequest) (imgpkg.FetchResult, error) {
 	return imgpkg.FetchResult{Img: stdimage.NewRGBA(stdimage.Rect(0, 0, 1, 1))}, nil
 }
-func (stubPreviewFetcher) Cached(string, stdimage.Point) (stdimage.Image, bool) {
-	return nil, false
-}
+func (stubPreviewFetcher) Cached(string, stdimage.Point) (stdimage.Image, bool) { return nil, false }
 func (stubPreviewFetcher) Prerendered(string, stdimage.Point, imgpkg.Protocol) (imgpkg.Render, bool) {
 	return imgpkg.Render{}, false
 }

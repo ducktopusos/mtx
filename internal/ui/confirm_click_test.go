@@ -36,7 +36,7 @@ func TestQuitPromptClickCancelDoesNotQuit(t *testing.T) {
 	cmd := clickConfirmText(t, a, "[n/Esc] cancel")
 	if cmd != nil {
 		if _, quit := cmd().(tea.QuitMsg); quit {
-			t.Fatal("clicking Cancel quit slk")
+			t.Fatal("clicking Cancel quit mtx")
 		}
 	}
 	if a.confirmPrompt.IsVisible() || a.mode != ModeNormal {
@@ -64,7 +64,7 @@ func TestConfirmPromptClickOffButtonDoesNothing(t *testing.T) {
 	a := newTestApp(t, withSize(120, 40))
 	a.openQuitConfirm()
 
-	if cmd := clickConfirmText(t, a, "Quit slk?"); cmd != nil {
+	if cmd := clickConfirmText(t, a, "Quit mtx?"); cmd != nil {
 		t.Error("a click on the title should do nothing")
 	}
 	if !a.confirmPrompt.IsVisible() || a.mode != ModeConfirm {

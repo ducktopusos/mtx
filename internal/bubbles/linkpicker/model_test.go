@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
+	"mtx/internal/bubbles/chrome"
 )
 
 func TestViewHiddenIsEmpty(t *testing.T) {
@@ -46,7 +46,7 @@ func TestSetStylesChangesOutput(t *testing.T) {
 	if m.View() == plain {
 		t.Error("SetStyles did not change the rendered output")
 	}
-	if !strings.Contains(m.View(), "[slk]") {
+	if !strings.Contains(m.View(), "[mtx]") {
 		t.Error("badge text missing")
 	}
 }
@@ -55,7 +55,7 @@ func items3() []Item {
 	return []Item{
 		{URL: "https://a.example/1", Label: "first"},
 		{URL: "https://b.example/2"},
-		{URL: "https://myteam.slack.com/archives/C1/p1700000000000001", InApp: true},
+		{URL: "https://myteam.matrix.com/archives/C1/p1700000000000001", InApp: true},
 	}
 }
 

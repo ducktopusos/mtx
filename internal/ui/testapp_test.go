@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/sidebar"
-	"github.com/gammons/slk/internal/ui/wintree"
-	"github.com/gammons/slk/internal/ui/workspace"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/sidebar"
+	"mtx/internal/ui/wintree"
+	"mtx/internal/ui/workspace"
 )
 
 func TestNewTestApp_Defaults(t *testing.T) {

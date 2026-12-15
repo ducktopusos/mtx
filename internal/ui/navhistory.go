@@ -20,7 +20,7 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // navStack is a per-workspace browser-style back/forward history of
@@ -38,7 +38,7 @@ type navStack struct {
 const navStackMax = 50
 
 // navHistoryStore holds per-workspace navigation stacks. Lazy-creates
-// a stack on first Push for each teamID. Cleared only when slk exits;
+// a stack on first Push for each teamID. Cleared only when mtx exits;
 // the stacks are session-only by design.
 type navHistoryStore struct {
 	stacks map[string]*navStack

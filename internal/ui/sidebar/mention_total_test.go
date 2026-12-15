@@ -3,7 +3,7 @@ package sidebar
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/cache"
+	"mtx/internal/cache"
 )
 
 // MentionTotal adds up the badges: a muted channel's mention counts, a

@@ -2,7 +2,7 @@ package selection
 
 // Anchor identifies one endpoint of a selection.
 //
-//	MessageID is the Slack TS of the anchored message, or "" when the
+//	MessageID is the Matrix TS of the anchored message, or "" when the
 //	  anchor sits on a non-message row (e.g. a date separator). An anchor
 //	  on a separator is treated as a line boundary, not a character
 //	  position.
@@ -29,7 +29,7 @@ type Range struct {
 
 // LessOrEqual returns true when a precedes-or-equals b in document order.
 // Order is (MessageID, Line, Col). MessageID is compared as a string —
-// Slack timestamps sort correctly under string comparison because they
+// Matrix timestamps sort correctly under string comparison because they
 // are zero-padded fixed-width decimals.
 func LessOrEqual(a, b Anchor) bool {
 	if a.MessageID != b.MessageID {

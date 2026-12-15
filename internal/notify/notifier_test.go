@@ -10,8 +10,8 @@ import (
 
 func TestNew_SetsAppName(t *testing.T) {
 	New(true, "")
-	if beeep.AppName != "slk" {
-		t.Errorf("beeep.AppName = %q, want %q", beeep.AppName, "slk")
+	if beeep.AppName != "mtx" {
+		t.Errorf("beeep.AppName = %q, want %q", beeep.AppName, "mtx")
 	}
 }
 
@@ -178,7 +178,7 @@ func TestShouldNotify_SuppressedByMute(t *testing.T) {
 	}
 }
 
-func TestStripSlackMarkup(t *testing.T) {
+func TestStripMarkup(t *testing.T) {
 	userNames := map[string]string{
 		"U123": "Alice",
 		"U456": "Bob",
@@ -207,28 +207,28 @@ func TestStripSlackMarkup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := StripSlackMarkup(tt.input, userNames)
+			result := StripMarkup(tt.input, userNames)
 			if result != tt.expected {
-				t.Errorf("StripSlackMarkup(%q) = %q, want %q", tt.input, result, tt.expected)
+				t.Errorf("StripMarkup(%q) = %q, want %q", tt.input, result, tt.expected)
 			}
 		})
 	}
 }
 
-func TestStripSlackMarkup_NilUserNames(t *testing.T) {
+func TestStripMarkup_NilUserNames(t *testing.T) {
 	// Nil map should not panic; mentions fall back to user ID.
-	result := StripSlackMarkup("hi <@U123>", nil)
+	result := StripMarkup("hi <@U123>", nil)
 	if result != "hi @U123" {
 		t.Errorf("got %q, want %q", result, "hi @U123")
 	}
 }
 
-func TestStripSlackMarkup_Truncation(t *testing.T) {
+func TestStripMarkup_Truncation(t *testing.T) {
 	long := ""
 	for i := 0; i < 120; i++ {
 		long += "a"
 	}
-	result := StripSlackMarkup(long, nil)
+	result := StripMarkup(long, nil)
 	if len(result) > 103 {
 		t.Errorf("expected truncation, got length %d", len(result))
 	}
@@ -239,7 +239,7 @@ func TestStripSlackMarkup_Truncation(t *testing.T) {
 
 func TestNotify_RunsNotifyCommand(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	n := New(true, "printf '%s\\n%s' \"$SLK_TITLE\" \"$SLK_BODY\" >"+out)
+	n := New(true, "printf '%s\\n%s' \"$MTX_TITLE\" \"$MTX_BODY\" >"+out)
 	if err := n.Notify("the title", "the body"); err != nil {
 		t.Fatalf("Notify returned error: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestNotify_CommandBodyIsNotInjected(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")
 	pwned := filepath.Join(dir, "pwned")
-	n := New(true, "printf '%s' \"$SLK_BODY\" >"+out)
+	n := New(true, "printf '%s' \"$MTX_BODY\" >"+out)
 	if err := n.Notify("title", "; touch "+pwned); err != nil {
 		t.Fatalf("Notify returned error: %v", err)
 	}

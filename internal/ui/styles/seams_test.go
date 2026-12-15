@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // Regression net for loading user theme files: which files register,

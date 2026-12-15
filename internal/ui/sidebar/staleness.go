@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // IsStale reports whether a channel should be auto-hidden from the
@@ -19,7 +19,7 @@ import (
 // fields on ChannelItem lets the staleness predicate remain pure and
 // trivially testable without touching the DB.
 //
-// "Inactive" means: now - parseSlackTS(lastReadTS) > threshold.
+// "Inactive" means: now - parseMatrixTS(lastReadTS) > threshold.
 //
 // A channel is NEVER stale (returns false) when:
 //   - threshold <= 0 (feature disabled)
@@ -28,10 +28,10 @@ import (
 //   - lastReadTS is malformed or in the future (defensive defaults)
 //
 // Empty lastReadTS is type-aware:
-//   - For "dm" and "group_dm", empty IS stale. Slack's client.counts
+//   - For "dm" and "group_dm", empty IS stale. Matrix's client.counts
 //     endpoint only returns these types when the conversation is
 //     currently "open"; absence in counts (which surfaces here as
-//     empty lastReadTS) is Slack's canonical "this conversation is
+//     empty lastReadTS) is Matrix's canonical "this conversation is
 //     closed" signal. Roughly half of the user's DMs and 98% of
 //     mpdms in real workspaces fall into this bucket.
 //   - For "channel" and "private", empty is unexpected (the API
@@ -57,7 +57,7 @@ func IsStale(item ChannelItem, hasUnread bool, lastReadTS string, threshold time
 		// Other types: defensive, prefer to show.
 		return item.Type == "dm" || item.Type == "group_dm"
 	}
-	lastRead, ok := parseSlackTS(lastReadTS)
+	lastRead, ok := parseMatrixTS(lastReadTS)
 	if !ok {
 		return false
 	}
@@ -67,22 +67,22 @@ func IsStale(item ChannelItem, hasUnread bool, lastReadTS string, threshold time
 	return now.Sub(lastRead) > threshold
 }
 
-// activeOnlyWindow is the inactivity span of Slack's "Active only"
+// activeOnlyWindow is the inactivity span of Matrix's "Active only"
 // sidebar filter.
 const activeOnlyWindow = 30 * 24 * time.Hour
 
-// isInactive applies Slack's "Active only" rule to any conversation,
-// sectioned or not. Slack goes by the newest message; with no unread,
-// that is at or before the last read, the closest signal slk keeps, so
-// this hides a subset of what Slack hides, never more.
+// isInactive applies Matrix's "Active only" rule to any conversation,
+// sectioned or not. Matrix goes by the newest message; with no unread,
+// that is at or before the last read, the closest signal mtx keeps, so
+// this hides a subset of what Matrix hides, never more.
 func isInactive(item ChannelItem, state core.ReadState, now time.Time) bool {
 	item.Section = ""
 	return IsStale(item, state.HasUnread, state.LastReadTS, activeOnlyWindow, now)
 }
 
-// slackSortKey is name without punctuation, so "eng_announcements" sorts
-// before "eng-gazette" as in Slack.
-func slackSortKey(name string) string {
+// matrixSortKey is name without punctuation, so "eng_announcements" sorts
+// before "eng-gazette" as in Matrix.
+func matrixSortKey(name string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
@@ -91,15 +91,15 @@ func slackSortKey(name string) string {
 	}, name)
 }
 
-// parseSlackTS converts a Slack timestamp string ("1700000001.000000")
+// parseMatrixTS converts a Matrix timestamp string ("1700000001.000000")
 // to a time.Time. Returns ok=false on empty or malformed input.
 //
-// Slack uses the sentinel "0000000000.000000" (or bare "0") for the
+// Matrix uses the sentinel "0000000000.000000" (or bare "0") for the
 // last_read field of channels/mpims the user has never opened. We
 // preserve that as time.Unix(0,0) (the Unix epoch) so callers can
 // treat "never read" as maximally stale rather than as missing data.
 // Negative seconds remain invalid.
-func parseSlackTS(ts string) (time.Time, bool) {
+func parseMatrixTS(ts string) (time.Time, bool) {
 	if ts == "" {
 		return time.Time{}, false
 	}
@@ -119,7 +119,7 @@ func parseSlackTS(ts string) (time.Time, bool) {
 	return time.Unix(sec, nsec), true
 }
 
-// formatTSPair is the inverse of parseSlackTS, used by tests to build
+// formatTSPair is the inverse of parseMatrixTS, used by tests to build
 // fixture timestamps. Kept here (rather than in *_test.go) so it can
 // be referenced from the test helper.
 func formatTSPair(sec int64, usec int) string {

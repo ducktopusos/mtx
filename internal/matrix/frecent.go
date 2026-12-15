@@ -8,8 +8,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
 )
 
 // defaultReactions seed the picker before the user has reacted to anything.

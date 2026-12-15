@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/ui/mentionpicker"
 )
 
 func chans() []channelpicker.Channel {

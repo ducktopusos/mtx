@@ -5,9 +5,9 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/bubbles/linkpicker"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 // linkPickerStyles maps the active theme onto the picker's styles. The

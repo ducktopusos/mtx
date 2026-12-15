@@ -3,7 +3,7 @@
 // Hiding authors' messages (docs/superpowers/specs/2026-11-03-suppress-authors-design.md):
 // the hide predicates the App gives each pane, the :suppress prompt, the
 // :suppressed list, and refiltering open panes after a rule changes.
-// The rules themselves are the SuppressionService's (cmd/slk keeps them
+// The rules themselves are the SuppressionService's (cmd/mtx keeps them
 // in config.toml); the App reads them whenever a pane takes messages.
 package ui
 
@@ -15,12 +15,12 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/suppresslist"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/bubbles/confirmprompt"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/suppresslist"
+	"mtx/internal/ui/wintree"
 )
 
 var noopSuppressionService = core.NewSuppressionService(nil, nil, nil)

@@ -12,7 +12,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 func TestLoadCustomThemes(t *testing.T) {
@@ -309,7 +309,7 @@ var contrastAllowlist = map[string]bool{
 // minChannelsPanelDeltaLstar is the minimum perceptual lightness
 // difference (CIELAB L*) between a theme's message-pane Background and
 // its channels-panel SidebarBackground. 6.0 is calibrated so the
-// slack-default split (ΔL*≈72) passes easily while a 1–2% nudge
+// matrix-default split (ΔL*≈72) passes easily while a 1–2% nudge
 // (ΔL*≈3) fails. See spec 2026-06-07-more-themes-design.md.
 const minChannelsPanelDeltaLstar = 6.0
 
@@ -434,24 +434,24 @@ func TestLightEditorThemesHaveDarkSidebars(t *testing.T) {
 	}
 }
 
-var slackBrandedThemes = []string{
+var matrixBrandedThemes = []string{
 	"Aubergine", "Ochin", "Choco Mint", "Mocha", "Nocturne",
 }
 
-func TestSlackBrandedThemesRegistered(t *testing.T) {
+func TestMatrixBrandedThemesRegistered(t *testing.T) {
 	have := map[string]bool{}
 	for _, n := range ThemeNames() {
 		have[n] = true
 	}
-	for _, want := range slackBrandedThemes {
+	for _, want := range matrixBrandedThemes {
 		if !have[want] {
-			t.Errorf("slack-branded theme %q not registered", want)
+			t.Errorf("matrix-branded theme %q not registered", want)
 		}
 	}
 }
 
-func TestSlackBrandedThemesHaveRequiredColors(t *testing.T) {
-	for _, name := range slackBrandedThemes {
+func TestMatrixBrandedThemesHaveRequiredColors(t *testing.T) {
+	for _, name := range matrixBrandedThemes {
 		_, c := resolveTheme(strings.ToLower(name))
 		if c.Primary == "" || c.Accent == "" || c.Warning == "" || c.Error == "" ||
 			c.Background == "" || c.Surface == "" || c.SurfaceDark == "" ||

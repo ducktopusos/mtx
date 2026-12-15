@@ -8,14 +8,14 @@
 //	ThreadMarkedRemoteMsg       - apply an inbound thread_marked event
 //	                              to the local read state, skipping the
 //	                              panel landmark when it is the echo of
-//	                              a mark slk itself issued.
-//	ThreadMarkedLocalMsg        - outcome of an slk-initiated
+//	                              a mark mtx itself issued.
+//	ThreadMarkedLocalMsg        - outcome of an mtx-initiated
 //	                              subscriptions.thread.mark: apply the
 //	                              accepted cursor to list state only,
 //	                              leaving the open panel's landmark
 //	                              where opening the thread put it, or
 //	                              log and leave read state alone when
-//	                              Slack rejected it. The
+//	                              Matrix rejected it. The
 //	                              echo-suppression record is written at
 //	                              each issue site before the mark goes
 //	                              out, never here — see selfMarkDedup.
@@ -62,12 +62,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/debuglog"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/slack/mrkdwn"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/debuglog"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/statusbar"
 )
 
 var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -102,7 +100,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	}
 	switch m := msg.(type) {
 	case ThreadMarkedRemoteMsg:
-		// Via the echo helper: this event is also how slk's own thread
+		// Via the echo helper: this event is also how mtx's own thread
 		// marks come back. See applyThreadMarkEcho.
 		a.applyThreadMarkEcho(m.ChannelID, m.ThreadTS, m.LastRead)
 		return nil, true
@@ -118,7 +116,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// already exists and recording again would double-count and
 		// suppress a second, foreign echo. See selfMarkDedup.
 		//
-		// List state only: this is slk's own mark completing, so the
+		// List state only: this is mtx's own mark completing, so the
 		// open panel's landmark stays where opening the thread put it.
 		// See applyThreadMarkListState.
 		a.applyThreadMarkListState(m.ChannelID, m.ThreadTS, m.TS)
@@ -182,16 +180,8 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 					}
 				} else if parentMsg.Timestamp == "" {
 					parentMsg.Timestamp = cached[0].Timestamp
-					// The summary a threads-list parent is built from has
-					// no huddle room either.
-					if cached[0].TS == parentMsg.TS {
-						if parentMsg.HuddleRoom == nil {
-							parentMsg.HuddleRoom = cloneHuddleRoom(cached[0].HuddleRoom)
-						}
-						// huddleStarterName keys on the huddle_thread subtype.
-						if parentMsg.Subtype == "" {
-							parentMsg.Subtype = cached[0].Subtype
-						}
+					if cached[0].TS == parentMsg.TS && parentMsg.Subtype == "" {
+						parentMsg.Subtype = cached[0].Subtype
 					}
 				}
 			}
@@ -223,7 +213,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		}
 
 		// Cached replies only render. Marking from them raced the
-		// fetched result's mark with a cursor that may lag Slack:
+		// fetched result's mark with a cursor that may lag Matrix:
 		// the stale mark re-flagged the thread unread and, landing
 		// last, persisted the stale cursor. See FromCache.
 		if m.FromCache {
@@ -301,10 +291,10 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			// No fetch, the list is not on screen; but the rows the
 			// sender changed are the rows the rail's thread half reads,
 			// and for the subscription reconcile (boot, reconnect,
-			// wake: ensureWorkspaceThreadSubs in cmd/slk) this is the
+			// wake: ensureWorkspaceThreadSubs in cmd/mtx) this is the
 			// only signal an inactive workspace gets. It lands after
 			// WorkspaceReadyMsg's refresh, so without this a thread
-			// read elsewhere while slk was closed kept its dot until
+			// read elsewhere while mtx was closed kept its dot until
 			// an unrelated event.
 			a.notifyReadStateChanged()
 			return nil, true
@@ -344,16 +334,9 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		a.selfSend.BeginSend(m.ChannelID)
 		a.recordEmojiInText(m.Text)
 		// Instant-display: append an optimistic placeholder to the
-		// thread panel immediately, before the chat.postMessage HTTP
-		// round-trip. Mirrors the SendMessageMsg path; see there for
-		// the LocalTS / swap-or-remove contract and the
-		// mrkdwn.Convert rationale.
+		// thread panel immediately, before the HTTP round-trip.
 		localTS := a.selfSend.NextLocalTS()
 		optimisticText := m.Text
-		block := mrkdwn.Convert(m.Text)
-		if block != nil {
-			optimisticText = blockkit.RichTextToMrkdwn(blockkit.RichTextBlock{Elements: block.Elements})
-		}
 		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.ChannelID == a.threadPanel.ChannelID() {
 			a.threadPanel.AddReply(messages.MessageItem{
 				TS:        localTS,
@@ -409,7 +392,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// for the authoritative message; otherwise fall back to
 		// UpsertSelfSentReply.
 		//
-		// Note: the internal Slack flannel WebSocket does not always
+		// Note: the internal Matrix flannel WebSocket does not always
 		// echo self-posted thread replies as a plain "message" event,
 		// so we cannot rely on the WS echo alone -- the HTTP response
 		// must apply all the side effects (parent reply count, threads
@@ -423,7 +406,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// matches, regardless of activeChannelID. When a thread is
 		// opened from the threads view, activeChannelID is not
 		// switched to the thread's channel, so gating on it here
-		// meant the user's own reply was sent to Slack but never
+		// meant the user's own reply was sent to Matrix but never
 		// appended locally -- they had to leave and re-enter the
 		// thread to see it.
 		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.ChannelID == a.threadPanel.ChannelID() {
@@ -478,8 +461,8 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 
 // newestMarkableReplyTS returns the ts of the newest reply a read
 // cursor may land on, or "" when there is none. Ephemeral replies are
-// skipped: Slack never returns them from conversations.replies, so a
-// cursor on one would sit behind a message Slack does not know.
+// skipped: Matrix never returns them from conversations.replies, so a
+// cursor on one would sit behind a message Matrix does not know.
 func newestMarkableReplyTS(replies []messages.MessageItem) string {
 	for i := len(replies) - 1; i >= 0; i-- {
 		if !replies[i].Ephemeral && replies[i].TS != "" {
@@ -511,7 +494,7 @@ func (a *App) markOpenThreadRead(channelID, threadTS string, replies []messages.
 		))
 		if cmd != nil {
 			// Record BEFORE the cmd runs, i.e. before the mark is
-			// issued: Slack's thread_marked broadcast races the
+			// issued: Matrix's thread_marked broadcast races the
 			// mark's own HTTP response, and this is the mark whose
 			// echo would otherwise wipe the landmark the user just
 			// opened the thread to read. Mark only builds the cmd,
@@ -532,7 +515,7 @@ func (a *App) markOpenThreadRead(channelID, threadTS string, replies []messages.
 	// reply than this fetch returned (LastReplyTS > latestTS), in
 	// which case the thread really is still unread and stays
 	// flagged. ThreadMarkedLocalMsg reconciles this against the
-	// cursor Slack accepted on success; a rejected mark leaves
+	// cursor Matrix accepted on success; a rejected mark leaves
 	// state untouched and heals on the next list refresh.
 	if a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, latestTS) {
 		a.sidebar.SetThreadsUnreadCount(a.threadsView.UnreadCount())

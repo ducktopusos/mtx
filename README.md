@@ -1,167 +1,138 @@
-# slk
+# mtx
 
-> **A blazingly fast Slack TUI.**
-> Keyboard-driven, beautifully themed, and under 20MB. One static binary. No Electron required.
->
-> Marketing site: [getslk.sh](https://getslk.sh) · Docs: [Wiki](https://github.com/gammons/slk/wiki)
+**A fast Matrix terminal client.** Keyboard-driven, themed, and built as one
+static Go binary. It runs on Matrix only: rooms, direct messages, spaces,
+encryption, threads, files and images all go through a real Matrix account.
 
-![slk demo: navigating channels, live messages, a split window and switching workspaces](docs/assets/demo/hero.gif)
+> This project is almost entirely based on [slk](https://github.com/gammons/slk). mtx keeps the frontend and changes the backend from Slack to Matrix.
 
-`slk` is a daily-driver replacement for the official Slack desktop client, built in Go with [bubbletea](https://github.com/charmbracelet/bubbletea) and [lipgloss](https://github.com/charmbracelet/lipgloss).
+![mtx demo: moving through rooms, reading messages, splitting the window and switching spaces](.github/hero.gif)
 
-## Why slk?
+> This is `slk` demo, but they are the same frontend
 
-- **Fast.** Cold start in milliseconds. Render-cached messages. SQLite-backed scrollback. Real-time over WebSocket.
-- **Tiny.** ~19 MB on disk. ~60 MB RSS for a live multi-workspace session vs. 500 MB–1.5 GB for the official client. No node_modules, no Chromium, no 1Gb RAM tax.
-- **Keyboard-first.** Vim-style modal editing. `j/k`, `h/l`, `i`, `Esc`.
-- **Pretty.** 59 built-in themes, lipgloss-styled panels, true-pixel avatars on kitty (half-block fallback elsewhere), emoji shortcodes, day separators, and pill-style reactions.
-- **Multi-workspace.** All your workspaces stay connected in parallel. `1`–`9` to instantly jump between them, with live unread badges in the rail.
-- **Yours.** TOML config, custom themes, custom channel sections via glob, XDG-compliant paths.
+mtx is built with [bubbletea](https://github.com/charmbracelet/bubbletea) and
+[lipgloss](https://github.com/charmbracelet/lipgloss). The Matrix engine is
+[gomuks](https://github.com/gomuks/gomuks)' hicli on
+[mautrix-go](https://github.com/mautrix/go): it syncs, decrypts and stores
+rooms locally in SQLite.
 
-## Highlights
+## Features
 
-- Real-time messages, edits, deletes, reactions, typing indicators, apps' "working" status
-- Inline images (kitty graphics / sixel / half-block fallback) with full-screen preview. Several images in one message sit side by side and wrap to the next row when the pane is too narrow
-- Threads side panel + a workspace-wide threads view
-- Activity feed: mentions, thread replies, reactions, and DMs in one list, like Slack's Activity tab
-- Smart paste: clipboard images, file paths, or text — multiple attachments + caption in one send
-- Slack-native sidebar sections, kept live; or glob-based config sections
-- Automatic auth from the Slack desktop app — no tokens to copy, no Slack App required
-- Vim-style modal keybindings, fuzzy channel finder, workspace picker
-- 59 themes + drop-in custom themes, live theme switcher
-- OS desktop notifications on DMs, mentions, and configurable keywords
+- **Matrix only, with end-to-end encryption.** Rooms, DMs, spaces, edits,
+  deletes, reactions, replies and threads. Encrypted rooms work after you
+  verify the device or set up key backup.
+- **Spaces in the workspace rail.** The first rail entry holds rooms that are
+  in no space. Each top-level space follows. `1`–`9` switch between them.
+- **Threads.** Open a thread beside the channel, or list the threads you
+  started or replied in from the sidebar.
+- **Activity.** Mentions and highlights collected from the rooms in the
+  active space.
+- **A real composer.** Replying, quoting, editing, forwarding, uploading
+  several files at once, and a draft preview before you send.
+- **Images.** Inline image messages, full-screen preview, and avatars, drawn
+  with kitty graphics, sixel, or a half-block fallback.
+- **Search.** `/` searches messages in the open room, and `ctrl+f` searches
+  across the active space. Both use the local Matrix index.
+- **Keyboard-first.** Vim-style movement, marks, split windows, a fuzzy room
+  finder and a full keybinding overlay.
+- **Themes.** 59 built-in themes plus drop-in custom TOML themes, with a live
+  theme switcher.
+- **Desktop notifications.** On mentions and highlights, with an optional
+  custom `notify_command`.
+- **TOML configuration** and XDG paths.
 
-Full feature breakdown: **[Features](https://github.com/gammons/slk/wiki/Features)**
+## Build
 
-## Quick install
-
-**Homebrew** (macOS and Linux):
-
-```bash
-brew install --cask gammons/tap/slk
-```
-
-**Arch Linux** (community-maintained [AUR package](https://aur.archlinux.org/packages/slk)):
-
-```bash
-yay -S slk
-```
-
-**Go:**
+You need Go 1.26.1 or newer. The Matrix engine uses two build tags:
+`goolm` selects mautrix's pure-Go Olm implementation, and `sqlite_fts5` is
+required by hicli. Neither tag needs cgo.
 
 ```bash
-go install -ldflags="-s -w" -trimpath github.com/gammons/slk/cmd/slk@latest
+git clone <this repository>
+cd <repository>
+mise run build
 ```
 
-For tarballs, `.deb` / `.rpm` / `.apk` packages, Windows, build-from-source, and the Homebrew formula→cask migration note, see the [Installation wiki page](https://github.com/gammons/slk/wiki/Installation).
-
-## Setup
-
-slk reads your session directly from the **Slack desktop app** — no DevTools,
-no tokens to copy. Make sure you're signed in to the desktop app, then:
+Run it:
 
 ```bash
-slk --add-workspace
+./bin/mtx
 ```
 
-slk lists the workspaces you're signed in to; pick the ones you want and
-you're done.
+A build made without the tags compiles, but exits with a message that Matrix
+support is missing. Use the command above.
 
-No desktop app (a server, a container, an SSH session)? `slk --add-workspace
---browser` signs in from your browser session instead: in DevTools > Network,
-Copy as cURL any request to `/api/` on app.slack.com, and paste it. slk also
-offers this when it cannot read the desktop app's session.
+## First run
 
-Full walkthrough: [Setup wiki page](https://github.com/gammons/slk/wiki/Setup).
+The first run asks for your Matrix user ID and homeserver. mtx discovers the
+homeserver from the user ID and offers these login methods:
 
-### Matrix (experimental)
+1. **Browser login by device code**, when the homeserver supports it. Open the
+   printed URL on any device and approve the login.
+2. **Password login**, when the homeserver allows it.
+3. **SSO login**, when the homeserver only offers browser login.
 
-slk can also run on a [Matrix](https://matrix.org) account, with end-to-end
-encryption and key backup, through gomuks' hicli on mautrix-go:
+Next, mtx makes this device trusted. If the account already has secret storage
+and key backup, enter your recovery key. If it has none, mtx offers to set up
+cross-signing and key backup and prints a new recovery key. The Matrix engine
+cannot read encrypted rooms from an untrusted device.
+
+The session and its encryption keys stay in `~/.local/share/mtx/`. Later runs
+reuse them.
+
+To import Megolm keys from an Element key export:
 
 ```bash
-slk --matrix
+mtx --import-keys element-keys.txt
 ```
 
-The first run asks for your Matrix ID and logs in, through the browser where
-the homeserver supports it (next-gen auth), otherwise with a password. Then
-it verifies this device with your recovery key, or sets up cross-signing and
-key backup for a new account. Spaces appear in the workspace rail, Home holds
-rooms outside any space, and bridged chats (Signal, Google Messages) show
-delivery and read ticks on your own messages. `slk --matrix-logout` ends the
-session and deletes its local data in `~/.local/share/slk/matrix/`. The Matrix
-side uses the same `config.toml` and themes as Slack. For now one slk process
-runs either Slack or Matrix, not both.
+To end the session on the server and delete the local account data:
 
-Building from source with `go build` or `go install`? Add
-`-tags goolm,sqlite_fts5` to include Matrix; `make build`, the release
-binaries and the Nix package already do.
+```bash
+mtx --logout
+```
+
+See [Setup](wiki/Setup.md) for the full walkthrough.
+
+## Configuration and data
+
+| What | Where |
+|---|---|
+| Configuration | `~/.config/mtx/config.toml` |
+| Account, keys and message database | `~/.local/share/mtx/` |
+| Engine log and image cache | `~/.cache/mtx/` |
+| Custom themes | `~/.config/mtx/themes/*.toml` |
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` are honoured.
+
+Every setting is listed in [Configuration](wiki/Configuration.md).
 
 ## Debugging
 
-Set `SLK_DEBUG=1` to enable a comprehensive debug log written to
-`slk-debug.log` in the current working directory. The file is
-**truncated each run**, so reproduce the issue, quit slk, then copy
-the file before relaunching. Log lines are categorized
-(`[cache]`, `[imgfetch]`, `[imgrender]`, `[ws]`, `[general]`) so
-`grep '\[cache\]' slk-debug.log` slices to one focus area.
+Set `MTX_DEBUG=1` before starting mtx. The Matrix engine then writes debug
+lines to `~/.cache/mtx/matrix.log`. The TUI's own debug log is
+`mtx-debug.log` in the current working directory; it is truncated on every
+run. Reproduce the problem, quit mtx, and copy the files before restarting.
+
+```bash
+MTX_DEBUG=1 mtx
+```
 
 ## Documentation
 
-Everything lives in the [**wiki**](https://github.com/gammons/slk/wiki):
-
-- [Installation](https://github.com/gammons/slk/wiki/Installation) — prebuilt binaries, Go install, build from source
-- [Setup](https://github.com/gammons/slk/wiki/Setup) — desktop-app auth, adding workspaces
-- [Features](https://github.com/gammons/slk/wiki/Features) — full feature breakdown
-- [Keybindings](https://github.com/gammons/slk/wiki/Keybindings) — every key, every mode
-- [Commands](https://github.com/gammons/slk/wiki/Commands) — `:` commands and slash commands
-- [Configuration](https://github.com/gammons/slk/wiki/Configuration) — `config.toml`, custom themes, XDG paths
-- [Terminal Compatibility](https://github.com/gammons/slk/wiki/Terminal-Compatibility) — what each terminal supports, including tmux setup (inline images, unread-title forwarding)
-- [Clipboard and OSC 52](https://github.com/gammons/slk/wiki/Clipboard-and-OSC-52) — copy/paste setup notes
-- [Tradeoffs and Non-Goals](https://github.com/gammons/slk/wiki/Tradeoffs-and-Non-Goals) — roadmap, caveats, TOS notice
-- [Architecture](https://github.com/gammons/slk/wiki/Architecture) — service layout, data layer
-
-## Contributing
-
-Contributions are welcome. A few ground rules:
-
-- **AI-assisted PRs are accepted** — and in fact encouraged — but only if
-  they're driven by a **frontier model** (e.g. Claude Opus, GPT-5,
-  Gemini Pro) running with **high thinking effort**. Low-effort,
-  small-model output that nobody reviewed tends to create more work than
-  it saves, and will be closed.
-- Ideally, drive the work with the
-  [superpowers](https://github.com/obra/superpowers) framework (or an
-  equivalent skills/TDD-disciplined workflow). Brainstorm the design
-  first, write tests, then implement.
-- **For large feature additions, open an issue first.** Before sinking
-  time into a big change, file an issue to discuss the idea and approach
-  so we can agree on direction. Bug fixes and small improvements can go
-  straight to a PR.
-- Whether human- or AI-written, **you are responsible for your PR.**
-  Understand the diff, make sure it builds and passes `go vet ./...` and
-  `go test ./...`, and be ready to explain your choices in review.
-- **Inactive PRs are closed.** A pull request with no activity for 14
- days gets a warning, and it's closed 7 days later (21 days in total)
- unless there's a push, comment or review in the meantime. You can
- reopen it whenever you pick it back up.
-
-## Disclaimer
-
-`slk` is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by Slack Technologies, LLC or Salesforce, Inc. "Slack" is a trademark of Slack Technologies, LLC; it is used here only to describe the service this client interoperates with.
-
-slk talks to Slack via the same internal browser protocol the official web client uses. This is unofficial and not sanctioned by Slack — see [Tradeoffs and Non-Goals](https://github.com/gammons/slk/wiki/Tradeoffs-and-Non-Goals#unofficial--tos-caveat) for details.
+- [Installation](wiki/Installation.md): requirements and build options.
+- [Setup](wiki/Setup.md): login, verification, key import and logout.
+- [Features](wiki/Features.md): what mtx does and how it works.
+- [Keybindings](wiki/Keybindings.md): every key and mode.
+- [Commands](wiki/Commands.md): `:` commands and slash commands.
+- [Configuration](wiki/Configuration.md): every `config.toml` key.
+- [Architecture](wiki/Architecture.md): packages, ports and the Matrix engine.
+- [Terminal Compatibility](wiki/Terminal-Compatibility.md): images, colours and
+  multiplexers.
+- [Clipboard and OSC 52](wiki/Clipboard-and-OSC-52.md): copy and paste.
+- [Tradeoffs and Non-Goals](wiki/Tradeoffs-and-Non-Goals.md): what is not
+  supported yet.
 
 ## License
 
-[MIT](LICENSE) © Grant Ammons
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=gammons%2Fslk&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=gammons/slk&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=gammons/slk&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=gammons/slk&type=date&legend=top-left" />
- </picture>
-</a>
+MIT. See [LICENSE](LICENSE).

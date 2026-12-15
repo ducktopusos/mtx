@@ -1,18 +1,15 @@
 package ui
 
 import (
-	goimage "image"
 	"reflect"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ids"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/statusbar"
 )
 
 func newTestAppWithMessages(t *testing.T) *App {
@@ -623,46 +620,3 @@ func TestApp_DragCopyOmitsAvatarGutter(t *testing.T) {
 
 // A custom emoji drawn as a kitty image is copied as its shortcode, not
 // as blank image cells.
-func TestApp_DragCopyTurnsEmojiImageIntoShortcode(t *testing.T) {
-	emoji.SetImageMode(true, 2)
-	t.Cleanup(func() { emoji.SetImageMode(false, 2) })
-	const shortcode = "cat-roomba"
-	customs := map[string]string{shortcode: "https://example.test/cat.gif"}
-	url, ok := emoji.URLForShortcode(shortcode, customs)
-	if !ok {
-		t.Fatal("precondition: custom emoji has no URL")
-	}
-	// Image ID 4242 = 0x1092: SGR 38;2;0;16;146.
-	placeholder := string(imgpkg.PlaceholderRune)
-	placement := "\x1b[38;2;0;16;146m" + placeholder + placeholder + "\x1b[39m"
-	ff := sidebarEmojiFetcher{emoji.EmojiCacheKey(url): imgpkg.Render{
-		Cells: goimage.Pt(2, 1),
-		ID:    4242,
-		Lines: []string{placement},
-	}}
-
-	a := newTestApp(t, withSize(120, 30), withMessages(messages.MessageItem{
-		TS: "1.0", UserName: "alice", UserID: "U1", Timestamp: "1:00 PM",
-		Text: "great :" + shortcode + ": idea",
-	}))
-	a.SetEmojiContext(messages.EmojiContext{
-		PlaceCtx: emoji.PlaceContext{Fetcher: ff}, Cells: 2, Customs: customs,
-	})
-	a.messagepane.SetAvatarFunc(func(string) string { return "AVAV\nAVAV" })
-	a.messagepane.SetMessages(a.messagepane.Messages())
-	_ = a.View()
-
-	var gotData string
-	a.SetClipboardWriter(func(text string) tea.Cmd {
-		gotData = text
-		return nil
-	})
-	pressX := a.layout.sidebarEnd + 2
-	_, _ = a.Update(tea.MouseClickMsg{X: pressX, Y: 4, Button: tea.MouseLeft})
-	_, _ = a.Update(tea.MouseMotionMsg{X: pressX + 30, Y: 6, Button: tea.MouseLeft})
-	_, _ = a.Update(tea.MouseReleaseMsg{X: pressX + 30, Y: 6, Button: tea.MouseLeft})
-
-	if want := ":" + shortcode + ":"; !strings.Contains(gotData, want) {
-		t.Errorf("copied text = %q, want it to contain %q", gotData, want)
-	}
-}

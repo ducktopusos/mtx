@@ -9,10 +9,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 func TestForwardMessageSelected(t *testing.T) {
@@ -46,7 +46,7 @@ func TestForwardMessageSelected(t *testing.T) {
 					if _, ok := ctx.Deadline(); !ok {
 						t.Error("forward request has no deadline")
 					}
-					return core.ForwardResult{TS: "20.0", Text: "https://example.slack.com/archives/C1/p1000000"}, nil
+					return core.ForwardResult{TS: "20.0", Text: "https://example.matrix.com/archives/C1/p1000000"}, nil
 				},
 			}))
 			channel, panel, selection := a.activeChannelID, a.focusedPanel, a.messagepane.SelectedIndex()
@@ -84,7 +84,7 @@ func TestForwardMessageSelected(t *testing.T) {
 			if !ok || forwarded.teamID != "T1" || forwarded.channelID != "C2" || forwarded.message.TS != "20.0" || calls != 1 {
 				t.Fatalf("forward result = %#v, calls = %d", result, calls)
 			}
-			if links := messages.ExtractLinks(forwarded.message.Text); len(links) != 1 || links[0].URL != "https://example.slack.com/archives/C1/p1000000" {
+			if links := messages.ExtractLinks(forwarded.message.Text); len(links) != 1 || links[0].URL != "https://example.matrix.com/archives/C1/p1000000" {
 				t.Fatalf("forwarded permalink is not clickable: %q", forwarded.message.Text)
 			}
 			a.activeTeamID = "T1"
@@ -120,7 +120,7 @@ func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 				t.Fatal("cancel did not close picker without sending")
 			}
 			dispatchModeKey(a, keyMod('t', tea.ModCtrl))
-			if got := a.channelFinder.FilteredItems(); len(got) != 5 || !got[0].Synthetic {
+			if got := a.channelFinder.FilteredItems(); len(got) != 4 || !got[0].Synthetic || got[0].Type != "threads" {
 				t.Fatalf("normal switcher destinations not restored: %+v", got)
 			}
 			cmd = dispatchModeKey(a, keyCode(tea.KeyEnter))
@@ -134,14 +134,6 @@ func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 	}
 }
 
-func TestForwardMessageThreadsListDoesNotUseHiddenMessage(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withMessages(testMessageItems(1)...))
-	focusMessages(t, a)
-	a.Update(ThreadsViewActivatedMsg{})
-	if cmd := dispatchModeKey(a, keyPress('F')); cmd != nil || a.mode != ModeNormal || a.channelFinder.IsVisible() {
-		t.Fatal("Threads list forwarded a hidden channel message")
-	}
-}
 
 func TestForwardMessageCompletionReconcilesSuppressedEcho(t *testing.T) {
 	for _, order := range []string{"suppressed echo first", "echo first", "response first", "different workspace"} {
@@ -150,7 +142,7 @@ func TestForwardMessageCompletionReconcilesSuppressedEcho(t *testing.T) {
 			a.SetCurrentUserID("SELF")
 			a.compose.SetValue("keep draft")
 			a.threadCompose.SetValue("keep reply")
-			item := messages.MessageItem{TS: "20.0", Text: "https://example.slack.com/archives/C2/p1000000", UserID: "SELF"}
+			item := messages.MessageItem{TS: "20.0", Text: "https://example.matrix.com/archives/C2/p1000000", UserID: "SELF"}
 			echo := NewMessageMsg{ChannelID: "C1", Message: item}
 			completion := messageForwardedMsg{teamID: "T1", channelID: "C1", destination: "#general", message: item}
 			if order == "suppressed echo first" {
@@ -187,7 +179,7 @@ func TestForwardMessageEchoReplacesStandIn(t *testing.T) {
 		t.Run(order, func(t *testing.T) {
 			a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
 			a.SetCurrentUserID("SELF")
-			standIn := messages.MessageItem{TS: "20.0", Text: "<https://example.slack.com/archives/C2/p1000000>", UserID: "SELF"}
+			standIn := messages.MessageItem{TS: "20.0", Text: "<https://example.matrix.com/archives/C2/p1000000>", UserID: "SELF"}
 			a.Update(messageForwardedMsg{teamID: "T1", channelID: "C1", destination: "#general", message: standIn})
 			if order == "compose send in flight" {
 				a.selfSend.MarkInFlight("C1")

@@ -68,9 +68,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/sidebar"
 )
 
 var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -93,7 +93,7 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			a.sidebar.UpsertItem(m.Item)
 			a.SetChannels(a.sidebar.Items())
 			// FinderItem is populated by today's one sender
-			// (cmd/slk's rtmEventHandler); guard against a future
+			// (cmd/mtx's rtmEventHandler); guard against a future
 			// sender that forgets to set it, which would otherwise
 			// silently append an ID: "" row to the finder.
 			if m.FinderItem.ID != "" {
@@ -106,7 +106,7 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return a.dropInsertIfComposeDisabled(), true
 		}
 		// Inactive-workspace events update WorkspaceContext.Channels
-		// and FinderItems from the rtmEventHandler in cmd/slk;
+		// and FinderItems from the rtmEventHandler in cmd/mtx;
 		// App.Update only mutates the active workspace's UI models.
 		return nil, true
 
@@ -114,7 +114,7 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if m.TeamID == a.activeTeamID {
 			a.SetChannels(m.Channels)
 			// The new list carries new IsMuted flags, and "(N)",
-			// $SLK_UNREAD and the rail derive from those, not just
+			// $MTX_UNREAD and the rail derive from those, not just
 			// the sidebar's dots. SetChannels only swaps the items;
 			// without this a channel muted while unread lost its
 			// sidebar dot but stayed counted in the title until the
@@ -122,7 +122,7 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			a.notifyReadStateChanged()
 		}
 		// Inactive-workspace events have already updated the
-		// WorkspaceContext.Channels in cmd/slk; App.Update only
+		// WorkspaceContext.Channels in cmd/mtx; App.Update only
 		// mutates the active sidebar.
 		return nil, true
 
@@ -300,7 +300,6 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 		}
 		a.sidebar.SetSectionsProvider(m.SectionsProvider)
 		a.sidebar.SetSectionDefaults(m.SectionDefaults)
-		a.setSlackChannelSort(m.ChannelSort, m.BoostUnreads)
 		// Before the lists below, so they are filtered on first build.
 		a.SetDeactivatedUsers(m.DeactivatedUsers, m.DeactivatedSeq)
 		a.setChannels(m.Channels, m.ChannelNames)
@@ -401,11 +400,6 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 // data, restores last-viewed channel).
 func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
-		// This switch is refused. Drop the permalink only when it is
-		// the one that asked for this switch; a newer paste stays.
-		if p := a.pendingFinderPermalink; p != nil && m.FinderPermalinkSeq != 0 && m.FinderPermalinkSeq == p.seq {
-			a.clearFinderPermalink()
-		}
 		return toastWithClear(a, "Upload in progress", 2*time.Second)
 	}
 	if a.userProfile.IsVisible() {
@@ -486,7 +480,6 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	a.compose.Blur()
 	a.sidebar.SetSectionsProvider(m.SectionsProvider)
 	a.sidebar.SetSectionDefaults(m.SectionDefaults)
-	a.setSlackChannelSort(m.ChannelSort, m.BoostUnreads)
 	// Forget the previous workspace's live DM presence before loading
 	// the new one, so its cache-seeded item presence isn't overwritten
 	// by a stale peer from the workspace we're leaving. The new
@@ -532,30 +525,33 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	// workspace first.
 	batch = append(batch, a.presence.SetPeers(a, m.UserStatuses))
 	a.statusbar.SetCustomStatus(a.presence.CustomStatus(a.currentUserID))
-	// A permalink from the finder that targeted this workspace
-	// navigates now that its channels are on screen. routeLink is
-	// the same path o uses. When the channel resolves, that jump
-	// replaces the last-channel restore; when it does not, the
-	// browser fallback still runs and the last channel opens.
-	navCmd, navigated := a.takeFinderPermalink(m.TeamID, m.FinderPermalinkSeq)
-	if navCmd != nil {
-		batch = append(batch, navCmd)
-	}
 	// Restore the last-viewed channel for this workspace if we
 	// have one and it still exists; otherwise (first visit this
 	// session, or that channel is gone) open the configured
 	// default_channel, else the first channel in the sidebar. Move
 	// the sidebar cursor to that channel as well so the highlight
-	// matches the messages pane. Skipped when the permalink above
-	// already chose a channel.
-	if !navigated {
+	// matches the messages pane.
+	{
 		if len(m.Channels) > 0 {
 			target, found := m.Channels[0], false
-			if savedID := a.lastChannelByTeam[m.TeamID]; savedID != "" {
-				for _, ch := range m.Channels {
-					if ch.ID == savedID {
-						target, found = ch, true
-						break
+			// A pending cross-workspace mark/link jump wins over restore/default.
+			if a.pendingLinkNav != nil && string(a.pendingLinkNav.TeamID) == m.TeamID {
+				if jumpID := string(a.pendingLinkNav.ChannelID); jumpID != "" {
+					for _, ch := range m.Channels {
+						if ch.ID == jumpID {
+							target, found = ch, true
+							break
+						}
+					}
+				}
+			}
+			if !found {
+				if savedID := a.lastChannelByTeam[m.TeamID]; savedID != "" {
+					for _, ch := range m.Channels {
+						if ch.ID == savedID {
+							target, found = ch, true
+							break
+						}
 					}
 				}
 			}

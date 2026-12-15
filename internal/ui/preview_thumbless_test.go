@@ -5,10 +5,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
-// svgAttachment is an image Slack made no thumbnail for, as it does for
+// svgAttachment is an image Matrix made no thumbnail for, as it does for
 // SVG uploads: Thumbs is empty but the file can still be downloaded.
 func svgAttachment() messages.Attachment {
 	return messages.Attachment{

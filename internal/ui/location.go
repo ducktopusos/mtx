@@ -3,12 +3,12 @@
 // Location is the shared address type for navigable positions in a
 // workspace: the currency of the navigation history, permalink jumps,
 // and vim-style marks. It is deliberately the same shape as
-// slackurl.Permalink (internal/slackurl/slackurl.go) with the
+// matrixurl.Permalink (internal/matrixurl/matrixurl.go) with the
 // workspace subdomain replaced by the team ID, because the team ID is
 // what workspaceContext and every cache table key on.
 package ui
 
-import "github.com/gammons/slk/internal/ids"
+import "mtx/internal/ids"
 
 // Location identifies a workspace, a channel, and optionally a message
 // within that channel and a thread the message belongs to. A location
@@ -67,10 +67,6 @@ func (a *App) currentLocation() (Location, bool) {
 			}
 			return loc, true
 		case ViewActivity:
-			return Location{}, false
-		case ViewAppHome:
-			// The Home tab is not a message; the channel itself is the
-			// position.
 			return Location{}, false
 		}
 		return a.channelPaneLocation()

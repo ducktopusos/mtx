@@ -31,7 +31,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/statusbar"
+	"mtx/internal/ui/statusbar"
 )
 
 // dragState captures an in-progress mouse drag. The originating panel

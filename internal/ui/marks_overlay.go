@@ -12,8 +12,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/marks"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/marks"
 )
 
 // SetShowJumpOverlay toggles whether beginning a jump (') shows the
@@ -70,7 +70,7 @@ func (a *App) refreshMarksOverlay() tea.Cmd {
 // helper the sidebar uses), and every run of whitespace collapsed to a
 // single space.
 //
-// The collapse is not cosmetic. Slack message bodies routinely contain
+// The collapse is not cosmetic. Matrix message bodies routinely contain
 // newlines, and a raw excerpt spilled down the overlay as several lines,
 // breaking the one-row-per-mark layout and the box borders with it.
 //

@@ -11,7 +11,7 @@ import (
 )
 
 // This file is the KittyEmulated half of the kitty renderer: it does in
-// slk what a terminal with unicode placeholders does itself. The UI
+// mtx what a terminal with unicode placeholders does itself. The UI
 // keeps emitting placeholder cells exactly as for kitty and Ghostty;
 // the App passes each finished frame through ResolvePlaceholders, which
 // finds the cells, blanks them, and reports where each image sits, and

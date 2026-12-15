@@ -11,8 +11,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/reactionpicker"
+	"mtx/internal/core"
+	"mtx/internal/ui/reactionpicker"
 )
 
 func handleStatusDialogMode(a *App, msg tea.KeyMsg) tea.Cmd {

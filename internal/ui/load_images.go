@@ -16,9 +16,9 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/confirmprompt"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/bubbles/confirmprompt"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/messages"
 )
 
 // imagesAllowedMsg is a load prompt's answer: URLs and hosts the user
@@ -124,7 +124,7 @@ func loadImagesChoice(p *imgpkg.LoadPolicy, urls, hosts []string, preview *messa
 		}
 	}
 	if external {
-		body += "\nNot hosted by Slack: loading tells that server your IP address and when you read this."
+		body += "\nNot hosted by Matrix: loading tells that server your IP address and when you read this."
 	}
 	allowURLs := imagesAllowedMsg{URLs: urls, Preview: preview}
 	allowHosts := imagesAllowedMsg{Hosts: hosts, Preview: preview}

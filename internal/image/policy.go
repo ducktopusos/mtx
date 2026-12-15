@@ -11,10 +11,10 @@ import (
 type LoadMode string
 
 const (
-	// LoadTrusted loads images served by Slack itself and asks before
+	// LoadTrusted loads images from trusted sources and asks before
 	// fetching from any other host. The default.
 	LoadTrusted LoadMode = "trusted"
-	// LoadConfirm asks before every message image, Slack-hosted or not.
+	// LoadConfirm asks before every message image.
 	LoadConfirm LoadMode = "confirm"
 	// LoadOff never loads message images; they stay links.
 	LoadOff LoadMode = "off"
@@ -42,21 +42,11 @@ const (
 	Block
 )
 
-// trustedSuffixes are the hosts whose images are produced by Slack: file
-// thumbnails (re-encoded by Slack from the upload, fetched with the
-// workspace's credentials), avatars and custom emoji. A sender can choose
-// what gets uploaded, but not where the bytes are fetched from, so loading
-// them tells nobody outside Slack that, when, or from where you read the
-// message. slack-imgs.com is deliberately absent: it proxies arbitrary
-// third-party URLs.
-var trustedSuffixes = []string{
-	"files.slack.com",
-	"slack-edge.com",
-}
+// trustedSuffixes lists hosts whose images are trusted by default.
+// Matrix media trust is handled by TrustScheme (for example matrix-event).
+var trustedSuffixes []string
 
-// TrustedHost reports whether host serves Slack-produced images: one of
-// trustedSuffixes or a subdomain of one. Case-insensitive; pass the
-// hostname without a port.
+// TrustedHost reports whether host is trusted by default.
 func TrustedHost(host string) bool {
 	return hostMatches(strings.ToLower(host), trustedSuffixes)
 }
@@ -86,7 +76,7 @@ func HostOf(rawURL string) string {
 // LoadPolicy decides which message images load. It is shared by the
 // render path (UI goroutine) and the fetcher (worker goroutines), so its
 // allow lists are locked. A nil *LoadPolicy loads everything; production
-// always installs one (cmd/slk), the nil case keeps unit tests that never
+// always installs one (cmd/mtx), the nil case keeps unit tests that never
 // configure images unchanged.
 type LoadPolicy struct {
 	mode LoadMode

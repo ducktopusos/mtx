@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ui/messages/blockkit"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ui/messages/blockkit"
 )
 
 func selectionModel(t *testing.T) (*Model, int) {

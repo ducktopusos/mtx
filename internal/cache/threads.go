@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // ThreadSummary is defined in internal/core, which the TUI shares.
@@ -48,7 +48,7 @@ WHERE s.workspace_id = ? AND s.active = 1
 // ListSubscribedThreads returns the workspace's subscribed-threads
 // list — the authoritative set from thread_subscriptions joined
 // against cached message/channel data for display. Replaces the v1
-// "involved threads" heuristic with Slack-side subscription state.
+// "involved threads" heuristic with Matrix-side subscription state.
 //
 // Threads with no cached messages still appear; their parent
 // text/user fall back to "" and LastReplyTS falls back to the
@@ -97,7 +97,7 @@ func (db *DB) ListSubscribedThreads(workspaceID, selfUserID string) ([]ThreadSum
 		// getView watermark (latest_reply) and the newest reply we've
 		// cached locally, falling back to last_read so uncached/read
 		// threads still sort sensibly. Comparing string ts is valid:
-		// Slack ts are fixed-width "secs.micros".
+		// Matrix ts are fixed-width "secs.micros".
 		effLatest := lastRead
 		if cachedMaxTS > effLatest {
 			effLatest = cachedMaxTS

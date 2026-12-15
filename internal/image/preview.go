@@ -12,7 +12,7 @@ import (
 // PreviewInput is the data needed to construct a Preview overlay.
 type PreviewInput struct {
 	Name   string      // display filename / caption
-	FileID string      // Slack file ID, used for cache key
+	FileID string      // Matrix file ID, used for cache key
 	Img    image.Image // the decoded image to render
 	Path   string      // on-disk path; used for system-viewer launch on Enter
 	// SiblingCount and SiblingIndex describe how this image relates to
@@ -166,7 +166,7 @@ func (p *Preview) Close() { p.open = false }
 // caller to launch a system viewer (xdg-open / open / start) on Enter.
 func (p Preview) Path() string { return p.path }
 
-// FileID returns the Slack file ID associated with this preview.
+// FileID returns the Matrix file ID associated with this preview.
 func (p Preview) FileID() string { return p.fid }
 
 // SiblingCount returns the total number of image attachments on the

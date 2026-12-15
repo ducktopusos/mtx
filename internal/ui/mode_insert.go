@@ -48,8 +48,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/compose"
+	"mtx/internal/core"
+	"mtx/internal/ui/compose"
 )
 
 // applyPickerKey gives the open popup msg. handled is false only when
@@ -167,7 +167,7 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	// jump-to-start/end shortcuts below swallow the arrow keys
 	// before the picker ever sees them.
 	pickerActive := target.PickerActive()
-	// Ctrl+O toggles Slack's "Also send to #channel" for the next
+	// Ctrl+O toggles Matrix's "Also send to #channel" for the next
 	// thread reply. Thread compose only -- the channel compose has no
 	// broadcast concept. Skipped while a picker is active so picker
 	// navigation keys keep precedence.
@@ -303,6 +303,7 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 			// a.activeChannelID may mutate before the deferred cmd
 			// runs, so the send must use this local snapshot.
 			channelID := a.activeChannelID
+			replyToTS, _ := a.compose.ReplyTarget()
 			a.compose.Reset()
 			a.noteDraftSent(core.DraftKey{TeamID: a.activeTeamID, ChannelID: channelID})
 			a.exitInsertAfterSend()
@@ -310,6 +311,7 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 				return SendMessageMsg{
 					ChannelID: channelID,
 					Text:      text,
+					ReplyToTS: replyToTS,
 				}
 			}
 			return tea.Batch(send, a.tryOpenActionPrompt())

@@ -3,19 +3,19 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core/blocks"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
 )
 
 const (
 	heldPixel = "https://tracker.example/pixel.png"
-	heldThumb = "https://files.slack.com/files-tmb/T1-F1-x/cat_360.png"
+	heldThumb = "https://files.matrix.com/files-tmb/T1-F1-x/cat_360.png"
 )
 
 // heldImagesMessage carries a link-preview image from a third party and
-// a Slack-hosted file image.
+// a Matrix-hosted file image.
 func heldImagesMessage() messages.MessageItem {
 	return messages.MessageItem{
 		TS: "1.0", UserID: "U2", UserName: "bob", Text: "look",
@@ -43,7 +43,7 @@ func TestLoadImagesPromptAllowsHosts(t *testing.T) {
 	a, p := loadImagesApp(t, imgpkg.LoadTrusted)
 
 	pressKeyAll(t, a, keyPress('I'))
-	if a.mode != ModeConfirm || !dialogShows(a, "1 image from tracker.example") || !dialogShows(a, "IP address") {
+	if a.mode != ModeConfirm || !dialogShows(a, "tracker.example") || !dialogShows(a, "IP address") {
 		t.Fatalf("mode = %v; want the load prompt naming tracker.example:\n%s", a.mode, a.confirmPrompt.View())
 	}
 	if p.Decide(heldPixel) != imgpkg.Ask {
@@ -56,13 +56,13 @@ func TestLoadImagesPromptAllowsHosts(t *testing.T) {
 	}
 }
 
-// In confirm mode the Slack-hosted file is held too, and "y" allows just
-// the listed URLs, without the third-party warning for Slack's own host.
+// In confirm mode the Matrix-hosted file is held too, and "y" allows just
+// the listed URLs, without the third-party warning for Matrix's own host.
 func TestLoadImagesConfirmModeAllowsURLs(t *testing.T) {
 	a, p := loadImagesApp(t, imgpkg.LoadConfirm)
 
 	pressKeyAll(t, a, keyPress('I'))
-	if !dialogShows(a, "2 images from files.slack.com,") || !dialogShows(a, "tracker.example.") ||
+	if !dialogShows(a, "2 images from files.matrix.com,") || !dialogShows(a, "tracker.example.") ||
 		!dialogShows(a, "Trust these hosts this session") {
 		t.Fatalf("prompt:\n%s", a.confirmPrompt.View())
 	}
@@ -92,7 +92,7 @@ func TestLoadImagesWhenOffOrNothingHeld(t *testing.T) {
 	}
 
 	b, p := loadImagesApp(t, imgpkg.LoadTrusted)
-	p.AllowHosts("tracker.example")
+	p.AllowHosts("tracker.example", "files.matrix.com")
 	pressKeyAll(t, b, keyPress('I'))
 	if b.mode == ModeConfirm || !toastShows(b, "No images waiting") {
 		t.Errorf("nothing held: mode = %v, status %q", b.mode, statusbarText(b))

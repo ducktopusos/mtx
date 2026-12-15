@@ -35,8 +35,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/compose"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/compose"
+	"mtx/internal/ui/messages"
 )
 
 var reduceMouse reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
@@ -53,7 +53,7 @@ var reduceMouse reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// reduceMiddleClick pastes into the compose box under the cursor. slk
+// reduceMiddleClick pastes into the compose box under the cursor. mtx
 // copies a drag selection on release, so the terminal's middle-click
 // paste is the natural partner; without this it is swallowed by the
 // app's mouse reporting and never reaches the terminal.
@@ -204,14 +204,6 @@ func reduceMouseWheel(a *App, m tea.MouseWheelMsg) tea.Cmd {
 				a.activityView.ScrollUp(wheelLinesPerNotch)
 			} else {
 				a.activityView.ScrollDown(wheelLinesPerNotch)
-			}
-			return nil
-		}
-		if a.view == ViewAppHome {
-			if up {
-				a.appHome.ScrollUp(wheelLinesPerNotch)
-			} else {
-				a.appHome.ScrollDown(wheelLinesPerNotch)
 			}
 			return nil
 		}
@@ -487,19 +479,6 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 						return func() tea.Msg { return ActivitySelectedMsg{TeamID: team, Item: it} }
 					}
 				}
-			}
-			return nil
-		}
-		// The App Home view fills the messages region too: a click on one
-		// of its buttons presses it (the region focus is set above), any
-		// other click leaves the scroll position alone.
-		if a.view == ViewAppHome {
-			panel, px, py, ok := a.panelAt(m.X, m.Y)
-			if !ok || panel != PanelMessages || py < 0 {
-				return nil
-			}
-			if idx, ok := a.appHome.HitAction(py, px); ok {
-				return a.clickAppHomeAction(idx)
 			}
 			return nil
 		}

@@ -1,4 +1,4 @@
-// Service ports the TUI calls. Implementations are wired by cmd/slk.
+// Service ports the TUI calls. Implementations are wired by cmd/mtx.
 //
 // Each port's adapter, constructor, and closure-bundle types live in
 // adapters.go — this file holds only the interfaces themselves, so the
@@ -11,21 +11,21 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
-	imgpkg "github.com/gammons/slk/internal/image"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
+	imgpkg "mtx/internal/image"
 )
 
-// ReactionService is the App's interface to the Slack reaction API
+// ReactionService is the App's interface to the Matrix reaction API
 // and the user's recent-emoji-use history (frecency). Implementations
-// are wired by cmd/slk/main.go.
+// are wired by cmd/mtx/main.go.
 //
 // All methods are best-effort and nil-safe at the adapter level: an
 // implementation built via NewReactionService with a nil component
 // silently no-ops that operation.
 type ReactionService interface {
 	// Add adds emoji to messageTS in channelID. Returns an error if
-	// the Slack API call fails; App turns that into a status-bar toast.
+	// the Matrix API call fails; App turns that into a status-bar toast.
 	Add(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
 
 	// Remove removes the current user's emoji reaction from messageTS
@@ -44,7 +44,7 @@ type ReactionService interface {
 }
 
 // InteractionService presses interactive message elements. Pressing is
-// intent from the action dialog; on success Slack answers over the
+// intent from the action dialog; on success Matrix answers over the
 // WebSocket (an ephemeral is deleted), so only the error comes back and App
 // turns it into a toast. Blocking: callers run it from a tea.Cmd.
 //
@@ -62,10 +62,10 @@ type InteractionService interface {
 	PressBlockAction(teamID string, channelID ids.ChannelID, messageTS ids.MessageTS, serviceID, blockID string, action blocks.ActionElement) error
 }
 
-// CommandService runs Slack slash commands and exposes the workspace's
+// CommandService runs Matrix slash commands and exposes the workspace's
 // command list for completion. Run is blocking (callers run it from a
 // tea.Cmd). What a command produces arrives over the WebSocket, so only
-// the error comes back: *CommandError when Slack refuses the command,
+// the error comes back: *CommandError when Matrix refuses the command,
 // any other error for a transport failure. List does not block.
 //
 // Build one with NewCommandService.
@@ -84,7 +84,7 @@ type CommandService interface {
 	List() []SlashCommand
 }
 
-// DraftService syncs composer drafts with Slack's own (drafts.*). Every
+// DraftService syncs composer drafts with Matrix's own (drafts.*). Every
 // method is blocking; callers run it from a tea.Cmd. teamID / key.TeamID
 // names the workspace, which need not be the active one.
 //
@@ -94,30 +94,30 @@ type DraftService interface {
 	Load(teamID string) ([]Draft, error)
 	// Save makes text (wire form) the conversation's draft. edited is
 	// when the text was last changed. ErrDraftHandsOff when the
-	// conversation's draft is one slk won't overwrite. current, checked
+	// conversation's draft is one mtx won't overwrite. current, checked
 	// under the engine's per-conversation lock before any API call, is
 	// an escape hatch for a save built before a later send or delete
 	// for the same conversation: when current reports false the call
 	// makes no API call and answers ErrDraftStale. nil means always
 	// current (the quit flush passes nil).
 	Save(key DraftKey, text string, edited time.Time, current func() bool) (DraftSaveResult, error)
-	// Discard deletes the conversation's draft, if slk knows of one.
+	// Discard deletes the conversation's draft, if mtx knows of one.
 	Discard(key DraftKey) error
 	// Delete deletes one draft by id (the Drafts list).
 	Delete(teamID, draftID string) error
 }
 
-// ThreadService is the App's interface to Slack's thread surfaces:
+// ThreadService is the App's interface to Matrix's thread surfaces:
 // fetching replies, marking threads read, posting replies, and loading
 // the involved-threads list for the user's threads view. Includes
 // ThreadLastRead because the thread panel needs the thread's own
 // last-read cursor to render its unread boundary.
 //
-// Implementations are wired by cmd/slk/main.go. Build one via
+// Implementations are wired by cmd/mtx/main.go. Build one via
 // NewThreadService from a ThreadServiceFuncs struct so unused
 // methods can be left nil without trailing positional nils.
 type ThreadService interface {
-	// Fetch retrieves replies for threadTS in channelID from Slack.
+	// Fetch retrieves replies for threadTS in channelID from Matrix.
 	// Returns a Msg (typically ThreadRepliesLoadedMsg).
 	Fetch(channelID ids.ChannelID, threadTS ids.ThreadTS) Msg
 
@@ -127,7 +127,7 @@ type ThreadService interface {
 	// overwrites with authoritative data.
 	CacheRead(channelID ids.ChannelID, threadTS ids.ThreadTS) []MessageItem
 
-	// Mark marks the thread as read on Slack's servers
+	// Mark marks the thread as read on Matrix's servers
 	// (subscriptions.thread.mark) and, on success, advances the local
 	// thread_subscriptions cursor. channelID is the parent channel,
 	// threadTS is the parent message ts, ts is the latest reply ts the
@@ -141,7 +141,7 @@ type ThreadService interface {
 	SendReply(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
 
 	// ListFetch loads the involved-threads list for the workspace
-	// (Slack subscriptions.list). Returns a Msg (typically
+	// (Matrix subscriptions.list). Returns a Msg (typically
 	// ThreadsListLoadedMsg).
 	ListFetch(teamID ids.TeamID) Msg
 
@@ -166,10 +166,10 @@ type ThreadService interface {
 	ThreadLastRead(channelID ids.ChannelID, threadTS ids.ThreadTS) string
 }
 
-// ActivityService is the App's interface to Slack's Activity feed
+// ActivityService is the App's interface to Matrix's Activity feed
 // (activity.feed): the notified-items list surfaced by the Activity
 // view — @mentions, thread replies, reactions to your messages, and
-// DMs. Implementations are wired by cmd/slk/main.go.
+// DMs. Implementations are wired by cmd/mtx/main.go.
 //
 // SetRead changes one item's read state in the feed itself; opening an
 // item also marks its conversation read through the existing paths.
@@ -191,21 +191,25 @@ type ActivityService interface {
 	SetRead(teamID ids.TeamID, item ActivityItem, read bool) Msg
 }
 
-// MessageService is the App's interface to Slack's per-message
+// MessageService is the App's interface to Matrix's per-message
 // operations: send, forward, edit, delete, mark-unread, and permalink lookup.
-// Implementations are wired by cmd/slk/main.go.
+// Implementations are wired by cmd/mtx/main.go.
 //
 // Methods are nil-safe at the adapter level. A nil Forward component
 // returns an unsupported error; other nil components silently no-op
 // (returning nil Msg or ("", nil) for Permalink).
 type MessageService interface {
-	// Send dispatches chat.postMessage for channelID with text.
+	// Send posts a message to channelID.
 	// Returns a Msg (typically MessageSentMsg or
 	// MessageSendFailedMsg).
 	Send(channelID ids.ChannelID, text string) Msg
 
+	// Reply sends a direct reply to replyToTS.
+	// Returns a Msg (typically MessageSentMsg or MessageSendFailedMsg).
+	Reply(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg
+
 	// Forward posts the source message's permalink to destinationChannelID
-	// with Slack's native preview. teamID is captured when forwarding begins,
+	// with Matrix's native preview. teamID is captured when forwarding begins,
 	// not read from the active workspace when this synchronous call executes.
 	// Callers run it off the Update loop; it does not produce send/compose events.
 	// On success, returns the actual posted timestamp and permalink text.
@@ -231,37 +235,37 @@ type MessageService interface {
 	// Never retried.
 	RemoveAttachment(teamID string, channelID ids.ChannelID, ts ids.MessageTS, attachmentID int) Msg
 
-	// MarkUnread dispatches conversations.mark (channel-level) or
+	// MarkUnread marks a channel or thread as unread.
 	// subscriptions.thread.mark (when threadTS != "") with the
 	// rolled-back boundaryTS. unreadCount is forwarded to the result
 	// for the sidebar's badge update. Returns a Msg (typically
 	// MessageMarkedUnreadMsg).
 	MarkUnread(channelID ids.ChannelID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg
 
-	// Permalink resolves the Slack permalink URL for the message
+	// Permalink resolves the Matrix permalink URL for the message
 	// identified by (channelID, ts). Used by the copy-permalink
 	// keybind. threadTS is the message's thread when it is a reply
-	// (empty, or ts itself, for a channel message): where Slack refuses
+	// (empty, or ts itself, for a channel message): where Matrix refuses
 	// the API call (Enterprise Grid) the link is built locally, and a
 	// reply's link needs its thread. Synchronous (HTTP); callers wrap in a
 	// goroutine to avoid blocking the Update loop.
 	Permalink(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
 }
 
-// ChannelService is the App's interface to the Slack channels API,
+// ChannelService is the App's interface to the Matrix channels API,
 // the local SQLite channel cache, and per-channel session bookkeeping
 // (visit timestamps, navigation-history lookups, membership fetches).
-// Implementations are wired by cmd/slk/main.go.
+// Implementations are wired by cmd/mtx/main.go.
 //
 // Largest service in the App. Mixes three concerns that happen to
 // share the channel-as-domain-object boundary:
-//   - Slack API: Fetch, FetchOlder, MarkRead, Join.
+//   - Matrix API: Fetch, FetchOlder, MarkRead, Join.
 //   - Local cache: ReadCache, SyncedAt.
 //   - Session bookkeeping: Lookup, RecordVisit, MembershipFetch.
 //
 // All methods are best-effort and nil-safe at the adapter level.
 type ChannelService interface {
-	// Fetch loads the most-recent messages for channelID from Slack.
+	// Fetch loads the most-recent messages for channelID from Matrix.
 	// channelName is for log context. Returns a Msg (typically
 	// MessagesLoadedMsg).
 	Fetch(channelID ids.ChannelID, channelName string) Msg
@@ -296,7 +300,7 @@ type ChannelService interface {
 	// render.
 	SyncedAt(channelID ids.ChannelID) int64
 
-	// MarkRead dispatches conversations.mark + UpdateChannelReadState
+	// MarkRead marks channelID read through the given message.
 	// to bring the channel's last_read_ts up to ts. Used by Tier 1
 	// of ChannelSelectedMsg when cache is provably fresh. Returns
 	// a Msg (typically ChannelMarkedReadMsg).
@@ -307,10 +311,14 @@ type ChannelService interface {
 	// workspace. Used by navHistoryStore.Walk to skip stale entries.
 	Lookup(channelID ids.ChannelID) (name, channelType string, ok bool)
 
-	// Join sends conversations.join for channelID. channelName is
+	// Join joins channelID. channelName is
 	// for log context. Returns a Msg (typically ChannelJoinedMsg
 	// or ChannelJoinFailedMsg).
 	Join(channelID ids.ChannelID, channelName string) Msg
+
+	// Leave leaves channelID. channelName is for log context. Returns a
+	// Msg (typically ChannelLeftMsg or ChannelLeaveFailedMsg).
+	Leave(channelID ids.ChannelID, channelName string) Msg
 
 	// RecordVisit persists a visit to channelID (SQLite write +
 	// WorkspaceContext last-visited map update). Fired once per
@@ -322,7 +330,7 @@ type ChannelService interface {
 	// asynchronously via ChannelMembershipMsg.
 	MembershipFetch(channelID ids.ChannelID)
 
-	// OpenConversation dispatches conversations.open for userIDs (1
+	// OpenConversation opens or creates a DM for userIDs (1
 	// recipient = IM, 2-8 recipients = MPIM). Returns a Cmd whose
 	// resolved Msg is NewMessageOpenedMsg on success or
 	// NewMessageFailedMsg on error; both carry requestID so the
@@ -334,7 +342,7 @@ type ChannelService interface {
 	// answers. Callers run it from a Cmd, debounced — see
 	// App.scheduleChannelSearch.
 	//
-	// It replaced a background conversations.list walk that ran at
+	// It replaced a background full-conversation scan that ran at
 	// boot on every workspace, whether or not the finder was ever
 	// opened. Returning nil (no client, or a failed request) leaves
 	// the finder showing local matches only, which is what it showed
@@ -362,8 +370,8 @@ type ChannelService interface {
 }
 
 // SearchService runs message searches. SearchChannel queries the local
-// FTS cache for one channel; SearchWorkspace queries Slack's
-// search.messages for the active workspace.
+// FTS cache for one channel; SearchWorkspace queries Matrix's
+// workspace search for the active workspace.
 type SearchService interface {
 	// SearchChannel returns a ChannelSearchResultsMsg for query in
 	// channelID's cached history.
@@ -373,7 +381,7 @@ type SearchService interface {
 	SearchWorkspace(query string) Msg
 }
 
-// FileService moves files between the user and Slack.
+// FileService moves files between the user and Matrix.
 type FileService interface {
 	// Upload sends attachments to channelID (threadTS for a thread
 	// reply); caption goes on the last one. The returned Cmd yields
@@ -486,15 +494,15 @@ type UnreadService interface {
 // ProfileService fetches other users' full profiles for the user
 // profile dialog: the fields the App's own cached identity data (e.g.
 // display names) doesn't carry — title, pronouns, timezone, email,
-// phone. Implementations are wired by cmd/slk/main.go.
+// phone. Implementations are wired by cmd/mtx/main.go.
 type ProfileService interface {
 	// Profile fetches userID's profile in workspace teamID. Blocking;
 	// callers run it from a tea.Cmd with a bounded context. Returns a
-	// *RateLimitedError (wrapped) when Slack rate-limits the request.
+	// *RateLimitedError (wrapped) when Matrix rate-limits the request.
 	Profile(ctx context.Context, teamID, userID string) (UserProfile, error)
 	// Cached returns userID's profile if a recent fetch is on hand, with
 	// no network call. The dialog shows it at once and still runs
-	// Profile as a refresh, because parts of a profile (the huddle a
+	// Profile as a refresh, because parts of a profile (the presence a
 	// person is in) change faster than the cache's lifetime.
 	Cached(teamID, userID string) (UserProfile, bool)
 }

@@ -5,10 +5,10 @@ import (
 	"sort"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 var _ chrome.Dialog = (*Model)(nil)
@@ -29,7 +29,7 @@ type User struct {
 	// has been loaded yet, compose defaults it to true to preserve the
 	// pre-channel-aware behavior.
 	InChannel bool
-	// IsExternal indicates a Slack Connect / shared-channel guest
+	// IsExternal indicates a Matrix Connect / shared-channel guest
 	// whose home team_id differs from the workspace TeamID. Drives
 	// the "(ext)" suffix in the picker.
 	IsExternal bool

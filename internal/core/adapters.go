@@ -1,5 +1,5 @@
 // Adapters, constructors, and closure-bundle types backing the ports
-// declared in ports.go. Implementations are wired by cmd/slk.
+// declared in ports.go. Implementations are wired by cmd/mtx.
 //
 // Each port can be built from plain closures with its NewXxxService
 // constructor; nil closures generally make methods no-op returning the
@@ -19,14 +19,14 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/gammons/slk/internal/core/blocks"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/core/blocks"
+	"mtx/internal/ids"
 )
 
 // NewReactionService builds a ReactionService from individual
 // function closures. Any function may be nil; the resulting service
 // no-ops that operation and returns the zero value for read paths.
-// Used by both cmd/slk/main.go (production wiring) and tests (fake
+// Used by both cmd/mtx/main.go (production wiring) and tests (fake
 // closures).
 func NewReactionService(
 	add ReactionAddFunc,
@@ -86,7 +86,7 @@ type InteractionServiceFuncs struct {
 }
 
 // NewInteractionService builds an InteractionService from fns. Used by
-// cmd/slk/main.go (production wiring) and tests.
+// cmd/mtx/main.go (production wiring) and tests.
 func NewInteractionService(fns InteractionServiceFuncs) InteractionService {
 	return interactionAdapter{fns: fns}
 }
@@ -118,7 +118,7 @@ type CommandServiceFuncs struct {
 }
 
 // NewCommandService builds a CommandService from fns. Used by
-// cmd/slk/main.go (production wiring) and tests.
+// cmd/mtx/main.go (production wiring) and tests.
 func NewCommandService(fns CommandServiceFuncs) CommandService {
 	return commandAdapter{fns: fns}
 }
@@ -142,7 +142,7 @@ type DraftServiceFuncs struct {
 }
 
 // NewDraftService builds a DraftService from fns. Used by
-// cmd/slk/main.go (production wiring) and tests.
+// cmd/mtx/main.go (production wiring) and tests.
 func NewDraftService(fns DraftServiceFuncs) DraftService { return draftAdapter{fns: fns} }
 
 type draftAdapter struct{ fns DraftServiceFuncs }
@@ -196,7 +196,7 @@ type ThreadServiceFuncs struct {
 }
 
 // NewThreadService builds a ThreadService from a ThreadServiceFuncs
-// bundle. Used by both cmd/slk/main.go (production wiring) and tests
+// bundle. Used by both cmd/mtx/main.go (production wiring) and tests
 // (fake closures).
 func NewThreadService(fns ThreadServiceFuncs) ThreadService {
 	return threadAdapter{fns: fns}
@@ -300,6 +300,7 @@ func (a activityAdapter) SetRead(teamID ids.TeamID, item ActivityItem, read bool
 // fields make the resulting service no-op that operation.
 type MessageServiceFuncs struct {
 	Send    MessageSendFunc
+	Reply   MessageReplyFunc
 	Forward MessageForwardFunc
 	Edit    MessageEditFunc
 	Delete  MessageDeleteFunc
@@ -310,7 +311,7 @@ type MessageServiceFuncs struct {
 }
 
 // NewMessageService builds a MessageService from a MessageServiceFuncs
-// bundle. Used by cmd/slk/main.go (production wiring) and tests.
+// bundle. Used by cmd/mtx/main.go (production wiring) and tests.
 func NewMessageService(fns MessageServiceFuncs) MessageService {
 	return messageAdapter{fns: fns}
 }
@@ -324,6 +325,13 @@ func (m messageAdapter) Send(channelID ids.ChannelID, text string) Msg {
 		return nil
 	}
 	return m.fns.Send(channelID, text)
+}
+
+func (m messageAdapter) Reply(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg {
+	if m.fns.Reply == nil {
+		return m.Send(channelID, text)
+	}
+	return m.fns.Reply(channelID, replyToTS, text)
 }
 
 func (m messageAdapter) Forward(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (ForwardResult, error) {
@@ -381,6 +389,7 @@ type ChannelServiceFuncs struct {
 	MarkRead            func(channelID ids.ChannelID, ts ids.MessageTS) Msg
 	Lookup              ChannelLookupFunc
 	Join                JoinChannelFunc
+	Leave               LeaveChannelFunc
 	RecordVisit         ChannelVisitRecorder
 	MembershipFetch     func(channelID ids.ChannelID)
 	OpenConversation    func(userIDs []string, requestID uint64) Cmd
@@ -463,6 +472,13 @@ func (c channelAdapter) Join(channelID ids.ChannelID, channelName string) Msg {
 	return c.fns.Join(channelID, channelName)
 }
 
+func (c channelAdapter) Leave(channelID ids.ChannelID, channelName string) Msg {
+	if c.fns.Leave == nil {
+		return nil
+	}
+	return c.fns.Leave(channelID, channelName)
+}
+
 func (c channelAdapter) RecordVisit(channelID ids.ChannelID) {
 	if c.fns.RecordVisit == nil {
 		return
@@ -520,7 +536,7 @@ type SearchServiceFuncs struct {
 }
 
 // NewSearchService builds a SearchService from a SearchServiceFuncs
-// bundle. Used by cmd/slk/main.go (production wiring) and tests.
+// bundle. Used by cmd/mtx/main.go (production wiring) and tests.
 func NewSearchService(fns SearchServiceFuncs) SearchService { return searchAdapter{fns: fns} }
 
 type searchAdapter struct{ fns SearchServiceFuncs }
@@ -742,7 +758,7 @@ var ErrSuppressionUnsupported = errors.New("suppression rules cannot be saved")
 // ErrSuppressRuleNotEditable is Remove's answer for a rule its store
 // holds in a form it cannot remove (config.toml written by hand): the
 // user removes it there.
-var ErrSuppressRuleNotEditable = errors.New("rule is not in a form slk can remove; edit config.toml")
+var ErrSuppressRuleNotEditable = errors.New("rule is not in a form mtx can remove; edit config.toml")
 
 type suppressionAdapter struct {
 	rules       func(teamID string) *Suppression
@@ -806,7 +822,7 @@ type ProfileServiceFuncs struct {
 }
 
 // NewProfileService builds a ProfileService from a ProfileServiceFuncs
-// bundle. Used by cmd/slk/main.go (production wiring) and tests.
+// bundle. Used by cmd/mtx/main.go (production wiring) and tests.
 func NewProfileService(fns ProfileServiceFuncs) ProfileService {
 	return profileAdapter{fns: fns}
 }
@@ -901,6 +917,9 @@ type OlderMessagesFetchFunc func(channelID ids.ChannelID, oldestTS ids.MessageTS
 // MessageSendFunc is called when the user sends a message. Returns a Msg with the result.
 type MessageSendFunc func(channelID ids.ChannelID, text string) Msg
 
+// MessageReplyFunc sends a direct reply to a message.
+type MessageReplyFunc func(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg
+
 // MessageForwardFunc forwards a message within the captured workspace,
 // without producing normal send/compose events.
 type MessageForwardFunc func(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (ForwardResult, error)
@@ -935,14 +954,14 @@ type ThreadFetchFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS) Msg
 // response overwrites with authoritative data.
 type ThreadCacheReadFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS) []MessageItem
 
-// ThreadMarkFunc is called to mark a thread as read on Slack's servers
+// ThreadMarkFunc is called to mark a thread as read on Matrix's servers
 // (subscriptions.thread.mark) and, on success, to advance the local
 // thread_subscriptions cursor. Returns a Cmd yielding
 // ThreadMarkedLocalMsg, or nil when no workspace is active.
 type ThreadMarkFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd
 
 // ThreadReplySendFunc is called when the user sends a thread reply.
-// broadcast is Slack's "Also send to #channel" (reply_broadcast=true).
+// broadcast is Matrix's "Also send to #channel" (reply_broadcast=true).
 type ThreadReplySendFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
 
 // ThreadsListFetchFunc loads the involved-threads list for a workspace.
@@ -965,8 +984,8 @@ type ActivitySetReadFunc func(teamID ids.TeamID, item ActivityItem, read bool) M
 type ReactionAddFunc func(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
 type ReactionRemoveFunc func(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
 
-// PermalinkFetchFunc is called to fetch the Slack permalink for a message.
-// For thread replies, pass the reply's ts; Slack returns a thread-aware URL.
+// PermalinkFetchFunc is called to fetch the Matrix permalink for a message.
+// For thread replies, pass the reply's ts; Matrix returns a thread-aware URL.
 type PermalinkFetchFunc func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
 type FrecentLoadFunc func(limit int) []EmojiEntry
 type FrecentRecordFunc func(emoji string)
@@ -974,6 +993,7 @@ type FrecentRecordFunc func(emoji string)
 // JoinChannelFunc is called to join a public channel by ID. Returns a Msg
 // describing the result (typically ChannelJoinedMsg or ChannelJoinFailedMsg).
 type JoinChannelFunc func(channelID ids.ChannelID, channelName string) Msg
+type LeaveChannelFunc func(channelID ids.ChannelID, channelName string) Msg
 
 // ChannelVisitRecorder is invoked from case ChannelSelectedMsg to let
 // main.go persist the visit (SQLite write + in-memory map update on

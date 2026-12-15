@@ -59,7 +59,7 @@ func (s *Suppression) hidesExactly(channelID, authorID string) bool {
 
 // HidesMessage reports whether msg is hidden in channelID, by its author
 // (UserID: the user, or the bot ID of a bot message with no user, the
-// same ID cmd/slk attributes a live message to).
+// same ID cmd/mtx attributes a live message to).
 func (s *Suppression) HidesMessage(channelID string, msg MessageItem) bool {
 	return s.Hides(channelID, msg.UserID)
 }

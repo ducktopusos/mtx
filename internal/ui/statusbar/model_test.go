@@ -170,8 +170,8 @@ func TestStatusBar_CustomStatusSegment(t *testing.T) {
 }
 
 // TestStatusBar_CustomStatusSegment_EmojiOnly pins a real bug found in
-// review: Slack allows a status with only an emoji, no text (e.g. set
-// from the real Slack client). The segment must still show it, and
+// review: Matrix allows a status with only an emoji, no text (e.g. set
+// from the real Matrix client). The segment must still show it, and
 // without a stray leading/trailing space from the empty text half.
 func TestStatusBar_CustomStatusSegment_EmojiOnly(t *testing.T) {
 	m := New()
@@ -214,8 +214,8 @@ func TestModel_SetCustomStatus_BumpsVersionOnChange(t *testing.T) {
 
 // TestStatusBar_LongCustomStatusTruncatesToFitWidth pins a real bug
 // found in review: the architecture now shows ANY status set from the
-// real Slack client, not just the two short fixed presets this PR
-// shipped — and Slack allows up to 100 characters of status text. A
+// real Matrix client, not just the two short fixed presets this PR
+// shipped — and Matrix allows up to 100 characters of status text. A
 // long status must not push the exact-width invariant over budget or
 // hide the connection indicator; it must be cut to fit.
 func TestStatusBar_LongCustomStatusTruncatesToFitWidth(t *testing.T) {
@@ -307,7 +307,7 @@ func TestStatusBar_InteriorInsertionDoesNotOverSubtractBudget(t *testing.T) {
 	m.SetCustomStatus("", "🎉")
 
 	// 57 is the minimum width that fits every other segment with zero
-	// slack (empirically: narrower widths don't shrink it further, the
+	// matrix (empirically: narrower widths don't shrink it further, the
 	// bar just can't go below it). The emoji (width 2) plus one
 	// separator needs exactly 2 more columns — 60 total. The old,
 	// over-subtracting budget math needed 61: one column more than

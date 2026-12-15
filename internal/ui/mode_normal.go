@@ -2,7 +2,7 @@
 //
 // Normal-mode key handler (Phase 5k).
 //
-// Most of slk's keybindings are dispatched here. Which key does what
+// Most of mtx's keybindings are dispatched here. Which key does what
 // lives in keys.go (DefaultKeyMap) and is shown to the user by the `?`
 // help overlay; it is not repeated here, where a copy drifts (#189).
 //
@@ -29,8 +29,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ui/styles"
-	"github.com/gammons/slk/internal/ui/themeswitcher"
+	"mtx/internal/ui/styles"
+	"mtx/internal/ui/themeswitcher"
 )
 
 func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
@@ -71,13 +71,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return a.handleJumpChord(msg)
 	}
 
-	// A Home tab fills the messages region in place of the channel: the
-	// pane's selection is not on screen, so keys that act on it are
-	// ignored rather than acting on a hidden message. b presses the
-	// tab's buttons and t returns to messages (both handled below).
-	if a.view == ViewAppHome && a.focusedPanel == PanelMessages && a.appHomeMessageOp(msg) {
-		return nil
-	}
 
 	// Reaction-nav sub-state (intercept before normal keys).
 	if p, channelID, ok := a.focusedContentPane(); ok && p.ReactionNavActive() {
@@ -94,14 +87,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, a.keys.InsertMode):
 		if a.view == ViewDrafts && a.focusedPanel == PanelMessages {
 			return toastWithClear(a, "Open a draft to edit it", 2*time.Second)
-		}
-		if a.view == ViewAppHome && !(a.focusedPanel == PanelThread && a.threadVisible) {
-			// The messages region draws the Home tab, which has no
-			// composer: every path here (messages, sidebar or rail
-			// focus) would type into a hidden box. A visible thread
-			// keeps its own composer. Returning to Messages is one key
-			// away.
-			return toastWithClear(a, "Press t for the messages tab", 2*time.Second)
 		}
 		// In the Threads view there is no main compose box -- the
 		// only way to type is into the right-side thread panel's
@@ -132,13 +117,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		a.cancelEdit()
 		a.SetMode(ModeNormal)
 		a.compose.Blur()
-		if a.view == ViewAppHome && a.focusedPanel == PanelMessages {
-			// Esc leaves the Home tab for the conversation's messages,
-			// like the same key leaving insert mode. A thread panel
-			// stays open: the two tabs are independent.
-			a.view = ViewChannels
-			return nil
-		}
 		if a.threadVisible {
 			a.closeThreadByUser()
 		}
@@ -194,11 +172,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.sidebar.SelectActivityRow()
 		return func() tea.Msg { return ActivityViewActivatedMsg{} }
-
-	case (a.view == ViewAppHome || a.focusedPanel == PanelMessages) && key.Matches(msg, a.keys.AppHome):
-		// An app DM with a Home tab: t switches between the tab and the
-		// conversation's messages. A conversation without one ignores it.
-		return a.toggleAppHome()
 
 	case key.Matches(msg, a.keys.Tab):
 		a.FocusNext()
@@ -264,9 +237,15 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, a.keys.Right):
 		a.FocusNext()
 
+	case msg.String() == "alt+enter":
+		if a.focusedPanel == PanelMessages && a.view == ViewChannels {
+			return a.openThreadForSelectedMessage()
+		}
+		return nil
+
 	case key.Matches(msg, a.keys.Enter):
-		if cmd, ok := a.openForwardedSelected(); ok {
-			return cmd
+		if a.focusedPanel == PanelMessages && a.view == ViewChannels {
+			return a.startDirectReply()
 		}
 		return a.handleEnter()
 
@@ -359,16 +338,8 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, a.keys.UserProfile):
 		return a.openUserProfile()
 
-	case key.Matches(msg, a.keys.Huddle):
-		return cmdHuddle(a, commandArgs{})
-
 	case key.Matches(msg, a.keys.SaveThread):
 		return a.saveThreadToFile()
-
-	case a.view == ViewAppHome && a.focusedPanel == PanelMessages && key.Matches(msg, a.keys.RespondButtons):
-		// The messages region draws the Home tab: b presses the tab's
-		// buttons rather than a message's.
-		return a.openAppHomeActions()
 
 	case key.Matches(msg, a.keys.RespondButtons):
 		return a.respondToSelected()
@@ -402,12 +373,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 
 	case key.Matches(msg, a.keys.OpenLink):
 		return a.openLinksOfSelected()
-
-	case key.Matches(msg, a.keys.OpenSlackLink):
-		a.slackLinkInput = ""
-		a.slackLinkError = ""
-		a.SetMode(ModeOpenSlackLink)
-		return nil
 
 	case a.view == ViewActivity && key.Matches(msg, a.keys.ActivityUnread):
 		return func() tea.Msg { return ActivityToggleUnreadMsg{} }

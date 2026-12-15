@@ -5,10 +5,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/export"
-	"github.com/gammons/slk/internal/ids"
+	"mtx/internal/cache"
+	"mtx/internal/core"
+	"mtx/internal/export"
+	"mtx/internal/ids"
 )
 
 // How seams_test.go installs each collaborator on the App. The scenarios

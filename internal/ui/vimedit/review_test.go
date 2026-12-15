@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Cases from the review of gammons/slk#588, checked against vim.
+// Cases from the review of gammons/mtx#588, checked against vim.
 func TestReviewCases(t *testing.T) {
 	cases := []struct {
 		name, from, keys, want string

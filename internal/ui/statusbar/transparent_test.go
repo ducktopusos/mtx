@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/core"
+	"mtx/internal/ui/styles"
 )
 
 // With the transparent background on, no segment of the bar paints

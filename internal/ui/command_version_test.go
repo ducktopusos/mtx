@@ -30,7 +30,7 @@ func TestVersionCommandWithoutBuildInfo(t *testing.T) {
 	a := NewApp()
 
 	_ = executeCommand(a, "version")
-	if out := a.statusbar.View(120); !strings.Contains(out, "slk (unknown build)") {
+	if out := a.statusbar.View(120); !strings.Contains(out, "mtx (unknown build)") {
 		t.Errorf("status bar should show the unknown-build fallback, got:\n%s", out)
 	}
 }

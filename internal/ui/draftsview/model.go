@@ -1,4 +1,4 @@
-// Package draftsview is the Drafts panel: the active workspace's Slack
+// Package draftsview is the Drafts panel: the active workspace's Matrix
 // drafts, one card each, drawn by the same card list as Threads.
 //
 // It is presentation only. The App builds the rows (the same ones the
@@ -12,9 +12,9 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/ui/cardlist"
-	"github.com/gammons/slk/internal/ui/draftlist"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/cardlist"
+	"mtx/internal/ui/draftlist"
+	"mtx/internal/ui/styles"
 )
 
 // Model is the drafts list.

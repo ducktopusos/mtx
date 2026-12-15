@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/emoji"
+	"mtx/internal/emoji"
 )
 
 func openEmojiPopup(t *testing.T) (*App, int) {

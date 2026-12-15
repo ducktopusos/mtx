@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 	_ "modernc.org/sqlite"
 )
 
@@ -293,7 +293,7 @@ func (db *DB) migrate() error {
 		"ALTER TABLE marks ADD COLUMN channel_type TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
-	// Version stamps for Slack's conditional cache-revalidation
+	// Version stamps for Matrix's conditional cache-revalidation
 	// protocol (edgeapi updated_ids). channels.version is a
 	// millisecond int, users.version a second int, messages.version an
 	// opaque string from conversations.history's latest_updates. Zero

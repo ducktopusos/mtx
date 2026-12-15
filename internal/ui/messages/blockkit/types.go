@@ -1,6 +1,6 @@
-// Package blockkit parses and renders Slack Block Kit blocks and the
+// Package blockkit parses and renders Matrix Block Kit blocks and the
 // legacy `attachments` field. The package is intentionally
-// self-contained: it depends only on slack-go (for input types),
+// self-contained: it depends only on matrix-go (for input types),
 // lipgloss (for styling), charmbracelet/x/ansi (for width-aware line
 // surgery in SpliceSixelFallbacks), the project's styles package (for
 // theme colors), and the project's image package (for block image
@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/core/blocks"
-	imgpkg "github.com/gammons/slk/internal/image"
+	"mtx/internal/core"
+	"mtx/internal/core/blocks"
+	imgpkg "mtx/internal/image"
 )
 
 // The Block Kit data types live in internal/core/blocks so the engine
@@ -48,6 +48,31 @@ type (
 	LegacyField      = blocks.LegacyField
 	LegacyAction     = blocks.LegacyAction
 	ActionConfirm    = blocks.ActionConfirm
+
+	RichTextElement              = blocks.RichTextElement
+	RichTextSection              = blocks.RichTextSection
+	RichTextList                 = blocks.RichTextList
+	RichTextListElementType      = blocks.RichTextListElementType
+	RichTextPreformatted         = blocks.RichTextPreformatted
+	RichTextQuote                = blocks.RichTextQuote
+	RichTextUnknown              = blocks.RichTextUnknown
+	RichTextSectionElement       = blocks.RichTextSectionElement
+	RichTextSectionTextStyle     = blocks.RichTextSectionTextStyle
+	RichTextSectionTextElement   = blocks.RichTextSectionTextElement
+	RichTextSectionLinkElement   = blocks.RichTextSectionLinkElement
+	RichTextSectionUserElement   = blocks.RichTextSectionUserElement
+	RichTextSectionChannelElement = blocks.RichTextSectionChannelElement
+	RichTextSectionUserGroupElement = blocks.RichTextSectionUserGroupElement
+	RichTextSectionBroadcastElement = blocks.RichTextSectionBroadcastElement
+	RichTextSectionEmojiElement  = blocks.RichTextSectionEmojiElement
+	RichTextSectionDateElement   = blocks.RichTextSectionDateElement
+	RichTextSectionColorElement  = blocks.RichTextSectionColorElement
+	RichTextSectionTeamElement   = blocks.RichTextSectionTeamElement
+	RichTextSectionUnknownElement = blocks.RichTextSectionUnknownElement
+)
+const (
+	RTEListBullet  = blocks.RTEListBullet
+	RTEListOrdered = blocks.RTEListOrdered
 )
 
 func blockType(b Block) string { return blocks.TypeName(b) }
@@ -165,9 +190,9 @@ type Context struct {
 	// invalidation.
 	MessageTS string
 	Channel   string
-	// RenderText converts Slack-flavored mrkdwn (with mentions/links/
+	// RenderText converts Matrix-flavored mrkdwn (with mentions/links/
 	// emoji shortcodes) to ANSI-styled text. The host wires this to
-	// internal/ui/messages.RenderSlackMarkdown. May be nil; when nil,
+	// internal/ui/messages.RenderMatrixMarkdown. May be nil; when nil,
 	// raw text passes through unchanged.
 	RenderText func(s string, userNames map[string]string) string
 
@@ -197,7 +222,7 @@ type Context struct {
 
 	// Perf, when non-nil, accumulates per-sub-lane timing inside
 	// RenderLegacy (and only there for now). Allocated by the host
-	// under SLK_DEBUG and read back after the call so the parent
+	// under MTX_DEBUG and read back after the call so the parent
 	// buildCache breakdown can attribute the legacy lane's cost
 	// across text rendering, image fetch/render, and the rest
 	// (stripe prefix, width measurement, truncation). Nil disables

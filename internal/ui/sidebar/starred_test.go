@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // These fixtures deliberately interleave conversation types and use names
-// whose alphabetical order differs from Slack's order.
+// whose alphabetical order differs from Matrix's order.
 func starredItems() []ChannelItem {
 	return []ChannelItem{
 		{ID: "D1", Name: "Zoe", Type: "dm", DMUserID: "U1", Section: "ST"},

@@ -26,7 +26,7 @@ func (db *DB) ChannelVersions(workspaceID string) (map[string]int64, error) {
 	return out, rows.Err()
 }
 
-// SetChannelVersion records the version stamp Slack returned for a
+// SetChannelVersion records the version stamp Matrix returned for a
 // channel. Implemented as an UPDATE so it only touches existing rows;
 // callers must have UpsertChannel'd the channel first, otherwise this
 // is a silent no-op (rows-affected is not checked).
@@ -66,7 +66,7 @@ func (db *DB) UserVersions(workspaceID string) (map[string]int64, error) {
 	return out, rows.Err()
 }
 
-// SetUserVersion records the version stamp Slack returned for a user.
+// SetUserVersion records the version stamp Matrix returned for a user.
 // Implemented as an UPDATE so it only touches existing rows; callers
 // must have UpsertUser'd the user first, otherwise this is a silent
 // no-op (rows-affected is not checked). Same permanent cost as
@@ -85,7 +85,7 @@ func (db *DB) SetUserVersion(userID string, version int64) error {
 // channel within [oldestTS, latestTS], for use as
 // conversations.history's cached_latest_updates. Messages with no
 // recorded version are omitted: that parameter is an assertion about
-// what we hold, and we can only vouch for messages Slack has
+// what we hold, and we can only vouch for messages Matrix has
 // versioned.
 func (db *DB) MessageVersions(channelID, oldestTS, latestTS string) (map[string]string, error) {
 	rows, err := db.conn.Query(
@@ -117,7 +117,7 @@ func (db *DB) MessageVersions(channelID, oldestTS, latestTS string) (map[string]
 // it is re-fetched in full.
 //
 // channelID is not optional. `messages` is keyed on (ts, channel_id)
-// and Slack ts values collide across channels, so an UPDATE matching on
+// and Matrix ts values collide across channels, so an UPDATE matching on
 // ts alone stamps some other channel's message.
 func (db *DB) SetMessageVersion(channelID, ts, version string) error {
 	_, err := db.conn.Exec(

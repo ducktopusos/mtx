@@ -68,7 +68,7 @@ func TestComposeNormal_EscOnEmptyComposerLeaves(t *testing.T) {
 	}
 }
 
-func TestComposeNormal_OffKeepsSlkEsc(t *testing.T) {
+func TestComposeNormal_OffKeepsMtxEsc(t *testing.T) {
 	a := newTestApp(t, insertOpts()...)
 	vimTypeKeys(a, "i", "hello", "<esc>")
 	if a.mode != ModeNormal {

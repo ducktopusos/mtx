@@ -9,8 +9,8 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui"
+	"mtx/internal/ids"
+	"mtx/internal/ui"
 )
 
 // An account with no threads must get an empty list, not a panic from

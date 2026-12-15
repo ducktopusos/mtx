@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 )
 
 type WorkspaceItem struct {
@@ -33,7 +33,7 @@ type Model struct {
 	// be lit: those with at least one channel their own sidebar would
 	// show as unread (mute-filtered) or one unread subscribed thread
 	// (what the sidebar's Threads badge counts); see
-	// railUnreadWorkspaces in cmd/slk. Set by App via SetUnreadReader;
+	// railUnreadWorkspaces in cmd/mtx. Set by App via SetUnreadReader;
 	// called only by RefreshUnreads, since it queries SQLite on the UI
 	// goroutine.
 	unreadReader func() []string
@@ -78,7 +78,7 @@ func (m *Model) NameByID(id string) string {
 // not this method's: it applies the sidebar's IsVisiblyUnread predicate
 // per workspace and asks the same thread query the Threads badge uses,
 // so the title's "+N" and the rail dots agree with each workspace's
-// own sidebar. Note the active workspace's "(N)" and $SLK_UNREAD count
+// own sidebar. Note the active workspace's "(N)" and $MTX_UNREAD count
 // channels only; "+N" counts workspaces, and a workspace whose only
 // unread is a thread counts.
 func (m *Model) OtherUnreadCount(activeID string) int {

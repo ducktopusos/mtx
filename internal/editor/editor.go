@@ -1,5 +1,5 @@
 // Package editor runs the user's external editor for the compose box's
-// Ctrl+E. cmd/slk wires it into the TUI as its core.EditorService.
+// Ctrl+E. cmd/mtx wires it into the TUI as its core.EditorService.
 package editor
 
 import (
@@ -8,12 +8,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/core"
+	"mtx/internal/core"
 )
 
 // WriteDraft saves text to a new temp file and returns its path.
 func WriteDraft(text string) (string, error) {
-	f, err := os.CreateTemp("", "slk-compose-*.md")
+	f, err := os.CreateTemp("", "mtx-compose-*.md")
 	if err != nil {
 		return "", err
 	}

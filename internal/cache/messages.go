@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/gammons/slk/internal/debuglog"
+	"mtx/internal/debuglog"
 )
 
 type Message struct {
@@ -20,7 +20,7 @@ type Message struct {
 	IsDeleted   bool
 	RawJSON     string
 	CreatedAt   int64
-	// Subtype mirrors Slack's `subtype` field. We persist it so that
+	// Subtype mirrors Matrix's `subtype` field. We persist it so that
 	// thread_broadcast messages (thread replies that the author also
 	// posted to the channel) survive a restart and can be labeled in
 	// the main channel feed.
@@ -38,7 +38,7 @@ func (db *DB) UpsertMessage(m Message) error {
 			reply_count=excluded.reply_count,
 			edited_at=excluded.edited_at,
 			is_deleted=excluded.is_deleted,
-			-- A typed (slack-go) write drops a huddle message's top-level
+			-- A typed (matrix-go) write drops a huddle message's top-level
 			-- room object; keep the stored one rather than erase it.
 			-- Only huddle rows carry a room, so check the subtype first
 			-- and let ordinary writes skip the json_valid work.
@@ -64,7 +64,7 @@ func (db *DB) UpsertMessage(m Message) error {
 
 // MessageChange is the content a message_changed echo carries: the
 // message's text and its files, blocks and legacy attachments, each a
-// JSON array as slack-go marshals it. An empty one (nil, `null` or
+// JSON array as matrix-go marshals it. An empty one (nil, `null` or
 // `[]`) means the message has none. ThreadTS is the echo's thread_ts,
 // used only to fill a row that has none. Room is a huddle's room object
 // as the echo carries it (an ended huddle's has date_end); empty keeps
@@ -154,7 +154,7 @@ func contentOrNull(arr json.RawMessage) json.RawMessage {
 func (db *DB) GetMessages(channelID string, limit int, beforeTS string) ([]Message, error) {
 	// Main channel feed includes three row shapes:
 	//   1. Plain top-level messages: thread_ts = ''.
-	//   2. Thread parents: thread_ts = ts (Slack's conversations.history
+	//   2. Thread parents: thread_ts = ts (Matrix's conversations.history
 	//      sets a parent's thread_ts to its own ts once it has replies;
 	//      WS events for the parent itself arrive with thread_ts = '',
 	//      so the cache holds the empty form until a GetHistory fetch
@@ -190,7 +190,7 @@ func (db *DB) GetMessages(channelID string, limit int, beforeTS string) ([]Messa
 // Inclusive of sinceTS, because its caller is mark-unread: the message
 // the user selected is itself unread.
 //
-// This reads the cache, not Slack, so it can only see messages slk has
+// This reads the cache, not Matrix, so it can only see messages mtx has
 // already fetched. For the case it exists to serve — counting mentions
 // below a boundary the user just picked off their own screen — those
 // messages are cached by construction. Marking something unread far
@@ -259,7 +259,7 @@ func (db *DB) GetThreadReplies(channelID, threadTS string) ([]Message, error) {
 
 // PruneThreadReplies soft-deletes the thread's cached replies that are
 // not in keep, the ts set of a complete conversations.replies response.
-// Without it a reply Slack no longer returns (a Slackbot ephemeral that
+// Without it a reply Matrix no longer returns (a Matrixbot ephemeral that
 // arrived over the WebSocket, a deletion missed while offline) stays in
 // the thread forever, and when it is the newest row it outranks every
 // read cursor the thread can be marked with.
@@ -267,7 +267,7 @@ func (db *DB) GetThreadReplies(channelID, threadTS string) ([]Message, error) {
 // Only rows cached before insertedBefore (unix seconds, the moment the
 // fetch was issued) are candidates: a reply the WebSocket delivered
 // while the request was in flight is missing from the response because
-// it is newer than it, not because Slack dropped it. The parent row is
+// it is newer than it, not because Matrix dropped it. The parent row is
 // never touched. Returns the number of rows pruned.
 func (db *DB) PruneThreadReplies(channelID, threadTS string, keep []string, insertedBefore int64) (int, error) {
 	candidates, err := db.queryMessages(`

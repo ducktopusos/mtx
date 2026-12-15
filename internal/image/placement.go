@@ -60,9 +60,9 @@ func KittyPlacementMode() KittyPlacement {
 // "native" and "emulated" force a mode, anything else is auto.
 //
 // Under tmux or zellij the answer is always native. Emulated placements
-// are positioned with absolute cursor moves on the terminal slk talks
+// are positioned with absolute cursor moves on the terminal mtx talks
 // to, and through a multiplexer those land relative to the outer
-// screen, not to slk's pane.
+// screen, not to mtx's pane.
 //
 // Auto picks emulated for WezTerm only. Its direct placements attach
 // to cells (they scroll with their line and die with EL), which is the

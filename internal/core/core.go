@@ -1,7 +1,7 @@
-// Package core is the boundary between slk's application code and its
+// Package core is the boundary between mtx's application code and its
 // terminal UI. It declares the services the TUI calls (the ports) and the
-// values they exchange. The TUI depends only on these; cmd/slk wires the
-// implementations, which talk to Slack, SQLite and the OS.
+// values they exchange. The TUI depends only on these; cmd/mtx wires the
+// implementations, which talk to Matrix, SQLite and the OS.
 //
 // core declares interfaces and values only; it does no I/O itself.
 package core

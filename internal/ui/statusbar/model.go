@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 
@@ -345,7 +345,7 @@ func (m Model) View(width int) string {
 	// Render separators and trailing padding with the status bar background so
 	// the right-side pills read as one continuous bar even when the terminal's
 	// default background differs from the theme's surface_dark color (e.g. a
-	// dark terminal running a light slk theme, which previously left a stray
+	// dark terminal running a light mtx theme, which previously left a stray
 	// dark cell between segments).
 	sep := lipgloss.NewStyle().Background(styles.StatusBarBackground).Render(" ")
 	trailing := lipgloss.NewStyle().Background(styles.StatusBarBackground).Render("  ")
@@ -384,9 +384,9 @@ func (m Model) View(width int) string {
 	}
 
 	// Size the custom-status segment to whatever room is left after
-	// every other segment. Slack allows up to 100 characters of status
+	// every other segment. Matrix allows up to 100 characters of status
 	// text — unlike this feature's own two short presets, a status set
-	// from the real Slack client has no length slk controls, so it
+	// from the real Matrix client has no length mtx controls, so it
 	// must degrade (truncate, then emoji-only, then dropped) rather
 	// than push the bar over width.
 	if m.statusText != "" || m.statusEmoji != "" {
@@ -559,9 +559,9 @@ func joinRightParts(parts []string, sep string) string {
 // fit within maxWidth columns, degrading in steps: the full "emoji
 // text", then emoji plus as much text as fits with a trailing
 // ellipsis, then emoji alone, then "" if nothing fits. Needed because
-// Slack allows up to 100 characters of status text — far longer than
+// Matrix allows up to 100 characters of status text — far longer than
 // this feature's own two short presets — so a status set from the
-// real Slack client must not be allowed to push the status bar over
+// real Matrix client must not be allowed to push the status bar over
 // its exact-width budget.
 func fitStatusSegment(emoji, text string, maxWidth int) string {
 	style := lipgloss.NewStyle().Foreground(styles.Accent).Background(styles.StatusBarBackground)

@@ -7,8 +7,8 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/channelfinder"
+	"mtx/internal/ids"
+	"mtx/internal/ui/channelfinder"
 )
 
 // openChannel switches to a channel the user picked. One they are in is

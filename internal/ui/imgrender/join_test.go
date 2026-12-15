@@ -9,9 +9,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/config"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/config"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/styles"
 )
 
 // A short image beside a tall one stays in its column on every row,

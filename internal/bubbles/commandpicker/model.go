@@ -10,10 +10,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/text"
+	"mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
+	"mtx/internal/text"
 )
 
 var _ chrome.Dialog = (*Model)(nil)

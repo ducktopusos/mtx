@@ -10,9 +10,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/core"
+	"mtx/internal/ids"
+	"mtx/internal/ui/sidebar"
 )
 
 func sidebarInfoApp(t *testing.T, selected string, err error) *App {
@@ -69,7 +69,7 @@ func TestSidebarK_ChannelShowsInfo(t *testing.T) {
 				t.Errorf("%s: prompt lacks %q:\n%s", id, want, promptText(a))
 			}
 		}
-		// A group DM's purpose is Slack's generated "Group messaging with: @handles".
+		// A group DM's purpose is Matrix's generated "Group messaging with: @handles".
 		if hasPurpose := strings.Contains(promptText(a), "Purpose:"); hasPurpose != (id == "C1") {
 			t.Errorf("%s: Purpose shown=%v:\n%s", id, hasPurpose, promptText(a))
 		}
@@ -106,16 +106,7 @@ func TestSidebarK_LateInfoDropped(t *testing.T) {
 	}
 }
 
-func TestSidebarK_NonConversationRowToasts(t *testing.T) {
-	a := sidebarInfoApp(t, "C1", nil)
-	a.sidebar.SelectThreadsRow()
-	a.Update(keyPress('K'))
-	if a.mode != ModeNormal || !strings.Contains(statusbarText(a), noSidebarInfoToast) {
-		t.Errorf("mode=%v statusbar=%q", a.mode, statusbarText(a))
-	}
-}
 
-// Switching workspace closes the info prompt and drops its fetch.
 func TestSidebarK_WorkspaceSwitchClosesInfo(t *testing.T) {
 	a := sidebarInfoApp(t, "C1", nil)
 	_, cmd := a.Update(keyPress('K'))

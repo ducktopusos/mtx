@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ui/messages"
 )
 
 func paneHasTS(a *App, ts string) bool {
@@ -16,15 +16,15 @@ func paneHasTS(a *App, ts string) bool {
 }
 
 // An ephemeral on screen and focused is shown, but its ts must never be
-// staged as a read cursor: Slack does not know it as a message, so the
-// mark would land on a ts Slack never returns.
+// staged as a read cursor: Matrix does not know it as a message, so the
+// mark would land on a ts Matrix never returns.
 func TestEphemeralArrival_ShownButNoChannelMark(t *testing.T) {
 	app, calls := markCapture(t)
 	app.activeChannelID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
 		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "USLACKBOT", Text: "not in channel", Ephemeral: true},
+		Message:   messages.MessageItem{TS: "5.000000", UserID: "UMATRIXBOT", Text: "not in channel", Ephemeral: true},
 	})
 	feed(t, app, cmd, 0)
 
@@ -47,7 +47,7 @@ func TestEphemeralThreadReply_ShownButNotCountedOrMarked(t *testing.T) {
 	_, cmd := app.Update(NewMessageMsg{
 		ChannelID: "C1",
 		Message: messages.MessageItem{
-			TS: "2.000000", ThreadTS: "1.000000", UserID: "USLACKBOT", Text: "not in channel", Ephemeral: true,
+			TS: "2.000000", ThreadTS: "1.000000", UserID: "UMATRIXBOT", Text: "not in channel", Ephemeral: true,
 		},
 	})
 	feed(t, app, cmd, 0)

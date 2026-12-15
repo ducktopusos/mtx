@@ -7,8 +7,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/gammons/slk/internal/ids"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/ids"
+	"mtx/internal/ui/messages"
 )
 
 func TestCurrentLocation_ChannelTimeline(t *testing.T) {

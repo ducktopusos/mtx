@@ -8,9 +8,9 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/cache"
+	"mtx/internal/config"
+	"mtx/internal/ui/styles"
 )
 
 // rowFor returns the rendered sidebar line containing name, failing the
@@ -123,7 +123,7 @@ func TestMentionBadge_MutedChannelStillBadges(t *testing.T) {
 	}
 }
 
-// Slack caps its badges at 99+. The cap is a render concern only: the DB
+// Matrix caps its badges at 99+. The cap is a render concern only: the DB
 // keeps the true count so a later refresh below 100 shows the real number.
 func TestMentionBadge_CapsAt99Plus(t *testing.T) {
 	m := New([]ChannelItem{

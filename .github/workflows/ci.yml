@@ -59,7 +59,7 @@ jobs:
         run: go test ./... -race
 
       # The Matrix engine builds only with these tags (internal/matrix);
-      # the step above keeps the Slack-only build tested.
+      # the step above keeps the Matrix-only build tested.
       - name: Build and test with Matrix
         run: |
           go build -tags goolm,sqlite_fts5 -ldflags="-s -w" -trimpath ./...
@@ -102,19 +102,3 @@ jobs:
           distribution: goreleaser
           version: ${{ env.GORELEASER_VERSION }}
           args: check
-
-  nix:
-    name: nix build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
-
-      # vendorHash is derived from go.mod/go.sum, so any dependency change
-      # invalidates it. Without this the flake only breaks for whoever
-      # runs `nix build` next.
-      - name: Build the flake
-        run: nix build .#slk --print-build-logs

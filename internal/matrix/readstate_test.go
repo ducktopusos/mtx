@@ -10,7 +10,7 @@ import (
 	"go.mau.fi/util/jsontime"
 	"maunium.net/go/mautrix/id"
 
-	"github.com/gammons/slk/internal/ui/sidebar"
+	"mtx/internal/ui/sidebar"
 )
 
 // The sidebar's hide-inactive filter treats a DM without a LastReadTS as

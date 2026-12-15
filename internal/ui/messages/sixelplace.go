@@ -1,8 +1,8 @@
 package messages
 
 import (
-	"github.com/gammons/slk/internal/bubbles/entrylist"
-	imgpkg "github.com/gammons/slk/internal/image"
+	"mtx/internal/bubbles/entrylist"
+	imgpkg "mtx/internal/image"
 )
 
 // PlaceSixel resolves the sixel images of a content pane's visible

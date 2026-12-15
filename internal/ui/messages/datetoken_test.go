@@ -17,7 +17,7 @@ func utcZone() *time.Location {
 // 2026-05-28 19:36:14 UTC, a Thursday.
 const testTS = "1779996974"
 
-func TestFormatSlackDateTokenIn_Tokens(t *testing.T) {
+func TestFormatMatrixDateTokenIn_Tokens(t *testing.T) {
 	cases := []struct {
 		format string
 		want   string
@@ -34,16 +34,16 @@ func TestFormatSlackDateTokenIn_Tokens(t *testing.T) {
 		{"{date_num} {time}", "2026-05-28 7:36 PM"},
 	}
 	for _, tc := range cases {
-		got := formatSlackDateTokenIn(testTS, tc.format, "FALLBACK", "", utcZone())
+		got := formatMatrixDateTokenIn(testTS, tc.format, "FALLBACK", "", utcZone())
 		if got != tc.want {
 			t.Errorf("%s = %q; want %q", tc.format, got, tc.want)
 		}
 	}
 }
 
-func TestFormatSlackDateTokenIn_Ordinals(t *testing.T) {
+func TestFormatMatrixDateTokenIn_Ordinals(t *testing.T) {
 	// Independent expected suffixes (not computed via ordinalSuffix, so
-	// a bug in that function cannot pass its own test). Slack's pretty
+	// a bug in that function cannot pass its own test). Matrix's pretty
 	// tokens use English ordinal day suffixes.
 	suffixes := map[int]string{
 		1: "st", 2: "nd", 3: "rd", 4: "th", 5: "th", 6: "th", 7: "th",
@@ -55,7 +55,7 @@ func TestFormatSlackDateTokenIn_Ordinals(t *testing.T) {
 	base := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC).Unix()
 	for d := 1; d <= 31; d++ {
 		ts := base + int64(d-1)*86400
-		got := formatSlackDateTokenIn(
+		got := formatMatrixDateTokenIn(
 			strconv.FormatInt(ts, 10), "{date_short_pretty}", "FB", "", utcZone())
 		want := time.Unix(ts, 0).In(utcZone()).Format("Jan") +
 			" " + strconv.Itoa(d) + suffixes[d] + ", 2026"
@@ -65,10 +65,10 @@ func TestFormatSlackDateTokenIn_Ordinals(t *testing.T) {
 	}
 }
 
-func TestFormatSlackDateTokenIn_TimezoneShifts(t *testing.T) {
+func TestFormatMatrixDateTokenIn_TimezoneShifts(t *testing.T) {
 	// 2026-05-28 19:36:14 UTC rendered in UTC+10 crosses to May 29.
 	tokyo := time.FixedZone("UTC+10", 10*3600)
-	got := formatSlackDateTokenIn(testTS, "{date_num}", "FB", "", tokyo)
+	got := formatMatrixDateTokenIn(testTS, "{date_num}", "FB", "", tokyo)
 	if got != "2026-05-29" {
 		t.Errorf("UTC+10 {date_num} = %q, want 2026-05-29", got)
 	}
@@ -80,20 +80,20 @@ func TestDateTokenTimeLayoutFollowsConfig(t *testing.T) {
 	defer SetDateTokenTimeLayout("3:04 PM")
 
 	SetDateTokenTimeLayout("15:04")
-	if got := formatSlackDateTokenIn(testTS, "{time}", "FB", "", utcZone()); got != "19:36" {
+	if got := formatMatrixDateTokenIn(testTS, "{time}", "FB", "", utcZone()); got != "19:36" {
 		t.Errorf("24h {time} = %q, want 19:36", got)
 	}
-	if got := formatSlackDateTokenIn(testTS, "{time_secs}", "FB", "", utcZone()); got != "19:36:14" {
+	if got := formatMatrixDateTokenIn(testTS, "{time_secs}", "FB", "", utcZone()); got != "19:36:14" {
 		t.Errorf("24h {time_secs} = %q, want 19:36:14", got)
 	}
 
 	SetDateTokenTimeLayout("3:04 PM")
-	if got := formatSlackDateTokenIn(testTS, "{time_secs}", "FB", "", utcZone()); got != "7:36:14 PM" {
+	if got := formatMatrixDateTokenIn(testTS, "{time_secs}", "FB", "", utcZone()); got != "7:36:14 PM" {
 		t.Errorf("12h {time_secs} = %q, want 7:36:14 PM", got)
 	}
 
 	SetDateTokenTimeLayout("")
-	if got := formatSlackDateTokenIn(testTS, "{time}", "FB", "", utcZone()); got != "7:36 PM" {
+	if got := formatMatrixDateTokenIn(testTS, "{time}", "FB", "", utcZone()); got != "7:36 PM" {
 		t.Errorf("empty layout must keep default: got %q, want 7:36 PM", got)
 	}
 }
@@ -137,7 +137,7 @@ func TestRenderDateToken_MalformedFallsBack(t *testing.T) {
 	}
 }
 
-func TestRenderSlackMarkdown_CalendarStyleRange(t *testing.T) {
+func TestRenderMatrixMarkdown_CalendarStyleRange(t *testing.T) {
 	// Outlook Calendar posts a start/end pair of tokens; the times live
 	// only in the FORMAT strings. Run through the styled pipeline and
 	// assert both local-formatted times appear.
@@ -146,7 +146,7 @@ func TestRenderSlackMarkdown_CalendarStyleRange(t *testing.T) {
 	in := "<!date^" + strconv.FormatInt(start, 10) + "^{time}|10/13/26> - " +
 		"<!date^" + strconv.FormatInt(end, 10) + "^{time}|10/13/26> " +
 		"<https://teams.example|Team standup>"
-	out := ansi.Strip(RenderSlackMarkdown(in, nil, nil))
+	out := ansi.Strip(RenderMatrixMarkdown(in, nil, nil))
 	// Tokens render in the local zone, so the expected clock strings
 	// are computed the same way; the deterministic token-level tests
 	// above cover the layouts themselves.

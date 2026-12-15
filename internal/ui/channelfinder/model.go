@@ -9,14 +9,14 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/peerstatus"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/peerstatus"
+	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
 )
 
@@ -32,12 +32,12 @@ var nonJoinedColor = lipgloss.Color("#5a5a5a")
 // ThreadsViewID is the sentinel ID used for the synthetic "Threads" entry.
 // Callers detect this in a ChannelResult (Type=="threads") to activate the
 // threads-list view instead of switching channels.
-const ThreadsViewID = "__slk_view_threads"
+const ThreadsViewID = "__mtx_view_threads"
 
 // DraftsViewID is the sentinel ID used for the synthetic "Drafts" entry.
 // Callers detect this in a ChannelResult (Type=="drafts") to activate the
 // drafts list instead of switching channels.
-const DraftsViewID = "__slk_view_drafts"
+const DraftsViewID = "__mtx_view_drafts"
 
 // ChannelResult is returned when the user selects a channel.
 type ChannelResult struct {
@@ -71,7 +71,7 @@ type Model struct {
 	// written here, and nil treats everyone the same (the option is off).
 	deactivated map[string]bool
 	// unsendable is every deactivated user, whatever the option says:
-	// their DMs are never a forwarding destination, as Slack takes no
+	// their DMs are never a forwarding destination, as Matrix takes no
 	// messages there. Owned by the App, like deactivated.
 	unsendable map[string]bool
 	// unread is the set of channel IDs the sidebar shows as unread;
@@ -490,7 +490,7 @@ func (m *Model) filter() {
 			continue
 		}
 		// A deactivated DM is found only by searching for it, and is
-		// never a forwarding destination: Slack takes no messages there,
+		// never a forwarding destination: Matrix takes no messages there,
 		// whether or not the option hides it.
 		if strings.TrimSpace(q) == "" && m.isDeactivated(item) {
 			continue

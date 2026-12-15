@@ -11,7 +11,7 @@ func ids(m Model) []string {
 	return out
 }
 
-// TestFilterMatchesWordInsideName: Slack's composer finds @eng-widgets
+// TestFilterMatchesWordInsideName: Matrix's composer finds @eng-widgets
 // from "widg". Whole-name prefix matching alone forced users to know
 // the leading word.
 func TestFilterMatchesWordInsideName(t *testing.T) {
@@ -25,7 +25,7 @@ func TestFilterMatchesWordInsideName(t *testing.T) {
 		{"widgets", true},    // whole trailing word
 		{"engwidgets", true}, // separators removed
 		{"engwidg", true},    // separators removed, partial
-		{"idget", false},     // mid-word: Slack doesn't match this either
+		{"idget", false},     // mid-word: Matrix doesn't match this either
 		{"xyz", false},
 	}
 	for _, tt := range tests {

@@ -8,9 +8,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/rivo/uniseg"
 
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/emoji"
-	"github.com/gammons/slk/internal/ui/peerstatus"
+	"mtx/internal/core"
+	"mtx/internal/emoji"
+	"mtx/internal/ui/peerstatus"
 )
 
 // The 📋 is written as literal text (never swapped for a kitty image

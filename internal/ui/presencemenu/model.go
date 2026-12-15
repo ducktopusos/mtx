@@ -10,15 +10,15 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-	"github.com/gammons/slk/internal/bubbles/ansi"
-	"github.com/gammons/slk/internal/bubbles/chrome"
-	"github.com/gammons/slk/internal/core"
-	slkemoji "github.com/gammons/slk/internal/emoji"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/text"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/overlay"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/bubbles/ansi"
+	"mtx/internal/bubbles/chrome"
+	"mtx/internal/core"
+	mtxemoji "mtx/internal/emoji"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/text"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/overlay"
+	"mtx/internal/ui/styles"
 )
 
 const (
@@ -38,7 +38,7 @@ const (
 // with the separator and its chrome it is 22 lines, inside 80x24.
 const maxVisibleRows = 14
 
-// MaxRecentRows caps the recent statuses shown, as Slack's own menu does.
+// MaxRecentRows caps the recent statuses shown, as Matrix's own menu does.
 const MaxRecentRows = 5
 
 // Result is returned when the user commits a selection.
@@ -71,7 +71,7 @@ type Model struct {
 	// currentStatusText/currentStatusEmoji are the profile status
 	// currently applied (e.g. "Working from home" / "🏠"), set via
 	// SetCurrentCustomStatus before OpenWith so the matching preset row
-	// renders with a checkmark and the Clear-status row appears. Slack
+	// renders with a checkmark and the Clear-status row appears. Matrix
 	// allows an emoji-only status with no text, so Clear-status
 	// visibility must check both, not text alone.
 	currentStatusText  string
@@ -81,7 +81,7 @@ type Model struct {
 	// distinct custom emoji can share a fallback glyph.
 	currentStatusName string
 
-	// recent is the user's recent statuses from Slack, newest first,
+	// recent is the user's recent statuses from Matrix, newest first,
 	// set via SetRecent; deduped and capped when the rows are built.
 	recent []core.RecentStatus
 
@@ -190,7 +190,7 @@ func (m Model) hasClearStatusItem() bool {
 
 // currentItemLabels returns the labels of every item flagged current.
 // Presence (Active/Away) and a custom status preset are independent in
-// real Slack, so both can be current at once — this is not a
+// real Matrix, so both can be current at once — this is not a
 // single-selection concept. Exposed for tests.
 func (m Model) currentItemLabels() []string {
 	var labels []string
@@ -279,8 +279,8 @@ func (m Model) recentLabel(r core.RecentStatus) (line, image string) {
 		}
 		return r.Text, placed
 	}
-	glyph := slkemoji.CodeMap()[":"+slkemoji.StripSkinTone(name)+":"]
-	if !slkemoji.ShouldRenderUnicode(glyph) {
+	glyph := mtxemoji.CodeMap()[":"+mtxemoji.StripSkinTone(name)+":"]
+	if !mtxemoji.ShouldRenderUnicode(glyph) {
 		glyph = ":" + name + ":"
 	}
 	return strings.TrimSpace(glyph + " " + r.Text), ""

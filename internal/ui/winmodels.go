@@ -7,8 +7,8 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/wintree"
 )
 
 // newWindowModel constructs a messages model for a new window and
@@ -31,6 +31,7 @@ func (a *App) newWindowModel(chName string) *messages.Model {
 	m.SetSelfUserGroups(a.selfGroups)
 	m.SetEmojiContext(a.emojiCtx)
 	m.SetCompact(a.compact)
+	m.SetColoredUsernames(a.coloredUsernames)
 	if a.emojiCustoms != nil {
 		// SetCustomEmoji ran after SetEmojiContext: its customs map
 		// supersedes the one captured inside emojiCtx.
@@ -84,21 +85,7 @@ func cloneMessageItem(item messages.MessageItem) messages.MessageItem {
 	if len(item.Reactions) > 0 {
 		item.Reactions = append([]messages.ReactionItem(nil), item.Reactions...)
 	}
-	item.HuddleRoom = cloneHuddleRoom(item.HuddleRoom)
 	return item
-}
-
-// cloneHuddleRoom copies a room so each model owns its Participants and
-// Raw; the room is never mutated after capture, but a copy keeps that a
-// property of the data rather than of every reader. nil stays nil.
-func cloneHuddleRoom(r *messages.HuddleRoom) *messages.HuddleRoom {
-	if r == nil {
-		return nil
-	}
-	c := *r
-	c.Participants = append([]string(nil), r.Participants...)
-	c.Raw = append([]byte(nil), r.Raw...)
-	return &c
 }
 
 // cloneMessageItems deep-copies a message slice for handing to a

@@ -7,10 +7,10 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gammons/slk/internal/cache"
-	"github.com/gammons/slk/internal/config"
-	"github.com/gammons/slk/internal/ui/messages"
-	"github.com/gammons/slk/internal/ui/styles"
+	"mtx/internal/cache"
+	"mtx/internal/config"
+	"mtx/internal/ui/messages"
+	"mtx/internal/ui/styles"
 )
 
 func longParent(n int) string {
@@ -267,7 +267,7 @@ func textColumn(line string) int {
 
 func TestPatchUserName_BareUserLinkRemeasures(t *testing.T) {
 	m := New(nil, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{summary("general", "hello <slack://user?id=U9>")})
+	m.SetSummaries([]cache.ThreadSummary{summary("general", "hello <matrix://user?id=U9>")})
 	_ = m.View(8, 24)
 	if m.rows.Height(0) != cardContentLines {
 		t.Fatalf("unresolved id height %d, want one preview line", m.rows.Height(0))
@@ -275,7 +275,7 @@ func TestPatchUserName_BareUserLinkRemeasures(t *testing.T) {
 	gen := m.layoutGen
 	m.PatchUserName("U9", "supercalifragilistic")
 	if m.layoutGen == gen {
-		t.Fatal("a bare slack://user link did not mark the preview stale")
+		t.Fatal("a bare matrix://user link did not mark the preview stale")
 	}
 	out := ansi.Strip(m.View(8, 24))
 	if !strings.Contains(out, "supercalifragilistic") {
@@ -288,12 +288,12 @@ func TestPatchUserName_BareUserLinkRemeasures(t *testing.T) {
 
 func TestPatchUserName_LabeledUserLinkKeepsPreviewGeometry(t *testing.T) {
 	m := New(nil, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{summary("general", "hello <slack://user?id=U9|@Ada>")})
+	m.SetSummaries([]cache.ThreadSummary{summary("general", "hello <matrix://user?id=U9|@Ada>")})
 	_ = m.View(8, 40)
 	gen := m.layoutGen
 	m.PatchUserName("U9", "supercalifragilistic")
 	if m.layoutGen != gen {
-		t.Fatal("a labeled slack://user link changed the preview geometry")
+		t.Fatal("a labeled matrix://user link changed the preview geometry")
 	}
 	if !strings.Contains(ansi.Strip(m.View(8, 40)), "@Ada") {
 		t.Fatal("the link label was replaced by the resolved name")

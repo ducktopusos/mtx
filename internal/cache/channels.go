@@ -71,7 +71,7 @@ func (db *DB) GetChannel(id string) (Channel, error) {
 	return ch, nil
 }
 
-// SetChannelStarred caches a star change Slack accepted, without
+// SetChannelStarred caches a star change Matrix accepted, without
 // rewriting anything else on the row. Implemented as an UPDATE so it
 // only touches an existing row; the star call's caller has the
 // conversation in the sidebar, so the row exists. Returns false when
@@ -140,7 +140,7 @@ func (db *DB) SetChannelSyncedAt(channelID string, unixSec int64) error {
 // workspace except keepChannelID, so each one refetches the next time
 // it is opened.
 //
-// This is what makes reconnect cost a constant number of requests. slk
+// This is what makes reconnect cost a constant number of requests. mtx
 // used to answer a reconnect by fetching conversations.history for
 // every channel it had ever cached — 288 calls in one measured
 // three-minute session, 250 of them (86%) returning zero messages —
@@ -178,10 +178,10 @@ func (db *DB) GetChannelSyncedAt(channelID string) int64 {
 	return syncedAt
 }
 
-// SetChannelLatestSyncedTS stores a Slack message timestamp (string
+// SetChannelLatestSyncedTS stores a Matrix message timestamp (string
 // form, e.g. "1700000000.000123") that represents the watermark of
 // "we have no gaps in this channel above this ts." Unlike synced_at,
-// this is a Slack-domain value, not a wall-clock timestamp.
+// this is a Matrix-domain value, not a wall-clock timestamp.
 //
 // Implemented as an UPDATE so it only touches existing rows; callers
 // must have UpsertChannel'd the channel first. Rows-affected is not
@@ -217,10 +217,10 @@ func (db *DB) GetChannelLatestSyncedTS(channelID string) string {
 }
 
 // AdvanceChannelLatestSyncedTS sets latest_synced_ts to ts only if ts
-// is lexicographically greater than the current value. Slack ts
+// is lexicographically greater than the current value. Matrix ts
 // strings (e.g., "1700000000.123456") sort lexicographically the same
 // way they sort numerically when both are normalized to the same
-// decimal width, which Slack always emits, so string compare is safe.
+// decimal width, which Matrix always emits, so string compare is safe.
 //
 // This is the operation real-time WS message handlers should use: a
 // WS-delivered message is always newer than any prior WS-delivered

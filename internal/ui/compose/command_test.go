@@ -6,9 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gammons/slk/internal/bubbles/channelpicker"
-	"github.com/gammons/slk/internal/core"
-	"github.com/gammons/slk/internal/ui/mentionpicker"
+	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/core"
+	"mtx/internal/ui/mentionpicker"
 )
 
 func slashCommands() []core.SlashCommand {

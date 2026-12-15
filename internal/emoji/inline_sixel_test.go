@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	imgpkg "github.com/gammons/slk/internal/image"
+	imgpkg "mtx/internal/image"
 )
 
 // inlineFetcher serves prerendered renders by cache key and records the
@@ -48,7 +48,7 @@ func withSixelInline(t *testing.T) {
 
 func TestInlineSixelPlaceWarm(t *testing.T) {
 	withSixelInline(t)
-	const url = "https://emoji.slack-edge.com/T1/thanks/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/thanks/abc.png"
 	f := &inlineFetcher{rendered: map[string]imgpkg.Render{EmojiCacheKey(url): warmSixelRender()}}
 	sink := NewInlineSixel(PlaceContext{Fetcher: f}, 2, imgpkg.ProtoSixel)
 	if sink == nil {
@@ -82,7 +82,7 @@ func TestInlineSixelPlaceWarm(t *testing.T) {
 
 func TestInlineSixelPlaceColdStartsAFetch(t *testing.T) {
 	withSixelInline(t)
-	const url = "https://emoji.slack-edge.com/T1/cold/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/cold/abc.png"
 	f := &inlineFetcher{fetched: make(chan string, 1)}
 	sink := NewInlineSixel(PlaceContext{Fetcher: f}, 2, imgpkg.ProtoSixel)
 
@@ -105,7 +105,7 @@ func TestInlineSixelPlaceColdStartsAFetch(t *testing.T) {
 
 func TestInlineSixelFailedURLStaysText(t *testing.T) {
 	withSixelInline(t)
-	const url = "https://emoji.slack-edge.com/T1/broken/abc.png"
+	const url = "https://emoji.matrix-edge.com/T1/broken/abc.png"
 	markEmojiURLFailed(url)
 	t.Cleanup(resetNegativeEmojiCache)
 	sink := NewInlineSixel(PlaceContext{Fetcher: &inlineFetcher{}}, 2, imgpkg.ProtoSixel)

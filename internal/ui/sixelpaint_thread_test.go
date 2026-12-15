@@ -6,10 +6,10 @@ import (
 	stdimage "image"
 	"testing"
 
-	"github.com/gammons/slk/internal/core"
-	imgpkg "github.com/gammons/slk/internal/image"
-	"github.com/gammons/slk/internal/ui/imgrender"
-	"github.com/gammons/slk/internal/ui/messages"
+	"mtx/internal/core"
+	imgpkg "mtx/internal/image"
+	"mtx/internal/ui/imgrender"
+	"mtx/internal/ui/messages"
 )
 
 // sixelThreadApp is an App with the thread pane open on a reply that

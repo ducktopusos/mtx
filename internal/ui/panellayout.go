@@ -31,7 +31,7 @@
 package ui
 
 import (
-	"github.com/gammons/slk/internal/ui/wintree"
+	"mtx/internal/ui/wintree"
 )
 
 // panelLayout owns the per-frame layout state.
