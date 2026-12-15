@@ -24,7 +24,6 @@ func testItems() []core.ChannelFinderItem {
 	}
 }
 
-
 func TestRenderBoxTruncatesNameNotGlyph(t *testing.T) {
 	m := New()
 	longName := strings.Repeat("averylongdisplaynameforadirectmessage", 3)

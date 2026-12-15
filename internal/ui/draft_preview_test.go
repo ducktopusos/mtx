@@ -89,7 +89,6 @@ func previewRows(t *testing.T, a *App) []string {
 
 func joinedHas(rows []string, s string) bool { return strings.Contains(strings.Join(rows, "\n"), s) }
 
-
 func TestDraftPreviewLineAfterList(t *testing.T) {
 	draft := strings.Join([]string{"bug with rendering lists:", "", "- one", "- two", "- three", "", "and another line"}, "\n")
 	a := draftApp(t, 120, 40, draft)

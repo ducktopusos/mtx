@@ -234,7 +234,6 @@ func (a *App) renderActivityViewPanel(msgWidth, msgBorder, contentHeight int, ms
 	return out
 }
 
-
 // branch: messages pane + typing row + compose box, with the
 // split-cache pattern described in the file header.
 //

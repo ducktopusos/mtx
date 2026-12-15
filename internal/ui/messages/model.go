@@ -1420,7 +1420,6 @@ func (m *Model) UpdateMessageInPlace(item MessageItem) bool {
 	return false
 }
 
-
 // RemoveMessageByTS removes a message with the given TS, adjusting the
 // selected index so it remains valid. Returns true if the message was
 // found and removed. Invalidates the render cache.

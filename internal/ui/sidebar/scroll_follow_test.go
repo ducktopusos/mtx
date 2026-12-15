@@ -163,7 +163,6 @@ func TestPageDownAtBottomJumpsToLastRow(t *testing.T) {
 // TestPageUpAtTopJumpsToFirstRow is the mirror: at the top, ctrl+u moves
 // the cursor to the first navigable row (the Threads row).
 
-
 func TestPageDownSkipsNonNavigableRows(t *testing.T) {
 	const height = 10
 	items := make([]ChannelItem, 0, 30)

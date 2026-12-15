@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	"mtx/internal/bubbles/chrome"
 	"mtx/internal/core"
 	imgpkg "mtx/internal/image"
@@ -17,7 +18,6 @@ import (
 	"mtx/internal/ui/overlay"
 	"mtx/internal/ui/peerstatus"
 	"mtx/internal/ui/styles"
-	"github.com/muesli/reflow/truncate"
 )
 
 // deactivatedTag follows the name of a DM with a deactivated user.

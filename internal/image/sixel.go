@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"mtx/internal/debuglog"
 	gosixel "github.com/mattn/go-sixel"
 	"golang.org/x/image/draw"
+	"mtx/internal/debuglog"
 )
 
 // Default cell geometry, used until SetCellPixels reports the real

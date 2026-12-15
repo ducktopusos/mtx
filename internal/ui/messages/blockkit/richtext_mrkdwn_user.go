@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-
 	"mtx/internal/linkscheme"
 )
 
@@ -212,10 +211,11 @@ func quoteToMrkdwnUser(quote RichTextQuote) string {
 	return strings.Join(lines, "\n")
 }
 
-
 func typesAsBareURL(s string) bool {
-    for _, r := range s {
-        if r <= ' ' || r > 0x7e { return false }
-    }
-    return s != ""
+	for _, r := range s {
+		if r <= ' ' || r > 0x7e {
+			return false
+		}
+	}
+	return s != ""
 }

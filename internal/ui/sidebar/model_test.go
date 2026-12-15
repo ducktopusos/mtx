@@ -29,7 +29,6 @@ func TestSidebarView(t *testing.T) {
 	}
 }
 
-
 func TestSidebarFilter(t *testing.T) {
 	channels := []ChannelItem{
 		{ID: "C1", Name: "general", Type: "channel"},
@@ -184,7 +183,6 @@ func TestRender_ReadDMRow_DoesNotEmitBoldAfterReset(t *testing.T) {
 // glyph emits a mid-label ANSI reset; an unread Threads row must re-emit
 // \x1b[1m so "Threads" stays bold past the reset.
 
-
 func TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 	m := New(nil)
 	m.SetItems([]ChannelItem{
@@ -292,7 +290,7 @@ type fakeProvider struct {
 	sections []SectionMeta
 }
 
-func (f *fakeProvider) Ready() bool                         { return f.ready }
+func (f *fakeProvider) Ready() bool                          { return f.ready }
 func (f *fakeProvider) OrderedMatrixSections() []SectionMeta { return f.sections }
 
 func TestOrderedSections_MatrixMode_HonorsLinkedListOrder(t *testing.T) {

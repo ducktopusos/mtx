@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"mtx/internal/ui/styles"
 	"github.com/muesli/reflow/truncate"
+	"mtx/internal/ui/styles"
 )
 
 // ConnectionState represents the WebSocket connection status.

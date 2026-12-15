@@ -81,7 +81,7 @@ type Model struct {
 // Click target names for lastClickTarget. Exported: the App's modal
 // click router dispatches on them.
 const (
-	ClickTargetEmail  = "email"
+	ClickTargetEmail = "email"
 )
 
 // New creates an empty, hidden modal.
@@ -113,7 +113,6 @@ func (m *Model) Email() string {
 	}
 	return m.profile.Email
 }
-
 
 // LastClickTarget names the point hot spot the last ClickAt hit
 // (clickEmail), "" on a miss.

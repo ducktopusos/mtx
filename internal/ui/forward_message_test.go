@@ -134,7 +134,6 @@ func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 	}
 }
 
-
 func TestForwardMessageCompletionReconcilesSuppressedEcho(t *testing.T) {
 	for _, order := range []string{"suppressed echo first", "echo first", "response first", "different workspace"} {
 		t.Run(order, func(t *testing.T) {

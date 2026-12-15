@@ -12,8 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"mtx/internal/debuglog"
 	"golang.org/x/image/draw"
+	"mtx/internal/debuglog"
 )
 
 // kittyDiacritics is the 297-entry table from kitty's rowcolumn-diacritics.txt.

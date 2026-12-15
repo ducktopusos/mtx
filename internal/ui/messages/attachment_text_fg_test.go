@@ -103,4 +103,3 @@ func TestBlockKitLines_KeepTheThemeTextBesideAnAvatar(t *testing.T) {
 		}
 	}
 }
-

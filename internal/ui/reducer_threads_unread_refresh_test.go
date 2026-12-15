@@ -88,7 +88,6 @@ func TestThreadReadState_RefreshesRail(t *testing.T) {
 // active, and a workspace switch does not recompute the rail -- so
 // this is that change's last chance to reach the dot.
 
-
 func TestThreadReply_OnScreenAndFocused_DoesNotRefreshRail(t *testing.T) {
 	app := railRefreshApp(t)
 	openThreadOnScreen(app)

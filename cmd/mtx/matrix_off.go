@@ -11,6 +11,6 @@ import "errors"
 // both.
 var errNoMatrix = errors.New("this mtx was built without Matrix support; rebuild with: go build -tags goolm,sqlite_fts5 ./cmd/mtx")
 
-func runMatrix() error             { return errNoMatrix }
+func runMatrix() error              { return errNoMatrix }
 func matrixLogout() error           { return errNoMatrix }
 func matrixImportKeys(string) error { return errNoMatrix }

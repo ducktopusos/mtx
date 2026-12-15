@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
 )
 
 func TestNormalMode_ColonEntersCommandMode(t *testing.T) {
@@ -25,4 +24,3 @@ func TestNormalMode_CtrlWNoLongerOpensWorkspaceFinder(t *testing.T) {
 		t.Fatalf("mode = %v, want ModeNormal (ctrl+w is a no-op in phase 1)", a.mode)
 	}
 }
-

@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	"mtx/internal/bubbles/chrome"
 	"mtx/internal/ui/messages"
 	"mtx/internal/ui/overlay"
-	"github.com/muesli/reflow/truncate"
 )
 
 // Row is one rule as the dialog draws it. Key is handed back on

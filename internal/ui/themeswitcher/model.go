@@ -7,12 +7,12 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	"mtx/internal/bubbles/chrome"
 	"mtx/internal/core"
 	"mtx/internal/text"
 	"mtx/internal/ui/messages"
 	"mtx/internal/ui/overlay"
-	"github.com/muesli/reflow/truncate"
 )
 
 const (

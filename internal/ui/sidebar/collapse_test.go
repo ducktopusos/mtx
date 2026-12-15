@@ -27,8 +27,6 @@ func TestNew_DefaultCollapsesChannelsSection(t *testing.T) {
 	}
 }
 
-
-
 func TestNavigation_SkipsCollapsedSectionItems(t *testing.T) {
 	// Two sections both with channels. Collapse one and verify j/k
 	// never lands on its hidden children.
@@ -165,7 +163,6 @@ func TestStartCollapsed(t *testing.T) {
 		t.Errorf("collapsed section should hide its rows:\n%s", view)
 	}
 }
-
 
 func TestShowUnreadInCollapsed(t *testing.T) {
 	state := map[string]cache.ReadState{}

@@ -63,9 +63,6 @@ func selectedActivity(t *testing.T, a *App) core.ActivityItem {
 	return it
 }
 
-
-
-
 func TestActivityReadSet_OtherTeamIgnored(t *testing.T) {
 	a, _ := activityReadApp(t, nil, unreadMention("k1"))
 	a.Update(keyPress('U'))
@@ -79,10 +76,6 @@ func TestActivityReadSet_OtherTeamIgnored(t *testing.T) {
 // Two quick U presses must not race: Matrix could apply them in either
 // order. Only one request per item is in flight; the second press only
 // moves the dot, and its state is sent once the first is confirmed.
-
-
-
-
 
 func reminder(unread bool) core.ActivityItem {
 	return core.ActivityItem{Key: "saved_reminder.1.1.0", Type: "saved_reminder", Subtype: "reminder",

@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"mtx/internal/bubbles/chrome"
 	"github.com/muesli/reflow/truncate"
+	"mtx/internal/bubbles/chrome"
 )
 
 // maxVisibleRows is how many rows the picker shows at once; a longer list

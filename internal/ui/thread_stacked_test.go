@@ -113,7 +113,6 @@ func TestStacked_RepliesLandAt120(t *testing.T) {
 	}
 }
 
-
 func TestStacked_ViewDoesNotMutateState(t *testing.T) {
 	for _, w := range []int{80, 120, 200} {
 		a := stackedApp(t, w)

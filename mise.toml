@@ -1,7 +1,6 @@
 [tools]
 # Matches buildGo126Module; adjust patch version if you pin a specific 1.26.x release
 go = "1.26"
-"go:golang.org/x/tools/gopls" = "latest"
 "aqua:go-delve/delve" = "latest"
 golangci-lint = "latest"
 vhs = "latest"

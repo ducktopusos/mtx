@@ -9,7 +9,6 @@ import (
 	"mtx/internal/cache"
 )
 
-
 func TestChannelIndent_Clamped(t *testing.T) {
 	m := New(nil)
 	m.SetChannelIndent(40)

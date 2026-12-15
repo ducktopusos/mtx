@@ -37,7 +37,6 @@ func headerFor(t *testing.T, view, section string) string {
 // The headline case: a collapsed section holding a channel with
 // mentions shows both figures.
 
-
 func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
 	m := New([]ChannelItem{
 		{ID: "C1", Name: "deploys", Type: "channel"},
@@ -65,9 +64,6 @@ func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
 //
 // The fixture distinguishes the two readings: 2 + 3 mentions across
 // three unread channels is 5 summed, but only 2 channels-with-mentions.
-
-
-
 
 func TestCollapsedHeader_SelectedVariantCarriesBothFigures(t *testing.T) {
 	m := New([]ChannelItem{

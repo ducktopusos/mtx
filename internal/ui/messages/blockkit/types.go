@@ -49,27 +49,28 @@ type (
 	LegacyAction     = blocks.LegacyAction
 	ActionConfirm    = blocks.ActionConfirm
 
-	RichTextElement              = blocks.RichTextElement
-	RichTextSection              = blocks.RichTextSection
-	RichTextList                 = blocks.RichTextList
-	RichTextListElementType      = blocks.RichTextListElementType
-	RichTextPreformatted         = blocks.RichTextPreformatted
-	RichTextQuote                = blocks.RichTextQuote
-	RichTextUnknown              = blocks.RichTextUnknown
-	RichTextSectionElement       = blocks.RichTextSectionElement
-	RichTextSectionTextStyle     = blocks.RichTextSectionTextStyle
-	RichTextSectionTextElement   = blocks.RichTextSectionTextElement
-	RichTextSectionLinkElement   = blocks.RichTextSectionLinkElement
-	RichTextSectionUserElement   = blocks.RichTextSectionUserElement
-	RichTextSectionChannelElement = blocks.RichTextSectionChannelElement
+	RichTextElement                 = blocks.RichTextElement
+	RichTextSection                 = blocks.RichTextSection
+	RichTextList                    = blocks.RichTextList
+	RichTextListElementType         = blocks.RichTextListElementType
+	RichTextPreformatted            = blocks.RichTextPreformatted
+	RichTextQuote                   = blocks.RichTextQuote
+	RichTextUnknown                 = blocks.RichTextUnknown
+	RichTextSectionElement          = blocks.RichTextSectionElement
+	RichTextSectionTextStyle        = blocks.RichTextSectionTextStyle
+	RichTextSectionTextElement      = blocks.RichTextSectionTextElement
+	RichTextSectionLinkElement      = blocks.RichTextSectionLinkElement
+	RichTextSectionUserElement      = blocks.RichTextSectionUserElement
+	RichTextSectionChannelElement   = blocks.RichTextSectionChannelElement
 	RichTextSectionUserGroupElement = blocks.RichTextSectionUserGroupElement
 	RichTextSectionBroadcastElement = blocks.RichTextSectionBroadcastElement
-	RichTextSectionEmojiElement  = blocks.RichTextSectionEmojiElement
-	RichTextSectionDateElement   = blocks.RichTextSectionDateElement
-	RichTextSectionColorElement  = blocks.RichTextSectionColorElement
-	RichTextSectionTeamElement   = blocks.RichTextSectionTeamElement
-	RichTextSectionUnknownElement = blocks.RichTextSectionUnknownElement
+	RichTextSectionEmojiElement     = blocks.RichTextSectionEmojiElement
+	RichTextSectionDateElement      = blocks.RichTextSectionDateElement
+	RichTextSectionColorElement     = blocks.RichTextSectionColorElement
+	RichTextSectionTeamElement      = blocks.RichTextSectionTeamElement
+	RichTextSectionUnknownElement   = blocks.RichTextSectionUnknownElement
 )
+
 const (
 	RTEListBullet  = blocks.RTEListBullet
 	RTEListOrdered = blocks.RTEListOrdered

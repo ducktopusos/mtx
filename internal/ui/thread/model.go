@@ -549,7 +549,6 @@ func (m *Model) UpdateMessageInPlace(item messages.MessageItem) bool {
 	return false
 }
 
-
 // RemoveMessageByTS removes a reply by TS, adjusting the selected
 // index so it remains valid. Returns true if found.
 func (m *Model) RemoveMessageByTS(ts string) bool {
@@ -1665,7 +1664,6 @@ func (m *Model) renderMessage(msg messages.MessageItem, width int, isSelected bo
 	}
 	return messages.RenderMessage(msg, width, m.renderContext(), opt)
 }
-
 
 // SixelPlacements returns the placements the most recent View wants
 // painted, in the pane's local frame (row 0 is the first row under the

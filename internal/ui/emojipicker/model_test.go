@@ -168,7 +168,6 @@ func (f *fakeDropdownFetcher) Fetch(_ context.Context, _ imgpkg.FetchRequest) (i
 	return imgpkg.FetchResult{}, nil
 }
 
-
 func TestDropdown_ResolvesCustomEmojiURL_AfterSetEmojiCustoms(t *testing.T) {
 	emoji.SetImageMode(true, 2)
 	t.Cleanup(func() { emoji.SetImageMode(false, 2) })

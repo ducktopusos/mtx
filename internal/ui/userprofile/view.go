@@ -30,10 +30,6 @@ const CopyIcon = "\U0001F4CB" // 📋
 // copyFooter is the footer while there is an email to copy.
 const copyFooter = "e copy email \u00b7 K / esc / q close"
 
-// huddleFooter is the footer while there is a huddle link to copy but
-// no email.
-const huddleFooter = "c huddle link \u00b7 K / esc / q close"
-
 // boxLayout is one rendered box and where its point hot spots landed,
 // in box-local cells (border included); a row of -1 means that hot spot
 // was not drawn (no email, still loading, or the rows were dropped for height).

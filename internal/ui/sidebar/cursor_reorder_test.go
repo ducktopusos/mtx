@@ -58,4 +58,3 @@ func TestCursorIdentityAcrossUpsertInsert(t *testing.T) {
 		t.Fatal("upsert insert did not move the selected row's index")
 	}
 }
-

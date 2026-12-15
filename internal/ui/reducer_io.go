@@ -59,9 +59,9 @@
 package ui
 
 import (
-	"log"
 	"fmt"
 	"image"
+	"log"
 	"path/filepath"
 	"strings"
 	"time"

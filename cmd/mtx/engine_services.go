@@ -1,8 +1,6 @@
 package main
 
 import (
-	"sync"
-
 	"mtx/internal/core"
 	"mtx/internal/ui"
 )
@@ -26,42 +24,4 @@ func installServices(app *ui.App, s core.Services) {
 	app.SetDraftService(s.Draft)
 	app.SetProfileService(s.Profile)
 	app.SetAppViewService(s.AppView)
-}
-
-func newMemorySuppressionService() core.SuppressionService {
-	var mu sync.Mutex
-	m := map[string]*core.Suppression{}
-	get := func(teamID string) *core.Suppression {
-		mu.Lock()
-		defer mu.Unlock()
-		s := m[teamID]
-		if s == nil {
-			s = core.NewSuppression(nil)
-			m[teamID] = s
-		}
-		return s
-	}
-	return core.NewSuppressionService(
-		func(teamID string) *core.Suppression { return get(teamID) },
-		func(teamID string, rule core.SuppressRule) error {
-			mu.Lock()
-			defer mu.Unlock()
-			s := m[teamID]
-			if s == nil {
-				s = core.NewSuppression(nil)
-			}
-			m[teamID] = s.With(rule)
-			return nil
-		},
-		func(teamID string, rule core.SuppressRule) error {
-			mu.Lock()
-			defer mu.Unlock()
-			s := m[teamID]
-			if s == nil {
-				return nil
-			}
-			m[teamID] = s.Without(rule)
-			return nil
-		},
-	)
 }

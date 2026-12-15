@@ -92,9 +92,9 @@ type panelRenderCache struct {
 	draftsPanel panelCache
 	// view (an app DM's Home tab, no compose). Its own slot because a
 	// view switch must not serve the previous view's cached frame.
-	msgTop       panelCache
-	thread       panelCache
-	status       panelCache
+	msgTop panelCache
+	thread panelCache
+	status panelCache
 
 	// winPanes caches the bordered output of unfocused live window
 	// panes, one slot per window (Phase 3). Focused windows render

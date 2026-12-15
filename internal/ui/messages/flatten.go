@@ -77,15 +77,21 @@ func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(i
 							return "@" + name
 						}
 					}
-					if id != "" { return "@" + id }
+					if id != "" {
+						return "@" + id
+					}
 				case "channel":
 					if id != "" && resolveChannel != nil {
 						if name, ok := resolveChannel(id); ok && name != "" {
 							return "#" + name
 						}
 					}
-					if name := u.Query().Get("name"); name != "" { return "#" + name }
-					if id != "" { return "#" + id }
+					if name := u.Query().Get("name"); name != "" {
+						return "#" + name
+					}
+					if id != "" {
+						return "#" + id
+					}
 				}
 			}
 		}

@@ -32,7 +32,7 @@ func edges(children ...id.RoomID) []*database.SpaceEdge {
 func TestResolveSpaces(t *testing.T) {
 	top := []id.RoomID{"!matrix", "!signal"}
 	graph := map[id.RoomID][]*database.SpaceEdge{
-		"!matrix":  edges("!general", "!sub", "!shared"),
+		"!matrix": edges("!general", "!sub", "!shared"),
 		"!sub":    edges("!deep", "!matrix"), // cycle back to the top
 		"!signal": edges("!dm", "!shared"),
 		"!orphan": edges("!unreached"), // a space the user isn't in
@@ -58,12 +58,12 @@ func TestResolveSpaces(t *testing.T) {
 func TestSpaceInitials(t *testing.T) {
 	for name, want := range map[string]string{
 		"Matrix (Work)": "MW",
-		"Signal":       "SI",
-		"🙂 Fun Club":   "FC",
-		"Équipe":       "ÉQ",
-		"x":            "X",
-		"(( ))":        "?",
-		"":             "?",
+		"Signal":        "SI",
+		"🙂 Fun Club":    "FC",
+		"Équipe":        "ÉQ",
+		"x":             "X",
+		"(( ))":         "?",
+		"":              "?",
 	} {
 		if got := spaceInitials(name); got != want {
 			t.Errorf("spaceInitials(%q) = %q, want %q", name, got, want)
@@ -121,7 +121,7 @@ func TestWorkspaceChannels(t *testing.T) {
 	b := spacesBackend(t)
 	for ws, want := range map[string][]string{
 		string(testMe): {"!home"},
-		"!matrix":       {"!shared", "!general"},
+		"!matrix":      {"!shared", "!general"},
 		"!signal":      {"!dm", "!shared"},
 	} {
 		if got := channelIDs(b.channelList(ws)); !slices.Equal(got, want) {

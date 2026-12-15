@@ -22,11 +22,11 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	"mtx/internal/bubbles/chrome"
 	"mtx/internal/ui/messages"
 	"mtx/internal/ui/overlay"
 	"mtx/internal/ui/styles"
-	"github.com/muesli/reflow/truncate"
 )
 
 // Row is one mark as the overlay renders it: the letter, the channel

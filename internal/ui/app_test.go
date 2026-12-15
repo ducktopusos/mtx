@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"golang.design/x/clipboard"
 	"mtx/internal/cache"
 	"mtx/internal/core"
 	"mtx/internal/ids"
@@ -24,7 +25,6 @@ import (
 	"mtx/internal/ui/statusbar"
 	"mtx/internal/ui/styles"
 	"mtx/internal/ui/workspace"
-	"golang.design/x/clipboard"
 )
 
 func TestAppFocusCycle(t *testing.T) {
@@ -786,10 +786,6 @@ func TestApp_ThreadsViewActivation(t *testing.T) {
 	}
 }
 
-
-
-
-
 func TestApp_ClickOnThreadInThreadsViewOpensIt(t *testing.T) {
 	a := NewApp()
 	a.width = 160
@@ -1094,7 +1090,6 @@ func TestApp_NewMessageWithoutThreadTSDoesNotTriggerDirty(t *testing.T) {
 	}
 }
 
-
 func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
@@ -1117,7 +1112,6 @@ func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 		t.Errorf("after pressing 'i' in threads view focusedPanel = %v, want PanelThread", app.focusedPanel)
 	}
 }
-
 
 func TestApp_ThreadReplySentOptimisticallyAddsToThreadPanel(t *testing.T) {
 	app := NewApp()
@@ -2726,7 +2720,6 @@ func TestMessageMarkedUnreadMsg_ChannelLevel_UpdatesPaneSidebarAndToasts(t *test
 		t.Errorf("expected sidebar.Version() to bump after channel mark, stayed at %d", verBefore)
 	}
 }
-
 
 func TestMessageMarkedUnreadMsg_Error_ToastsFailureNoStateChange(t *testing.T) {
 	app := NewApp()

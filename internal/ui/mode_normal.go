@@ -71,7 +71,6 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return a.handleJumpChord(msg)
 	}
 
-
 	// Reaction-nav sub-state (intercept before normal keys).
 	if p, channelID, ok := a.focusedContentPane(); ok && p.ReactionNavActive() {
 		return a.handleReactionNav(p, channelID, msg)

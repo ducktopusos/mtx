@@ -305,7 +305,7 @@ func TestChannelFinderModeKeys(t *testing.T) {
 
 		// ---- navigation --------------------------------------------
 		{
-				name:     "down moves the highlight to the next row",
+			name:     "down moves the highlight to the next row",
 			opts:     channelFinderOpts(),
 			setup:    assertFinderOpen,
 			key:      keyCode(tea.KeyDown),
@@ -326,7 +326,7 @@ func TestChannelFinderModeKeys(t *testing.T) {
 			// to reach the widget for the highlight to move, and the
 			// unnormalised "shift+down" would be dropped as a 10-rune
 			// non-printable.
-				name:     "shift+down moves the highlight: normalizeFinderKey strips the modifier",
+			name:     "shift+down moves the highlight: normalizeFinderKey strips the modifier",
 			opts:     channelFinderOpts(),
 			setup:    assertFinderOpen,
 			key:      keyMod(tea.KeyDown, tea.ModShift),
@@ -343,7 +343,7 @@ func TestChannelFinderModeKeys(t *testing.T) {
 			// move is observable. An up row starting at the top would
 			// be inert and could not tell normalisation from a dropped
 			// key.
-				name:     "shift+up moves the highlight back: normalizeFinderKey strips the modifier",
+			name:     "shift+up moves the highlight back: normalizeFinderKey strips the modifier",
 			opts:     channelFinderOpts(),
 			setup:    parkOnGeneral,
 			key:      keyMod(tea.KeyUp, tea.ModShift),
@@ -552,4 +552,3 @@ func TestChannelFinderModeKeys(t *testing.T) {
 
 // Selecting the Drafts row opens the Drafts view, the same way Enter on
 // the sidebar's Drafts row does.
-

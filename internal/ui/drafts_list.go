@@ -17,7 +17,6 @@ import (
 	"mtx/internal/ui/draftlist"
 )
 
-
 // openDraftsView switches the message pane to the Drafts list. The
 // sidebar's ✎ Drafts row and a click on it both come here. With draft
 // sync off it refuses, the same way :drafts does, and leaves the pane

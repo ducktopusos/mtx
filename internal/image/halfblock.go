@@ -6,8 +6,8 @@ import (
 	"image/color"
 	"strings"
 
-	"mtx/internal/debuglog"
 	"golang.org/x/image/draw"
+	"mtx/internal/debuglog"
 )
 
 // HalfBlockRenderer encodes images via Unicode upper-half-block characters

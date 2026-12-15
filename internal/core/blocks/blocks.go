@@ -109,42 +109,116 @@ func (TableBlock) blockType() string { return "table" }
 // RichTextElement is a rich-text block element.
 type RichTextElement interface{ richTextElement() }
 
-type RichTextSection struct { Elements []RichTextSectionElement }
+type RichTextSection struct{ Elements []RichTextSectionElement }
+
 func (*RichTextSection) richTextElement() {}
-type RichTextList struct { Style RichTextListElementType; Indent int; Offset int; Border int; Elements []RichTextElement }
+
+type RichTextList struct {
+	Style    RichTextListElementType
+	Indent   int
+	Offset   int
+	Border   int
+	Elements []RichTextElement
+}
+
 func (*RichTextList) richTextElement() {}
+
 type RichTextListElementType string
-const (RTEListBullet RichTextListElementType = "bullet"; RTEListOrdered RichTextListElementType = "ordered")
-type RichTextPreformatted struct { Elements []RichTextSectionElement; Border int }
+
+const (
+	RTEListBullet  RichTextListElementType = "bullet"
+	RTEListOrdered RichTextListElementType = "ordered"
+)
+
+type RichTextPreformatted struct {
+	Elements []RichTextSectionElement
+	Border   int
+}
+
 func (*RichTextPreformatted) richTextElement() {}
-type RichTextQuote struct { Elements []RichTextSectionElement; Border int }
+
+type RichTextQuote struct {
+	Elements []RichTextSectionElement
+	Border   int
+}
+
 func (*RichTextQuote) richTextElement() {}
-type RichTextUnknown struct { Type string; Raw string; Elements []RichTextElement }
+
+type RichTextUnknown struct {
+	Type     string
+	Raw      string
+	Elements []RichTextElement
+}
+
 func (*RichTextUnknown) richTextElement() {}
 
 type RichTextSectionElement interface{ richTextSectionElement() }
-type RichTextSectionTextStyle struct { Bold, Italic, Strike, Code bool }
-type RichTextSectionTextElement struct { Text string; Style *RichTextSectionTextStyle }
+type RichTextSectionTextStyle struct{ Bold, Italic, Strike, Code bool }
+type RichTextSectionTextElement struct {
+	Text  string
+	Style *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionTextElement) richTextSectionElement() {}
-type RichTextSectionLinkElement struct { URL, Text string; Style *RichTextSectionTextStyle }
+
+type RichTextSectionLinkElement struct {
+	URL, Text string
+	Style     *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionLinkElement) richTextSectionElement() {}
-type RichTextSectionUserElement struct { UserID string; Style *RichTextSectionTextStyle }
+
+type RichTextSectionUserElement struct {
+	UserID string
+	Style  *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionUserElement) richTextSectionElement() {}
-type RichTextSectionChannelElement struct { ChannelID string; Style *RichTextSectionTextStyle }
+
+type RichTextSectionChannelElement struct {
+	ChannelID string
+	Style     *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionChannelElement) richTextSectionElement() {}
-type RichTextSectionUserGroupElement struct { UsergroupID string; Style *RichTextSectionTextStyle }
+
+type RichTextSectionUserGroupElement struct {
+	UsergroupID string
+	Style       *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionUserGroupElement) richTextSectionElement() {}
-type RichTextSectionBroadcastElement struct { Range string }
+
+type RichTextSectionBroadcastElement struct{ Range string }
+
 func (*RichTextSectionBroadcastElement) richTextSectionElement() {}
-type RichTextSectionEmojiElement struct { Name string; SkinTone int; Unicode string; Style *RichTextSectionTextStyle }
+
+type RichTextSectionEmojiElement struct {
+	Name     string
+	SkinTone int
+	Unicode  string
+	Style    *RichTextSectionTextStyle
+}
+
 func (*RichTextSectionEmojiElement) richTextSectionElement() {}
-type RichTextSectionDateElement struct { Timestamp int; Fallback *string }
+
+type RichTextSectionDateElement struct {
+	Timestamp int
+	Fallback  *string
+}
+
 func (*RichTextSectionDateElement) richTextSectionElement() {}
-type RichTextSectionColorElement struct { Value string }
+
+type RichTextSectionColorElement struct{ Value string }
+
 func (*RichTextSectionColorElement) richTextSectionElement() {}
-type RichTextSectionTeamElement struct { TeamID string }
+
+type RichTextSectionTeamElement struct{ TeamID string }
+
 func (*RichTextSectionTeamElement) richTextSectionElement() {}
-type RichTextSectionUnknownElement struct { Type, Raw string }
+
+type RichTextSectionUnknownElement struct{ Type, Raw string }
+
 func (*RichTextSectionUnknownElement) richTextSectionElement() {}
 
 // RichTextBlock is a rich text block.

@@ -5,8 +5,8 @@
 package messages
 
 import (
-	"net/url"
 	"html"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -38,12 +38,18 @@ func ExtractLinks(text string) []Link {
 			switch u.Host {
 			case "channel":
 				name := strings.TrimPrefix(label, "#")
-				if name == "" { name = u.Query().Get("name") }
+				if name == "" {
+					name = u.Query().Get("name")
+				}
 				link.URL = channelLinkURL(u.Query().Get("id"), name)
-				if link.Label == "" && name != "" { link.Label = "#" + name }
+				if link.Label == "" && name != "" {
+					link.Label = "#" + name
+				}
 			case "user":
 				if link.Label == "" {
-					if id := u.Query().Get("id"); id != "" { link.Label = "@" + id }
+					if id := u.Query().Get("id"); id != "" {
+						link.Label = "@" + id
+					}
 				}
 			}
 		}

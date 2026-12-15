@@ -91,38 +91,7 @@ snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
 changelog:
-  sort: asc
-  use: github
-  groups:
-    - title: Features
-      regexp: "^.*feat[(\\w)]*:+.*$"
-      order: 0
-    - title: Bug fixes
-      regexp: "^.*fix[(\\w)]*:+.*$"
-      order: 1
-    - title: Performance
-      regexp: "^.*perf[(\\w)]*:+.*$"
-      order: 2
-    - title: Other
-      order: 999
-  filters:
-    # Scoped prefixes must be matched explicitly: "^chore:" does NOT
-    # match "chore(ci): ...", so scoped internal commits were leaking
-    # into user-facing notes (v0.16.0 shipped with "chore(ci): bump
-    # golangci-lint" under Other). The (\(.*\))? makes the scope
-    # optional so both spellings are excluded.
-    exclude:
-      - "^docs(\\(.*\\))?:"
-      - "^test(\\(.*\\))?:"
-      - "^chore(\\(.*\\))?:"
-      - "^style(\\(.*\\))?:"
-      - "^ci(\\(.*\\))?:"
-      # Every merge commit, not just the two spellings we happened to
-      # hit first. "Merge pull request" and "Merge branch" both missed
-      # "Merge remote-tracking branch ...", which is what git writes
-      # when a PR branch is brought up to date with main -- so that
-      # leaked into the notes as if it were a change.
-      - "^Merge "
+  disable: true
 
 nfpms:
   - id: mtx
@@ -138,6 +107,7 @@ nfpms:
       - deb
       - rpm
       - apk
+      - archlinux
     bindir: /usr/bin
     section: net
     contents:
@@ -156,7 +126,12 @@ release:
   header: |
     ## mtx {{ .Tag }}
 
-    A fast Matrix terminal client. Keyboard-driven and themed.
+    First mtx release (Matrix terminal client, forked from slk).
+
+    ### Changes
+    - Transform slk into mtx (Matrix backend via gomuks/mautrix-go, renamed command/config/paths, updated docs).
+    - Configure GoReleaser release for `ducktopusos/mtx`.
+    - Fix lint/tooling issues (`mise run lint`, formatting, unused code cleanup).
   # Two footers: one for pre-releases, one for stable.
   #
   # Everything here is PERMANENT config, so it carries only what is true
@@ -195,6 +170,7 @@ release:
     **Install**
 
     - **Linux/macOS:** download the appropriate `.tar.gz`, extract, and place `mtx` in your `$PATH`
+    - **Arch Linux:** `sudo pacman -U mtx_*.pkg.tar.zst`
     - **Debian/Ubuntu:** `sudo dpkg -i mtx_*.deb`
     - **Fedora/RHEL:** `sudo rpm -i mtx_*.rpm`
     - **Alpine:** `sudo apk add --allow-untrusted mtx_*.apk`

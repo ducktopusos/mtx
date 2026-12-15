@@ -239,4 +239,3 @@ func TestUserProfileCmd_TenSecondDeadline(t *testing.T) {
 
 // K on a notice opens the profile of whoever started the
 // notice, not the stored author (Matrixbot).
-

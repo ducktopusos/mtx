@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
 )
 
 func TestStacked_WindowSplitWithThreadInFront(t *testing.T) {

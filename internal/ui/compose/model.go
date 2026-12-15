@@ -155,9 +155,8 @@ type Model struct {
 	// off by default. clearVisibleDraft turns it off, so a send, a
 	// cleared box and a move to another conversation all close it;
 	// the app also closes it when you leave insert mode.
-	// previewText and previewBody cache its two steps (preview.go).
+	// previewBody caches the rendered body (preview.go).
 	preview     bool
-	previewText previewTextCache
 	previewBody previewBodyCache
 
 	// editingExternally is true while Ctrl+E's editor is open. Update()

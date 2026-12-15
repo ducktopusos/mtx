@@ -106,7 +106,6 @@ func TestSidebarK_LateInfoDropped(t *testing.T) {
 	}
 }
 
-
 func TestSidebarK_WorkspaceSwitchClosesInfo(t *testing.T) {
 	a := sidebarInfoApp(t, "C1", nil)
 	_, cmd := a.Update(keyPress('K'))

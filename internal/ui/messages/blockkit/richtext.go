@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-
 	"mtx/internal/emoji"
 )
 
@@ -278,6 +277,5 @@ func quoteToMrkdwn(quote RichTextQuote) string {
 	}
 	return strings.Join(lines, "\n")
 }
-
 
 func mergeRichTextElements(in []RichTextElement) []RichTextElement { return in }

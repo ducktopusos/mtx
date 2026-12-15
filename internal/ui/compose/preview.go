@@ -1,7 +1,5 @@
 package compose
 
-
-
 // PreviewOn reports whether the draft preview is showing for this box.
 func (m *Model) PreviewOn() bool { return m.preview }
 
@@ -33,15 +31,6 @@ type PreviewRender func(mrkdwn string, width int) string
 type RenderKey struct {
 	Theme, Pane, Window int64
 	Avatar              bool
-}
-
-// previewTextCache holds the draft's send-path mrkdwn for the draft
-// text and mention data it was made from.
-type previewTextCache struct {
-	text   string
-	gen    uint64
-	mrkdwn string
-	ok     bool
 }
 
 // previewBodyCache holds the rendered body for the mrkdwn, width and

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"mtx/internal/debuglog"
 	_ "modernc.org/sqlite"
+	"mtx/internal/debuglog"
 )
 
 type DB struct {

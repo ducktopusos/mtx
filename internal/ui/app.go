@@ -674,14 +674,6 @@ type App struct {
 	// walks) records its target here via applyLocation.
 	pendingLinkNav *pendingLinkNav
 
-	// finder whose workspace is not the one on screen. Nil when
-	// nothing is waiting. takeFinderPermalink navigates once that
-	// workspace is active, and only when FinderPermalinkSeq on the
-	// switch matches the request's seq. A newer paste replaces the
-	// pointer. finderPermalinkSeq is the counter and outlives a
-	// cleared request; zero is never a live seq.
-	finderPermalinkSeq uint64
-
 	// statusDialog is the Ctrl+S "Set a status..." dialog.
 	// statusEmojiPick is set while the reaction picker is open on its
 	// behalf, so the pick goes back to the dialog instead of a message.
@@ -751,12 +743,8 @@ type App struct {
 	// sidebarResizeFrom is the width a drag started at, 0 when none is on.
 	sidebarMouseResize bool
 	sidebarResizeFrom  int
-	// sortChannels is [sidebar] sort_channels, and matrixChannelSort and
-	// matrixBoostUnreads the active workspace's Matrix prefs it follows
-	// when "auto" (see applyChannelSort).
-	sortChannels       string
-	matrixChannelSort  string
-	matrixBoostUnreads bool
+	// sortChannels is [sidebar] sort_channels (see applyChannelSort).
+	sortChannels string
 
 	// settings persists the theme choice and sidebar width. Nil until wired.
 	settings core.SettingsService
@@ -2293,10 +2281,6 @@ func (a *App) scrollFocusedPanel(delta int) tea.Cmd {
 			} else {
 				a.activityView.ScrollDown(n)
 			}
-		} else if false {
-			if delta < 0 {
-			} else {
-			}
 		} else {
 			if delta < 0 {
 				a.messagepane.ScrollUp(n)
@@ -3050,8 +3034,7 @@ func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	// clear its unread flag in the threads-view list and the sidebar
 	// badge. This is presentation-only — it does not call Matrix's
 	// conversations.mark or advance the parent channel's last_read_ts.
-	if a.threadsView.MarkSelectedRead() {
-	}
+	a.threadsView.MarkSelectedRead()
 	threads := a.threads
 	chID, threadTS := sum.ChannelID, sum.ThreadTS
 	tChID := ids.ChannelID(chID)
@@ -5018,8 +5001,7 @@ func (a *App) applyThreadMark(channelID, threadTS, lastRead string) {
 // landmark. The read state itself is real, though, so the list flag and
 // the badge must still settle, which is what this does.
 func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
-	if a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, lastRead) {
-	}
+	a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, lastRead)
 	// The cursor is already in thread_subscriptions -- markThreadRead
 	// writes it before ThreadMarkedLocalMsg, OnThreadMarked before
 	// ThreadMarkedRemoteMsg -- and the rail's thread half reads that
@@ -5098,8 +5080,7 @@ func (a *App) applyThreadMarkUnread(channelID, threadTS, boundaryTS string) {
 		a.threadPanel.ThreadTS() == threadTS {
 		a.threadPanel.SetLastReadTS(boundaryTS)
 	}
-	if a.threadsView.MarkByThreadTSUnread(channelID, threadTS) {
-	}
+	a.threadsView.MarkByThreadTSUnread(channelID, threadTS)
 }
 
 // beginDeleteOfSelected opens the confirmation prompt for deleting the

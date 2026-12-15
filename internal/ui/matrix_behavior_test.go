@@ -221,7 +221,6 @@ func TestMatrix_ThreadReplySendUsesThreadContext(t *testing.T) {
 	}
 }
 
-
 func TestMatrix_ServiceExecutionPaths_SendEditDeleteReaction(t *testing.T) {
 	var sentText, editedTS, editedText, deletedTS string
 	var reactedEmoji string
@@ -246,7 +245,10 @@ func TestMatrix_ServiceExecutionPaths_SendEditDeleteReaction(t *testing.T) {
 	}))
 	a.SetReactionService(core.NewReactionService(
 		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error { reactedEmoji = emoji; return nil },
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error { reactedEmoji = "-" + emoji; return nil },
+		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
+			reactedEmoji = "-" + emoji
+			return nil
+		},
 		nil, nil,
 	))
 

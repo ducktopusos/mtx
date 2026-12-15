@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	bubblesansi "mtx/internal/bubbles/ansi"
 	"mtx/internal/core"
 	"mtx/internal/debuglog"
@@ -17,7 +18,6 @@ import (
 	"mtx/internal/ui/messages"
 	"mtx/internal/ui/peerstatus"
 	"mtx/internal/ui/styles"
-	"github.com/muesli/reflow/truncate"
 )
 
 // Default section names used when an item has no custom Section assigned.
@@ -115,13 +115,6 @@ func (item ChannelItem) MentionBadge(state core.ReadState) int {
 		return 0
 	}
 	return state.MentionCount
-}
-
-// sectionFor is the package-level back-compat shim for callers
-// (including tests) that don't have a *Model. It always uses
-// config-mode logic. The Matrix-mode dispatcher is *Model.sectionFor.
-func sectionFor(item ChannelItem) string {
-	return sectionForLegacy(item)
 }
 
 // sectionForLegacy returns the config-mode section name an item belongs
@@ -994,7 +987,6 @@ func (m *Model) isActiveRow(r renderRow) bool {
 	return r.channelID != "" && r.channelID == m.activeID
 }
 
-
 // Version returns a counter that increments any time the View() output could
 // change. Callers can compare against a previously-seen version to know
 // whether to recompute downstream layout / wrapping.
@@ -1015,23 +1007,17 @@ func New(items []ChannelItem) Model {
 // IsThreadsSelected reports whether the synthetic "Threads" row is the
 // selected entry.
 
-
 // SelectThreadsRow moves the cursor to the synthetic Threads row.
-
 
 // IsDraftsSelected reports whether the synthetic "Drafts" row is the
 // selected entry. Mirrors IsThreadsSelected.
 
-
 // SelectDraftsRow moves the cursor to the synthetic Drafts row.
-
 
 // IsActivitySelected reports whether the synthetic "Activity" row is
 // the selected entry. Mirrors IsThreadsSelected.
 
-
 // SelectActivityRow moves the cursor to the synthetic Activity row.
-
 
 // IsSectionHeaderSelected reports whether the cursor is on a section
 // header. When ok is true, name is the section name (e.g. "Channels",
@@ -1138,23 +1124,17 @@ func (m *Model) ToggleCollapseSelected() bool {
 // SetThreadsUnreadCount updates the badge count shown next to the Threads row.
 // Invalidates the render cache when the count changes.
 
-
 // ThreadsUnreadCount returns the current Threads-row unread badge count.
-
 
 // SetDraftsCount updates the badge count shown next to the Drafts row.
 // Zero hides the badge, the same as an unread count of zero.
 
-
 // DraftsCount returns the current Drafts-row badge count.
-
 
 // SetActivityUnreadCount updates the badge count shown next to the
 // Activity row. Mirrors SetThreadsUnreadCount.
 
-
 // ActivityUnreadCount returns the current Activity-row unread badge count.
-
 
 // SetItems replaces the sidebar's channel list. It does NOT reset the
 // cursor to the Threads row — SetItems is called on every routine
@@ -1647,7 +1627,6 @@ func (m *Model) UpdateStatusByUser(userID, emoji, text string, expires time.Time
 	}
 	m.setStatus(userID, m.statusFor(userID).WithStatus(emoji, text, expires))
 }
-
 
 // UpdateDNDByUser records a user's DND state; see UpdateStatusByUser.
 // The custom status is left as it was.
@@ -2171,20 +2150,10 @@ type renderRow struct {
 	// `active` variant when the row matches m.activeID. Empty for headers,
 	// blanks, and the Threads row.
 	channelID string
-	// isThreadsRow flags the synthetic Threads row so View() can swap in
-	// the `active` variant whenever m.activeView is viewThreads (mirroring
-	// the channelID-based check used for channels).
-	isThreadsRow bool
 	// mention marks a row carrying an unread-mention badge (a channel,
 	// or a collapsed header summing them), for the "Unread mentions"
 	// pills View() floats over the edges when one is scrolled away.
 	mention bool
-	// isDraftsRow flags the synthetic Drafts row so View() can swap in
-	// the `active` variant whenever m.activeView is viewDrafts.
-	isDraftsRow bool
-	// isActivityRow flags the synthetic Activity row so View() can swap
-	// in the `active` variant whenever m.activeView is viewActivity.
-	isActivityRow bool
 	// sortStart/sortEnd are the row columns of a section header's sort
 	// control. Both 0 when the row has none.
 	sortStart, sortEnd int
@@ -2810,17 +2779,6 @@ func fitSectionHeader(width int, name string, emojiCells, aggregateCells int) (f
 // aggregates (see fitSectionHeader). It may be negative.
 func sectionHeaderNameBudget(width, emojiCells, aggregateCells int) int {
 	return width - 4 - sectionHeaderChromeCells - emojiCells - aggregateCells
-}
-
-// countBadge is the Threads or Activity count after left: "•N" (one
-// span, so tests find it), or the mention badge at the row's end under
-// right_align_badges, as Matrix draws it.
-func (m *Model) countBadge(left string, n, width int, dotStyle lipgloss.Style) string {
-	if !m.rightAlignBadges {
-		return " " + dotStyle.Render("•"+fmt.Sprintf("%d", n))
-	}
-	badge := styles.MentionBadgeStyle().Render(formatMentionBadge(n))
-	return badgeGap(width, left, badge) + badge
 }
 
 // badgeGap is the run of spaces that pushes badge to the right end of a

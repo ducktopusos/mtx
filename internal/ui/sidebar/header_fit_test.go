@@ -68,14 +68,6 @@ func lineAfter(t *testing.T, view, marker string) string {
 	return ""
 }
 
-// assertFits fails when the line holding marker is wider than width.
-func assertFits(t *testing.T, view, marker string, width int) {
-	t.Helper()
-	if w := lipgloss.Width(rowFor(t, view, marker)); w > width {
-		t.Errorf("header line is %d wide in a %d-wide sidebar", w, width)
-	}
-}
-
 // assertOneLinePerRow fails when any line of view is wider than width
 // or the view does not have exactly height lines: a header that wraps
 // adds a line to a row counted as one.
@@ -110,9 +102,6 @@ func TestHeaderFit_ConfigSectionLongNameDoesNotWrap(t *testing.T) {
 
 // Collapsed, the aggregates are what the user needs from the header;
 // the name gives way to them.
-
-
-
 
 func TestHeaderFit_TabsAndLineBreaksStayOneLine(t *testing.T) {
 	for _, name := range []string{"A\tBBBBBBBBBBB", "A\nBBBB", "A\r\nB"} {

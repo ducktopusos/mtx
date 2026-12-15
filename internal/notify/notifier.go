@@ -6,9 +6,9 @@ import (
 	"os/exec"
 	"strings"
 
-	"mtx/internal/mention"
-	"mtx/internal/chatfmt"
 	"github.com/gen2brain/beeep"
+	"mtx/internal/chatfmt"
+	"mtx/internal/mention"
 )
 
 // Notifier sends OS-level desktop notifications.

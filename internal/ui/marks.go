@@ -9,7 +9,6 @@
 // destructive: flipping it back on restores the marks.
 package ui
 
-
 // Mark is one recorded location plus the preview snapshot taken at
 // mark time. The snapshot exists so the overlay can render offline and
 // immediately after a restart, with no network round trip; the jump

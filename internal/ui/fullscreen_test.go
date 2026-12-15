@@ -151,7 +151,6 @@ func TestFullscreen_FollowsFocus(t *testing.T) {
 	assertFullscreen(t, a, PanelThread)
 }
 
-
 func TestFullscreen_ClosingAFullscreenThreadLeavesFullscreen(t *testing.T) {
 	a := fullscreenThreadApp(t)
 	updateAndRender(t, a, keyPress('f'))

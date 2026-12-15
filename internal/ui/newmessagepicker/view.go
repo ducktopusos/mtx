@@ -6,11 +6,11 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/muesli/reflow/truncate"
 	"mtx/internal/bubbles/chrome"
 	"mtx/internal/ui/messages"
 	"mtx/internal/ui/overlay"
 	"mtx/internal/ui/styles"
-	"github.com/muesli/reflow/truncate"
 )
 
 // View renders just the modal box. Use ViewOverlay for the

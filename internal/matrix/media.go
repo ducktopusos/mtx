@@ -65,10 +65,8 @@ func (b *Backend) searchChannel(channelID ids.ChannelID, query string) core.Msg 
 func (b *Backend) searchWorkspace(query string) core.Msg {
 	ctx := b.ctx()
 	terms := strings.Fields(query)
-	folded := make([]string, 0, len(terms))
 	quoted := make([]string, 0, len(terms))
 	for _, t := range terms {
-		folded = append(folded, text.Fold(t))
 		quoted = append(quoted, `"`+strings.ReplaceAll(t, `"`, `""`)+`"*`)
 	}
 	b.mu.Lock()

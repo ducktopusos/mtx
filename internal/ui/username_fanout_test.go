@@ -26,7 +26,6 @@ func unresolved(ts string) messages.MessageItem {
 
 func screenText(a *App) string { return ansi.Strip(a.View().Content) }
 
-
 func TestUserResolved_ReachesActivityFeed(t *testing.T) {
 	a := newTestApp(t, withSize(160, 40), withView(ViewActivity))
 	a.activityView.SetItems([]core.ActivityItem{{
