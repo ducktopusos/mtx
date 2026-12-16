@@ -64,8 +64,8 @@ var slashCommands = map[string]commandFunc{
 	"/status": slashStatus,
 	"/open":   slashOpen("/open"),
 	"/msg":    slashMsg("/msg"),
-	"/star":   slashStar,
-	"/unstar": slashUnstar,
+	"/fav":    slashStar,
+	"/unfav":  slashUnstar,
 	"/leave":  slashLeave,
 }
 
@@ -79,8 +79,8 @@ func builtinSlashCommands() []core.SlashCommand {
 		{Name: "/status", Usage: "away | active", Desc: "Set your presence"},
 		{Name: "/open", Usage: "[channel]", Desc: "Open a channel"},
 		{Name: "/msg", Usage: "@user [message]", Desc: "Open a DM"},
-		{Name: "/star", Desc: "Star this conversation"},
-		{Name: "/unstar", Desc: "Unstar this conversation"},
+		{Name: "/fav", Desc: "Favourite this conversation"},
+		{Name: "/unfav", Desc: "Unfavourite this conversation"},
 		{Name: "/leave", Desc: "Leave the current channel"},
 	}
 }

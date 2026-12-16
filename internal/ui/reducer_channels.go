@@ -370,7 +370,7 @@ var reduceChannels reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if m.Err != nil {
 			// Matrix refused: restore the row's pre-request state, not
-			// the opposite of the request (a /star on an already
+			// the opposite of the request (a /fav on an already
 			// starred channel that fails must not read as un-starred).
 			// Matrix holds no intermediate state, and the engine-side
 			// SectionStore and cache are only written on success, so

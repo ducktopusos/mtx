@@ -258,6 +258,11 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 		b.invites[inv.ID] = inv
 	}
 	for roomID, sr := range sc.Rooms {
+		if ad := sr.AccountData[event.AccountDataRoomTags]; ad != nil {
+			if b.applyRoomTagStarredLocked(roomID, ad) {
+				listChanged = true
+			}
+		}
 		if sr.Meta == nil {
 			continue
 		}
@@ -876,6 +881,62 @@ func (b *Backend) loadStarred(ctx context.Context) error {
 	return rows.Err()
 }
 
+func tagEventHasFavourite(content json.RawMessage) bool {
+	var t event.TagEventContent
+	if err := json.Unmarshal(content, &t); err != nil {
+		return false
+	}
+	_, ok := t.Tags[event.RoomTagFavourite]
+	return ok
+}
+
+func (b *Backend) applyRoomTagStarredLocked(roomID id.RoomID, ad *database.AccountData) bool {
+	starred := ad != nil && tagEventHasFavourite(ad.Content)
+	old := b.starred[roomID]
+	if starred {
+		b.starred[roomID] = true
+	} else {
+		delete(b.starred, roomID)
+	}
+	return old != starred
+}
+
+func (b *Backend) loadStarredFromTags(ctx context.Context) {
+	b.mu.Lock()
+	rooms := make([]id.RoomID, 0, len(b.rooms))
+	for roomID := range b.rooms {
+		rooms = append(rooms, roomID)
+	}
+	userID := b.UserID()
+	b.mu.Unlock()
+
+	starred := make(map[id.RoomID]bool)
+	for _, roomID := range rooms {
+		ad, err := b.cli.DB.AccountData.GetRoom(ctx, userID, roomID, event.AccountDataRoomTags)
+		if err != nil || ad == nil {
+			continue
+		}
+		if tagEventHasFavourite(ad.Content) {
+			starred[roomID] = true
+		}
+	}
+
+	b.mu.Lock()
+	b.starred = starred
+	b.mu.Unlock()
+
+	// Best-effort mirror refresh for local persistence/debuggability.
+	if _, err := b.cli.DB.Exec(ctx, `DELETE FROM mtx_starred`); err != nil {
+		b.log.Warn().Err(err).Msg("refreshing starred mirror")
+		return
+	}
+	for roomID := range starred {
+		if _, err := b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_starred (room_id) VALUES (?)`, roomID); err != nil {
+			b.log.Warn().Err(err).Str("room_id", string(roomID)).Msg("persisting starred mirror")
+		}
+	}
+}
+
 func (b *Backend) setStarredRoom(ctx context.Context, roomID id.RoomID, starred bool) error {
 	var err error
 	if starred {
@@ -1050,6 +1111,7 @@ func (b *Backend) Workspace(ctx context.Context) (ui.WorkspaceReadyMsg, error) {
 	if _, _, err := b.loadSpaces(ctx); err != nil {
 		return ui.WorkspaceReadyMsg{}, fmt.Errorf("loading spaces: %w", err)
 	}
+	b.loadStarredFromTags(ctx)
 	ws := b.initialWorkspace()
 	b.mu.Lock()
 	defer b.mu.Unlock()

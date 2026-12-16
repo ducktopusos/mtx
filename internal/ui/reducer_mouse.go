@@ -290,7 +290,7 @@ func (a *App) composerPopupRow(panel Panel, px, py int) (*compose.Model, int, bo
 // chrome directly; with splits, only a click inside the FOCUSED
 // window's rect - translated into that window's own chrome - counts,
 // so a placeholder window PanelAt maps onto the live pane cannot fire
-// it. A hit toggles the star through the same path /star uses.
+// it. A hit toggles the star through the same path /fav uses.
 func (a *App) headerStarClick(screenX, screenY int) (tea.Cmd, bool) {
 	if a.preview.Active() || a.view == ViewThreads || a.view == ViewDrafts || a.view == ViewActivity {
 		return nil, false
@@ -410,7 +410,7 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 
 	case x < a.layout.MsgEnd():
 		// The header's star glyph: clicking it toggles the star of the
-		// channel on screen, the mouse equivalent of /star and /unstar
+		// channel on screen, the mouse equivalent of /fav and /unfav
 		// (star-conversations design §Mouse). Runs before the split
 		// guard below: the focused window's header is real content even
 		// with splits open, and the hit test is split-aware - it only

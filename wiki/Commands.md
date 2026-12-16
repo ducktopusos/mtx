@@ -49,8 +49,8 @@ Rules:
 | `/status away` / `/status active` | Set presence. |
 | `/open #room` | Open a room. If the room is not joined, mtx joins it first. |
 | `/msg @user [message]` | Open or create a DM and optionally pre-fill a message draft. |
-| `/star` | Star the current conversation in the sidebar. |
-| `/unstar` | Unstar the current conversation. |
+| `/fav` | Favourite the current conversation in the sidebar. |
+| `/unfav` | Unfavourite the current conversation. |
 | `/leave` | Leave the current room. |
 
 ### Notes about slash commands
@@ -64,5 +64,5 @@ Rules:
 - Remote Matrix app commands are not available. The Matrix backend does not
   provide a command list or a command runner, so the slash-command picker does
   not open from server data.
-- `/star` and `/unstar` change the sidebar state in the current UI. The Matrix
+- `/fav` and `/unfav` change the sidebar state in the current UI. The Matrix
   backend does not persist a star through the channel service.

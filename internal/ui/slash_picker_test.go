@@ -50,8 +50,8 @@ func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 	if desc := slashDesc(got, "/away"); desc != "Matrix's away description" {
 		t.Fatalf("/away desc = %q, want the workspace's", desc)
 	}
-	if !slashNamed(got, "/giphy") || !slashNamed(got, "/star") {
-		t.Fatalf("merged = %v, want /giphy and the mtx-only /star", slashNames(got))
+	if !slashNamed(got, "/giphy") || !slashNamed(got, "/fav") {
+		t.Fatalf("merged = %v, want /giphy and the mtx-only /fav", slashNames(got))
 	}
 }
 

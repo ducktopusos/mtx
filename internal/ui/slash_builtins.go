@@ -205,7 +205,7 @@ func slashUnstar(a *App, args commandArgs) tea.Cmd {
 	return a.setConversationStarred(args, false)
 }
 
-// setConversationStarred is the body of /star and /unstar. The
+// setConversationStarred is the body of /fav and /unfav. The
 // conversation is the one the composer belongs to: a thread composer
 // stars its parent channel, since Matrix stars are conversation-level.
 func (a *App) setConversationStarred(args commandArgs, starred bool) tea.Cmd {
@@ -231,7 +231,7 @@ type starSnapshot struct {
 }
 
 // setStarredChannel is the shared body of every path that sets a star:
-// /star, /unstar, and a click on the header glyph. It moves the sidebar
+// /fav, /unfav, and a click on the header glyph. It moves the sidebar
 // row optimistically, updates the header glyph, and dispatches the
 // SetStarred command whose ChannelStarSetMsg arm reverts both on a
 // refusal, restoring the row's pre-request state (not merely the

@@ -79,7 +79,7 @@ func TestSlashAwayUpdatesTheCachedPresence(t *testing.T) {
 // (TestDispatchCommand_*). This is the guard against a built-in being
 // routed to chat.command; extend the list with each new built-in.
 func TestSlashBuiltinsAreLocal(t *testing.T) {
-	for _, name := range []string{"/away", "/active", "/status", "/open", "/msg", "/star", "/unstar", "/leave"} {
+	for _, name := range []string{"/away", "/active", "/status", "/open", "/msg", "/fav", "/unfav", "/leave"} {
 		if _, ok := slashCommands[name]; !ok {
 			t.Errorf("%s is not in slashCommands, so it would run through chat.command", name)
 		}
@@ -694,9 +694,9 @@ func starredC1(a *App) bool {
 	return starred
 }
 
-// TestSlashStar_MovesTheRowAndSendsIt: /star flips the sidebar row
+// TestSlashStar_MovesTheRowAndSendsIt: /fav flips the sidebar row
 // optimistically and dispatches SetStarred; the answered success leaves
-// the row starred, and /unstar reverses both.
+// the row starred, and /unfav reverses both.
 func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 	a, calls := starSlashApp(t, func(channelID string, starred bool) core.Msg {
 		return ChannelStarSetMsg{ChannelID: channelID, Starred: starred}
@@ -705,7 +705,7 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 		t.Fatal("precondition: C1 starts unstarred")
 	}
 
-	a.compose.SetValue("/star")
+	a.compose.SetValue("/fav")
 	msgs := deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
 	if len(*calls) != 1 || !(*calls)[0] {
 		t.Fatalf("SetStarred calls = %v; want one true", *calls)
@@ -714,14 +714,14 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 		t.Fatalf("ChannelStarSetMsg = %+v; want one clean answer", msgs)
 	}
 	if !starredC1(a) {
-		t.Fatal("C1 is not starred after /star")
+		t.Fatal("C1 is not starred after /fav")
 	}
 
 	// The first Enter left insert mode (exitInsertAfterSend); put the
 	// composer back the way a second command would be typed in.
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
-	a.compose.SetValue("/unstar")
+	a.compose.SetValue("/unfav")
 	msgs = deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
 	if len(*calls) != 2 || (*calls)[1] {
 		t.Fatalf("SetStarred calls = %v; want a second false", *calls)
@@ -730,7 +730,7 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 		t.Fatalf("ChannelStarSetMsg = %+v; want one clean answer", msgs)
 	}
 	if starredC1(a) {
-		t.Fatal("C1 is still starred after /unstar")
+		t.Fatal("C1 is still starred after /unfav")
 	}
 }
 
@@ -741,7 +741,7 @@ func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 		return ChannelStarSetMsg{ChannelID: channelID, Starred: starred, Err: errors.New("star_not_allowed")}
 	})
 
-	a.compose.SetValue("/star")
+	a.compose.SetValue("/fav")
 	msgs := deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
 	if len(msgs) != 1 || msgs[0].Err == nil {
 		t.Fatalf("ChannelStarSetMsg = %+v; want the refusal", msgs)
@@ -769,7 +769,7 @@ func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 		return ChannelStarSetMsg{ChannelID: channelID, Starred: false, Err: errors.New("nope")}
 	})
 
-	a.compose.SetValue("/star")
+	a.compose.SetValue("/fav")
 	for _, m := range deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
@@ -779,7 +779,7 @@ func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
-	a.compose.SetValue("/unstar")
+	a.compose.SetValue("/unfav")
 	for _, m := range deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
