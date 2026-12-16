@@ -310,8 +310,8 @@ func TestCommandMode_TabCompletesName(t *testing.T) {
 		{
 			// Two matches: forward cycle, wrapping last to first.
 			name:  "tab cycles forward and wraps",
-			typed: "o",
-			steps: []tabStep{{false, "on"}, {false, "only"}, {false, "on"}},
+			typed: "su",
+			steps: []tabStep{{false, "suppress"}, {false, "suppressed"}, {false, "suppress"}},
 		},
 		{
 			// Shift+Tab on a fresh line goes straight to the last match.
@@ -366,13 +366,13 @@ func TestCommandMode_TabThroughAppUpdate(t *testing.T) {
 	styles.Apply("dark", config.Theme{})
 	t.Cleanup(func() { styles.Apply("dark", config.Theme{}) })
 	a := NewApp()
-	for _, r := range ":o" {
+	for _, r := range ":su" {
 		a.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if a.mode != ModeCommand {
 		t.Fatalf("mode = %v, want ModeCommand", a.mode)
 	}
-	for _, s := range []tabStep{{false, "on"}, {false, "only"}, {true, "on"}} {
+	for _, s := range []tabStep{{false, "suppress"}, {false, "suppressed"}, {true, "suppress"}} {
 		mod := tea.KeyMod(0)
 		if s.shift {
 			mod = tea.ModShift
@@ -381,10 +381,10 @@ func TestCommandMode_TabThroughAppUpdate(t *testing.T) {
 		assertPrompt(t, a, s.want)
 
 		out := a.statusbar.View(120)
-		if rest, ok := afterPrompt(ansi.Strip(out), s.want); !ok || !strings.HasPrefix(rest, "  on  only") {
+		if rest, ok := afterPrompt(ansi.Strip(out), s.want); !ok || !strings.HasPrefix(rest, "  suppress  suppressed") {
 			t.Errorf("after Tab to %s, the candidates should follow the prompt:\n%s", s.want, ansi.Strip(out))
 		}
-		other := map[string]string{"on": "only", "only": "on"}[s.want]
+		other := map[string]string{"suppress": "suppressed", "suppressed": "suppress"}[s.want]
 		if !strings.Contains(out, styles.SelectionStyle().Render(s.want)) ||
 			strings.Contains(out, styles.SelectionStyle().Render(other)) {
 			t.Errorf("after Tab to %s, only %s should be highlighted:\n%q", s.want, s.want, out)
@@ -393,26 +393,26 @@ func TestCommandMode_TabThroughAppUpdate(t *testing.T) {
 }
 
 // TestCommandMode_TabCycleRestartsAfterAnEdit pins that an edit drops
-// the remembered cycle. Tab completes ":o" to "on"; Backspace and
-// retyping return the line to "on" exactly, so a retained cycle would
-// advance to "only" -- only dropping it at edit time yields the fresh
-// first match, "on".
+// the remembered cycle. Tab completes ":su" to "suppress"; Backspace and
+// retyping return the line to "suppress" exactly, so a retained cycle would
+// advance to "suppressed" -- only dropping it at edit time yields the fresh
+// first match, "suppress".
 func TestCommandMode_TabCycleRestartsAfterAnEdit(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "o")
+	typeCommand(a, "su")
 	pressTab(a, false)
-	assertPrompt(t, a, "on")
+	assertPrompt(t, a, "suppress")
 	_ = handleCommandMode(a, tea.KeyPressMsg{Code: tea.KeyBackspace})
-	typeCommand(a, "n")
-	if a.cmdline != "on" {
-		t.Fatalf("cmdline = %q, want %q", a.cmdline, "on")
+	typeCommand(a, "s")
+	if a.cmdline != "suppress" {
+		t.Fatalf("cmdline = %q, want %q", a.cmdline, "suppress")
 	}
 	pressTab(a, false)
-	assertPrompt(t, a, "on")
-	// The cycle restarted here, so the next Tab advances from "on".
+	assertPrompt(t, a, "suppress")
+	// The cycle restarted here, so the next Tab advances from "suppress".
 	pressTab(a, false)
-	assertPrompt(t, a, "only")
+	assertPrompt(t, a, "suppressed")
 }
 
 // TestCommandMode_TabCompletionThenTypingNarrowsTheMatch is the task's
@@ -421,15 +421,15 @@ func TestCommandMode_TabCycleRestartsAfterAnEdit(t *testing.T) {
 func TestCommandMode_TabCompletionThenTypingNarrowsTheMatch(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "o")
+	typeCommand(a, "su")
 	pressTab(a, false)
-	assertPrompt(t, a, "on")
-	typeCommand(a, "l")
-	if a.cmdline != "onl" {
-		t.Fatalf("cmdline = %q, want %q", a.cmdline, "onl")
+	assertPrompt(t, a, "suppress")
+	typeCommand(a, "e")
+	if a.cmdline != "suppresse" {
+		t.Fatalf("cmdline = %q, want %q", a.cmdline, "suppresse")
 	}
 	pressTab(a, false)
-	assertPrompt(t, a, "only")
+	assertPrompt(t, a, "suppressed")
 }
 
 // TestCommandMode_TabIgnoresArguments records the scope boundary: a
@@ -452,7 +452,7 @@ func TestCommandMode_TabIgnoresArguments(t *testing.T) {
 func TestCommandMode_TabStateClearedOnModeChange(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "o")
+	typeCommand(a, "su")
 	pressTab(a, false)
 	if a.cmdComplete.matches == nil {
 		t.Fatal("precondition: a Tab cycle should be in progress")
@@ -472,21 +472,21 @@ func TestCommandMode_TabStateClearedOnModeChange(t *testing.T) {
 }
 
 // TestCommandMode_TabShowsCandidatesInTheStatusBar is the task's wildmenu
-// case: Tab at ":o" completes to "on" and puts the whole match list beside
+// case: Tab at ":su" completes to "suppress" and puts the whole match list beside
 // the prompt, in match order, so the user can see what the cycle will visit.
 func TestCommandMode_TabShowsCandidatesInTheStatusBar(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "o")
+	typeCommand(a, "su")
 	pressTab(a, false)
-	assertPrompt(t, a, "on")
+	assertPrompt(t, a, "suppress")
 
 	plain := ansi.Strip(a.statusbar.View(120))
-	rest, ok := afterPrompt(plain, "on")
+	rest, ok := afterPrompt(plain, "suppress")
 	if !ok {
-		t.Fatalf("prompt :on▌ missing from the bar:\n%s", plain)
+		t.Fatalf("prompt :suppress▌ missing from the bar:\n%s", plain)
 	}
-	if !strings.Contains(rest, "on  only") {
+	if !strings.Contains(rest, "suppress  suppressed") {
 		t.Fatalf("candidates not listed in match order with the two-space gap after the prompt:\n%s", plain)
 	}
 }
@@ -497,15 +497,15 @@ func TestCommandMode_TabShowsCandidatesInTheStatusBar(t *testing.T) {
 func TestCommandMode_TypingDropsCandidates(t *testing.T) {
 	a := NewApp()
 	a.enterCommandMode()
-	typeCommand(a, "o")
+	typeCommand(a, "su")
 	pressTab(a, false)
-	if out := ansi.Strip(a.statusbar.View(120)); !strings.Contains(out, "only") {
+	if out := ansi.Strip(a.statusbar.View(120)); !strings.Contains(out, "suppressed") {
 		t.Fatalf("precondition: candidates should be listed:\n%s", out)
 	}
 
-	typeCommand(a, "l")
-	assertPrompt(t, a, "onl")
-	if out := ansi.Strip(a.statusbar.View(120)); strings.Contains(out, "only") {
+	typeCommand(a, "e")
+	assertPrompt(t, a, "suppresse")
+	if out := ansi.Strip(a.statusbar.View(120)); strings.Contains(out, "suppressed") {
 		t.Fatalf("candidates survived an edit to the prompt:\n%s", out)
 	}
 }

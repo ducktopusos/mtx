@@ -48,6 +48,7 @@ func (b *Backend) Services() core.Services {
 			RecordVisit:      b.recordVisit,
 			OpenConversation: b.openConversation,
 			SearchRemote:     b.pendingInvites,
+			SetStarred:       b.setStarred,
 		}),
 		Message: core.NewMessageService(core.MessageServiceFuncs{
 			Send:      b.sendMessage,
@@ -648,4 +649,14 @@ func (b *Backend) profile(_ context.Context, teamID, userID string) (core.UserPr
 		p.DisplayName = p.Handle
 	}
 	return p, nil
+}
+
+func (b *Backend) setStarred(teamID ids.TeamID, channelID ids.ChannelID, starred bool) core.Cmd {
+	roomID := id.RoomID(string(channelID))
+	tid := string(teamID)
+	cid := string(channelID)
+	return func() core.Msg {
+		err := b.setStarredRoom(b.ctx(), roomID, starred)
+		return ui.ChannelStarSetMsg{TeamID: tid, ChannelID: cid, Starred: starred, Err: err}
+	}
 }

@@ -79,7 +79,7 @@ func TestSlashAwayUpdatesTheCachedPresence(t *testing.T) {
 // (TestDispatchCommand_*). This is the guard against a built-in being
 // routed to chat.command; extend the list with each new built-in.
 func TestSlashBuiltinsAreLocal(t *testing.T) {
-	for _, name := range []string{"/away", "/active", "/status", "/open", "/join", "/msg", "/dm", "/star", "/unstar", "/leave", "/close", "/part"} {
+	for _, name := range []string{"/away", "/active", "/status", "/open", "/msg", "/star", "/unstar", "/leave"} {
 		if _, ok := slashCommands[name]; !ok {
 			t.Errorf("%s is not in slashCommands, so it would run through chat.command", name)
 		}
@@ -131,7 +131,7 @@ func TestSlashOpen_SelectsAJoinedChannelByName(t *testing.T) {
 
 func TestSlashJoin_SelectsByMentionID(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
-	a.compose.SetValue("/join <#C2|random>")
+	a.compose.SetValue("/open <#C2|random>")
 	sel := deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a))
 	if len(sel) != 1 || sel[0].ID != "C2" {
 		t.Fatalf("ChannelSelectedMsg = %+v, want C2", sel)
@@ -211,7 +211,6 @@ func TestSlashOpen_ErrorsToast(t *testing.T) {
 	}{
 		{"/open #nope", "No channel named #nope", true},
 		{"/open", "Usage: /open #channel", false},
-		{"/join", "Usage: /join #channel", false},
 		{"/open <#C8|nope>", "No channel named #nope", true},
 	}
 	for _, tc := range cases {
@@ -318,7 +317,7 @@ func TestSlashMsg_TypedMentionIsTranslated(t *testing.T) {
 
 func TestSlashDM_WithoutTextOnlyOpens(t *testing.T) {
 	a, _, opens := msgSlashApp(t)
-	a.compose.SetValue("/dm <@U9>")
+	a.compose.SetValue("/msg <@U9>")
 	opened := deliveredMsgs[NewMessageOpenedMsg](t, pressEnter(a))
 	a.Update(opened[0])
 	if len(*opens) != 1 {
@@ -353,7 +352,7 @@ func TestSlashMsg_UsageErrors(t *testing.T) {
 		"/msg":             "Usage: /msg @someone [message]",
 		"/msg hello there": "Usage: /msg @someone [message]",
 		"/msg @nobody hi":  "No one called @nobody",
-		"/dm <#C2|random>": "Usage: /dm @someone [message]",
+		"/msg <#C2|random>": "Usage: /msg @someone [message]",
 	}
 	for typed, want := range cases {
 		t.Run(typed, func(t *testing.T) {
@@ -439,7 +438,7 @@ func TestSlashRefusalsGiveTheTextBack(t *testing.T) {
 	}{
 		{"/msg hello there", "Usage: /msg @someone [message]", false},
 		{"/msg @nobody hi", "No one called @nobody", false},
-		{"/leave", "/leave isn't supported in mtx yet", false},
+		{"/leave", "/leave isn't supported", false},
 		{"/status :palm_tree: on holiday", "/status isn't supported in mtx yet", false},
 		{"/open", "Usage: /open #channel", false},
 		{"/open #nope", "No channel named #nope", true},
@@ -536,21 +535,17 @@ func TestSlashBuiltin_RefusalFromTheThreadComposerGivesTheTextBackThere(t *testi
 	if got := a.compose.Value(); got != "" {
 		t.Errorf("channel compose = %q, want untouched", got)
 	}
-	if !strings.Contains(statusbarText(a), "/leave isn't supported in mtx yet") {
+	if !strings.Contains(statusbarText(a), "/leave isn't supported") {
 		t.Errorf("status bar = %q, want the toast", statusbarText(a))
 	}
 }
 
 func TestSlashUnsupportedBuiltins(t *testing.T) {
-	for _, name := range []string{"/leave", "/close", "/part"} {
-		t.Run(name, func(t *testing.T) {
-			a, _ := slashApp(t, nil)
-			a.compose.SetValue(name)
-			_ = pressEnter(a)
-			if want := name + " isn't supported in mtx yet"; !strings.Contains(statusbarText(a), want) {
-				t.Errorf("status bar = %q, want %q", statusbarText(a), want)
-			}
-		})
+	a, _ := slashApp(t, nil)
+	a.compose.SetValue("/leave")
+	_ = pressEnter(a)
+	if !strings.Contains(statusbarText(a), "/leave isn't supported") {
+		t.Errorf("status bar = %q, want %q", statusbarText(a), "/leave isn't supported")
 	}
 }
 

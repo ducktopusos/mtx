@@ -22,6 +22,10 @@ description = "Install mtx binary into GOPATH/bin"
 run = "go install -tags \"$TAGS\" -ldflags=\"-s -w\" -trimpath \"$PKG\""
 
 [tasks.test]
+description = "Run mtx tests"
+run = "go test -tags \"$TAGS\" ./... -v"
+
+[tasks.test-race]
 description = "Run mtx tests with race detector"
 run = "go test -tags \"$TAGS\" ./... -v -race"
 

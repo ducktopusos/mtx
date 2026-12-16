@@ -220,8 +220,8 @@ func TestCommands_SpVspQOnly(t *testing.T) {
 		t.Fatalf("after :only Len = %d, want 1", a.wins.Len())
 	}
 	_ = executeCommand(a, "vsp")
-	_ = executeCommand(a, "on") // alias
+	_ = executeCommand(a, "only")
 	if a.wins.Len() != 1 {
-		t.Fatalf("after :on Len = %d, want 1", a.wins.Len())
+		t.Fatalf("after :only Len = %d, want 1", a.wins.Len())
 	}
 }

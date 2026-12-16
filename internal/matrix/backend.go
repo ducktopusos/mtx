@@ -62,6 +62,7 @@ type Backend struct {
 	mu      sync.Mutex
 	rooms   map[id.RoomID]*database.Room
 	invites map[id.RoomID]*database.InvitedRoom
+	starred map[id.RoomID]bool
 	names   map[id.UserID]string
 	// avatars are users' avatar mxc URLs, like names: the first room
 	// that states one wins until a member event changes it.
@@ -108,6 +109,7 @@ func Open(dbPath string, pickleKey []byte, log zerolog.Logger) (*Backend, error)
 		idx:     newTSIndex(),
 		rooms:   make(map[id.RoomID]*database.Room),
 		invites: make(map[id.RoomID]*database.InvitedRoom),
+		starred: make(map[id.RoomID]bool),
 		names:   make(map[id.UserID]string),
 		avatars: make(map[id.UserID]id.ContentURIString),
 		mutes:   make(map[id.RoomID]int64),
@@ -125,6 +127,12 @@ func Open(dbPath string, pickleKey []byte, log zerolog.Logger) (*Backend, error)
 func (b *Backend) Load(ctx context.Context) (id.UserID, error) {
 	if err := b.cli.DB.Upgrade(ctx); err != nil {
 		return "", fmt.Errorf("upgrading database: %w", err)
+	}
+	if err := b.ensureStarredTable(ctx); err != nil {
+		return "", err
+	}
+	if err := b.loadStarred(ctx); err != nil {
+		return "", err
 	}
 	userID, err := b.cli.DB.Account.GetFirstUserID(ctx)
 	if err != nil {
@@ -264,8 +272,8 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 		if old.UnreadCounts != sr.Meta.UnreadCounts || !ptrEq(old.MarkedUnread, sr.Meta.MarkedUnread) {
 			readChanged = true
 		}
-		oldItem, oldOK := b.channelItem(old)
-		newItem, newOK := b.channelItem(sr.Meta)
+		oldItem, oldOK := b.channelItemLocked(old)
+		newItem, newOK := b.channelItemLocked(sr.Meta)
 		if oldOK != newOK || oldItem != newItem {
 			// Renamed, became a DM, got tombstoned...: the sidebar
 			// upserts by ID, and a full refresh drops vanished rows.
@@ -846,14 +854,86 @@ func roomType(r *database.Room) string {
 	}
 }
 
+func (b *Backend) ensureStarredTable(ctx context.Context) error {
+	_, err := b.cli.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS mtx_starred (room_id TEXT NOT NULL PRIMARY KEY)`)
+	return err
+}
+
+func (b *Backend) loadStarred(ctx context.Context) error {
+	rows, err := b.cli.DB.Query(ctx, `SELECT room_id FROM mtx_starred`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for rows.Next() {
+		var roomID string
+		if err := rows.Scan(&roomID); err != nil {
+			return err
+		}
+		b.starred[id.RoomID(roomID)] = true
+	}
+	return rows.Err()
+}
+
+func (b *Backend) setStarredRoom(ctx context.Context, roomID id.RoomID, starred bool) error {
+	var err error
+	if starred {
+		err = b.cli.Client.AddTag(ctx, roomID, event.RoomTagFavourite, 0.5)
+	} else {
+		err = b.cli.Client.RemoveTag(ctx, roomID, event.RoomTagFavourite)
+	}
+	if err != nil {
+		return err
+	}
+	// Keep a local mirror for fast startup/display.
+	var dbErr error
+	if starred {
+		_, dbErr = b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_starred (room_id) VALUES (?)`, roomID)
+	} else {
+		_, dbErr = b.cli.DB.Exec(ctx, `DELETE FROM mtx_starred WHERE room_id = ?`, roomID)
+	}
+	if dbErr != nil {
+		b.log.Warn().Err(dbErr).Str("room_id", string(roomID)).Msg("failed to persist starred mirror")
+	}
+	b.mu.Lock()
+	if starred {
+		b.starred[roomID] = true
+	} else {
+		delete(b.starred, roomID)
+	}
+	b.mu.Unlock()
+	return nil
+}
+
+func (b *Backend) isStarred(roomID id.RoomID) bool {
+	b.mu.Lock()
+	v := b.starred[roomID]
+	b.mu.Unlock()
+	return v
+}
+
 func (b *Backend) channelItem(r *database.Room) (sidebar.ChannelItem, bool) {
+	b.mu.Lock()
+	starred := b.starred[r.ID]
+	b.mu.Unlock()
+	return b.channelItemWith(r, starred)
+}
+
+func (b *Backend) channelItemLocked(r *database.Room) (sidebar.ChannelItem, bool) {
+	return b.channelItemWith(r, b.starred[r.ID])
+}
+
+func (b *Backend) channelItemWith(r *database.Room, starred bool) (sidebar.ChannelItem, bool) {
 	if isSpace(r) || r.Tombstone != nil {
 		return sidebar.ChannelItem{}, false
 	}
 	item := sidebar.ChannelItem{
-		ID:   string(r.ID),
-		Name: roomName(r),
-		Type: roomType(r),
+		ID:        string(r.ID),
+		Name:      roomName(r),
+		Type:      roomType(r),
+		IsStarred: starred,
 	}
 	if r.DMUserID != nil {
 		item.DMUserID = string(*r.DMUserID)
@@ -945,7 +1025,7 @@ func (b *Backend) channelListLocked(ws string) []sidebar.ChannelItem {
 	now := time.Now()
 	var items []sidebar.ChannelItem
 	for _, r := range rooms {
-		if item, ok := b.channelItem(r); ok {
+		if item, ok := b.channelItemLocked(r); ok {
 			item.IsMuted = b.mutedLocked(r.ID, now)
 			items = append(items, item)
 		}
