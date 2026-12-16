@@ -349,9 +349,9 @@ func TestSlashMsg_KeepsAnExistingDraft(t *testing.T) {
 // set synchronously: the status bar and the OpenConversation calls.
 func TestSlashMsg_UsageErrors(t *testing.T) {
 	cases := map[string]string{
-		"/msg":             "Usage: /msg @someone [message]",
-		"/msg hello there": "Usage: /msg @someone [message]",
-		"/msg @nobody hi":  "No one called @nobody",
+		"/msg":              "Usage: /msg @someone [message]",
+		"/msg hello there":  "Usage: /msg @someone [message]",
+		"/msg @nobody hi":   "No one called @nobody",
 		"/msg <#C2|random>": "Usage: /msg @someone [message]",
 	}
 	for typed, want := range cases {
