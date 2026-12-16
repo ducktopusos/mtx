@@ -129,10 +129,9 @@ func (b *Backend) Load(ctx context.Context) (id.UserID, error) {
 		return "", fmt.Errorf("upgrading database: %w", err)
 	}
 	if err := b.ensureStarredTable(ctx); err != nil {
-		return "", err
-	}
-	if err := b.loadStarred(ctx); err != nil {
-		return "", err
+		b.log.Warn().Err(err).Msg("creating starred table")
+	} else if err := b.loadStarred(ctx); err != nil {
+		b.log.Warn().Err(err).Msg("loading starred rooms")
 	}
 	userID, err := b.cli.DB.Account.GetFirstUserID(ctx)
 	if err != nil {
