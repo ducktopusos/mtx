@@ -1,8 +1,8 @@
 // internal/ui/app_thread_broadcast_test.go
 //
-// Tests for Matrix's "Also send to #channel" thread-reply broadcast:
+// Tests for Matrix's "Also send to #room" thread-reply broadcast:
 // ctrl+o toggle in the thread compose, the optimistic thread_broadcast
-// row in the channel feed, the authoritative swap on success, and the
+// row in the room feed, the authoritative swap on success, and the
 // rollback on failure.
 package ui
 
@@ -24,7 +24,7 @@ func newThreadBroadcastApp(t *testing.T) *App {
 	t.Helper()
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1700000000.000100"}, nil, "C1", "1700000000.000100")
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
@@ -74,8 +74,8 @@ func TestHandleInsertMode_CtrlOTogglesThreadBroadcast(t *testing.T) {
 func TestThreadComposeBroadcastRender(t *testing.T) {
 	styles.Apply("default", config.Theme{})
 	app := newThreadBroadcastApp(t)
-	app.channelNames = map[string]string{"C1": "newsroom"}
-	app.threadCompose.SetChannel("newsroom")
+	app.roomNames = map[string]string{"C1": "newsroom"}
+	app.threadCompose.SetRoom("newsroom")
 	app.threadCompose.SetBroadcast(true)
 	app.threadCompose.SetValue("draft reply")
 
@@ -130,30 +130,30 @@ func TestHandleInsertMode_AltEnterSendsThreadBroadcast(t *testing.T) {
 	}
 }
 
-// TestHandleInsertMode_CtrlOInactiveOnChannelCompose guards the
-// thread-compose-only scope: ctrl+o while composing a channel message
+// TestHandleInsertMode_CtrlOInactiveOnRoomCompose guards the
+// thread-compose-only scope: ctrl+o while composing a room message
 // must be forwarded to the textarea, not flip any broadcast state.
-func TestHandleInsertMode_CtrlOInactiveOnChannelCompose(t *testing.T) {
+func TestHandleInsertMode_CtrlOInactiveOnRoomCompose(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 
 	app.handleInsertMode(tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl})
 	if app.compose.Broadcast() {
-		t.Error("channel compose must never expose a broadcast toggle")
+		t.Error("room compose must never expose a broadcast toggle")
 	}
 }
 
-// TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap covers the
-// feed path: a broadcast reply optimistically lands in the channel
+// TestSendThreadReply_BroadcastOptimisticRoomRowAndSwap covers the
+// feed path: a broadcast reply optimistically lands in the room
 // pane as a thread_broadcast row (with the local placeholder TS), and
 // ThreadReplySentMsg swaps it for the authoritative message.
-func TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap(t *testing.T) {
+func TestSendThreadReply_BroadcastOptimisticRoomRowAndSwap(t *testing.T) {
 	app := newThreadBroadcastApp(t)
 
 	app.Update(SendThreadReplyMsg{
-		ChannelID: "C1",
+		RoomID:    "C1",
 		ThreadTS:  "1700000000.000100",
 		Text:      "heads up",
 		Broadcast: true,
@@ -163,34 +163,34 @@ func TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap(t *testing.T) {
 	if got := app.threadPanel.ReplyCount(); got != 1 {
 		t.Fatalf("thread panel replies = %d, want 1", got)
 	}
-	// ...and the channel feed got a thread_broadcast placeholder.
+	// ...and the room feed got a thread_broadcast placeholder.
 	paneMsgs := app.messagepane.Messages()
 	if len(paneMsgs) != 1 {
-		t.Fatalf("channel pane messages = %d, want 1 optimistic broadcast row", len(paneMsgs))
+		t.Fatalf("room pane messages = %d, want 1 optimistic broadcast row", len(paneMsgs))
 	}
 	localTS := paneMsgs[0].TS
 	if !strings.HasPrefix(localTS, "local:") {
-		t.Fatalf("channel row TS = %q, want local:... placeholder", localTS)
+		t.Fatalf("room row TS = %q, want local:... placeholder", localTS)
 	}
 	if paneMsgs[0].Subtype != "thread_broadcast" {
-		t.Errorf("channel row Subtype = %q, want thread_broadcast", paneMsgs[0].Subtype)
+		t.Errorf("room row Subtype = %q, want thread_broadcast", paneMsgs[0].Subtype)
 	}
 	if paneMsgs[0].ThreadTS != "1700000000.000100" {
-		t.Errorf("channel row ThreadTS = %q, want parent thread ts", paneMsgs[0].ThreadTS)
+		t.Errorf("room row ThreadTS = %q, want parent thread ts", paneMsgs[0].ThreadTS)
 	}
 
-	// Non-broadcast send must NOT touch the channel feed.
+	// Non-broadcast send must NOT touch the room feed.
 	app.Update(SendThreadReplyMsg{
-		ChannelID: "C1",
-		ThreadTS:  "1700000000.000100",
-		Text:      "quiet reply",
+		RoomID:   "C1",
+		ThreadTS: "1700000000.000100",
+		Text:     "quiet reply",
 	})
 	if got := len(app.messagepane.Messages()); got != 1 {
-		t.Fatalf("non-broadcast reply added a channel row: %d rows, want 1", got)
+		t.Fatalf("non-broadcast reply added a room row: %d rows, want 1", got)
 	}
 
 	app.Update(ThreadReplySentMsg{
-		ChannelID: "C1",
+		RoomID:    "C1",
 		ThreadTS:  "1700000000.000100",
 		LocalTS:   localTS,
 		Broadcast: true,
@@ -203,7 +203,7 @@ func TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap(t *testing.T) {
 
 	paneMsgs = app.messagepane.Messages()
 	if len(paneMsgs) != 1 {
-		t.Fatalf("post-swap channel rows = %d, want 1", len(paneMsgs))
+		t.Fatalf("post-swap room rows = %d, want 1", len(paneMsgs))
 	}
 	if paneMsgs[0].TS != "1700000050.000400" {
 		t.Errorf("post-swap TS = %q, want authoritative Matrix ts", paneMsgs[0].TS)
@@ -213,14 +213,14 @@ func TestSendThreadReply_BroadcastOptimisticChannelRowAndSwap(t *testing.T) {
 	}
 }
 
-// TestSendThreadReply_BroadcastFailureRollsBackChannelRow ensures a
+// TestSendThreadReply_BroadcastFailureRollsBackRoomRow ensures a
 // failed broadcast send removes the optimistic row from BOTH the
-// thread panel and the channel feed.
-func TestSendThreadReply_BroadcastFailureRollsBackChannelRow(t *testing.T) {
+// thread panel and the room feed.
+func TestSendThreadReply_BroadcastFailureRollsBackRoomRow(t *testing.T) {
 	app := newThreadBroadcastApp(t)
 
 	app.Update(SendThreadReplyMsg{
-		ChannelID: "C1",
+		RoomID:    "C1",
 		ThreadTS:  "1700000000.000100",
 		Text:      "heads up",
 		Broadcast: true,
@@ -228,7 +228,7 @@ func TestSendThreadReply_BroadcastFailureRollsBackChannelRow(t *testing.T) {
 	localTS := app.messagepane.Messages()[0].TS
 
 	app.Update(ThreadReplySendFailedMsg{
-		ChannelID: "C1",
+		RoomID:    "C1",
 		ThreadTS:  "1700000000.000100",
 		LocalTS:   localTS,
 		Broadcast: true,
@@ -236,7 +236,7 @@ func TestSendThreadReply_BroadcastFailureRollsBackChannelRow(t *testing.T) {
 	})
 
 	if got := len(app.messagepane.Messages()); got != 0 {
-		t.Errorf("channel rows after failure = %d, want 0", got)
+		t.Errorf("room rows after failure = %d, want 0", got)
 	}
 	if got := app.threadPanel.ReplyCount(); got != 0 {
 		t.Errorf("thread replies after failure = %d, want 0", got)
@@ -245,11 +245,11 @@ func TestSendThreadReply_BroadcastFailureRollsBackChannelRow(t *testing.T) {
 
 // TestOpenThread_ClearsBroadcastToggle locks in the per-thread scope
 // of the toggle: opening a (different) thread resets "also send to
-// channel" so it can't silently leak into the next thread.
+// room" so it can't silently leak into the next thread.
 func TestOpenThread_ClearsBroadcastToggle(t *testing.T) {
 	app := newThreadBroadcastApp(t)
 	app.threadCompose.SetBroadcast(true)
-	app.channelNames = map[string]string{"C1": "general"}
+	app.roomNames = map[string]string{"C1": "general"}
 
 	cmd := app.openThreadPanel(messages.MessageItem{TS: "1700000099.000001"}, "C1", "1700000099.000001")
 	_ = cmd
@@ -260,24 +260,24 @@ func TestOpenThread_ClearsBroadcastToggle(t *testing.T) {
 	if got := app.threadCompose.Value(); got != "" {
 		t.Errorf("compose should be empty on thread open, got %q", got)
 	}
-	// The thread compose must learn the real channel name so the hint
+	// The thread compose must learn the real room name so the hint
 	// and placeholder read "#general", not a synthetic label.
 	app.threadCompose.SetBroadcast(true)
 	view := app.threadCompose.View(60, true)
 	if !strings.Contains(view, "also send to #general") {
-		t.Errorf("hint should use the resolved channel name, got:\n%s", view)
+		t.Errorf("hint should use the resolved room name, got:\n%s", view)
 	}
 }
 
-// TestNewMessage_InboundThreadBroadcastRendersInChannelFeed tests an
+// TestNewMessage_InboundThreadBroadcastRendersInRoomFeed tests an
 // inbound WebSocket message from another user with subtype thread_broadcast:
-// 1. It must append to the parent channel's message feed as a thread_broadcast row.
-// 2. It must increment the parent thread's reply count in the channel feed.
+// 1. It must append to the parent room's message feed as a thread_broadcast row.
+// 2. It must increment the parent thread's reply count in the room feed.
 // 3. If the thread panel is open for that thread, it must also append to the thread replies.
-func TestNewMessage_InboundThreadBroadcastRendersInChannelFeed(t *testing.T) {
+func TestNewMessage_InboundThreadBroadcastRendersInRoomFeed(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	parent := messages.MessageItem{
 		TS:   "1700000000.000100",
@@ -289,7 +289,7 @@ func TestNewMessage_InboundThreadBroadcastRendersInChannelFeed(t *testing.T) {
 
 	// Inbound WS message from another user with subtype="thread_broadcast"
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS:        "1700000050.000200",
 			UserID:    "UOTHER",
@@ -300,10 +300,10 @@ func TestNewMessage_InboundThreadBroadcastRendersInChannelFeed(t *testing.T) {
 		},
 	})
 
-	// 1. Channel feed must now have 2 messages: parent + broadcast reply
+	// 1. Room feed must now have 2 messages: parent + broadcast reply
 	feedMsgs := app.messagepane.Messages()
 	if len(feedMsgs) != 2 {
-		t.Fatalf("channel feed messages = %d, want 2 (parent + broadcast)", len(feedMsgs))
+		t.Fatalf("room feed messages = %d, want 2 (parent + broadcast)", len(feedMsgs))
 	}
 	if feedMsgs[0].ReplyCount != 1 {
 		t.Errorf("parent reply count = %d, want 1", feedMsgs[0].ReplyCount)
@@ -325,7 +325,7 @@ func TestNewMessage_InboundThreadBroadcastRendersInChannelFeed(t *testing.T) {
 }
 
 // TestOpenThread_FromBroadcastRowUsesRealParent pins the fix for
-// opening a thread from its thread_broadcast row in the channel feed:
+// opening a thread from its thread_broadcast row in the room feed:
 // the panel's parent must be the thread's actual parent message, not
 // the broadcast reply itself (which would then render twice — once as
 // the "parent" and once as the reply). Driven by a real Enter through
@@ -336,8 +336,8 @@ func TestOpenThread_FromBroadcastRowUsesRealParent(t *testing.T) {
 		TS: "1700000050.000200", UserID: "U2", Text: "tuletan kord veel meelde!",
 		ThreadTS: "1700000000.000100", Subtype: "thread_broadcast",
 	}
-	app := newTestApp(t, withSize(120, 30), withMessages(parent, broadcast), withActiveChannel("C1"), withRender())
-	app.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	app := newTestApp(t, withSize(120, 30), withMessages(parent, broadcast), withActiveRoom("C1"), withRender())
+	app.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: []messages.MessageItem{broadcast}}
 	})
 
@@ -383,9 +383,9 @@ func TestThreadRepliesLoaded_ReplacesMismatchedParentFromCache(t *testing.T) {
 		ThreadTS: parent.TS, Subtype: "thread_broadcast",
 	}
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		CacheRead: func(ids.ChannelID, ids.ThreadTS) []messages.MessageItem {
+		CacheRead: func(ids.RoomID, ids.ThreadTS) []messages.MessageItem {
 			return []messages.MessageItem{parent, reply}
 		},
 	}))

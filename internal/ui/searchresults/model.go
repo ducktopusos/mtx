@@ -1,5 +1,5 @@
 // Package searchresults is the workspace-wide message search modal
-// (ctrl+f). Unlike channelfinder it does not filter locally: Enter
+// (ctrl+f). Unlike roomfinder it does not filter locally: Enter
 // submits the query to Matrix's search.messages and the caller injects
 // results via SetResults/SetError.
 package searchresults
@@ -25,18 +25,18 @@ var _ interface {
 	chrome.Clickable
 } = (*Model)(nil)
 
-// Item is one search hit, rendered as a block: a "#channel  author
+// Item is one search hit, rendered as a block: a "#room  author
 // time" metadata line over two indented snippet lines. Built from
-// Matrix's search response, so uncached channels/users display fine.
+// Matrix's search response, so uncached rooms/users display fine.
 type Item struct {
-	ChannelID   string
-	ChannelName string
-	UserName    string
-	TS          string
-	ThreadTS    string // non-empty: hit is a thread reply
-	Text        string
-	Timestamp   string // pre-formatted for display
-	IsDM        bool   // render the channel as "@name" instead of "#name"
+	RoomID    string
+	RoomName  string
+	UserName  string
+	TS        string
+	ThreadTS  string // non-empty: hit is a thread reply
+	Text      string
+	Timestamp string // pre-formatted for display
+	IsDM      bool   // render the room as "@name" instead of "#name"
 }
 
 // Action tells the mode handler what a keypress did.
@@ -72,13 +72,13 @@ type Model struct {
 	highlightTerms []string
 
 	// Modifier completion: while the last query token is in:, from:,
-	// to: or with:, sugg lists matching channels or people under the
+	// to: or with:, sugg lists matching rooms or people under the
 	// input. suggSel is -1 until up/down picks a row, so Enter still
 	// submits what was typed.
-	channels []string
-	people   []Person
-	sugg     []suggestion
-	suggSel  int
+	rooms   []string
+	people  []Person
+	sugg    []suggestion
+	suggSel int
 }
 
 // Person is a from:/to:/with: completion target.
@@ -111,11 +111,11 @@ func (m *Model) Open() {
 	m.sugg, m.suggSel = nil, -1
 }
 
-// SetCompletions installs the channel names offered after in: and the
+// SetCompletions installs the room names offered after in: and the
 // people offered after from:, to: and with:. Both are copied and
 // sorted here, so the caller can build them from maps.
-func (m *Model) SetCompletions(channels []string, people []Person) {
-	m.channels = slices.Sorted(slices.Values(channels))
+func (m *Model) SetCompletions(rooms []string, people []Person) {
+	m.rooms = slices.Sorted(slices.Values(rooms))
 	m.people = slices.SortedFunc(slices.Values(people), func(a, b Person) int {
 		return cmp.Compare(a.Handle, b.Handle)
 	})
@@ -256,7 +256,7 @@ func (m *Model) HandleKey(keyStr string) Action {
 // refreshSuggestions recomputes the completion list from the query's
 // last token. Typing only ever appends, so that token is the one under
 // the cursor. The value's sigil is optional: in:gen and in:#gen match
-// the same channels.
+// the same rooms.
 func (m *Model) refreshSuggestions() {
 	m.sugg, m.suggSel = nil, -1
 	op, val, ok := strings.Cut(m.query[strings.LastIndexByte(m.query, ' ')+1:], ":")
@@ -266,7 +266,7 @@ func (m *Model) refreshSuggestions() {
 	switch strings.ToLower(op) {
 	case "in":
 		q := text.Fold(strings.TrimPrefix(val, "#"))
-		for _, c := range m.channels {
+		for _, c := range m.rooms {
 			if len(m.sugg) == maxSuggestions {
 				break
 			}
@@ -312,7 +312,7 @@ func (m *Model) acceptSuggestion() {
 func listTopOffset() int { return chrome.BodyTop(messages.ChromeStyles(), true) }
 
 // rowLines is how many screen lines each result row occupies: a
-// metadata line (#channel  author  time), two snippet lines, and a
+// metadata line (#room  author  time), two snippet lines, and a
 // blank separator line.
 const rowLines = 4
 
@@ -545,7 +545,7 @@ func splitAtWidth(s string, w int) (head, tail string) {
 // resultRows renders the visible window of result rows plus the
 // "showing K of N" footer when the server reported more matches than
 // were fetched. Each result is rowLines (4) screen lines: a metadata
-// line ("#channel  author  timestamp"), two 2-space-indented snippet
+// line ("#room  author  timestamp"), two 2-space-indented snippet
 // lines (the second truncated with "…" when more remains, or blank
 // when the snippet fits on one), and a blank separator.
 // When the fetched list overflows the visible window a proportional
@@ -594,7 +594,7 @@ func (m Model) resultRows(innerWidth, termHeight int) []string {
 		item := m.items[i]
 		isSelected := i == m.selected
 
-		// Render fragments separately (see channelfinder): a single
+		// Render fragments separately (see roomfinder): a single
 		// outer style over pre-styled text would lose attributes
 		// after each inner ANSI reset.
 		chanStyle := lipgloss.NewStyle().Background(bg).Foreground(styles.TextMuted)
@@ -610,13 +610,13 @@ func (m Model) resultRows(innerWidth, termHeight int) []string {
 			sigil = "@"
 		}
 		snippet := flattenText(item.Text)
-		// Header fields are flattened too: a control rune in a channel
+		// Header fields are flattened too: a control rune in a room
 		// or author name would break the width math below.
-		channelName := flattenText(item.ChannelName)
+		roomName := flattenText(item.RoomName)
 		userName := flattenText(item.UserName)
 
-		// Line 1: metadata only — channel, author, timestamp.
-		line1 := chanStyle.Render(sigil+channelName) + "  " +
+		// Line 1: metadata only — room, author, timestamp.
+		line1 := chanStyle.Render(sigil+roomName) + "  " +
 			nameStyle.Render(userName) + "  " +
 			chanStyle.Render(item.Timestamp)
 		// Defensive: an overlong header still must not wrap the box.

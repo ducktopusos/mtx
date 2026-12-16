@@ -15,7 +15,7 @@ func newApp_WithOpenConvCapture(t *testing.T) (*App, *capturedOpenConv) {
 	// builder set no dimensions.
 	app := newTestApp(t,
 		withSize(0, 0),
-		withChannelService(core.ChannelServiceFuncs{
+		withRoomService(core.RoomServiceFuncs{
 			OpenConversation: func(userIDs []string, requestID uint64) core.Cmd {
 				cap.calls = append(cap.calls, openConvCall{UserIDs: userIDs, RequestID: requestID})
 				return nil // tests synthesize the result message directly
@@ -49,13 +49,13 @@ func TestReducer_EnterNewMessageMsg_OpensPickerAndEntersMode(t *testing.T) {
 	}
 }
 
-func TestReducer_NewMessageOpenedMsg_SwitchesChannelAndEntersInsertMode(t *testing.T) {
+func TestReducer_NewMessageOpenedMsg_SwitchesRoomAndEntersInsertMode(t *testing.T) {
 	app, _ := newApp_WithOpenConvCapture(t)
 	_, _ = app.Update(EnterNewMessageMsg{})
 	app.newMessageInFlightID = 7 // simulate an in-flight submit
 
 	_, cmd := app.Update(NewMessageOpenedMsg{
-		ChannelID:   "D123",
+		RoomID:      "D123",
 		AlreadyOpen: true,
 		UserIDs:     []string{"U1"},
 		RequestID:   7,
@@ -67,17 +67,17 @@ func TestReducer_NewMessageOpenedMsg_SwitchesChannelAndEntersInsertMode(t *testi
 	if app.newMessagePicker.IsVisible() {
 		t.Error("expected picker closed")
 	}
-	// The reducer should emit a ChannelSelectedMsg (batched with
+	// The reducer should emit a RoomSelectedMsg (batched with
 	// a compose-focus cmd).
 	if cmd == nil {
-		t.Fatal("expected a tea.Cmd that fires ChannelSelectedMsg")
+		t.Fatal("expected a tea.Cmd that fires RoomSelectedMsg")
 	}
-	sel, ok := findChannelSelected(cmd())
+	sel, ok := findRoomSelected(cmd())
 	if !ok {
-		t.Fatalf("expected ChannelSelectedMsg in batch, got %T", cmd())
+		t.Fatalf("expected RoomSelectedMsg in batch, got %T", cmd())
 	}
 	if sel.ID != "D123" {
-		t.Errorf("expected ChannelID=D123, got %s", sel.ID)
+		t.Errorf("expected RoomID=D123, got %s", sel.ID)
 	}
 }
 
@@ -89,8 +89,8 @@ func TestReducer_NewMessageOpenedMsg_DisabledDMDropsInsertMode(t *testing.T) {
 		mark     func(a *App)
 		wantMode Mode
 	}{
-		{"read-only", func(a *App) { a.readOnlyChannels = map[string]bool{"D000": true} }, ModeNormal},
-		{"unsendable", func(a *App) { a.unsendableChannels = map[string]bool{"D000": true} }, ModeNormal},
+		{"read-only", func(a *App) { a.readOnlyRooms = map[string]bool{"D000": true} }, ModeNormal},
+		{"unsendable", func(a *App) { a.unsendableRooms = map[string]bool{"D000": true} }, ModeNormal},
 		{"control sendable", func(a *App) {}, ModeInsert},
 	}
 	for _, tc := range cases {
@@ -101,7 +101,7 @@ func TestReducer_NewMessageOpenedMsg_DisabledDMDropsInsertMode(t *testing.T) {
 			app.newMessageInFlightID = 7
 
 			_, cmd := app.Update(NewMessageOpenedMsg{
-				ChannelID:   "D000",
+				RoomID:      "D000",
 				AlreadyOpen: true,
 				UserIDs:     []string{"U1"},
 				RequestID:   7,
@@ -109,9 +109,9 @@ func TestReducer_NewMessageOpenedMsg_DisabledDMDropsInsertMode(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("expected a cmd")
 			}
-			sel, ok := findChannelSelected(cmd())
+			sel, ok := findRoomSelected(cmd())
 			if !ok {
-				t.Fatal("expected ChannelSelectedMsg")
+				t.Fatal("expected RoomSelectedMsg")
 			}
 			_, _ = app.Update(sel)
 
@@ -130,10 +130,10 @@ func TestReducer_NewMessageOpenedMsg_DisabledDMDropsInsertMode(t *testing.T) {
 	}
 }
 
-// findChannelSelected walks a tea.Cmd result (which may be a
-// tea.BatchMsg) and returns the first ChannelSelectedMsg it finds.
-func findChannelSelected(msg tea.Msg) (ChannelSelectedMsg, bool) {
-	if sel, ok := msg.(ChannelSelectedMsg); ok {
+// findRoomSelected walks a tea.Cmd result (which may be a
+// tea.BatchMsg) and returns the first RoomSelectedMsg it finds.
+func findRoomSelected(msg tea.Msg) (RoomSelectedMsg, bool) {
+	if sel, ok := msg.(RoomSelectedMsg); ok {
 		return sel, true
 	}
 	if batch, ok := msg.(tea.BatchMsg); ok {
@@ -141,12 +141,12 @@ func findChannelSelected(msg tea.Msg) (ChannelSelectedMsg, bool) {
 			if c == nil {
 				continue
 			}
-			if sel, ok := findChannelSelected(c()); ok {
+			if sel, ok := findRoomSelected(c()); ok {
 				return sel, true
 			}
 		}
 	}
-	return ChannelSelectedMsg{}, false
+	return RoomSelectedMsg{}, false
 }
 
 func TestReducer_NewMessageOpenedMsg_DroppedWhenCancelled(t *testing.T) {
@@ -157,7 +157,7 @@ func TestReducer_NewMessageOpenedMsg_DroppedWhenCancelled(t *testing.T) {
 	priorMode := app.mode
 
 	_, cmd := app.Update(NewMessageOpenedMsg{
-		ChannelID: "D123",
+		RoomID:    "D123",
 		RequestID: 7,
 	})
 
@@ -177,7 +177,7 @@ func TestReducer_NewMessageOpenedMsg_DroppedWhenRequestIDMismatches(t *testing.T
 
 	// Late arrival for an older request 7.
 	_, cmd := app.Update(NewMessageOpenedMsg{
-		ChannelID: "D123",
+		RoomID:    "D123",
 		RequestID: 7,
 	})
 
@@ -196,7 +196,7 @@ func TestReducer_NewMessageOpenedMsg_AlreadyOpenSkipsCacheInsert(t *testing.T) {
 	priorCount := len(app.sidebar.AllItems())
 
 	_, _ = app.Update(NewMessageOpenedMsg{
-		ChannelID:   "D456",
+		RoomID:      "D456",
 		AlreadyOpen: true,
 		UserIDs:     []string{"U1"},
 		RequestID:   1,
@@ -207,13 +207,13 @@ func TestReducer_NewMessageOpenedMsg_AlreadyOpenSkipsCacheInsert(t *testing.T) {
 	}
 }
 
-func TestReducer_NewMessageOpenedMsg_NewChannelInsertedAsDM(t *testing.T) {
+func TestReducer_NewMessageOpenedMsg_NewRoomInsertedAsDM(t *testing.T) {
 	app, _ := newApp_WithOpenConvCapture(t)
 	_, _ = app.Update(EnterNewMessageMsg{})
 	app.newMessageInFlightID = 1
 
 	_, _ = app.Update(NewMessageOpenedMsg{
-		ChannelID:   "D789",
+		RoomID:      "D789",
 		AlreadyOpen: false,
 		UserIDs:     []string{"U1"},
 		RequestID:   1,
@@ -236,13 +236,13 @@ func TestReducer_NewMessageOpenedMsg_NewChannelInsertedAsDM(t *testing.T) {
 	}
 }
 
-func TestReducer_NewMessageOpenedMsg_NewChannelInsertedAsGroupDM(t *testing.T) {
+func TestReducer_NewMessageOpenedMsg_NewRoomInsertedAsGroupDM(t *testing.T) {
 	app, _ := newApp_WithOpenConvCapture(t)
 	_, _ = app.Update(EnterNewMessageMsg{})
 	app.newMessageInFlightID = 1
 
 	_, _ = app.Update(NewMessageOpenedMsg{
-		ChannelID:   "G999",
+		RoomID:      "G999",
 		AlreadyOpen: false,
 		UserIDs:     []string{"U1", "U2"},
 		RequestID:   1,
@@ -318,7 +318,7 @@ func TestEndToEnd_CtrlN_SelectUser_Enter_OpensDM(t *testing.T) {
 	// 4. The mode handler would call OpenConversation here. Simulate.
 	app.newMessageInFlightID++
 	reqID := app.newMessageInFlightID
-	_ = app.channels.OpenConversation(result.UserIDs, reqID)
+	_ = app.rooms.OpenConversation(result.UserIDs, reqID)
 
 	if len(cap.calls) != 1 {
 		t.Fatalf("step 4: expected exactly 1 OpenConversation call, got %d", len(cap.calls))
@@ -329,7 +329,7 @@ func TestEndToEnd_CtrlN_SelectUser_Enter_OpensDM(t *testing.T) {
 
 	// 5. Matrix returns success; reducer transitions to ModeInsert.
 	_, cmd := app.Update(NewMessageOpenedMsg{
-		ChannelID:   "D123",
+		RoomID:      "D123",
 		AlreadyOpen: true,
 		UserIDs:     []string{"U1"},
 		RequestID:   reqID,
@@ -342,11 +342,11 @@ func TestEndToEnd_CtrlN_SelectUser_Enter_OpensDM(t *testing.T) {
 		t.Error("step 5: expected picker hidden")
 	}
 
-	// 6. The cmd should emit ChannelSelectedMsg{ID: D123, Type: dm}
+	// 6. The cmd should emit RoomSelectedMsg{ID: D123, Type: dm}
 	// (batched with a compose-focus cmd).
-	sel, ok := findChannelSelected(cmd())
+	sel, ok := findRoomSelected(cmd())
 	if !ok {
-		t.Fatalf("step 6: expected ChannelSelectedMsg in batch, got %T", cmd())
+		t.Fatalf("step 6: expected RoomSelectedMsg in batch, got %T", cmd())
 	}
 	if sel.ID != "D123" || sel.Type != "dm" {
 		t.Errorf("step 6: want {D123, dm}, got {%s, %s}", sel.ID, sel.Type)

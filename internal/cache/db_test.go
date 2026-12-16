@@ -17,7 +17,7 @@ func TestNewDB(t *testing.T) {
 	defer db.Close()
 
 	// Verify tables exist by querying them
-	tables := []string{"workspaces", "users", "channels", "messages", "reactions", "files", "channel_visits", "marks"}
+	tables := []string{"workspaces", "users", "rooms", "messages", "reactions", "files", "room_visits", "marks"}
 	for _, table := range tables {
 		var count int
 		err := db.conn.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count)
@@ -38,13 +38,13 @@ func TestNewDBCreatesIndexes(t *testing.T) {
 	var count int
 	err = db.conn.QueryRow(`
 		SELECT COUNT(*) FROM sqlite_master
-		WHERE type='index' AND name='idx_messages_channel'
+		WHERE type='index' AND name='idx_messages_room'
 	`).Scan(&count)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {
-		t.Error("expected idx_messages_channel index to exist")
+		t.Error("expected idx_messages_room index to exist")
 	}
 }
 
@@ -55,7 +55,7 @@ func TestMigration_AddsHasUnreadColumn(t *testing.T) {
 	}
 	defer db.Close()
 
-	rows, err := db.conn.Query("PRAGMA table_info(channels)")
+	rows, err := db.conn.Query("PRAGMA table_info(rooms)")
 	if err != nil {
 		t.Fatalf("PRAGMA: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestSubtypeMigrationOnPreExistingDB(t *testing.T) {
 		_, err = conn.Exec(`
 			CREATE TABLE messages (
 				ts TEXT NOT NULL,
-				channel_id TEXT NOT NULL,
+				room_id TEXT NOT NULL,
 				workspace_id TEXT NOT NULL,
 				user_id TEXT NOT NULL DEFAULT '',
 				text TEXT NOT NULL DEFAULT '',
@@ -227,9 +227,9 @@ func TestSubtypeMigrationOnPreExistingDB(t *testing.T) {
 				is_deleted INTEGER NOT NULL DEFAULT 0,
 				raw_json TEXT NOT NULL DEFAULT '',
 				created_at INTEGER NOT NULL DEFAULT 0,
-				PRIMARY KEY (ts, channel_id)
+				PRIMARY KEY (ts, room_id)
 			);
-			INSERT INTO messages (ts, channel_id, workspace_id, user_id, text)
+			INSERT INTO messages (ts, room_id, workspace_id, user_id, text)
 				VALUES ('1.0', 'C1', 'T1', 'U1', 'old row');
 		`)
 		if err != nil {
@@ -247,7 +247,7 @@ func TestSubtypeMigrationOnPreExistingDB(t *testing.T) {
 
 	var subtype string
 	if err := db.conn.QueryRow(
-		`SELECT subtype FROM messages WHERE ts='1.0' AND channel_id='C1'`,
+		`SELECT subtype FROM messages WHERE ts='1.0' AND room_id='C1'`,
 	).Scan(&subtype); err != nil {
 		t.Fatalf("querying subtype after migration: %v", err)
 	}
@@ -264,15 +264,15 @@ func TestSubtypeMigrationOnPreExistingDB(t *testing.T) {
 	db2.Close()
 }
 
-func TestMigrateAddsChannelsSyncedAtColumn(t *testing.T) {
+func TestMigrateAddsRoomsSyncedAtColumn(t *testing.T) {
 	db, err := New(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 
-	// Probe PRAGMA table_info for the synced_at column on channels.
-	rows, err := db.conn.Query("PRAGMA table_info(channels)")
+	// Probe PRAGMA table_info for the synced_at column on rooms.
+	rows, err := db.conn.Query("PRAGMA table_info(rooms)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestMigrateAddsChannelsSyncedAtColumn(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Error("channels table missing synced_at column")
+		t.Error("rooms table missing synced_at column")
 	}
 }
 
@@ -357,7 +357,7 @@ func TestMembershipSchema(t *testing.T) {
 	defer db.Close()
 
 	// Tables exist.
-	for _, table := range []string{"channel_members", "channel_membership_meta"} {
+	for _, table := range []string{"room_members", "room_membership_meta"} {
 		var name string
 		err := db.conn.QueryRow(
 			`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, table,
@@ -407,7 +407,7 @@ func TestMigrate_CreatesThreadSubscriptionsTable(t *testing.T) {
 	if count == 0 {
 		t.Fatalf("thread_subscriptions table missing after migrate()")
 	}
-	const wantCols = 7 // workspace_id, channel_id, thread_ts, last_read, latest_reply, active, updated_at
+	const wantCols = 7 // workspace_id, room_id, thread_ts, last_read, latest_reply, active, updated_at
 	if count != wantCols {
 		t.Fatalf("thread_subscriptions: want %d cols, got %d", wantCols, count)
 	}
@@ -451,7 +451,7 @@ func columnInfo(t *testing.T, db *DB, table, column string) (ctype string, notnu
 
 // TestMigrate_AddsVersionColumns pins the *shape* of each version
 // column, not just its presence. The type split is the substance of
-// this migration: channels/users carry numeric versions, messages
+// this migration: rooms/users carry numeric versions, messages
 // carries Matrix's opaque version string ("1783024685.163100").
 // SQLite type affinity is advisory, so declaring messages.version
 // INTEGER would not fail loudly — it would silently coerce that
@@ -471,7 +471,7 @@ func TestMigrate_AddsVersionColumns(t *testing.T) {
 		wantNotNull   int
 		wantDefault   string // dflt_value verbatim: quoted for string defaults
 	}{
-		{"channels", "version", "INTEGER", 1, "0"},
+		{"rooms", "version", "INTEGER", 1, "0"},
 		{"users", "version", "INTEGER", 1, "0"},
 		{"messages", "version", "TEXT", 1, "''"},
 	} {
@@ -512,7 +512,7 @@ func TestMigrate_VersionColumnsAreIdempotent(t *testing.T) {
 	}
 
 	for _, tc := range []struct{ table, column string }{
-		{"channels", "version"},
+		{"rooms", "version"},
 		{"users", "version"},
 		{"messages", "version"},
 	} {
@@ -529,7 +529,7 @@ func TestMigration_AddsMentionCountColumn(t *testing.T) {
 	}
 	defer db.Close()
 
-	rows, err := db.conn.Query("PRAGMA table_info(channels)")
+	rows, err := db.conn.Query("PRAGMA table_info(rooms)")
 	if err != nil {
 		t.Fatalf("PRAGMA: %v", err)
 	}
@@ -574,7 +574,7 @@ func TestSchema_FreshDBHasNoUnreadCountColumn(t *testing.T) {
 	}
 	defer db.Close()
 
-	rows, err := db.conn.Query("PRAGMA table_info(channels)")
+	rows, err := db.conn.Query("PRAGMA table_info(rooms)")
 	if err != nil {
 		t.Fatalf("PRAGMA: %v", err)
 	}
@@ -694,10 +694,10 @@ func TestMigrate_DropsLegacyThreadIndex(t *testing.T) {
 	}{
 		{"before idx_messages_thread_ts existed", []string{
 			`DROP INDEX IF EXISTS idx_messages_thread_ts`,
-			`CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_ts, channel_id)`,
+			`CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_ts, room_id)`,
 		}},
 		{"with both indexes", []string{
-			`CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_ts, channel_id)`,
+			`CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_ts, room_id)`,
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

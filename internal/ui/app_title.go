@@ -15,7 +15,7 @@ import (
 //
 //   - activeTeamID:   App.activeTeamID
 //   - workspaceName:  App.workspaceRail.NameByID(activeTeamID)
-//   - activeUnreads:  App.sidebar.UnreadChannelCount() (mute-filtered)
+//   - activeUnreads:  App.sidebar.UnreadRoomCount() (mute-filtered)
 //   - otherUnreads:   App.workspaceRail.OtherUnreadCount(activeTeamID)
 //
 // Pre-bootstrap, activeTeamID is "" and the function returns a bare

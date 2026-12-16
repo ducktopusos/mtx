@@ -8,7 +8,7 @@ const (
 	ModeInsert
 	ModeCommand
 	ModeSearch
-	ModeChannelFinder
+	ModeRoomFinder
 	ModeReactionPicker
 	ModeWorkspaceFinder
 	ModeThemeSwitcher
@@ -40,7 +40,7 @@ func (m Mode) composing() bool {
 }
 
 // IsModalOverlay reports whether the mode is a full-screen modal
-// overlay that captures input (channel finder, pickers, help,
+// overlay that captures input (room finder, pickers, help,
 // confirm, etc.), as opposed to the inline modes (normal, insert,
 // command, search) where the main tab stays interactive.
 //
@@ -49,7 +49,7 @@ func (m Mode) composing() bool {
 // the cursor on the main tab behind it.
 func (m Mode) IsModalOverlay() bool {
 	switch m {
-	case ModeChannelFinder,
+	case ModeRoomFinder,
 		ModeReactionPicker,
 		ModeWorkspaceFinder,
 		ModeThemeSwitcher,
@@ -83,7 +83,7 @@ func (m Mode) String() string {
 		return "COMMAND"
 	case ModeSearch:
 		return "SEARCH"
-	case ModeChannelFinder:
+	case ModeRoomFinder:
 		return "FIND"
 	case ModeReactionPicker:
 		return "REACT"

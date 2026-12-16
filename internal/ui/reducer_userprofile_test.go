@@ -112,7 +112,7 @@ func TestReduceUserProfile_DroppedAfterWorkspaceSwitch(t *testing.T) {
 		t.Fatalf("precondition: mode = %v, want ModeUserProfile", a.mode)
 	}
 
-	a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Channels: nil})
+	a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Rooms: nil})
 
 	if a.userProfile.IsVisible() {
 		t.Fatal("precondition: workspace switch should have closed the dialog")

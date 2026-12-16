@@ -65,8 +65,8 @@ func inlineToMrkdwn(e RichTextSectionElement) string {
 		return linkToMrkdwn(v.URL, v.Text)
 	case *RichTextSectionUserElement:
 		return "<@" + v.UserID + ">"
-	case *RichTextSectionChannelElement:
-		return "<#" + v.ChannelID + ">"
+	case *RichTextSectionRoomElement:
+		return "<#" + v.RoomID + ">"
 	case *RichTextSectionUserGroupElement:
 		return "<!subteam^" + v.UsergroupID + ">"
 	case *RichTextSectionBroadcastElement:

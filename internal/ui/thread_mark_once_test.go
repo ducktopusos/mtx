@@ -33,21 +33,21 @@ func markOnceApp(t *testing.T, fetch func() []messages.MessageItem) (*App, *[]st
 	stale := messages.MessageItem{TS: markOnceStale, UserID: "U2", ThreadTS: markOnceParent}
 	app := newTestApp(t,
 		withThreadsView([]cache.ThreadSummary{{
-			ChannelID: "C1", ThreadTS: markOnceParent, ParentTS: markOnceParent,
+			RoomID: "C1", ThreadTS: markOnceParent, ParentTS: markOnceParent,
 			ParentUserID: "U1", ParentText: "parent", LastReplyTS: markOnceFresh, Unread: true,
 		}}),
 		withView(ViewThreads),
 	)
 	var marks []string
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		CacheRead: func(ids.ChannelID, ids.ThreadTS) []messages.MessageItem {
+		CacheRead: func(ids.RoomID, ids.ThreadTS) []messages.MessageItem {
 			return []messages.MessageItem{parent, stale}
 		},
-		Fetch: func(_ ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+		Fetch: func(_ ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 			return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: fetch()}
 		},
-		Mark: func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
-			marks = append(marks, fmt.Sprintf("%s/%s/%s", channelID, threadTS, ts))
+		Mark: func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+			marks = append(marks, fmt.Sprintf("%s/%s/%s", roomID, threadTS, ts))
 			return nil
 		},
 	}))
@@ -104,8 +104,8 @@ func TestThreadOpen_MarksOnceAtFetchedNewestReply(t *testing.T) {
 		{"j/k debounce settling", func(a *App) tea.Cmd {
 			a.threadVisible = true
 			a.threadPanel.SetThread(messages.MessageItem{TS: markOnceParent}, nil, "C1", markOnceParent)
-			a.lastOpenedChannelID, a.lastOpenedThreadTS = "C1", markOnceParent
-			_, cmd := a.Update(threadFetchDebounceMsg{gen: a.pendingThreadFetchGen, channelID: "C1", threadTS: markOnceParent})
+			a.lastOpenedRoomID, a.lastOpenedThreadTS = "C1", markOnceParent
+			_, cmd := a.Update(threadFetchDebounceMsg{gen: a.pendingThreadFetchGen, roomID: "C1", threadTS: markOnceParent})
 			return cmd
 		}},
 	}
@@ -157,10 +157,10 @@ func TestThreadOpen_FetchFailureIgnoresEphemeralReply(t *testing.T) {
 			if !tc.cached {
 				threads := app.threads
 				app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-					CacheRead: func(ids.ChannelID, ids.ThreadTS) []messages.MessageItem { return nil },
-					Fetch:     func(c ids.ChannelID, th ids.ThreadTS) core.Msg { return threads.Fetch(c, th) },
-					Mark: func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
-						*marks = append(*marks, fmt.Sprintf("%s/%s/%s", channelID, threadTS, ts))
+					CacheRead: func(ids.RoomID, ids.ThreadTS) []messages.MessageItem { return nil },
+					Fetch:     func(c ids.RoomID, th ids.ThreadTS) core.Msg { return threads.Fetch(c, th) },
+					Mark: func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+						*marks = append(*marks, fmt.Sprintf("%s/%s/%s", roomID, threadTS, ts))
 						return nil
 					},
 				}))
@@ -173,7 +173,7 @@ func TestThreadOpen_FetchFailureIgnoresEphemeralReply(t *testing.T) {
 					continue
 				}
 				if !loaded.FromCache {
-					app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+					app.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 						TS: ephemeralTS, ThreadTS: markOnceParent, UserID: "UMATRIXBOT", Ephemeral: true,
 					}})
 				}

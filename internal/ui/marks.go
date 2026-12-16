@@ -16,11 +16,11 @@ package ui
 type Mark struct {
 	Location
 	// Letter is the mark name ('a'-'z' lowercase, 'A'-'Z' uppercase).
-	Letter      string
-	ChannelName string
-	ChannelType string
-	AuthorName  string
-	Excerpt     string
+	Letter     string
+	RoomName   string
+	RoomType   string
+	AuthorName string
+	Excerpt    string
 }
 
 // globalMarksTeamID is the persistence key for uppercase (global) marks.
@@ -44,7 +44,7 @@ type MarksPersistStore interface {
 }
 
 // MarksPersistStoreFuncs is the closure bundle for NewMarksPersistStore,
-// mirroring ChannelServiceFuncs / ThreadServiceFuncs.
+// mirroring RoomServiceFuncs / ThreadServiceFuncs.
 type MarksPersistStoreFuncs struct {
 	Upsert func(teamID, letter string, m Mark) error
 	List   func(teamID string) ([]Mark, error)
@@ -52,7 +52,7 @@ type MarksPersistStoreFuncs struct {
 }
 
 // marksPersistAdapter adapts a MarksPersistStoreFuncs bundle to the
-// MarksPersistStore interface, mirroring channelAdapter.
+// MarksPersistStore interface, mirroring roomAdapter.
 type marksPersistAdapter struct{ fns MarksPersistStoreFuncs }
 
 // NewMarksPersistStore returns a MarksPersistStore backed by the given

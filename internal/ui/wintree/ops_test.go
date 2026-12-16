@@ -11,7 +11,7 @@ func TestComputeRects_TilesExactly(t *testing.T) {
 	// Build: vsplit (side-by-side), then split the right window
 	// stacked. 3 windows; rects must tile bounds with no gaps or
 	// overlaps and odd extents must be fully distributed.
-	tr, a := New(Channel{ID: "C1"})
+	tr, a := New(Room{ID: "C1"})
 	bounds := Rect{X: 0, Y: 0, W: 121, H: 41} // odd on purpose
 	b, err := tr.Split(a, SplitSideBySide, bounds)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestComputeRects_TilesExactly(t *testing.T) {
 func TestComputeRects_OffsetBoundsTile(t *testing.T) {
 	// Non-zero-origin bounds: child offsets must accumulate from the
 	// bounds origin, and tiling must still be exact.
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	bounds := Rect{X: 5, Y: 3, W: 120, H: 40}
 	b, err := tr.Split(a, SplitSideBySide, bounds)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestComputeRects_OffsetBoundsTile(t *testing.T) {
 }
 
 func TestLayout_TreeShapeMatchesRects(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	bounds := Rect{X: 0, Y: 0, W: 120, H: 40}
 	b, _ := tr.Split(a, SplitSideBySide, bounds)
 	layout := tr.Layout(bounds)
@@ -92,14 +92,14 @@ func TestLayout_TreeShapeMatchesRects(t *testing.T) {
 	}
 }
 
-func TestSplit_ClonesChannelAndOrdersNewWindowAfter(t *testing.T) {
-	tr, a := New(Channel{ID: "C1", Name: "general", Type: "channel"})
+func TestSplit_ClonesRoomAndOrdersNewWindowAfter(t *testing.T) {
+	tr, a := New(Room{ID: "C1", Name: "general", Type: "room"})
 	b, err := tr.Split(a, SplitSideBySide, testBounds)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ch, _ := tr.Channel(b); ch != (Channel{ID: "C1", Name: "general", Type: "channel"}) {
-		t.Fatalf("new window channel = %+v, want clone of source", ch)
+	if ch, _ := tr.Room(b); ch != (Room{ID: "C1", Name: "general", Type: "room"}) {
+		t.Fatalf("new window room = %+v, want clone of source", ch)
 	}
 	if got := tr.Leaves(); len(got) != 2 || got[0] != a || got[1] != b {
 		t.Fatalf("Leaves() = %v, want [%v %v] (new window after/right of source)", got, a, b)
@@ -111,7 +111,7 @@ func TestSplit_ClonesChannelAndOrdersNewWindowAfter(t *testing.T) {
 }
 
 func TestSplit_StackedPlacesNewWindowBelow(t *testing.T) {
-	tr, a := New(Channel{ID: "C1"})
+	tr, a := New(Room{ID: "C1"})
 	b, err := tr.Split(a, SplitStacked, testBounds)
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestSplit_StackedPlacesNewWindowBelow(t *testing.T) {
 }
 
 func TestSplit_SameDirInsertsSiblingNotNested(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, _ := tr.Split(a, SplitSideBySide, testBounds)
 	c, err := tr.Split(b, SplitSideBySide, Rect{X: 0, Y: 0, W: 300, H: 48})
 	if err != nil {
@@ -139,7 +139,7 @@ func TestSplit_SameDirInsertsSiblingNotNested(t *testing.T) {
 }
 
 func TestSplit_RefusesWhenNoRoom(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	// Bounds too narrow for two side-by-side windows.
 	narrow := Rect{X: 0, Y: 0, W: 2*MinWidth - 1, H: 48}
 	if _, err := tr.Split(a, SplitSideBySide, narrow); !errors.Is(err, ErrNoRoom) {
@@ -156,7 +156,7 @@ func TestSplit_RefusesWhenNoRoom(t *testing.T) {
 }
 
 func TestSplit_SameDirRefusalCountsAllSiblings(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	bounds := Rect{X: 0, Y: 0, W: 3*MinWidth - 1, H: 48} // room for 2, not 3
 	b, err := tr.Split(a, SplitSideBySide, bounds)
 	if err != nil {
@@ -169,7 +169,7 @@ func TestSplit_SameDirRefusalCountsAllSiblings(t *testing.T) {
 
 func TestSplit_RefusesWhenNestedSiblingWouldShrinkBelowMin(t *testing.T) {
 	bounds := Rect{X: 0, Y: 0, W: 180, H: 48}
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, err := tr.Split(a, SplitSideBySide, bounds) // [A | B]
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestSplit_RefusesWhenNestedSiblingWouldShrinkBelowMin(t *testing.T) {
 }
 
 func TestClose_CollapsesAndReturnsNeighbor(t *testing.T) {
-	tr, a := New(Channel{ID: "C1"})
+	tr, a := New(Room{ID: "C1"})
 	b, _ := tr.Split(a, SplitSideBySide, testBounds)
 	c, _ := tr.Split(b, SplitStacked, testBounds)
 	// Close c: focus falls to its sibling b; b's column re-expands.
@@ -218,7 +218,7 @@ func TestClose_CollapsesAndReturnsNeighbor(t *testing.T) {
 }
 
 func TestClose_FirstChildFocusFallsToNewFirstSibling(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, _ := tr.Split(a, SplitSideBySide, testBounds)
 	next, err := tr.Close(a) // close FIRST child (idx==0 path)
 	if err != nil {
@@ -230,21 +230,21 @@ func TestClose_FirstChildFocusFallsToNewFirstSibling(t *testing.T) {
 }
 
 func TestClose_UnknownIDNotFound(t *testing.T) {
-	tr, _ := New(Channel{})
+	tr, _ := New(Room{})
 	if _, err := tr.Close(LeafID(999)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
 
 func TestClose_LastWindowRefused(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	if _, err := tr.Close(a); !errors.Is(err, ErrLastWindow) {
 		t.Fatalf("err = %v, want ErrLastWindow", err)
 	}
 }
 
 func TestOnly_CollapsesToSingleWindow(t *testing.T) {
-	tr, a := New(Channel{ID: "C1"})
+	tr, a := New(Room{ID: "C1"})
 	b, _ := tr.Split(a, SplitSideBySide, testBounds)
 	_, _ = tr.Split(b, SplitStacked, testBounds)
 	if err := tr.Only(b); err != nil {
@@ -253,20 +253,20 @@ func TestOnly_CollapsesToSingleWindow(t *testing.T) {
 	if got := tr.Leaves(); len(got) != 1 || got[0] != b {
 		t.Fatalf("Leaves() = %v, want [%v]", got, b)
 	}
-	if ch, _ := tr.Channel(b); ch.ID != "C1" {
-		t.Fatalf("surviving window lost its channel: %+v", ch)
+	if ch, _ := tr.Room(b); ch.ID != "C1" {
+		t.Fatalf("surviving window lost its room: %+v", ch)
 	}
 }
 
 func TestCycle_SingleWindowReturnsSelf(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	if got := tr.Cycle(a, 1); got != a {
 		t.Fatalf("Cycle = %v, want %v", got, a)
 	}
 }
 
 func TestCycle_WrapsInTreeOrder(t *testing.T) {
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, _ := tr.Split(a, SplitSideBySide, testBounds)
 	c, _ := tr.Split(b, SplitStacked, testBounds)
 	if got := tr.Cycle(a, 1); got != b {

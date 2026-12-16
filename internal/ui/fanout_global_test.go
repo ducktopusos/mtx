@@ -1,8 +1,8 @@
 // internal/ui/fanout_global_test.go
 //
 // Workspace-wide / global mutation fan-out (window-management
-// Phase 3, Task 3): mutations that are not scoped to a channel —
-// user names, channel names, custom emoji, theme invalidation, the
+// Phase 3, Task 3): mutations that are not scoped to a room —
+// user names, room names, custom emoji, theme invalidation, the
 // shared spinner frame, selection clearing — must reach EVERY
 // window's model, not just the focused one.
 package ui
@@ -40,12 +40,12 @@ func TestGlobalFanout_PatchUserNameReachesAllWindows(t *testing.T) {
 	}
 }
 
-func TestGlobalFanout_ChannelNamesBumpAllVersions(t *testing.T) {
+func TestGlobalFanout_RoomNamesBumpAllVersions(t *testing.T) {
 	a, w1, w2 := twoWindowApp(t)
 	v1, v2 := a.winModels[w1].Version(), a.winModels[w2].Version()
-	a.SetChannels([]sidebar.ChannelItem{{ID: "C9", Name: "random", Type: "channel"}})
+	a.SetRooms([]sidebar.RoomItem{{ID: "C9", Name: "random", Type: "room"}})
 	if a.winModels[w1].Version() == v1 || a.winModels[w2].Version() == v2 {
-		t.Fatal("SetChannels must push channel names into every window model")
+		t.Fatal("SetRooms must push room names into every window model")
 	}
 }
 
@@ -82,8 +82,8 @@ func TestGlobalFanout_ImageReadyReachesUnfocusedWindow(t *testing.T) {
 	a, w1, _ := twoWindowApp(t)
 	v1 := a.winModels[w1].Version()
 	// Key == "" drives the legacy wholesale-invalidation path, which
-	// self-gates on the model's channel NAME: only w1 views "general".
-	_, _ = a.Update(imgrender.ImageReadyMsg{Channel: "general", TS: "1.0", Key: ""})
+	// self-gates on the model's room NAME: only w1 views "general".
+	_, _ = a.Update(imgrender.ImageReadyMsg{Room: "general", TS: "1.0", Key: ""})
 	if a.winModels[w1].Version() == v1 {
 		t.Fatal("ImageReady for general must reach the unfocused window viewing it")
 	}
@@ -123,8 +123,8 @@ func TestGlobalFanout_SpinnerTickSurvivesUnfocusedLoading(t *testing.T) {
 
 func TestGlobalFanout_ClearSelectionsReachesAllWindows(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: testMessageItems(3)})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: testMessageItems(3)})
 	w1 := a.focusedWin
 	// Render while w1 is the (single, focused) window so its model's
 	// selection geometry (chrome height, line index) populates.

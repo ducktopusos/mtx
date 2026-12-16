@@ -2,7 +2,7 @@
 // authenticated user.
 //
 // It exists so the desktop-notification policy (internal/notify) and the
-// sidebar mention badge (channels.mention_count, written from cmd/mtx's
+// sidebar mention badge (rooms.mention_count, written from cmd/mtx's
 // WebSocket handler) share one definition of "does this mention me?"
 // rather than each carrying its own copy.
 package mention
@@ -10,10 +10,10 @@ package mention
 import "strings"
 
 // InText reports whether text contains a direct mention of selfUserID, or a
-// channel-wide broadcast that includes them.
+// room-wide broadcast that includes them.
 //
 // Recognized forms are Matrix's wire encodings: <@Uxxxx> for a direct mention
-// and <!here>, <!channel>, <!everyone> for broadcasts. The angle brackets are
+// and <!here>, <!room>, <!everyone> for broadcasts. The angle brackets are
 // required, so a bare user ID in prose is not a mention, and <@U123ABC> does
 // not match a selfUserID of "U123".
 //
@@ -46,6 +46,6 @@ func InText(text, selfUserID string) bool {
 		return true
 	}
 	return strings.Contains(text, "<!here>") ||
-		strings.Contains(text, "<!channel>") ||
+		strings.Contains(text, "<!room>") ||
 		strings.Contains(text, "<!everyone>")
 }

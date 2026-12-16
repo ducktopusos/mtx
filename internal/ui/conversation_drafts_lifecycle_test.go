@@ -1,12 +1,12 @@
 package ui
 
 // Tests for draft preservation across conversation changes: each
-// channel/DM and each thread keeps its own unsent text + attachments,
-// keyed by (workspace, channel, thread). Switching away stashes the
+// room/DM and each thread keeps its own unsent text + attachments,
+// keyed by (workspace, room, thread). Switching away stashes the
 // visible composer; switching back restores text and attachments.
 //
-// These tests drive the real App.Update paths (SetInitialChannel,
-// ChannelSelectedMsg, WorkspaceSwitchedMsg, openThreadPanel,
+// These tests drive the real App.Update paths (SetInitialRoom,
+// RoomSelectedMsg, WorkspaceSwitchedMsg, openThreadPanel,
 // CloseThread) rather than composing sub-model calls, so they pin the
 // wiring between the App reducers and the composer's draft store.
 
@@ -18,15 +18,15 @@ import (
 	"mtx/internal/ui/sidebar"
 )
 
-// TestConversationDrafts_SwitchBetweenChannels keeps a channel draft
+// TestConversationDrafts_SwitchBetweenRooms keeps a room draft
 // (text + attachment) and a DM draft independent across switches.
-func TestConversationDrafts_SwitchBetweenChannels(t *testing.T) {
+func TestConversationDrafts_SwitchBetweenRooms(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
-	a.SetInitialChannel("C1", "alpha", nil)
+	a.SetInitialRoom("C1", "alpha", nil)
 	a.compose.SetValue("alpha draft")
 	a.compose.AddAttachment(core.PendingAttachment{Filename: "a.txt", Size: 1})
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
 	if got := a.compose.Value(); got != "" {
 		t.Fatalf("D1 compose should start empty, got %q", got)
 	}
@@ -36,7 +36,7 @@ func TestConversationDrafts_SwitchBetweenChannels(t *testing.T) {
 
 	a.compose.SetValue("dm draft")
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 	if got := a.compose.Value(); got != "alpha draft" {
 		t.Fatalf("C1 draft not restored, got %q", got)
 	}
@@ -45,26 +45,26 @@ func TestConversationDrafts_SwitchBetweenChannels(t *testing.T) {
 		t.Fatalf("C1 attachment not restored, got %+v", atts)
 	}
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
 	if got := a.compose.Value(); got != "dm draft" {
 		t.Fatalf("D1 draft not restored, got %q", got)
 	}
 }
 
-// TestConversationDrafts_SwitchBetweenWorkspaces keeps same-ID channel
+// TestConversationDrafts_SwitchBetweenWorkspaces keeps same-ID room
 // drafts independent across workspaces, so a workspace switch does not
 // bleed one team's draft into another.
 func TestConversationDrafts_SwitchBetweenWorkspaces(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
-	a.SetInitialChannel("C1", "alpha", nil)
+	a.SetInitialRoom("C1", "alpha", nil)
 	a.compose.SetValue("team one")
 	a.compose.AddAttachment(core.PendingAttachment{Filename: "one.txt", Size: 1})
 
 	_, _ = a.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		Channels: []sidebar.ChannelItem{{ID: "C1", Name: "other", Type: "channel"}},
+		TeamID: "T2",
+		Rooms:  []sidebar.RoomItem{{ID: "C1", Name: "other", Type: "room"}},
 	})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "other", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "other", Type: "room"})
 
 	if got := a.compose.Value(); got != "" {
 		t.Fatalf("T2 C1 compose should start empty, got %q", got)
@@ -76,10 +76,10 @@ func TestConversationDrafts_SwitchBetweenWorkspaces(t *testing.T) {
 	a.compose.SetValue("team two")
 
 	_, _ = a.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T1",
-		Channels: []sidebar.ChannelItem{{ID: "C1", Name: "alpha", Type: "channel"}},
+		TeamID: "T1",
+		Rooms:  []sidebar.RoomItem{{ID: "C1", Name: "alpha", Type: "room"}},
 	})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 	if got := a.compose.Value(); got != "team one" {
 		t.Fatalf("T1 draft not restored, got %q", got)
 	}
@@ -88,21 +88,21 @@ func TestConversationDrafts_SwitchBetweenWorkspaces(t *testing.T) {
 	}
 
 	_, _ = a.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		Channels: []sidebar.ChannelItem{{ID: "C1", Name: "other", Type: "channel"}},
+		TeamID: "T2",
+		Rooms:  []sidebar.RoomItem{{ID: "C1", Name: "other", Type: "room"}},
 	})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "other", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "other", Type: "room"})
 	if got := a.compose.Value(); got != "team two" {
 		t.Fatalf("T2 draft not restored, got %q", got)
 	}
 }
 
-// TestConversationDrafts_ThreadsPerChannelAndThread keeps thread drafts
-// keyed by (channel, thread), independent of each other and of the main
-// channel composer. Closing and reopening a thread restores its draft.
-func TestConversationDrafts_ThreadsPerChannelAndThread(t *testing.T) {
+// TestConversationDrafts_ThreadsPerRoomAndThread keeps thread drafts
+// keyed by (room, thread), independent of each other and of the main
+// room composer. Closing and reopening a thread restores its draft.
+func TestConversationDrafts_ThreadsPerRoomAndThread(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
-	a.SetInitialChannel("C1", "alpha", nil)
+	a.SetInitialRoom("C1", "alpha", nil)
 	a.compose.SetValue("main draft")
 
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")
@@ -119,7 +119,7 @@ func TestConversationDrafts_ThreadsPerChannelAndThread(t *testing.T) {
 	if got := a.threadCompose.Value(); got != "" {
 		t.Fatalf("C2 thread 100 should start empty, got %q", got)
 	}
-	a.threadCompose.SetValue("other channel")
+	a.threadCompose.SetValue("other room")
 
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")
 	if got := a.threadCompose.Value(); got != "thread one" {
@@ -130,12 +130,12 @@ func TestConversationDrafts_ThreadsPerChannelAndThread(t *testing.T) {
 		t.Fatalf("C1 thread 200 not restored, got %q", got)
 	}
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C2", "100.0")
-	if got := a.threadCompose.Value(); got != "other channel" {
+	if got := a.threadCompose.Value(); got != "other room" {
 		t.Fatalf("C2 thread 100 not restored, got %q", got)
 	}
 
 	// Reopening C1 thread 100 after closing restores text + attachment,
-	// and leaves the main channel composer's draft untouched.
+	// and leaves the main room composer's draft untouched.
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")
 	a.CloseThread()
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")

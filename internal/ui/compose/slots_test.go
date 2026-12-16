@@ -10,7 +10,7 @@ import (
 func slotSet(m *Model) map[string]Slot {
 	out := map[string]Slot{}
 	for _, s := range m.Slots() {
-		out[s.ChannelID+"/"+s.ThreadTS] = s
+		out[s.RoomID+"/"+s.ThreadTS] = s
 	}
 	return out
 }
@@ -84,7 +84,7 @@ func TestApplyRemoteDraft(t *testing.T) {
 		t.Errorf("C1 after clear = %q", txt)
 	}
 	if m.ApplyRemoteDraft("T1", "", "", "x") {
-		t.Error("a slot without a channel is not a conversation")
+		t.Error("a slot without a room is not a conversation")
 	}
 }
 

@@ -68,8 +68,8 @@ func (a *App) activeModalClickTarget() (modalClickTarget, bool) {
 	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
 	space := tea.KeyPressMsg{Code: tea.KeySpace}
 	switch a.mode {
-	case ModeChannelFinder:
-		return modalClickTarget{box: &a.channelFinder, click: &a.channelFinder, activation: enter}, true
+	case ModeRoomFinder:
+		return modalClickTarget{box: &a.roomFinder, click: &a.roomFinder, activation: enter}, true
 	case ModeWorkspaceSearch:
 		return modalClickTarget{box: &a.searchResults, click: &a.searchResults, activation: enter}, true
 	case ModeWorkspaceFinder:

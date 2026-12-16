@@ -11,7 +11,7 @@ import (
 )
 
 // ---------------------------------------------------------------------
-// handleSearchMode (mode_search.go:21) -- the in-channel `/` prompt.
+// handleSearchMode (mode_search.go:21) -- the in-room `/` prompt.
 //
 // Two guards run first, both on the key code, so modifiers do not
 // matter: Escape cancels, Enter dispatches. Everything else
@@ -26,12 +26,12 @@ import (
 // segment that does NOT mirror the buffer).
 // ---------------------------------------------------------------------
 
-// searchOpts is the shared bundle: one channel, active, so the Enter
-// arm has a real channel ID to hand the SearchService.
+// searchOpts is the shared bundle: one room, active, so the Enter
+// arm has a real room ID to hand the SearchService.
 func searchOpts() []testOpt {
 	return []testOpt{
-		withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}),
-		withActiveChannel("C1"),
+		withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}),
+		withActiveRoom("C1"),
 	}
 }
 
@@ -56,17 +56,17 @@ func typeSearch(s string) func(*testing.T, *App) {
 // searchSvcRecorder captures what the Enter arm hands the
 // SearchService. reply is what the service answers with.
 type searchSvcRecorder struct {
-	calls   int
-	channel ids.ChannelID
-	query   string
-	reply   tea.Msg
+	calls int
+	room  ids.RoomID
+	query string
+	reply tea.Msg
 }
 
 func (r *searchSvcRecorder) install(a *App) {
 	a.SetSearchService(core.NewSearchService(core.SearchServiceFuncs{
-		SearchChannel: func(ch ids.ChannelID, q string) core.Msg {
+		SearchRoom: func(ch ids.RoomID, q string) core.Msg {
 			r.calls++
-			r.channel, r.query = ch, q
+			r.room, r.query = ch, q
 			return r.reply
 		},
 	}))
@@ -76,9 +76,9 @@ func TestSearchModeKeys(t *testing.T) {
 	// One recorder per row that needs one; declared here so the
 	// closures in setup and assert share it. runKeyCases' subtests are
 	// sequential (nothing in this package calls t.Parallel).
-	stamped := &searchSvcRecorder{reply: ChannelSearchResultsMsg{ChannelID: "C1", Query: "hello", TSes: []string{"1.0"}}}
+	stamped := &searchSvcRecorder{reply: RoomSearchResultsMsg{RoomID: "C1", Query: "hello", TSes: []string{"1.0"}}}
 	passthrough := &searchSvcRecorder{reply: ToastMsg{Text: "search failed"}}
-	emptyEnter := &searchSvcRecorder{reply: ChannelSearchResultsMsg{}}
+	emptyEnter := &searchSvcRecorder{reply: RoomSearchResultsMsg{}}
 
 	runKeyCases(t, ModeSearch, []keyCase{
 		// ---- Escape ------------------------------------------------
@@ -179,15 +179,15 @@ func TestSearchModeKeys(t *testing.T) {
 				if stamped.calls != 1 {
 					t.Errorf("service called %d times, want 1", stamped.calls)
 				}
-				if stamped.channel != "C1" {
-					t.Errorf("service got channel %q, want C1", stamped.channel)
+				if stamped.room != "C1" {
+					t.Errorf("service got room %q, want C1", stamped.room)
 				}
 				if stamped.query != "hello" {
 					t.Errorf("service got query %q, want %q (whitespace trimmed)", stamped.query, "hello")
 				}
-				res, ok := got.(ChannelSearchResultsMsg)
+				res, ok := got.(RoomSearchResultsMsg)
 				if !ok {
-					t.Fatalf("cmd() = %T, want ChannelSearchResultsMsg", got)
+					t.Fatalf("cmd() = %T, want RoomSearchResultsMsg", got)
 				}
 				if res.Gen != a.searchGen {
 					t.Errorf("result Gen = %d, want %d (the dispatch generation)", res.Gen, a.searchGen)
@@ -195,7 +195,7 @@ func TestSearchModeKeys(t *testing.T) {
 			},
 		},
 		{
-			// The stamping wrapper only rewrites ChannelSearchResultsMsg;
+			// The stamping wrapper only rewrites RoomSearchResultsMsg;
 			// anything else (an error toast from the service) is
 			// returned untouched (mode_search.go:56-60).
 			name: "a non-result answer from the service passes through unstamped",

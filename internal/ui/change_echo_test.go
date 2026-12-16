@@ -35,14 +35,14 @@ func previewRemovedEcho(ts string) messages.MessageItem {
 // change echo the same way: content fields replaced, everything the echo
 // does not carry kept.
 func TestChangeEcho_AppliesToBothPanes(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"), withMessages(withPreview("1.0")))
+	a := newTestApp(t, withActiveRoom("C1"), withMessages(withPreview("1.0")))
 	a.threadPanel.SetThread(withPreview("P1"), []messages.MessageItem{withPreview("R1")}, "C1", "P1")
 
 	read := map[string]func() messages.MessageItem{
-		"channel pane": func() messages.MessageItem { return a.messagepane.Messages()[0] },
+		"room pane":    func() messages.MessageItem { return a.messagepane.Messages()[0] },
 		"thread reply": func() messages.MessageItem { return a.threadPanel.Replies()[0] },
 	}
-	for name, ts := range map[string]string{"channel pane": "1.0", "thread reply": "R1"} {
+	for name, ts := range map[string]string{"room pane": "1.0", "thread reply": "R1"} {
 		t.Run(name, func(t *testing.T) {
 			var pane contentPane = a.messagepane
 			if name == "thread reply" {
@@ -68,11 +68,11 @@ func TestChangeEcho_AppliesToBothPanes(t *testing.T) {
 	}
 }
 
-// Driven through Update: the echo reaches the channel pane, the thread's
+// Driven through Update: the echo reaches the room pane, the thread's
 // replies and the thread's parent, and only `edited` marks "(edited)".
 func TestChangeEcho_ThroughUpdate(t *testing.T) {
 	setup := func() *App {
-		a := newTestApp(t, withActiveChannel("C1"), withMessages(withPreview("P1"), withPreview("M2")))
+		a := newTestApp(t, withActiveRoom("C1"), withMessages(withPreview("P1"), withPreview("M2")))
 		a.threadPanel.SetThread(withPreview("P1"), []messages.MessageItem{withPreview("R1")}, "C1", "P1")
 		return a
 	}
@@ -81,14 +81,14 @@ func TestChangeEcho_ThroughUpdate(t *testing.T) {
 		for _, ts := range []string{"P1", "R1", "M2"} {
 			echo := previewRemovedEcho(ts)
 			echo.IsEdited = edited
-			a.Update(NewMessageMsg{ChannelID: "C1", Message: echo, Changed: true})
+			a.Update(NewMessageMsg{RoomID: "C1", Message: echo, Changed: true})
 		}
 		var got []messages.MessageItem
 		got = append(got, a.messagepane.Messages()...)
 		got = append(got, a.threadPanel.ParentMsg())
 		got = append(got, a.threadPanel.Replies()...)
 		if len(a.messagepane.Messages()) != 2 || len(a.threadPanel.Replies()) != 1 {
-			t.Fatalf("a change echo appended: channel=%d replies=%d", len(a.messagepane.Messages()), len(a.threadPanel.Replies()))
+			t.Fatalf("a change echo appended: room=%d replies=%d", len(a.messagepane.Messages()), len(a.threadPanel.Replies()))
 		}
 		for _, m := range got {
 			if len(m.LegacyAttachments) != 0 {
@@ -105,8 +105,8 @@ func TestChangeEcho_ThroughUpdate(t *testing.T) {
 func TestChangeEcho_AddsPreview(t *testing.T) {
 	plain := withPreview("1.0")
 	plain.LegacyAttachments = nil
-	a := newTestApp(t, withActiveChannel("C1"), withMessages(plain))
-	a.Update(NewMessageMsg{ChannelID: "C1", Message: withPreview("1.0"), Changed: true})
+	a := newTestApp(t, withActiveRoom("C1"), withMessages(plain))
+	a.Update(NewMessageMsg{RoomID: "C1", Message: withPreview("1.0"), Changed: true})
 	got := a.messagepane.Messages()[0]
 	if len(got.LegacyAttachments) != 1 || got.IsEdited {
 		t.Errorf("legacy=%+v edited=%v, want the unfurl shown and no edited mark", got.LegacyAttachments, got.IsEdited)

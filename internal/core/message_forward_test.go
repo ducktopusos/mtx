@@ -18,7 +18,7 @@ func TestMessageServiceForward(t *testing.T) {
 		if wantErr == nil {
 			wantResult = ForwardResult{TS: "124.000000", Text: "https://example.matrix.com/archives/Csource/p123456"}
 		}
-		var forward MessageForwardFunc = func(gotCtx context.Context, teamID string, source ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destination ids.ChannelID) (ForwardResult, error) {
+		var forward MessageForwardFunc = func(gotCtx context.Context, teamID string, source ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, destination ids.RoomID) (ForwardResult, error) {
 			called = true
 			if gotCtx != ctx || teamID != "T1" || source != "Csource" || ts != "123.456" || threadTS != "122.000000" || destination != "Cdestination" {
 				t.Errorf("unexpected forwarding arguments: %v, %q, %q, %q, %q, %q", gotCtx, teamID, source, ts, threadTS, destination)

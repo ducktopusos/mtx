@@ -20,8 +20,8 @@ func TestOpenClose(t *testing.T) {
 	if !m.IsVisible() {
 		t.Error("expected picker to be visible after Open")
 	}
-	if m.channelID != "C123" {
-		t.Errorf("expected channelID C123, got %s", m.channelID)
+	if m.roomID != "C123" {
+		t.Errorf("expected roomID C123, got %s", m.roomID)
 	}
 	m.Close()
 	if m.IsVisible() {

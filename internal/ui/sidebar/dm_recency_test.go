@@ -8,12 +8,12 @@ import (
 )
 
 func dmRecencyModel() Model {
-	m := New([]ChannelItem{
+	m := New([]RoomItem{
 		{ID: "D-alpha", Name: "Alpha", Type: "dm"},
 		{ID: "D-bravo", Name: "Bravo", Type: "dm"},
 		{ID: "D-charlie", Name: "Charlie", Type: "dm"},
 		{ID: "D-delta", Name: "Delta", Type: "dm"},
-		{ID: "C-zulu", Name: "Zulu", Type: "channel"},
+		{ID: "C-zulu", Name: "Zulu", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]core.ReadState {
 		return map[string]core.ReadState{
@@ -88,7 +88,7 @@ func TestSortDMsByRecencyOffIsAlphabetical(t *testing.T) {
 }
 
 func TestSortDMsInMixedSection(t *testing.T) {
-	m := New([]ChannelItem{
+	m := New([]RoomItem{
 		{ID: "D-alpha", Name: "Alpha", Type: "dm", Section: "Mixed"},
 		{ID: "A-bravo", Name: "Bravo", Type: "app", Section: "Mixed"},
 		{ID: "D-charlie", Name: "Charlie", Type: "dm", Section: "Mixed"},
@@ -112,9 +112,9 @@ func TestSortDMsInMixedSection(t *testing.T) {
 }
 
 func TestPinnedDMsKeepOrder(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "D-alpha", Name: "Alpha", Type: "dm", Section: "Pinned", ChannelOrder: 5},
-		{ID: "D-bravo", Name: "Bravo", Type: "dm", Section: "Pinned", ChannelOrder: 5},
+	m := New([]RoomItem{
+		{ID: "D-alpha", Name: "Alpha", Type: "dm", Section: "Pinned", RoomOrder: 5},
+		{ID: "D-bravo", Name: "Bravo", Type: "dm", Section: "Pinned", RoomOrder: 5},
 	})
 	m.SetReadStateReader(func() map[string]core.ReadState {
 		return map[string]core.ReadState{
@@ -124,14 +124,14 @@ func TestPinnedDMsKeepOrder(t *testing.T) {
 	})
 	m.SetSortDMsByRecency(true)
 	if got := strings.Join(dmNames(m), ","); got != "Alpha,Bravo" {
-		t.Errorf("pinned DM order = %q, want alphabetical for equal ChannelOrder", got)
+		t.Errorf("pinned DM order = %q, want alphabetical for equal RoomOrder", got)
 	}
 }
 
-func TestChannelsStayAlphabetical(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C-b", Name: "Bravo", Type: "channel"},
-		{ID: "C-a", Name: "Alpha", Type: "channel"},
+func TestRoomsStayAlphabetical(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C-b", Name: "Bravo", Type: "room"},
+		{ID: "C-a", Name: "Alpha", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]core.ReadState {
 		return map[string]core.ReadState{
@@ -145,7 +145,7 @@ func TestChannelsStayAlphabetical(t *testing.T) {
 		got = append(got, item.Name)
 	}
 	if strings.Join(got, ",") != "Alpha,Bravo" {
-		t.Errorf("channel order = %q, want alphabetical", strings.Join(got, ","))
+		t.Errorf("room order = %q, want alphabetical", strings.Join(got, ","))
 	}
 }
 

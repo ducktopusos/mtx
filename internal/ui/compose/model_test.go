@@ -9,7 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	lipgloss "charm.land/lipgloss/v2"
-	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/config"
 	"mtx/internal/core"
 	"mtx/internal/emoji"
@@ -22,7 +22,7 @@ func TestComposeViewPlaceholder(t *testing.T) {
 	view := m.View(40, false)
 
 	if !strings.Contains(view, "general") {
-		t.Error("expected channel name in placeholder")
+		t.Error("expected room name in placeholder")
 	}
 }
 
@@ -81,7 +81,7 @@ func TestTranslateSpecialMentions(t *testing.T) {
 		expected string
 	}{
 		{"@here look at this", "<!here> look at this"},
-		{"@channel important", "<!channel> important"},
+		{"@room important", "<!room> important"},
 		{"@everyone heads up", "<!everyone> heads up"},
 	}
 	for _, tt := range tests {
@@ -718,14 +718,14 @@ func TestSetPlaceholderOverride(t *testing.T) {
 	}
 }
 
-func TestSetPlaceholderOverride_SetChannelDoesNotOverwrite(t *testing.T) {
+func TestSetPlaceholderOverride_SetRoomDoesNotOverwrite(t *testing.T) {
 	m := New("old")
 	m.SetPlaceholderOverride("Editing message")
-	m.SetChannel("new")
+	m.SetRoom("new")
 	m.Blur()
 	got := m.View(40, false)
 	if !strings.Contains(got, "Editing message") {
-		t.Errorf("override should survive SetChannel: %q", got)
+		t.Errorf("override should survive SetRoom: %q", got)
 	}
 }
 
@@ -1077,8 +1077,8 @@ func TestView_UnfocusedDoesNotUseComposeInsertBackground(t *testing.T) {
 	}
 }
 
-// sgrChannel is the 38;2 / 48;2 fragment lipgloss emits for c.
-func sgrChannel(ground string, c color.Color) string {
+// sgrRoom is the 38;2 / 48;2 fragment lipgloss emits for c.
+func sgrRoom(ground string, c color.Color) string {
 	r, g, b, _ := c.RGBA()
 	return ground + ";2;" + itoaU8(uint8(r>>8)) + ";" + itoaU8(uint8(g>>8)) + ";" + itoaU8(uint8(b>>8))
 }
@@ -1108,10 +1108,10 @@ func TestComposeInsertHighlightsTheWholeBox(t *testing.T) {
 	if len(fLines) != len(uLines) {
 		t.Fatalf("focused box is %d lines, unfocused is %d", len(fLines), len(uLines))
 	}
-	accent := sgrChannel("38", styles.Accent)
-	border := sgrChannel("38", styles.Border)
-	fill := sgrChannel("48", styles.SurfaceDark)
-	tint := sgrChannel("48", styles.InsertFill())
+	accent := sgrRoom("38", styles.Accent)
+	border := sgrRoom("38", styles.Border)
+	fill := sgrRoom("48", styles.SurfaceDark)
+	tint := sgrRoom("48", styles.InsertFill())
 	for i := range fLines {
 		fh, uh := borderHead(fLines[i]), borderHead(uLines[i])
 		if fh == "" || uh == "" {
@@ -1178,39 +1178,39 @@ func TestSetWidthReservesBackgroundMargin(t *testing.T) {
 	}
 }
 
-// TestSetChannelMembershipPopulatesInChannel verifies that after
-// SetChannelMembership is called for the active channel, the derived
-// mention picker user list reflects InChannel based on the member set.
-func TestSetChannelMembershipPopulatesInChannel(t *testing.T) {
+// TestSetRoomMembershipPopulatesInRoom verifies that after
+// SetRoomMembership is called for the active room, the derived
+// mention picker user list reflects InRoom based on the member set.
+func TestSetRoomMembershipPopulatesInRoom(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1", DisplayName: "alice"},
 		{ID: "U2", DisplayName: "bob"},
 		{ID: "U3", DisplayName: "carol"},
 	})
-	m.SetActiveChannel("C1")
-	m.SetChannelMembership("C1", []string{"U1", "U3"})
+	m.SetActiveRoom("C1")
+	m.SetRoomMembership("C1", []string{"U1", "U3"})
 
 	got := map[string]bool{}
 	for _, u := range m.MentionUsers() {
-		got[u.DisplayName] = u.InChannel
+		got[u.DisplayName] = u.InRoom
 	}
 	if !got["alice"] || got["bob"] || !got["carol"] {
-		t.Errorf("InChannel mapping wrong: %+v", got)
+		t.Errorf("InRoom mapping wrong: %+v", got)
 	}
 }
 
-// TestSetChannelMembershipFiltersExternalNotInChannel verifies the
-// spec rule: external users not in the active channel are omitted
-// entirely (no "(ext) (not in channel)" combination).
-func TestSetChannelMembershipFiltersExternalNotInChannel(t *testing.T) {
+// TestSetRoomMembershipFiltersExternalNotInRoom verifies the
+// spec rule: external users not in the active room are omitted
+// entirely (no "(ext) (not in room)" combination).
+func TestSetRoomMembershipFiltersExternalNotInRoom(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1", DisplayName: "alice"},
 		{ID: "U_EXT", DisplayName: "ext.user", IsExternal: true},
 	})
-	m.SetActiveChannel("C1")
-	m.SetChannelMembership("C1", []string{"U1"}) // ext.user NOT in C1
+	m.SetActiveRoom("C1")
+	m.SetRoomMembership("C1", []string{"U1"}) // ext.user NOT in C1
 
 	seen := map[string]bool{}
 	for _, u := range m.MentionUsers() {
@@ -1224,86 +1224,86 @@ func TestSetChannelMembershipFiltersExternalNotInChannel(t *testing.T) {
 	}
 }
 
-// TestSetChannelMembershipIncludesExternalInChannel verifies that an
-// external user who IS in the active channel passes through with both
-// InChannel and IsExternal preserved.
-func TestSetChannelMembershipIncludesExternalInChannel(t *testing.T) {
+// TestSetRoomMembershipIncludesExternalInRoom verifies that an
+// external user who IS in the active room passes through with both
+// InRoom and IsExternal preserved.
+func TestSetRoomMembershipIncludesExternalInRoom(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U_EXT", DisplayName: "ext.user", IsExternal: true},
 	})
-	m.SetActiveChannel("C1")
-	m.SetChannelMembership("C1", []string{"U_EXT"})
+	m.SetActiveRoom("C1")
+	m.SetRoomMembership("C1", []string{"U_EXT"})
 
 	found := false
 	for _, u := range m.MentionUsers() {
 		if u.DisplayName == "ext.user" {
 			found = true
-			if !u.InChannel || !u.IsExternal {
-				t.Errorf("external in-channel: got InChannel=%v IsExternal=%v",
-					u.InChannel, u.IsExternal)
+			if !u.InRoom || !u.IsExternal {
+				t.Errorf("external in-room: got InRoom=%v IsExternal=%v",
+					u.InRoom, u.IsExternal)
 			}
 		}
 	}
 	if !found {
-		t.Error("external in-channel user missing")
+		t.Error("external in-room user missing")
 	}
 }
 
-// TestSetChannelMembershipDefaultsToInChannelWhenNotLoaded verifies
-// the spec's "Loading state": before any SetChannelMembership for the
-// active channel, every user renders as in-channel (preserves the
-// pre-channel-aware behavior while membership data is in flight).
-func TestSetChannelMembershipDefaultsToInChannelWhenNotLoaded(t *testing.T) {
+// TestSetRoomMembershipDefaultsToInRoomWhenNotLoaded verifies
+// the spec's "Loading state": before any SetRoomMembership for the
+// active room, every user renders as in-room (preserves the
+// pre-room-aware behavior while membership data is in flight).
+func TestSetRoomMembershipDefaultsToInRoomWhenNotLoaded(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1", DisplayName: "alice"},
 	})
-	m.SetActiveChannel("C1")
-	// No SetChannelMembership call yet.
+	m.SetActiveRoom("C1")
+	// No SetRoomMembership call yet.
 
 	for _, u := range m.MentionUsers() {
-		if !u.InChannel {
-			t.Errorf("loading state should default InChannel=true; got %+v", u)
+		if !u.InRoom {
+			t.Errorf("loading state should default InRoom=true; got %+v", u)
 		}
 	}
 }
 
-// TestSetChannelMembershipForInactiveChannelDoesNotRebuild verifies
-// that membership data arriving for a non-active channel doesn't
+// TestSetRoomMembershipForInactiveRoomDoesNotRebuild verifies
+// that membership data arriving for a non-active room doesn't
 // disturb the active picker view (it's still stored, but not visible).
-func TestSetChannelMembershipForInactiveChannelDoesNotRebuild(t *testing.T) {
+func TestSetRoomMembershipForInactiveRoomDoesNotRebuild(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1", DisplayName: "alice"},
 	})
-	m.SetActiveChannel("C1")
+	m.SetActiveRoom("C1")
 	// Membership for C2 arrives but C1 is active — should not affect C1.
-	m.SetChannelMembership("C2", []string{"U_OTHER"})
+	m.SetRoomMembership("C2", []string{"U_OTHER"})
 
-	// alice should still be in-channel (loading state for C1 — no C1 data yet).
+	// alice should still be in-room (loading state for C1 — no C1 data yet).
 	for _, u := range m.MentionUsers() {
-		if u.DisplayName == "alice" && !u.InChannel {
-			t.Error("inactive-channel membership should not affect active picker")
+		if u.DisplayName == "alice" && !u.InRoom {
+			t.Error("inactive-room membership should not affect active picker")
 		}
 	}
 }
 
-// TestSetChannelMembershipAfterLoadingFlipsInChannel verifies that
-// once an empty member set arrives for the active channel, the
+// TestSetRoomMembershipAfterLoadingFlipsInRoom verifies that
+// once an empty member set arrives for the active room, the
 // loading-state default is replaced with the actual data.
-func TestSetChannelMembershipAfterLoadingFlipsInChannel(t *testing.T) {
+func TestSetRoomMembershipAfterLoadingFlipsInRoom(t *testing.T) {
 	m := New("test")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1", DisplayName: "alice"},
 	})
-	m.SetActiveChannel("C1")
+	m.SetActiveRoom("C1")
 	// Load C1 membership with empty set — alice is NOT a member.
-	m.SetChannelMembership("C1", []string{})
+	m.SetRoomMembership("C1", []string{})
 
 	for _, u := range m.MentionUsers() {
-		if u.DisplayName == "alice" && u.InChannel {
-			t.Error("after empty C1 membership loads, alice should be not-in-channel")
+		if u.DisplayName == "alice" && u.InRoom {
+			t.Error("after empty C1 membership loads, alice should be not-in-room")
 		}
 	}
 }
@@ -1344,7 +1344,7 @@ func TestComposeViewBroadcastHint(t *testing.T) {
 	m.ToggleBroadcast()
 	on := m.View(40, true)
 	if !strings.Contains(on, "also send to #general") {
-		t.Errorf("hint with channel name missing while broadcast is on, got:\n%s", on)
+		t.Errorf("hint with room name missing while broadcast is on, got:\n%s", on)
 	}
 	if !strings.Contains(on, "ctrl+o") {
 		t.Errorf("hint should name the toggle key, got:\n%s", on)
@@ -1469,9 +1469,9 @@ func TestTranslateSeesMentionDataChanges(t *testing.T) {
 	if got, want := m.TranslateMentionsForSend(draft), "hi <@U2> #ops @team"; got != want {
 		t.Fatalf("after SetUsers: got %q, want %q", got, want)
 	}
-	m.SetChannels([]channelpicker.Channel{{ID: "C9", Name: "ops"}})
+	m.SetRooms([]roompicker.Room{{ID: "C9", Name: "ops"}})
 	if got, want := m.TranslateMentionsForSend(draft), "hi <@U2> <#C9|ops> @team"; got != want {
-		t.Fatalf("after SetChannels: got %q, want %q", got, want)
+		t.Fatalf("after SetRooms: got %q, want %q", got, want)
 	}
 	m.SetUserGroups(map[string]string{"S1": "team"})
 	if got, want := m.TranslateMentionsForSend(draft), "hi <@U2> <#C9|ops> <!subteam^S1|@team>"; got != want {

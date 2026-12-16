@@ -143,7 +143,7 @@ func TestRenderThreadMessageEphemeralLabel(t *testing.T) {
 	m := New()
 	msg := messages.MessageItem{
 		TS: "1700000005.000000", UserName: "matrixbot", Timestamp: "10:34 AM",
-		Text: "not in channel", Ephemeral: true,
+		Text: "not in room", Ephemeral: true,
 		Reactions: []messages.ReactionItem{{Emoji: "tada", Count: 1}},
 	}
 	r := m.renderMessage(msg, width, false)
@@ -164,7 +164,7 @@ func TestRenderThreadMessageEphemeralButtonsHint(t *testing.T) {
 	m := New()
 	msg := messages.MessageItem{
 		TS: "1700000006.000000", UserName: "Matrixbot", Timestamp: "10:35 AM", Ephemeral: true,
-		Text: "not in channel",
+		Text: "not in room",
 		LegacyAttachments: []blockkit.LegacyAttachment{{
 			Actions: []blockkit.LegacyAction{{Name: "ignore", Text: "Dismiss", Type: "button"}},
 		}},

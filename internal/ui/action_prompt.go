@@ -21,10 +21,10 @@ import (
 
 // actionPromptRef identifies a message with buttons.
 type actionPromptRef struct {
-	channelID, ts, threadTS string
+	roomID, ts, threadTS string
 }
 
-func (r actionPromptRef) key() string { return r.channelID + "/" + r.ts }
+func (r actionPromptRef) key() string { return r.roomID + "/" + r.ts }
 
 // actionPressedMsg reports a button press; err is nil on success. Matrix
 // answers an ephemeral's press by deleting it over the WebSocket; a Block
@@ -44,12 +44,12 @@ type actionPromptRecheckMsg struct{}
 
 // findActionMessage looks ref's message up in the pane showing it: the
 // open thread for a reply or for its parent selected there, otherwise any
-// window on the channel. The thread pane may be the only one holding the
+// window on the room. The thread pane may be the only one holding the
 // parent (a thread opened from Activity, a parent older than the loaded
 // history).
 func (a *App) findActionMessage(ref actionPromptRef) (messages.MessageItem, bool) {
 	threadShown := ref.threadTS != "" && a.threadVisible &&
-		a.threadPanel.ChannelID() == ref.channelID && a.threadPanel.ThreadTS() == ref.threadTS
+		a.threadPanel.RoomID() == ref.roomID && a.threadPanel.ThreadTS() == ref.threadTS
 	if ref.threadTS != "" && ref.threadTS != ref.ts {
 		if threadShown {
 			for _, r := range a.threadPanel.Replies() {
@@ -65,12 +65,12 @@ func (a *App) findActionMessage(ref actionPromptRef) (messages.MessageItem, bool
 			return p, true
 		}
 	}
-	if a.view != ViewChannels {
+	if a.view != ViewRooms {
 		// Another view (Activity, Threads) fills the messages pane: the
-		// channel's model is kept, but its messages are not on screen.
+		// room's model is kept, but its messages are not on screen.
 		return messages.MessageItem{}, false
 	}
-	for _, mm := range a.modelsForChannel(ref.channelID) {
+	for _, mm := range a.modelsForRoom(ref.roomID) {
 		for _, m := range mm.Messages() {
 			if m.TS == ref.ts {
 				return m, true
@@ -299,13 +299,13 @@ func (a *App) pressAction(ref actionPromptRef, ba messages.ButtonAction, service
 	if blk := ba.Block; blk != nil {
 		team := a.activeTeamID // read now: the press runs after a possible workspace switch
 		return func() tea.Msg {
-			err := svc.PressBlockAction(team, ids.ChannelID(ref.channelID), ids.MessageTS(ref.ts), serviceID, ba.BlockID, *blk)
+			err := svc.PressBlockAction(team, ids.RoomID(ref.roomID), ids.MessageTS(ref.ts), serviceID, ba.BlockID, *blk)
 			return actionPressedMsg{label: blk.Label, block: true, err: err}
 		}
 	}
 	att, act := ba.Attachment, ba.Action
 	return func() tea.Msg {
-		err := svc.PressAttachmentAction(ids.ChannelID(ref.channelID), ids.MessageTS(ref.ts),
+		err := svc.PressAttachmentAction(ids.RoomID(ref.roomID), ids.MessageTS(ref.ts),
 			att.ID, att.CallbackID, serviceID, act, true)
 		return actionPressedMsg{label: act.Text, err: err}
 	}
@@ -373,16 +373,16 @@ func (a *App) toastActionWaiting(ref actionPromptRef) tea.Cmd {
 
 // dropActionPrompt forgets a deleted message: it leaves the queue, and if
 // its dialog is showing, the dialog closes (and the next one may open).
-func (a *App) dropActionPrompt(channelID, ts string) tea.Cmd {
+func (a *App) dropActionPrompt(roomID, ts string) tea.Cmd {
 	kept := a.actionQueue[:0]
 	for _, r := range a.actionQueue {
-		if r.channelID != channelID || r.ts != ts {
+		if r.roomID != roomID || r.ts != ts {
 			kept = append(kept, r)
 		}
 	}
 	a.actionQueue = kept
-	delete(a.promptToasted, actionPromptRef{channelID: channelID, ts: ts}.key())
-	if s := a.shownPrompt; s != nil && s.channelID == channelID && s.ts == ts && a.mode == ModeConfirm {
+	delete(a.promptToasted, actionPromptRef{roomID: roomID, ts: ts}.key())
+	if s := a.shownPrompt; s != nil && s.roomID == roomID && s.ts == ts && a.mode == ModeConfirm {
 		a.confirmPrompt.Close()
 		return a.afterConfirmPrompt(nil)
 	}
@@ -394,9 +394,9 @@ func (a *App) dropActionPrompt(channelID, ts string) tea.Cmd {
 // it would otherwise send a button the card no longer has. An edit that
 // leaves the buttons alone (an unfurl, say) keeps it. Call it before the
 // edit is applied.
-func (a *App) closeChangedActionPrompt(channelID string, edited messages.MessageItem) tea.Cmd {
+func (a *App) closeChangedActionPrompt(roomID string, edited messages.MessageItem) tea.Cmd {
 	s := a.shownPrompt
-	if s == nil || s.channelID != channelID || s.ts != edited.TS || a.mode != ModeConfirm {
+	if s == nil || s.roomID != roomID || s.ts != edited.TS || a.mode != ModeConfirm {
 		return nil
 	}
 	if old, ok := a.findActionMessage(*s); ok &&
@@ -408,7 +408,7 @@ func (a *App) closeChangedActionPrompt(channelID string, edited messages.Message
 }
 
 // closeOffscreenActionPrompt closes the action dialog if its message is no
-// longer shown, as after a channel switch: a dialog never outlives its
+// longer shown, as after a room switch: a dialog never outlives its
 // message being on screen.
 func (a *App) closeOffscreenActionPrompt() tea.Cmd {
 	if a.shownPrompt == nil || a.mode != ModeConfirm {
@@ -428,15 +428,15 @@ func toastCmd(text string) tea.Cmd { return func() tea.Msg { return ToastMsg{Tex
 // and the ref that finds it again. In the activity and threads views the
 // messages-pane slot shows a list, so there is no selected message.
 func (a *App) selectedMessageInFocus() (messages.MessageItem, actionPromptRef, bool) {
-	p, channelID, ok := a.focusedContentPane()
-	if !ok || a.channelPaneBehindList() {
+	p, roomID, ok := a.focusedContentPane()
+	if !ok || a.roomPaneBehindList() {
 		return messages.MessageItem{}, actionPromptRef{}, false
 	}
 	msg, ok := p.SelectedMessage()
 	if !ok {
 		return messages.MessageItem{}, actionPromptRef{}, false
 	}
-	ref := actionPromptRef{channelID: channelID, ts: msg.TS}
+	ref := actionPromptRef{roomID: roomID, ts: msg.TS}
 	if a.focusedPanel == PanelThread {
 		// A reply's ref also names its thread.
 		ref.threadTS = a.threadPanel.ThreadTS()

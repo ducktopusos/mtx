@@ -18,7 +18,7 @@ import (
 // offsets and yOffset are the list's (entrylist Offsets and YOffset),
 // height is the window's row count, and images(i) returns the sixel
 // images of list entry i, nil for an entry that has none. blocked may
-// be nil; the channel pane uses it to keep an image off the rows its
+// be nil; the room pane uses it to keep an image off the rows its
 // loading and "more below" indicators own.
 func PlaceSixel(frame *entrylist.Frame, offsets []int, yOffset, height int, images func(i int) []SixelImage, blocked func(windowRow, rows int) bool, marginSGR func(i int) string) []imgpkg.SixelPaint {
 	var paints []imgpkg.SixelPaint

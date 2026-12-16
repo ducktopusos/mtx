@@ -4,13 +4,13 @@
 //
 // OpenLinkMsg is the single place every link open flows through:
 //   - Matrix archive permalinks whose subdomain matches the active
-//     workspace AND whose channel resolves via ChannelService.Lookup
-//     navigate in-app: dispatch ChannelSelectedMsg, then complete via
-//     pendingLinkNav once the channel's messages are loaded (select
+//     workspace AND whose room resolves via RoomService.Lookup
+//     navigate in-app: dispatch RoomSelectedMsg, then complete via
+//     pendingLinkNav once the room's messages are loaded (select
 //     the target ts, or open the thread panel for thread_ts links).
 //   - Everything else opens in the OS browser (a.browserOpener).
 //
-// Completion hooks live in reducer_channels.go (ChannelSelectedMsg
+// Completion hooks live in reducer_rooms.go (RoomSelectedMsg
 // and MessagesLoadedMsg arms call completePendingLinkNav).
 package ui
 
@@ -73,7 +73,7 @@ var reduceLinks reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	if !ok {
 		return nil, false
 	}
-	// mtx's own matrix:// links (a #channel mention, say) never leave
+	// mtx's own matrix:// links (a #room mention, say) never leave
 	// the app and never go through the external-link confirmation.
 	if cmd, handled := a.openInternalLink(m.URL); handled {
 		return cmd, true
@@ -194,102 +194,102 @@ func (a *App) routeLink(rawURL string) tea.Cmd {
 
 // applyLocation is the single applier every in-app jump flows through
 // — a permalink, a mark, or a history walk. It records loc as the
-// pending navigation and dispatches the channel switch, so
-// completePendingLinkNav can finish once the target channel's messages
-// land (or immediately when the channel is already active). ok=false
-// means loc's channel could not be resolved and nothing was started;
+// pending navigation and dispatches the room switch, so
+// completePendingLinkNav can finish once the target room's messages
+// land (or immediately when the room is already active). ok=false
+// means loc's room could not be resolved and nothing was started;
 // while an upload is in flight nothing is started either, and the
 // returned cmd is the "Upload in progress" toast with ok=true;
 // callers that need a fallback (routeLink's browser opener, a mark-jump
 // toast) branch on ok. A nil cmd with ok=true is a completed navigation
-// (e.g. SelectByTS selected the message in the already-active channel),
+// (e.g. SelectByTS selected the message in the already-active room),
 // not a failure.
 //
-// fromHistory marks the synthesized ChannelSelectedMsg so the reducer
+// fromHistory marks the synthesized RoomSelectedMsg so the reducer
 // does not record the walk as a new visit — history walks must not
-// grow the stack. It also forces the ChannelSelectedMsg path even when
-// the target channel is already active: a walk is a navigation between
+// grow the stack. It also forces the RoomSelectedMsg path even when
+// the target room is already active: a walk is a navigation between
 // recorded positions, not an in-place jump, so it always goes through
-// the channel-switch pipeline (a same-channel walk is reachable in
-// production when stale entries between two same-channel entries are
+// the room-switch pipeline (a same-room walk is reachable in
+// production when stale entries between two same-room entries are
 // skipped and dropped). Direct jumps (permalinks, marks) keep the
-// in-place completion so re-selecting the current channel does not
+// in-place completion so re-selecting the current room does not
 // reload it.
 func (a *App) applyLocation(loc Location, fromHistory bool) (tea.Cmd, bool) {
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
 		return toastWithClear(a, "Upload in progress", 2*time.Second), true
 	}
-	name, chType, found := a.channels.Lookup(loc.ChannelID)
+	name, chType, found := a.rooms.Lookup(loc.RoomID)
 	if !found {
 		return nil, false
 	}
 	a.pendingLinkNav = &pendingLinkNav{Location: loc}
-	// A channel-only location (a channel mark) always reopens: the buffer
+	// A room-only location (a room mark) always reopens: the buffer
 	// may be an older permalink window that never reaches the newest message.
-	channelOnly := loc.MessageTS == "" && loc.ThreadTS == ""
-	if !fromHistory && !channelOnly && string(loc.ChannelID) == a.activeChannelID {
-		// Already viewing the channel; unless its fetch is still
+	roomOnly := loc.MessageTS == "" && loc.ThreadTS == ""
+	if !fromHistory && !roomOnly && string(loc.RoomID) == a.activeRoomID {
+		// Already viewing the room; unless its fetch is still
 		// running (below), the loaded buffer is as good as it gets,
 		// so complete authoritatively right now.
 		//
-		// This path skips ChannelSelectedMsg, and with it the view and
-		// focus reset that arm performs (reducer_channels.go). Without
+		// This path skips RoomSelectedMsg, and with it the view and
+		// focus reset that arm performs (reducer_rooms.go). Without
 		// doing it here, a jump taken from the Threads list or with the
 		// thread panel focused moves the selection in a pane the user
 		// is not looking at, and reads as "nothing happened". A
 		// thread-bearing location re-focuses the thread panel below,
 		// via openThreadForPermalink.
-		a.view = ViewChannels
+		a.view = ViewRooms
 		a.sidebar.ClearActiveView()
 		if a.threadVisible {
-			// ChannelSelectedMsg closes the thread panel on every
-			// channel switch, and the in-place path has to as well —
-			// otherwise a channel-level jump lands the selection in
+			// RoomSelectedMsg closes the thread panel on every
+			// room switch, and the in-place path has to as well —
+			// otherwise a room-level jump lands the selection in
 			// the messages pane while the thread the user was reading
 			// stays open beside it. A thread-bearing location reopens
 			// the correct thread below, via openThreadForPermalink.
 			a.CloseThread()
 		}
 		a.focusedPanel = PanelMessages
-		// With the channel's fetch still running, the cached buffer
+		// With the room's fetch still running, the cached buffer
 		// is not final: select now, and keep the target so the
 		// MessagesLoadedMsg arm re-applies it after the load.
-		authoritative := a.channelFetchInFlight != a.activeChannelID
-		return a.completePendingLinkNav(a.activeChannelID, authoritative), true
+		authoritative := a.roomFetchInFlight != a.activeRoomID
+		return a.completePendingLinkNav(a.activeRoomID, authoritative), true
 	}
-	id, n, t, team := string(loc.ChannelID), name, chType, a.activeTeamID
+	id, n, t, team := string(loc.RoomID), name, chType, a.activeTeamID
 	return func() tea.Msg {
-		return ChannelSelectedMsg{ID: id, Name: n, Type: t, FromHistory: fromHistory, TeamID: team}
+		return RoomSelectedMsg{ID: id, Name: n, Type: t, FromHistory: fromHistory, TeamID: team}
 	}, true
 }
 
 // completePendingLinkNav finishes (or drops) the pending permalink
-// navigation for channelID. authoritative=true means "no more message
-// data is coming for this channel" — if the target ts still isn't in
-// the buffer, dispatch ChannelService.FetchAround to load a history
+// navigation for roomID. authoritative=true means "no more message
+// data is coming for this room" — if the target ts still isn't in
+// the buffer, dispatch RoomService.FetchAround to load a history
 // window centered on the target instead of waiting.
 //
-// Called from: applyLocation (already-active channel, authoritative),
-// reduceChannels' ChannelSelectedMsg arm (cache render, best-effort),
-// and reduceChannels' MessagesLoadedMsg arm (authoritative).
-func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.Cmd {
+// Called from: applyLocation (already-active room, authoritative),
+// reduceRooms' RoomSelectedMsg arm (cache render, best-effort),
+// and reduceRooms' MessagesLoadedMsg arm (authoritative).
+func (a *App) completePendingLinkNav(roomID string, authoritative bool) tea.Cmd {
 	p := a.pendingLinkNav
 	if p == nil {
 		return nil
 	}
-	if string(p.ChannelID) != channelID || (p.TeamID != "" && string(p.TeamID) != a.activeTeamID) {
+	if string(p.RoomID) != roomID || (p.TeamID != "" && string(p.TeamID) != a.activeTeamID) {
 		// The user navigated somewhere unrelated before the link
 		// target finished loading; the pending nav is stale.
 		a.pendingLinkNav = nil
 		return nil
 	}
 	if p.threadOpened {
-		// A channel history refresh must not reopen/reset the thread while
+		// A room history refresh must not reopen/reset the thread while
 		// its own cache/fetch commands are still completing.
 		return nil
 	}
 	if p.MessageTS == "" && p.ThreadTS == "" {
-		// Channel-only location: the channel is already (being)
+		// Room-only location: the room is already (being)
 		// opened and there is nothing to select or open on top of it.
 		// Permalinks and search hits always carry a message ts, so
 		// only history walks produce this — and FetchAround with an
@@ -297,22 +297,22 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 		a.pendingLinkNav = nil
 		return nil
 	}
-	a.view = ViewChannels
+	a.view = ViewRooms
 	a.sidebar.ClearActiveView()
-	a.lastOpenedChannelID = ""
+	a.lastOpenedRoomID = ""
 	a.lastOpenedThreadTS = ""
 	a.focusedPanel = PanelMessages
 	if p.ThreadTS != "" {
 		p.TeamID = ids.TeamID(a.activeTeamID)
 		knownReply := p.MessageTS != "" && string(p.MessageTS) != string(p.ThreadTS)
-		parent := a.permalinkThreadParent(string(p.ChannelID), string(p.ThreadTS), knownReply)
+		parent := a.permalinkThreadParent(string(p.RoomID), string(p.ThreadTS), knownReply)
 		if !authoritative && !messages.CanOpenThread(parent) {
 			// A cache-only pass can see a stale reply count (0 for a
 			// room). Stay armed without the "Can't reply to a system
 			// message" toast; the authoritative pass decides.
 			return nil
 		}
-		cmd := a.openThreadPanel(parent, string(p.ChannelID), string(p.ThreadTS))
+		cmd := a.openThreadPanel(parent, string(p.RoomID), string(p.ThreadTS))
 		if !a.threadVisible || a.threadPanel.ThreadTS() != string(p.ThreadTS) {
 			// Refused (a notice with no replies, an upload in progress):
 			// leave the pending nav armed so the authoritative pass, which
@@ -321,7 +321,7 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 				return cmd
 			}
 			// Authoritative refusal: keep the refusal's own command (the
-			// toast) and still land the channel on the linked row.
+			// toast) and still land the room on the linked row.
 			a.pendingLinkNav = nil
 			if p.MessageTS != "" {
 				a.messagepane.SelectByTS(string(p.MessageTS))
@@ -338,7 +338,7 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 		// temporary: the MessagesLoadedMsg arm calls SetMessages,
 		// which resets the selection to the newest message. Clearing
 		// here left nothing to re-apply, so the first jump into a
-		// channel visibly landed on the target and then snapped to the
+		// room visibly landed on the target and then snapped to the
 		// bottom a moment later. Keeping the pending makes the
 		// authoritative pass re-select; it is idempotent.
 		if authoritative {
@@ -348,10 +348,10 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 	}
 	if authoritative {
 		a.pendingLinkNav = nil
-		channels := a.channels
-		chID, ts := p.ChannelID, p.MessageTS
+		rooms := a.rooms
+		chID, ts := p.RoomID, p.MessageTS
 		return func() tea.Msg {
-			return channels.FetchAround(chID, ts)
+			return rooms.FetchAround(chID, ts)
 		}
 	}
 	return nil
@@ -370,17 +370,17 @@ func (a *App) completePendingLinkNav(channelID string, authoritative bool) tea.C
 // replies whatever a cached parent's reply_count says: that count is often
 // 0 for a room event (an edit or a live reply never updates it), and the
 // open-thread gate would otherwise refuse the thread.
-func (a *App) openThreadForPermalink(channelID, threadTS string, knownReply bool) tea.Cmd {
-	return a.openThreadPanel(a.permalinkThreadParent(channelID, threadTS, knownReply), channelID, threadTS)
+func (a *App) openThreadForPermalink(roomID, threadTS string, knownReply bool) tea.Cmd {
+	return a.openThreadPanel(a.permalinkThreadParent(roomID, threadTS, knownReply), roomID, threadTS)
 }
 
 // permalinkThreadParent builds the parent row openThreadForPermalink opens
 // (see there for the sources and the knownReply rule). Split out so a
 // best-effort pass can ask messages.CanOpenThread before committing to the
 // open, which toasts on refusal.
-func (a *App) permalinkThreadParent(channelID, threadTS string, knownReply bool) messages.MessageItem {
+func (a *App) permalinkThreadParent(roomID, threadTS string, knownReply bool) messages.MessageItem {
 	parent := messages.MessageItem{TS: threadTS, ThreadTS: threadTS}
-	if channelID == a.activeChannelID {
+	if roomID == a.activeRoomID {
 		for _, m := range a.messagepane.Messages() {
 			if m.TS == threadTS {
 				parent = m
@@ -389,7 +389,7 @@ func (a *App) permalinkThreadParent(channelID, threadTS string, knownReply bool)
 		}
 	}
 	if parent.Text == "" {
-		if cached := a.threads.CacheRead(ids.ChannelID(channelID), ids.ThreadTS(threadTS)); len(cached) > 0 && cached[0].TS == threadTS {
+		if cached := a.threads.CacheRead(ids.RoomID(roomID), ids.ThreadTS(threadTS)); len(cached) > 0 && cached[0].TS == threadTS {
 			// Live replies raise only the pane's count, never the cache's,
 			// so keep the larger of the two.
 			count := parent.ReplyCount

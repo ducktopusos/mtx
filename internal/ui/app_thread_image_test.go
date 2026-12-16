@@ -30,7 +30,7 @@ func TestImageReadyMsg_RoutesToThread(t *testing.T) {
 	versionBefore := app.threadPanel.Version()
 
 	var cmd tea.Cmd
-	_, cmd = app.Update(imgrender.ImageReadyMsg{Channel: "C1", TS: "1.001", Key: "F999-720"})
+	_, cmd = app.Update(imgrender.ImageReadyMsg{Room: "C1", TS: "1.001", Key: "F999-720"})
 	_ = cmd
 
 	if app.threadPanel.Version() == versionBefore {
@@ -53,7 +53,7 @@ func TestImageReadyMsg_DoesNotInvalidateThreadForUnknownTS(t *testing.T) {
 	versionBefore := app.threadPanel.Version()
 
 	var cmd tea.Cmd
-	_, cmd = app.Update(imgrender.ImageReadyMsg{Channel: "C9", TS: "999.999", Key: "F1-720"})
+	_, cmd = app.Update(imgrender.ImageReadyMsg{Room: "C9", TS: "999.999", Key: "F1-720"})
 	_ = cmd
 
 	if app.threadPanel.Version() != versionBefore {
@@ -87,7 +87,7 @@ func TestBlockImageReadyMsg_RoutesToThreadParent(t *testing.T) {
 	app, before := threadParentImageApp(t)
 
 	_, _ = app.Update(blockkit.BlockImageReadyMsg{
-		Channel: "C1", TS: "1.0", URL: "https://example.com/card.png",
+		Room: "C1", TS: "1.0", URL: "https://example.com/card.png",
 	})
 
 	if app.threadPanel.Version() == before {
@@ -100,71 +100,71 @@ func TestBlockImageReadyMsg_RoutesToThreadParent(t *testing.T) {
 func TestImageReadyMsg_RoutesToThreadParent(t *testing.T) {
 	app, before := threadParentImageApp(t)
 
-	_, _ = app.Update(imgrender.ImageReadyMsg{Channel: "C1", TS: "1.0", Key: "FPARENT-720"})
+	_, _ = app.Update(imgrender.ImageReadyMsg{Room: "C1", TS: "1.0", Key: "FPARENT-720"})
 
 	if app.threadPanel.Version() == before {
 		t.Fatal("ImageReadyMsg for the thread parent did not invalidate the thread cache")
 	}
 }
 
-// TestImageReadyMsg_IgnoresMatchingTSInAnotherChannel pins the other
-// half of the fix. HasReply matched a bare TS with no channel
-// comparison, so an image arriving for a different channel that happened
+// TestImageReadyMsg_IgnoresMatchingTSInAnotherRoom pins the other
+// half of the fix. HasReply matched a bare TS with no room
+// comparison, so an image arriving for a different room that happened
 // to share a TS dropped an unrelated thread's cache. The pre-existing
 // "unknown TS" test could not catch this: it varied the TS as well.
 //
 // Attachment images only: blockkit.BlockImageReadyMsg deliberately
 // matches on the TS alone (see threadShowsTS, and the two tests below).
-func TestImageReadyMsg_IgnoresMatchingTSInAnotherChannel(t *testing.T) {
+func TestImageReadyMsg_IgnoresMatchingTSInAnotherRoom(t *testing.T) {
 	app, before := threadParentImageApp(t)
 
-	// Same TS as the open thread's reply, different channel.
-	_, _ = app.Update(imgrender.ImageReadyMsg{Channel: "C9", TS: "1.001", Key: "F1-720"})
+	// Same TS as the open thread's reply, different room.
+	_, _ = app.Update(imgrender.ImageReadyMsg{Room: "C9", TS: "1.001", Key: "F1-720"})
 	if app.threadPanel.Version() != before {
-		t.Error("ImageReadyMsg from another channel invalidated the thread cache")
+		t.Error("ImageReadyMsg from another room invalidated the thread cache")
 	}
 
 	// And the same for the parent's TS.
-	_, _ = app.Update(imgrender.ImageReadyMsg{Channel: "C9", TS: "1.0", Key: "FPARENT-720"})
+	_, _ = app.Update(imgrender.ImageReadyMsg{Room: "C9", TS: "1.0", Key: "FPARENT-720"})
 	if app.threadPanel.Version() != before {
-		t.Error("ImageReadyMsg from another channel invalidated the thread cache for the parent")
+		t.Error("ImageReadyMsg from another room invalidated the thread cache for the parent")
 	}
 }
 
-// TestBlockImageReadyMsg_RoutesToThreadParentFromChannelPane covers the
+// TestBlockImageReadyMsg_RoutesToThreadParentFromRoomPane covers the
 // second-round review finding on PR #467. blockkit dedupes in-flight
-// fetches by URL across every pane, and the channel pane stamps its
-// fetches with the channel NAME while the thread pane uses the ID (plan
-// decision P3). So when the channel pane wins the race for a Block Kit
+// fetches by URL across every pane, and the room pane stamps its
+// fetches with the room NAME while the thread pane uses the ID (plan
+// decision P3). So when the room pane wins the race for a Block Kit
 // image on an open thread's parent, the only message that is ever sent
-// carries the name — and comparing it against the thread's channel ID
+// carries the name — and comparing it against the thread's room ID
 // left the placeholder up, which is the very bug
 // TestBlockImageReadyMsg_RoutesToThreadParent set out to fix.
-func TestBlockImageReadyMsg_RoutesToThreadParentFromChannelPane(t *testing.T) {
+func TestBlockImageReadyMsg_RoutesToThreadParentFromRoomPane(t *testing.T) {
 	app, before := threadParentImageApp(t)
 
-	// What the channel pane's renderer reports: the channel's name, not "C1".
+	// What the room pane's renderer reports: the room's name, not "C1".
 	_, _ = app.Update(blockkit.BlockImageReadyMsg{
-		Channel: "general", TS: "1.0", URL: "https://example.com/card.png",
+		Room: "general", TS: "1.0", URL: "https://example.com/card.png",
 	})
 
 	if app.threadPanel.Version() == before {
-		t.Fatal("BlockImageReadyMsg stamped with the channel name did not invalidate the thread cache for the parent")
+		t.Fatal("BlockImageReadyMsg stamped with the room name did not invalidate the thread cache for the parent")
 	}
 }
 
-// TestBlockImageReadyMsg_RoutesToThreadReplyFromChannelPane is the same
-// for a reply that was also sent to the channel. On main, HasReply
-// ignored the channel and caught this; adding the comparison regressed
+// TestBlockImageReadyMsg_RoutesToThreadReplyFromRoomPane is the same
+// for a reply that was also sent to the room. On main, HasReply
+// ignored the room and caught this; adding the comparison regressed
 // it.
-func TestBlockImageReadyMsg_RoutesToThreadReplyFromChannelPane(t *testing.T) {
+func TestBlockImageReadyMsg_RoutesToThreadReplyFromRoomPane(t *testing.T) {
 	app, before := threadParentImageApp(t)
 
 	_, _ = app.Update(blockkit.BlockImageReadyMsg{
-		Channel: "general", TS: "1.001", URL: "https://example.com/card.png",
+		Room: "general", TS: "1.001", URL: "https://example.com/card.png",
 	})
 
 	if app.threadPanel.Version() == before {
-		t.Fatal("BlockImageReadyMsg stamped with the channel name did not invalidate the thread cache for a reply")
+		t.Fatal("BlockImageReadyMsg stamped with the room name did not invalidate the thread cache for a reply")
 	}
 }

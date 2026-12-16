@@ -83,11 +83,11 @@ func spacesBackend(t *testing.T) *Backend {
 	}
 	b.cli.Account = &database.Account{UserID: testMe}
 	now := time.Now()
-	room := func(roomID id.RoomID, name string, age time.Duration) *database.Room {
-		return &database.Room{ID: roomID, Name: &name, SortingTimestamp: jsontime.UM(now.Add(-age))}
+	room := func(mxRoomID id.RoomID, name string, age time.Duration) *database.Room {
+		return &database.Room{ID: mxRoomID, Name: &name, SortingTimestamp: jsontime.UM(now.Add(-age))}
 	}
-	space := func(roomID id.RoomID, name string) *database.Room {
-		r := room(roomID, name, time.Hour)
+	space := func(mxRoomID id.RoomID, name string) *database.Room {
+		r := room(mxRoomID, name, time.Hour)
 		r.CreationContent = &event.CreateEventContent{Type: event.RoomTypeSpace}
 		return r
 	}
@@ -109,7 +109,7 @@ func spacesBackend(t *testing.T) *Backend {
 	return b
 }
 
-func channelIDs(items []sidebar.ChannelItem) []string {
+func roomIDs(items []sidebar.RoomItem) []string {
 	var out []string
 	for _, it := range items {
 		out = append(out, it.ID)
@@ -117,14 +117,14 @@ func channelIDs(items []sidebar.ChannelItem) []string {
 	return out
 }
 
-func TestWorkspaceChannels(t *testing.T) {
+func TestWorkspaceRooms(t *testing.T) {
 	b := spacesBackend(t)
 	for ws, want := range map[string][]string{
 		string(testMe): {"!home"},
 		"!matrix":      {"!shared", "!general"},
 		"!signal":      {"!dm", "!shared"},
 	} {
-		if got := channelIDs(b.channelList(ws)); !slices.Equal(got, want) {
+		if got := roomIDs(b.roomList(ws)); !slices.Equal(got, want) {
 			t.Errorf("%s: got %v, want %v", ws, got, want)
 		}
 	}
@@ -168,8 +168,8 @@ func TestSwitchWorkspace(t *testing.T) {
 	if msg.TeamID != "!signal" || msg.TeamName != "Signal" || msg.UserID != string(testMe) {
 		t.Errorf("got team %q %q user %q", msg.TeamID, msg.TeamName, msg.UserID)
 	}
-	if got := channelIDs(msg.Channels); !slices.Equal(got, []string{"!dm", "!shared"}) {
-		t.Errorf("channels %v", got)
+	if got := roomIDs(msg.Rooms); !slices.Equal(got, []string{"!dm", "!shared"}) {
+		t.Errorf("rooms %v", got)
 	}
 	// The finder searches every room, whichever space is active.
 	if len(msg.FinderItems) != 4 {

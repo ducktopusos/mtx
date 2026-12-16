@@ -17,9 +17,9 @@ import (
 //
 // The handler is a four-way switch on searchresults.Action. Only
 // ActionSelect branches further, and it branches on where the hit lives:
-// the active channel (navigate in place), a channel the user is a member
+// the active room (navigate in place), a room the user is a member
 // of (switch to it), or one they are not (refuse with a toast, because
-// navigating would fail with not_in_channel).
+// navigating would fail with not_in_room).
 //
 // Third of the three normalizeFinderKey consumers. searchresults matches
 // bare "enter"/"esc"/"up"/"down"/"backspace"/"space" and drops anything
@@ -30,8 +30,8 @@ import (
 // fetchAroundMsg is what the test's FetchAround returns, so a row can
 // prove the off-buffer navigation path was taken and with which target.
 type fetchAroundMsg struct {
-	channel ids.ChannelID
-	ts      ids.MessageTS
+	room ids.RoomID
+	ts   ids.MessageTS
 }
 
 // workspaceSearchDispatchedMsg is what the test's SearchWorkspace
@@ -43,25 +43,25 @@ type workspaceSearchDispatchedMsg struct{ query string }
 // 3.0 -- SetMessages selects the LAST, so 3.0 is the starting
 // selection), C1 active, and services that record rather than act.
 //
-// Lookup answers for C2 only. C9 is therefore the "public channel the
+// Lookup answers for C2 only. C9 is therefore the "public room the
 // user has not joined" case that the toast arm exists for.
 func wsSearchOpts() []testOpt {
 	return []testOpt{
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"},
 		),
 		withMessages(testMessageItems(3)...),
-		withActiveChannel("C1"),
-		withChannelService(core.ChannelServiceFuncs{
-			Lookup: func(id ids.ChannelID) (string, string, bool) {
+		withActiveRoom("C1"),
+		withRoomService(core.RoomServiceFuncs{
+			Lookup: func(id ids.RoomID) (string, string, bool) {
 				if id == "C2" {
-					return "random", "channel", true
+					return "random", "room", true
 				}
 				return "", "", false
 			},
-			FetchAround: func(id ids.ChannelID, ts ids.MessageTS) core.Msg {
-				return fetchAroundMsg{channel: id, ts: ts}
+			FetchAround: func(id ids.RoomID, ts ids.MessageTS) core.Msg {
+				return fetchAroundMsg{room: id, ts: ts}
 			},
 		}),
 	}
@@ -132,21 +132,21 @@ func seedWorkspaceResults(items []searchresults.Item) func(*testing.T, *App) {
 func TestWorkspaceSearchModeKeys(t *testing.T) {
 	// Result fixtures. Each row picks the one that steers it down the
 	// branch under test.
-	inActiveChannel := []searchresults.Item{
-		{ChannelID: "C1", ChannelName: "general", TS: "2.0", Text: "hello there"},
+	inActiveRoom := []searchresults.Item{
+		{RoomID: "C1", RoomName: "general", TS: "2.0", Text: "hello there"},
 	}
 	offBuffer := []searchresults.Item{
-		{ChannelID: "C1", ChannelName: "general", TS: "99.0", Text: "hello there"},
+		{RoomID: "C1", RoomName: "general", TS: "99.0", Text: "hello there"},
 	}
-	memberChannel := []searchresults.Item{
-		{ChannelID: "C2", ChannelName: "random", TS: "5.0", Text: "hello there"},
+	memberRoom := []searchresults.Item{
+		{RoomID: "C2", RoomName: "random", TS: "5.0", Text: "hello there"},
 	}
-	nonMemberChannel := []searchresults.Item{
-		{ChannelID: "C9", ChannelName: "secrets", TS: "5.0", Text: "hello there"},
+	nonMemberRoom := []searchresults.Item{
+		{RoomID: "C9", RoomName: "secrets", TS: "5.0", Text: "hello there"},
 	}
 	twoRows := []searchresults.Item{
-		{ChannelID: "C1", ChannelName: "general", TS: "2.0", Text: "first hit"},
-		{ChannelID: "C2", ChannelName: "random", TS: "5.0", Text: "second hit"},
+		{RoomID: "C1", RoomName: "general", TS: "2.0", Text: "first hit"},
+		{RoomID: "C2", RoomName: "random", TS: "5.0", Text: "second hit"},
 	}
 
 	var dispatched []string
@@ -288,13 +288,13 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 
 		// ---- ActionSelect ------------------------------------------
 		{
-			// Hit in the channel already on screen whose message is in
+			// Hit in the room already on screen whose message is in
 			// the pane buffer: completePendingLinkNav selects it
 			// in place and consumes the pending nav, so no command is
 			// needed.
-			name:     "enter on a hit in the active channel selects it in place",
+			name:     "enter on a hit in the active room selects it in place",
 			opts:     wsSearchOpts(),
-			setup:    seedWorkspaceResults(inActiveChannel),
+			setup:    seedWorkspaceResults(inActiveRoom),
 			key:      keyCode(tea.KeyEnter),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
@@ -313,10 +313,10 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 			},
 		},
 		{
-			// Same channel, but the target predates the loaded buffer:
+			// Same room, but the target predates the loaded buffer:
 			// the nav is authoritative, so it falls through to
 			// FetchAround.
-			name:     "enter on an off-buffer hit in the active channel fetches around it",
+			name:     "enter on an off-buffer hit in the active room fetches around it",
 			opts:     wsSearchOpts(),
 			setup:    seedWorkspaceResults(offBuffer),
 			key:      keyCode(tea.KeyEnter),
@@ -332,15 +332,15 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want fetchAroundMsg", cmd())
 				}
-				if got.channel != "C1" || got.ts != "99.0" {
-					t.Errorf("FetchAround called with (%q, %q), want (C1, 99.0)", got.channel, got.ts)
+				if got.room != "C1" || got.ts != "99.0" {
+					t.Errorf("FetchAround called with (%q, %q), want (C1, 99.0)", got.room, got.ts)
 				}
 			},
 		},
 		{
-			name:     "enter on a hit in another channel the user is a member of switches to it",
+			name:     "enter on a hit in another room the user is a member of switches to it",
 			opts:     wsSearchOpts(),
-			setup:    seedWorkspaceResults(memberChannel),
+			setup:    seedWorkspaceResults(memberRoom),
 			key:      keyCode(tea.KeyEnter),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
@@ -350,20 +350,20 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 				if a.pendingLinkNav == nil {
 					t.Fatal("pendingLinkNav = nil, want it armed for the post-switch jump")
 				}
-				if a.pendingLinkNav.ChannelID != "C2" || a.pendingLinkNav.MessageTS != "5.0" {
-					t.Errorf("pendingLinkNav = %+v, want {ChannelID:C2 MessageTS:5.0}", *a.pendingLinkNav)
+				if a.pendingLinkNav.RoomID != "C2" || a.pendingLinkNav.MessageTS != "5.0" {
+					t.Errorf("pendingLinkNav = %+v, want {RoomID:C2 MessageTS:5.0}", *a.pendingLinkNav)
 				}
 				if cmd == nil {
-					t.Fatal("cmd = nil, want ChannelSelectedMsg")
+					t.Fatal("cmd = nil, want RoomSelectedMsg")
 				}
-				sel, ok := cmd().(ChannelSelectedMsg)
+				sel, ok := cmd().(RoomSelectedMsg)
 				if !ok {
-					t.Fatalf("cmd() = %T, want ChannelSelectedMsg", cmd())
+					t.Fatalf("cmd() = %T, want RoomSelectedMsg", cmd())
 				}
-				// Name and Type come from the ChannelService Lookup,
+				// Name and Type come from the RoomService Lookup,
 				// not from the search hit.
-				if sel.ID != "C2" || sel.Name != "random" || sel.Type != "channel" {
-					t.Errorf("ChannelSelectedMsg = %+v, want {ID:C2 Name:random Type:channel}", sel)
+				if sel.ID != "C2" || sel.Name != "random" || sel.Type != "room" {
+					t.Errorf("RoomSelectedMsg = %+v, want {ID:C2 Name:random Type:room}", sel)
 				}
 			},
 		},
@@ -371,9 +371,9 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 			// A Lookup miss is this layer's "not a member" signal.
 			// Navigating would strand the user in an empty pane, so the
 			// handler refuses and must NOT arm pendingLinkNav.
-			name:     "enter on a hit in a channel the user has not joined toasts instead of navigating",
+			name:     "enter on a hit in a room the user has not joined toasts instead of navigating",
 			opts:     wsSearchOpts(),
-			setup:    seedWorkspaceResults(nonMemberChannel),
+			setup:    seedWorkspaceResults(nonMemberRoom),
 			key:      keyCode(tea.KeyEnter),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
@@ -511,11 +511,11 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 		},
 		{
 			// UNBOUND, and searchresults binds MORE ctrl chords than
-			// channelfinder does: "ctrl+k"/"ctrl+p" alongside "up" and
+			// roomfinder does: "ctrl+k"/"ctrl+p" alongside "up" and
 			// "ctrl+j"/"ctrl+n" alongside "down"
 			// (searchresults/model.go:160, :164). ctrl+x hits none of
 			// them and falls to the default arm, where the single-RUNE
-			// test (:180 -- rune-based here, unlike channelfinder's
+			// test (:180 -- rune-based here, unlike roomfinder's
 			// byte-based :311) rejects the six-rune "ctrl+x".
 			name:     "an unbound ctrl chord neither types nor navigates",
 			opts:     wsSearchOpts(),
@@ -534,13 +534,13 @@ func TestWorkspaceSearchModeKeys(t *testing.T) {
 	})
 }
 
-// ctrl+f hands the modal the sidebar's channels and the users with a
+// ctrl+f hands the modal the sidebar's rooms and the users with a
 // handle, minus DMs and hidden users, for in:/from: completion (#582).
 func TestWorkspaceSearchCompletesWorkspaceNames(t *testing.T) {
-	a := newTestApp(t, withChannels(
-		sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-		sidebar.ChannelItem{ID: "G1", Name: "secret", Type: "private"},
-		sidebar.ChannelItem{ID: "D1", Name: "alice", Type: "dm"},
+	a := newTestApp(t, withRooms(
+		sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+		sidebar.RoomItem{ID: "G1", Name: "secret", Type: "private"},
+		sidebar.RoomItem{ID: "D1", Name: "alice", Type: "dm"},
 	))
 	a.userNames = map[string]string{"U1": "Alice", "U2": "Gone"}
 	a.userHandles = map[string]string{"U1": "alice", "U2": "gone"}

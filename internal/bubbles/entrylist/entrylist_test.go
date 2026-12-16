@@ -26,7 +26,7 @@ func msg(id string, ref, h, trail int) Entry {
 }
 
 // deco is a one-row decoration; withPlain controls whether it can be
-// text-selected (the channel pane's dividers can; thread's rules cannot).
+// text-selected (the room pane's dividers can; thread's rules cannot).
 func deco(label string, withPlain bool) Entry {
 	ls := rows(label, 1, 20)
 	e := Entry{Ref: -1, Lines: ls}

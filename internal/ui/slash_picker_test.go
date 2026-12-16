@@ -59,7 +59,7 @@ func TestSlashPickerEnterCompletesInsteadOfRunning(t *testing.T) {
 	var ran []string
 	a := newTestApp(t, append(insertOpts(), withMode(ModeInsert))...)
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{
-		Run: func(_ string, _ ids.ChannelID, _ ids.ThreadTS, command, _ string) error {
+		Run: func(_ string, _ ids.RoomID, _ ids.ThreadTS, command, _ string) error {
 			ran = append(ran, command)
 			return nil
 		},
@@ -112,7 +112,7 @@ func TestSlashPasteThenEnterKeepsTheArguments(t *testing.T) {
 	var ran []string
 	a := newTestApp(t, append(insertOpts(), withMode(ModeInsert))...)
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{
-		Run: func(_ string, _ ids.ChannelID, _ ids.ThreadTS, command, args string) error {
+		Run: func(_ string, _ ids.RoomID, _ ids.ThreadTS, command, args string) error {
 			ran = append(ran, command+" "+args)
 			return nil
 		},
@@ -143,7 +143,7 @@ func TestSlashUnmatchedEnterRunsTheCommand(t *testing.T) {
 	var ran []string
 	a := newTestApp(t, append(insertOpts(), withMode(ModeInsert))...)
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{
-		Run: func(_ string, _ ids.ChannelID, _ ids.ThreadTS, command, args string) error {
+		Run: func(_ string, _ ids.RoomID, _ ids.ThreadTS, command, args string) error {
 			ran = append(ran, command+"|"+args)
 			return nil
 		},
@@ -226,14 +226,14 @@ func TestSlashPickerCompletesInTheThreadComposer(t *testing.T) {
 		t.Fatal("the thread composer should open the slash picker")
 	}
 	if a.compose.IsCommandActive() {
-		t.Fatal("the channel composer opened a picker too")
+		t.Fatal("the room composer opened a picker too")
 	}
 	a.handleInsertMode(tea.KeyPressMsg{Code: tea.KeyTab})
 	if got := a.threadCompose.Value(); got != "/giphy " {
 		t.Fatalf("thread value = %q, want /giphy completed", got)
 	}
 	if a.compose.Value() != "" {
-		t.Fatalf("channel composer = %q, want it untouched", a.compose.Value())
+		t.Fatalf("room composer = %q, want it untouched", a.compose.Value())
 	}
 }
 

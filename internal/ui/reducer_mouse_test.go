@@ -67,7 +67,7 @@ func TestReduceMouseWheel_NoModalLeavesModalUntouched(t *testing.T) {
 // TestReduceMouseClick_IgnoredInMessagesRegionWhenSplit pins the
 // interim Phase 2 guard: with multiple windows, PanelAt still maps
 // the whole messages region to the single live pane, so a click on a
-// placeholder window would begin a drag selection in the live channel
+// placeholder window would begin a drag selection in the live room
 // at bogus coordinates. Clicks (and therefore drags, which can only
 // start from the click branch) must be swallowed until per-window
 // mouse routing lands in Phase 4.

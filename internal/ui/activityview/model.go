@@ -53,9 +53,9 @@ func unreadDotStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(styles.Primary).Bold(true)
 }
 
-// channelNameStyle themes the channel name so it stays readable on light
-// themes, mirroring the sidebar's "channel link" convention.
-func channelNameStyle() lipgloss.Style {
+// roomNameStyle themes the room name so it stays readable on light
+// themes, mirroring the sidebar's "room link" convention.
+func roomNameStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(styles.Primary).Bold(true)
 }
 
@@ -84,16 +84,16 @@ func borderFillStyle() lipgloss.Style {
 
 // Model holds the activity-list state.
 type Model struct {
-	items        []core.ActivityItem
-	userNames    map[string]string
-	channelNames map[string]string
-	channelTypes map[string]string
-	selfUserID   string
-	emoji        messages.EmojiContext
-	flushes      []func(io.Writer) error
+	items      []core.ActivityItem
+	userNames  map[string]string
+	roomNames  map[string]string
+	roomTypes  map[string]string
+	selfUserID string
+	emoji      messages.EmojiContext
+	flushes    []func(io.Writer) error
 
 	// bodies holds hydrated message text/author for each item ref,
-	// keyed by core.ActivityMsgKey(channelID, ts). Filled by SetBodies
+	// keyed by core.ActivityMsgKey(roomID, ts). Filled by SetBodies
 	// after the messages.list second fetch; a row renders ref-only until
 	// its body arrives.
 	bodies map[string]core.ActivityMessage
@@ -135,11 +135,11 @@ func New(userNames map[string]string, selfUserID string) Model {
 		userNames = map[string]string{}
 	}
 	return Model{
-		userNames:    userNames,
-		selfUserID:   selfUserID,
-		channelNames: map[string]string{},
-		channelTypes: map[string]string{},
-		bodies:       map[string]core.ActivityMessage{},
+		userNames:  userNames,
+		selfUserID: selfUserID,
+		roomNames:  map[string]string{},
+		roomTypes:  map[string]string{},
+		bodies:     map[string]core.ActivityMessage{},
 	}
 }
 
@@ -223,7 +223,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	m.userNames[userID] = displayName
 	mention := "<@" + userID
 	for _, it := range m.items {
-		body := m.bodies[core.ActivityMsgKey(it.ChannelID, it.TS)]
+		body := m.bodies[core.ActivityMsgKey(it.RoomID, it.TS)]
 		if it.AuthorID == userID || body.UserID == userID || strings.Contains(body.Text, mention) {
 			m.dirty()
 			return
@@ -231,30 +231,30 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	}
 }
 
-// SetChannelNames replaces the channel id -> name map. No-op when
+// SetRoomNames replaces the room id -> name map. No-op when
 // content-equal to the current one.
-func (m *Model) SetChannelNames(names map[string]string) {
+func (m *Model) SetRoomNames(names map[string]string) {
 	if names == nil {
 		names = map[string]string{}
 	}
-	if stringMapsEqual(m.channelNames, names) {
+	if stringMapsEqual(m.roomNames, names) {
 		return
 	}
-	m.channelNames = names
+	m.roomNames = names
 	m.dirty()
 }
 
-// SetChannelTypes replaces the channel id -> type map ("channel",
+// SetRoomTypes replaces the room id -> type map ("room",
 // "private", "dm", "group_dm"), which decides how a conversation is named
 // on a card. No-op when content-equal to the current one.
-func (m *Model) SetChannelTypes(types map[string]string) {
+func (m *Model) SetRoomTypes(types map[string]string) {
 	if types == nil {
 		types = map[string]string{}
 	}
-	if stringMapsEqual(m.channelTypes, types) {
+	if stringMapsEqual(m.roomTypes, types) {
 		return
 	}
-	m.channelTypes = types
+	m.roomTypes = types
 	m.dirty()
 }
 
@@ -338,7 +338,7 @@ func (m *Model) Items() []core.ActivityItem { return m.items }
 // SelectedIndex returns the selection cursor's position, or 0 when empty.
 func (m *Model) SelectedIndex() int { return m.selected }
 
-// SelectedItem returns the currently selected ActivityItem (ChannelID / TS /
+// SelectedItem returns the currently selected ActivityItem (RoomID / TS /
 // ThreadTS carry enough to open the target), with ok=false when the list is
 // empty.
 func (m *Model) SelectedItem() (core.ActivityItem, bool) {
@@ -471,7 +471,7 @@ func (m *Model) SelectedBody() (core.ActivityMessage, bool) {
 	if !ok {
 		return core.ActivityMessage{}, false
 	}
-	body, ok := m.bodies[core.ActivityMsgKey(it.ChannelID, it.TS)]
+	body, ok := m.bodies[core.ActivityMsgKey(it.RoomID, it.TS)]
 	return body, ok
 }
 
@@ -638,7 +638,7 @@ func blankLine(width int) string {
 
 // renderCard returns the two lines for one activity item:
 //
-//	<glyph> <author>  <Verb> in #<channel>              <relTime> [●]
+//	<glyph> <author>  <Verb> in #<room>              <relTime> [●]
 //	  <body preview>            (reactions prefix the :emoji:)
 //
 // Line 1 is author-first with a natural-language context ("Mention in
@@ -652,7 +652,7 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 		contentWidth = 1
 	}
 
-	body := m.bodies[core.ActivityMsgKey(it.ChannelID, it.TS)]
+	body := m.bodies[core.ActivityMsgKey(it.RoomID, it.TS)]
 
 	// Author = the actor (reactor for reactions, message author
 	// otherwise), falling back to the hydrated message's user when the
@@ -666,7 +666,7 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 	// person (the DM's name) rather than by whoever wrote last, which is
 	// often you.
 	if isDMItem(it.Type) {
-		if name := m.channelNames[it.ChannelID]; name != "" {
+		if name := m.roomNames[it.RoomID]; name != "" {
 			author = name
 		}
 	}
@@ -698,7 +698,7 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 	// so a newline in the message would desync the windowing/click math.
 	opts := messages.RenderMatrixMarkdownOpts{
 		UserNames:    m.userNames,
-		ChannelNames: m.channelNames,
+		RoomNames:    m.roomNames,
 		PlaceCtx:     m.emoji.PlaceCtx,
 		EmojiCells:   m.emoji.Cells,
 		Customs:      m.emoji.Customs,
@@ -740,7 +740,7 @@ func (m *Model) renderCard(it core.ActivityItem, width int, selected bool) (stri
 }
 
 // contextLabel renders the natural-language activity context for line 1:
-// "Mention in #ch" / "Thread in #ch" / "Reacted in #ch" / "DM" (no channel
+// "Mention in #ch" / "Thread in #ch" / "Reacted in #ch" / "DM" (no room
 // for DMs). An unrecognised type is labelled with the type itself; see
 // fallbackVerb.
 func (m *Model) contextLabel(it core.ActivityItem) string {
@@ -751,18 +751,18 @@ func (m *Model) contextLabel(it core.ActivityItem) string {
 	if isDMItem(it.Type) {
 		return mutedStyle().Render(verb)
 	}
-	ch := m.resolveChannel(it.ChannelID)
+	ch := m.resolveRoom(it.RoomID)
 	if ch == "" {
 		return mutedStyle().Render(verb)
 	}
-	switch chType := m.channelTypes[it.ChannelID]; chType {
+	switch chType := m.roomTypes[it.RoomID]; chType {
 	case "dm":
 		// The other person is already on the card as the author.
 		return mutedStyle().Render(verb + " in DM")
 	case "private", "group_dm":
-		return mutedStyle().Render(verb+" in ") + channelNameStyle().Render(messages.ChannelGlyph(chType)+" "+ch)
+		return mutedStyle().Render(verb+" in ") + roomNameStyle().Render(messages.RoomGlyph(chType)+" "+ch)
 	default:
-		return mutedStyle().Render(verb+" in ") + channelNameStyle().Render("#"+ch)
+		return mutedStyle().Render(verb+" in ") + roomNameStyle().Render("#"+ch)
 	}
 }
 
@@ -775,8 +775,8 @@ func isDMItem(itemType string) bool {
 // contextVerb maps an item type to its Activity-feed verb.
 func contextVerb(itemType string) string {
 	switch itemType {
-	case "at_user", "at_user_group", "at_channel", "at_everyone",
-		"keyword", "list_user_mentioned", "unjoined_channel_mention", "channel":
+	case "at_user", "at_user_group", "at_room", "at_everyone",
+		"keyword", "list_user_mentioned", "unjoined_room_mention", "room":
 		return "Mention"
 	case "thread_v2":
 		return "Thread"
@@ -855,8 +855,8 @@ func (m *Model) wrapLine(line string, contentWidth int, selected bool) string {
 // styling) so it can be unit-tested.
 func activityGlyph(itemType string) string {
 	switch itemType {
-	case "at_user", "at_user_group", "at_channel", "at_everyone",
-		"keyword", "list_user_mentioned", "unjoined_channel_mention", "channel":
+	case "at_user", "at_user_group", "at_room", "at_everyone",
+		"keyword", "list_user_mentioned", "unjoined_room_mention", "room":
 		return "@"
 	case "thread_v2":
 		return "⚑"
@@ -881,14 +881,14 @@ func activityDetail(it core.ActivityItem) string {
 	return ""
 }
 
-// resolveChannel maps a channel ID to its cached name (falling back to the
+// resolveRoom maps a room ID to its cached name (falling back to the
 // raw ID when uncached — acceptable for MVP; a mention can reference a
-// channel mtx hasn't cached).
-func (m *Model) resolveChannel(id string) string {
+// room mtx hasn't cached).
+func (m *Model) resolveRoom(id string) string {
 	if id == "" {
 		return ""
 	}
-	if name, ok := m.channelNames[id]; ok && name != "" {
+	if name, ok := m.roomNames[id]; ok && name != "" {
 		return name
 	}
 	return id

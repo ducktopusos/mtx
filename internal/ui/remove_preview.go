@@ -16,7 +16,7 @@
 // the id and its URL when the prompt is confirmed; the team the key was
 // pressed in travels with the request; and each removal's seq, so the
 // answer of one never lands on another. A message can also be on screen
-// twice (the open thread's parent and the channel) with one copy reloaded
+// twice (the open thread's parent and the room) with one copy reloaded
 // and the other not, so x and the confirm refuse while the copies disagree
 // (previewCopiesAgree).
 package ui
@@ -53,7 +53,7 @@ const maxPreviewChoices = 9
 // URL is what the preview showed when the prompt was built.
 type RemovePreviewMsg struct {
 	TeamID       string
-	ChannelID    string
+	RoomID       string
 	ThreadTS     string
 	TS           string
 	AttachmentID int
@@ -81,7 +81,7 @@ type previewRemoval struct {
 	confirmed bool
 }
 
-func previewRemovalKey(channelID, ts string) string { return channelID + "/" + ts }
+func previewRemovalKey(roomID, ts string) string { return roomID + "/" + ts }
 
 // hasPreview reports whether ps lists the preview with this id and URL.
 func hasPreview(ps []messages.RemovablePreview, id int, url string) bool {
@@ -108,8 +108,8 @@ func previewURLCount(ps []messages.RemovablePreview, url string) int {
 // any, given its current previews. One whose message shows fewer previews
 // of the targeted URL is over and forgotten, as is an unconfirmed one past
 // the timeout.
-func (a *App) previewRemovalState(channelID, ts string, previews []messages.RemovablePreview) (r previewRemoval, ok bool) {
-	k := previewRemovalKey(channelID, ts)
+func (a *App) previewRemovalState(roomID, ts string, previews []messages.RemovablePreview) (r previewRemoval, ok bool) {
+	k := previewRemovalKey(roomID, ts)
 	r, ok = a.previewRemovals[k]
 	if !ok {
 		return previewRemoval{}, false
@@ -125,19 +125,19 @@ func (a *App) previewRemovalState(channelID, ts string, previews []messages.Remo
 // flight.
 func previewRemovalToast(r previewRemoval) string {
 	if r.confirmed {
-		return "Preview removed, reload the channel to see it"
+		return "Preview removed, reload the room to see it"
 	}
 	return "Removing preview…"
 }
 
 // startPreviewRemoval records a removal of p from a message currently
 // showing previews, and returns its seq.
-func (a *App) startPreviewRemoval(channelID, ts string, p messages.RemovablePreview, previews []messages.RemovablePreview) uint64 {
+func (a *App) startPreviewRemoval(roomID, ts string, p messages.RemovablePreview, previews []messages.RemovablePreview) uint64 {
 	if a.previewRemovals == nil {
 		a.previewRemovals = map[string]previewRemoval{}
 	}
 	a.previewRemovalSeq++
-	a.previewRemovals[previewRemovalKey(channelID, ts)] = previewRemoval{
+	a.previewRemovals[previewRemovalKey(roomID, ts)] = previewRemoval{
 		seq: a.previewRemovalSeq, started: a.now(), url: p.URL, copies: previewURLCount(previews, p.URL),
 	}
 	return a.previewRemovalSeq
@@ -146,8 +146,8 @@ func (a *App) startPreviewRemoval(channelID, ts string, p messages.RemovablePrev
 // pendingPreviewRemoval is the removal in flight for the message if its
 // seq is seq, read as is (no expiry: the answer of an expired removal
 // still says what Matrix did).
-func (a *App) pendingPreviewRemoval(channelID, ts string, seq uint64) (previewRemoval, bool) {
-	r, ok := a.previewRemovals[previewRemovalKey(channelID, ts)]
+func (a *App) pendingPreviewRemoval(roomID, ts string, seq uint64) (previewRemoval, bool) {
+	r, ok := a.previewRemovals[previewRemovalKey(roomID, ts)]
 	return r, ok && r.seq == seq
 }
 
@@ -155,24 +155,24 @@ func (a *App) pendingPreviewRemoval(channelID, ts string, seq uint64) (previewRe
 // fewer previews of the targeted URL. An echo that still shows as many (a
 // text edit from another client, a second unfurl landing) leaves it
 // pending.
-func (a *App) previewRemovalEchoed(channelID string, echo messages.MessageItem) {
-	a.previewRemovalState(channelID, echo.TS, messages.RemovablePreviews(echo))
+func (a *App) previewRemovalEchoed(roomID string, echo messages.MessageItem) {
+	a.previewRemovalState(roomID, echo.TS, messages.RemovablePreviews(echo))
 }
 
 // clearPreviewRemoval ends the wait for a message.
-func (a *App) clearPreviewRemoval(channelID, ts string) {
-	delete(a.previewRemovals, previewRemovalKey(channelID, ts))
+func (a *App) clearPreviewRemoval(roomID, ts string) {
+	delete(a.previewRemovals, previewRemovalKey(roomID, ts))
 }
 
 // staleCopyToast is the toast for x on a message whose copies disagree.
-// The stale copy is the open thread's: a channel reload refreshes every
-// channel window but not the thread pane, so reopening the thread is what
+// The stale copy is the open thread's: a room reload refreshes every
+// room window but not the thread pane, so reopening the thread is what
 // fixes it.
 const staleCopyToast = "This message changed, close and reopen the thread"
 
 // previewCopiesAgree reports whether every copy of the message the App
 // holds offers the same previews: the open thread's parent or reply, and
-// the message in each window on the channel. A channel window counts in
+// the message in each window on the room. A room window counts in
 // any view: it is not necessarily newer, but it can be acted on again as
 // soon as the view returns.
 // Copies that disagree mean one is stale, and a stale id may now name
@@ -181,9 +181,9 @@ const staleCopyToast = "This message changed, close and reopen the thread"
 // Callers check this before previewRemovalState: the stale copy must not
 // end a removal that the fresh one still shows, nor the fresh one end it
 // while the stale one can still be confirmed.
-func (a *App) previewCopiesAgree(channelID, ts string) bool {
+func (a *App) previewCopiesAgree(roomID, ts string) bool {
 	var copies []messages.MessageItem
-	if a.threadPanel.ChannelID() == channelID {
+	if a.threadPanel.RoomID() == roomID {
 		// The pane is cleared when the thread closes, so a loaded thread is
 		// an open one.
 		if p := a.threadPanel.ParentMsg(); p.TS == ts {
@@ -195,7 +195,7 @@ func (a *App) previewCopiesAgree(channelID, ts string) bool {
 			}
 		}
 	}
-	for _, mm := range a.modelsForChannel(channelID) {
+	for _, mm := range a.modelsForRoom(roomID) {
 		for _, m := range mm.Messages() {
 			if m.TS == ts {
 				copies = append(copies, m)
@@ -236,15 +236,15 @@ func (a *App) removePreviewOfSelected() tea.Cmd {
 	if len(previews) == 0 {
 		return toastWithClear(a, "No link preview on this message", 3*time.Second)
 	}
-	if !a.previewCopiesAgree(ref.channelID, ref.ts) {
+	if !a.previewCopiesAgree(ref.roomID, ref.ts) {
 		return toastWithClear(a, staleCopyToast, 3*time.Second)
 	}
-	if r, pending := a.previewRemovalState(ref.channelID, ref.ts, previews); pending {
+	if r, pending := a.previewRemovalState(ref.roomID, ref.ts, previews); pending {
 		return toastWithClear(a, previewRemovalToast(r), 3*time.Second)
 	}
 	remove := func(p messages.RemovablePreview) func() tea.Msg {
 		req := RemovePreviewMsg{
-			TeamID: a.activeTeamID, ChannelID: ref.channelID, ThreadTS: ref.threadTS, TS: ref.ts,
+			TeamID: a.activeTeamID, RoomID: ref.roomID, ThreadTS: ref.threadTS, TS: ref.ts,
 			AttachmentID: p.AttachmentID, URL: p.URL,
 		}
 		return func() tea.Msg { return req }
@@ -274,7 +274,7 @@ func (a *App) removePreviewOfSelected() tea.Cmd {
 // removePreview runs a confirmed removal if the message still shows the
 // preview the prompt named.
 func (a *App) removePreview(m RemovePreviewMsg) tea.Cmd {
-	cur, ok := a.findActionMessage(actionPromptRef{channelID: m.ChannelID, ts: m.TS, threadTS: m.ThreadTS})
+	cur, ok := a.findActionMessage(actionPromptRef{roomID: m.RoomID, ts: m.TS, threadTS: m.ThreadTS})
 	if !ok {
 		return toastWithClear(a, "That preview changed, try again", 3*time.Second)
 	}
@@ -282,18 +282,18 @@ func (a *App) removePreview(m RemovePreviewMsg) tea.Cmd {
 	if !hasPreview(previews, m.AttachmentID, m.URL) {
 		return toastWithClear(a, "That preview changed, try again", 3*time.Second)
 	}
-	if !a.previewCopiesAgree(m.ChannelID, m.TS) {
+	if !a.previewCopiesAgree(m.RoomID, m.TS) {
 		return toastWithClear(a, staleCopyToast, 3*time.Second)
 	}
 	// x checked this too, but the prompt closes before its answer is
 	// reduced: a second x can open another prompt in between.
-	if r, pending := a.previewRemovalState(m.ChannelID, m.TS, previews); pending {
+	if r, pending := a.previewRemovalState(m.RoomID, m.TS, previews); pending {
 		return toastWithClear(a, previewRemovalToast(r), 3*time.Second)
 	}
-	seq := a.startPreviewRemoval(m.ChannelID, m.TS, messages.RemovablePreview{AttachmentID: m.AttachmentID, URL: m.URL}, previews)
+	seq := a.startPreviewRemoval(m.RoomID, m.TS, messages.RemovablePreview{AttachmentID: m.AttachmentID, URL: m.URL}, previews)
 	svc := a.messageSvc
 	return func() tea.Msg {
-		res := svc.RemoveAttachment(m.TeamID, ids.ChannelID(m.ChannelID), ids.MessageTS(m.TS), m.AttachmentID)
+		res := svc.RemoveAttachment(m.TeamID, ids.RoomID(m.RoomID), ids.MessageTS(m.TS), m.AttachmentID)
 		if r, ok := res.(AttachmentRemovedMsg); ok {
 			r.Seq = seq
 			return r

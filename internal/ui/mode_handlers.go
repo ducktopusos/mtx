@@ -52,7 +52,7 @@ var modeHandlers = map[Mode]modeHandler{
 	ModeInsert:               handleInsertMode,
 	ModeCommand:              handleCommandMode,
 	ModeSearch:               handleSearchMode,
-	ModeChannelFinder:        handleChannelFinderMode,
+	ModeRoomFinder:           handleRoomFinderMode,
 	ModeNewMessage:           handleNewMessageMode,
 	ModeReactionPicker:       handleReactionPickerMode,
 	ModeConfirm:              handleConfirmMode,
@@ -77,7 +77,7 @@ var modeHandlers = map[Mode]modeHandler{
 // normalizeFinderKey maps a tea.KeyMsg to the plain-string form the
 // finder-style prompt widgets consume ("enter", "esc", "up", "down",
 // "backspace", or the key's String() for everything else). Shared by
-// the channel-finder, in-channel search, and workspace-search modes.
+// the room-finder, in-room search, and workspace-search modes.
 func normalizeFinderKey(msg tea.KeyMsg) string {
 	switch msg.Key().Code {
 	case tea.KeyEnter:
@@ -98,7 +98,7 @@ func normalizeFinderKey(msg tea.KeyMsg) string {
 // mode and invokes it; falls back to the Normal handler when no
 // entry exists. Returns the handler's tea.Cmd; if the key closed a modal, a
 // re-check of the waiting action dialogs (if any) follows it in sequence, so a
-// navigation the cmd performs (the channel finder's ChannelSelectedMsg) has
+// navigation the cmd performs (the room finder's RoomSelectedMsg) has
 // landed before the dialog is considered.
 func dispatchModeKey(a *App, msg tea.KeyMsg) tea.Cmd {
 	wasModal := a.mode.IsModalOverlay()

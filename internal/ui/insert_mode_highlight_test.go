@@ -26,7 +26,7 @@ func TestInsertModeKeepsTheFocusedPaneBorder(t *testing.T) {
 		name string
 		pane Panel
 	}{
-		{"channel", PanelMessages},
+		{"room", PanelMessages},
 		{"thread", PanelThread},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -34,7 +34,7 @@ func TestInsertModeKeepsTheFocusedPaneBorder(t *testing.T) {
 			a := newTestApp(t,
 				withSize(200, 40),
 				withMessages(testMessageItems(3)...),
-				withActiveChannel("C1"),
+				withActiveRoom("C1"),
 			)
 			focusThreadPanel(t, a)
 			a.focusedPanel = pane
@@ -73,7 +73,7 @@ func rawLineContaining(view, text string) string {
 }
 
 // TestInsertModeHidesSelectionHighlight: normal mode highlights the
-// message the cursor is on, in the channel pane and the thread pane.
+// message the cursor is on, in the room pane and the thread pane.
 // Insert mode drops that highlight in both and keeps the same cursor.
 // Normal mode paints it again on that same message.
 func TestInsertModeHidesSelectionHighlight(t *testing.T) {
@@ -81,19 +81,19 @@ func TestInsertModeHidesSelectionHighlight(t *testing.T) {
 	a := newTestApp(t,
 		withSize(200, 40),
 		withMessages(testMessageItems(3)...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	focusMessages(t, a)
 	focusThreadPanel(t, a)
 	// focusThreadPanel moves focus to the thread. Put it back on the
-	// channel so this case is "composing in the channel, thread open":
-	// the channel highlight is the bright one, the thread's is dimmed,
+	// room so this case is "composing in the room, thread open":
+	// the room highlight is the bright one, the thread's is dimmed,
 	// and insert mode has to clear both.
 	a.focusedPanel = PanelMessages
 
-	channelSel, ok := a.messagepane.SelectedMessage()
+	roomSel, ok := a.messagepane.SelectedMessage()
 	if !ok {
-		t.Fatal("channel pane has no selected message")
+		t.Fatal("room pane has no selected message")
 	}
 	threadSel := a.threadPanel.SelectedReply()
 	if threadSel == nil {
@@ -101,16 +101,16 @@ func TestInsertModeHidesSelectionHighlight(t *testing.T) {
 	}
 
 	_ = a.View()
-	channel := a.messagepane.View(24, 70)
+	room := a.messagepane.View(24, 70)
 	thread := a.threadPanel.View(24, 70)
-	channelRow := rawLineContaining(channel, channelSel.Text)
+	roomRow := rawLineContaining(room, roomSel.Text)
 	threadRow := rawLineContaining(thread, threadSel.Text)
-	if channelRow == "" || threadRow == "" {
-		t.Fatalf("selected text missing from the panes\nchannel %q\nthread %q",
-			ansi.Strip(channel), ansi.Strip(thread))
+	if roomRow == "" || threadRow == "" {
+		t.Fatalf("selected text missing from the panes\nroom %q\nthread %q",
+			ansi.Strip(room), ansi.Strip(thread))
 	}
-	if !strings.Contains(channelRow, selectionTintSGR(true)) {
-		t.Fatalf("normal mode: channel row %q is not highlighted", channelSel.Text)
+	if !strings.Contains(roomRow, selectionTintSGR(true)) {
+		t.Fatalf("normal mode: room row %q is not highlighted", roomSel.Text)
 	}
 	if !strings.Contains(threadRow, selectionTintSGR(false)) {
 		t.Fatalf("normal mode: unfocused thread row %q is not highlighted", threadSel.Text)
@@ -118,20 +118,20 @@ func TestInsertModeHidesSelectionHighlight(t *testing.T) {
 
 	a.SetMode(ModeInsert)
 	_ = a.View()
-	if got, _ := a.messagepane.SelectedMessage(); got.TS != channelSel.TS {
-		t.Fatalf("insert mode moved the channel cursor from %s to %s", channelSel.TS, got.TS)
+	if got, _ := a.messagepane.SelectedMessage(); got.TS != roomSel.TS {
+		t.Fatalf("insert mode moved the room cursor from %s to %s", roomSel.TS, got.TS)
 	}
 	if got := a.threadPanel.SelectedReply(); got == nil || got.TS != threadSel.TS {
 		t.Fatalf("insert mode moved the thread cursor from %s", threadSel.TS)
 	}
-	channel = a.messagepane.View(24, 70)
+	room = a.messagepane.View(24, 70)
 	thread = a.threadPanel.View(24, 70)
-	channelRow = rawLineContaining(channel, channelSel.Text)
+	roomRow = rawLineContaining(room, roomSel.Text)
 	threadRow = rawLineContaining(thread, threadSel.Text)
-	if channelRow == "" || threadRow == "" {
+	if roomRow == "" || threadRow == "" {
 		t.Fatal("insert mode dropped the selected message text")
 	}
-	for _, row := range []string{channelRow, threadRow} {
+	for _, row := range []string{roomRow, threadRow} {
 		if strings.Contains(row, selectionTintSGR(true)) || strings.Contains(row, selectionTintSGR(false)) {
 			t.Fatalf("insert mode still highlights a selected row:\n%s", row)
 		}
@@ -140,16 +140,16 @@ func TestInsertModeHidesSelectionHighlight(t *testing.T) {
 	a.SetMode(ModeNormal)
 	a.focusedPanel = PanelMessages
 	_ = a.View()
-	if got, _ := a.messagepane.SelectedMessage(); got.TS != channelSel.TS {
-		t.Fatalf("leaving insert mode moved the channel cursor from %s to %s", channelSel.TS, got.TS)
+	if got, _ := a.messagepane.SelectedMessage(); got.TS != roomSel.TS {
+		t.Fatalf("leaving insert mode moved the room cursor from %s to %s", roomSel.TS, got.TS)
 	}
 	if got := a.threadPanel.SelectedReply(); got == nil || got.TS != threadSel.TS {
 		t.Fatalf("leaving insert mode moved the thread cursor from %s", threadSel.TS)
 	}
-	channelRow = rawLineContaining(a.messagepane.View(24, 70), channelSel.Text)
+	roomRow = rawLineContaining(a.messagepane.View(24, 70), roomSel.Text)
 	threadRow = rawLineContaining(a.threadPanel.View(24, 70), threadSel.Text)
-	if !strings.Contains(channelRow, selectionTintSGR(true)) {
-		t.Fatal("normal mode did not restore the channel highlight on the same message")
+	if !strings.Contains(roomRow, selectionTintSGR(true)) {
+		t.Fatal("normal mode did not restore the room highlight on the same message")
 	}
 	if !strings.Contains(threadRow, selectionTintSGR(false)) {
 		t.Fatal("normal mode did not restore the thread highlight on the same reply")
@@ -165,7 +165,7 @@ func TestInsertModeHidesThreadHighlightWhenComposingThere(t *testing.T) {
 	a := newTestApp(t,
 		withSize(200, 40),
 		withMessages(testMessageItems(3)...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	focusThreadPanel(t, a)
 	sel := a.threadPanel.SelectedReply()
@@ -209,7 +209,7 @@ func TestInsertModeHidesThreadParentHighlight(t *testing.T) {
 	a := newTestApp(t,
 		withSize(200, 40),
 		withMessages(testMessageItems(3)...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	focusThreadPanel(t, a)
 	a.threadPanel.MoveUp()

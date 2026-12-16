@@ -19,7 +19,7 @@ encryption state and background sync do not change.
 
 ## Rooms and direct messages
 
-The sidebar groups rooms into **Channels** and **Direct Messages**, with
+The sidebar groups rooms into **Rooms** and **Direct Messages**, with
 section headers that collapse with `space`. A one-to-one or group DM appears in
 the DM section. Unread rooms show a dot, mentions show a count badge, and muted
 rooms are drawn muted and stay off the rail's unread dots.
@@ -74,7 +74,7 @@ before upload.
 
 ## Threads
 
-A thread opens beside the channel with `ctrl+]`, Enter on a message with
+A thread opens beside the room with `ctrl+]`, Enter on a message with
 replies, or a click when `appearance.click_opens_thread` is on. The thread pane
 has its own composer, its own draft, and its own avatars when
 `appearance.thread_avatars` is on.
@@ -82,7 +82,7 @@ has its own composer, its own draft, and its own avatars when
 The sidebar's **Threads** row lists the threads you started or replied in,
 newest activity first, across the active space's rooms.
 
-Thread replies are sent as `m.thread` events. The "also send to channel" toggle
+Thread replies are sent as `m.thread` events. The "also send to room" toggle
 (`ctrl+o` / `alt+enter`) is not supported by the Matrix engine; a reply stays in
 its thread.
 

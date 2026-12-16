@@ -28,7 +28,7 @@ type DB struct {
 //
 //   - busy_timeout(5000): writers wait up to 5s for a competing
 //     writer to finish before returning SQLITE_BUSY. Five seconds
-//     comfortably covers the bursty fan-out in runChannelPhase.
+//     comfortably covers the bursty fan-out in runRoomPhase.
 //   - journal_mode(WAL): concurrent readers don't block the writer.
 //     WAL persists in the file header once set, but applying it
 //     per-connection is harmless and keeps it visible in the DSN
@@ -49,7 +49,7 @@ const dsnPragmas = "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma
 // which is what each wal-index hash probe in walFindFrame is, goes
 // through a single process-wide mutex in modernc.org/libc. A burst of
 // goroutines querying at once (the threads-list refresh while a busy
-// channel streams in, the reconnect backfill fan-out) then burns cores
+// room streams in, the reconnect backfill fan-out) then burns cores
 // in lock contention instead of finishing. Profiled on a 1,000-row
 // thread_subscriptions table with a 40k-frame WAL: nine OS threads,
 // ~3 cores, all in Mutex.lockSlow under walFindFrame, UI stalled.
@@ -119,14 +119,14 @@ func (db *DB) migrate() error {
 		FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
 	);
 
-	CREATE TABLE IF NOT EXISTS channels (
+	CREATE TABLE IF NOT EXISTS rooms (
 		id TEXT PRIMARY KEY,
 		workspace_id TEXT NOT NULL,
 		name TEXT NOT NULL,
-		type TEXT NOT NULL DEFAULT 'channel',
+		type TEXT NOT NULL DEFAULT 'room',
 		topic TEXT NOT NULL DEFAULT '',
 		is_member INTEGER NOT NULL DEFAULT 0,
-		is_starred INTEGER NOT NULL DEFAULT 0,
+		is_favourite INTEGER NOT NULL DEFAULT 0,
 		last_read_ts TEXT NOT NULL DEFAULT '',
 		has_unread INTEGER NOT NULL DEFAULT 0,
 		mention_count INTEGER NOT NULL DEFAULT 0,
@@ -136,7 +136,7 @@ func (db *DB) migrate() error {
 
 	CREATE TABLE IF NOT EXISTS messages (
 		ts TEXT NOT NULL,
-		channel_id TEXT NOT NULL,
+		room_id TEXT NOT NULL,
 		workspace_id TEXT NOT NULL,
 		user_id TEXT NOT NULL DEFAULT '',
 		text TEXT NOT NULL DEFAULT '',
@@ -147,22 +147,22 @@ func (db *DB) migrate() error {
 		raw_json TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL DEFAULT 0,
 		subtype TEXT NOT NULL DEFAULT '',
-		PRIMARY KEY (ts, channel_id)
+		PRIMARY KEY (ts, room_id)
 	);
 
 	CREATE TABLE IF NOT EXISTS reactions (
 		message_ts TEXT NOT NULL,
-		channel_id TEXT NOT NULL,
+		room_id TEXT NOT NULL,
 		emoji TEXT NOT NULL,
 		user_ids TEXT NOT NULL DEFAULT '[]',
 		count INTEGER NOT NULL DEFAULT 0,
-		PRIMARY KEY (message_ts, channel_id, emoji)
+		PRIMARY KEY (message_ts, room_id, emoji)
 	);
 
 	CREATE TABLE IF NOT EXISTS files (
 		id TEXT PRIMARY KEY,
 		message_ts TEXT NOT NULL DEFAULT '',
-		channel_id TEXT NOT NULL DEFAULT '',
+		room_id TEXT NOT NULL DEFAULT '',
 		name TEXT NOT NULL DEFAULT '',
 		mimetype TEXT NOT NULL DEFAULT '',
 		size INTEGER NOT NULL DEFAULT 0,
@@ -177,61 +177,61 @@ func (db *DB) migrate() error {
 		last_used INTEGER NOT NULL DEFAULT 0
 	);
 
-	CREATE TABLE IF NOT EXISTS channel_visits (
+	CREATE TABLE IF NOT EXISTS room_visits (
 		workspace_id TEXT NOT NULL,
-		channel_id TEXT NOT NULL,
+		room_id TEXT NOT NULL,
 		last_visited INTEGER NOT NULL DEFAULT 0,
-		PRIMARY KEY (workspace_id, channel_id)
+		PRIMARY KEY (workspace_id, room_id)
 	);
 
 	CREATE TABLE IF NOT EXISTS thread_subscriptions (
 		workspace_id TEXT NOT NULL,
-		channel_id   TEXT NOT NULL,
+		room_id   TEXT NOT NULL,
 		thread_ts    TEXT NOT NULL,
 		last_read    TEXT NOT NULL DEFAULT '',
 		active       INTEGER NOT NULL DEFAULT 1,
 		updated_at   INTEGER NOT NULL DEFAULT 0,
-		PRIMARY KEY (workspace_id, channel_id, thread_ts)
+		PRIMARY KEY (workspace_id, room_id, thread_ts)
 	);
 
 	CREATE TABLE IF NOT EXISTS marks (
 		workspace_id TEXT NOT NULL,
 		letter       TEXT NOT NULL,
-		channel_id   TEXT NOT NULL,
+		room_id   TEXT NOT NULL,
 		message_ts   TEXT NOT NULL DEFAULT '',
 		thread_ts    TEXT NOT NULL DEFAULT '',
-		channel_name TEXT NOT NULL DEFAULT '',
-		channel_type TEXT NOT NULL DEFAULT '',
+		room_name TEXT NOT NULL DEFAULT '',
+		room_type TEXT NOT NULL DEFAULT '',
 		author_name  TEXT NOT NULL DEFAULT '',
 		excerpt      TEXT NOT NULL DEFAULT '',
 		PRIMARY KEY (workspace_id, letter)
 	);
 
-	CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id, ts);
-	CREATE INDEX IF NOT EXISTS idx_messages_thread_ts ON messages(channel_id, thread_ts, is_deleted, ts);
-	CREATE INDEX IF NOT EXISTS idx_channels_workspace ON channels(workspace_id);
+	CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, ts);
+	CREATE INDEX IF NOT EXISTS idx_messages_thread_ts ON messages(room_id, thread_ts, is_deleted, ts);
+	CREATE INDEX IF NOT EXISTS idx_rooms_workspace ON rooms(workspace_id);
 	CREATE INDEX IF NOT EXISTS idx_users_workspace ON users(workspace_id);
-	CREATE INDEX IF NOT EXISTS idx_channel_visits_recent ON channel_visits(workspace_id, last_visited DESC);
+	CREATE INDEX IF NOT EXISTS idx_room_visits_recent ON room_visits(workspace_id, last_visited DESC);
 	CREATE INDEX IF NOT EXISTS idx_thread_subs_workspace
 		ON thread_subscriptions(workspace_id, active);
 
-	CREATE TABLE IF NOT EXISTS channel_members (
+	CREATE TABLE IF NOT EXISTS room_members (
 		workspace_id TEXT NOT NULL,
-		channel_id   TEXT NOT NULL,
+		room_id   TEXT NOT NULL,
 		user_id      TEXT NOT NULL,
 		updated_at   INTEGER NOT NULL,
-		PRIMARY KEY (workspace_id, channel_id, user_id)
+		PRIMARY KEY (workspace_id, room_id, user_id)
 	);
 
-	CREATE TABLE IF NOT EXISTS channel_membership_meta (
+	CREATE TABLE IF NOT EXISTS room_membership_meta (
 		workspace_id        TEXT NOT NULL,
-		channel_id          TEXT NOT NULL,
+		room_id          TEXT NOT NULL,
 		last_full_fetch_at  INTEGER NOT NULL,
-		PRIMARY KEY (workspace_id, channel_id)
+		PRIMARY KEY (workspace_id, room_id)
 	);
 
-	CREATE INDEX IF NOT EXISTS idx_channel_members_channel
-		ON channel_members(workspace_id, channel_id);
+	CREATE INDEX IF NOT EXISTS idx_room_members_room
+		ON room_members(workspace_id, room_id);
 
 	CREATE TABLE IF NOT EXISTS custom_emoji (
 		workspace_id TEXT NOT NULL,
@@ -265,20 +265,20 @@ func (db *DB) migrate() error {
 		"ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
-	if err := db.addColumnIfMissing("channels", "synced_at",
-		"ALTER TABLE channels ADD COLUMN synced_at INTEGER NOT NULL DEFAULT 0"); err != nil {
+	if err := db.addColumnIfMissing("rooms", "synced_at",
+		"ALTER TABLE rooms ADD COLUMN synced_at INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
-	if err := db.addColumnIfMissing("channels", "latest_synced_ts",
-		"ALTER TABLE channels ADD COLUMN latest_synced_ts TEXT NOT NULL DEFAULT ''"); err != nil {
+	if err := db.addColumnIfMissing("rooms", "latest_synced_ts",
+		"ALTER TABLE rooms ADD COLUMN latest_synced_ts TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
-	if err := db.addColumnIfMissing("channels", "has_unread",
-		"ALTER TABLE channels ADD COLUMN has_unread INTEGER NOT NULL DEFAULT 0"); err != nil {
+	if err := db.addColumnIfMissing("rooms", "has_unread",
+		"ALTER TABLE rooms ADD COLUMN has_unread INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
-	if err := db.addColumnIfMissing("channels", "mention_count",
-		"ALTER TABLE channels ADD COLUMN mention_count INTEGER NOT NULL DEFAULT 0"); err != nil {
+	if err := db.addColumnIfMissing("rooms", "mention_count",
+		"ALTER TABLE rooms ADD COLUMN mention_count INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
 	if err := db.addColumnIfMissing("users", "is_external",
@@ -289,18 +289,18 @@ func (db *DB) migrate() error {
 		"ALTER TABLE thread_subscriptions ADD COLUMN latest_reply TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
-	if err := db.addColumnIfMissing("marks", "channel_type",
-		"ALTER TABLE marks ADD COLUMN channel_type TEXT NOT NULL DEFAULT ''"); err != nil {
+	if err := db.addColumnIfMissing("marks", "room_type",
+		"ALTER TABLE marks ADD COLUMN room_type TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	// Version stamps for Matrix's conditional cache-revalidation
-	// protocol (edgeapi updated_ids). channels.version is a
+	// protocol (edgeapi updated_ids). rooms.version is a
 	// millisecond int, users.version a second int, messages.version an
 	// opaque string from conversations.history's latest_updates. Zero
 	// or empty means "never seen", which is what we send to ask for a
 	// full record.
-	if err := db.addColumnIfMissing("channels", "version",
-		"ALTER TABLE channels ADD COLUMN version INTEGER NOT NULL DEFAULT 0"); err != nil {
+	if err := db.addColumnIfMissing("rooms", "version",
+		"ALTER TABLE rooms ADD COLUMN version INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
 	if err := db.addColumnIfMissing("users", "version",

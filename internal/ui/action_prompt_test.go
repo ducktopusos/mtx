@@ -15,11 +15,11 @@ import (
 
 const ephTS = "5.000000"
 
-// mentionEphemeral is Matrixbot's "not in channel" notice as Part A parses it.
+// mentionEphemeral is Matrixbot's "not in room" notice as Part A parses it.
 func mentionEphemeral(ts string) messages.MessageItem {
 	return messages.MessageItem{
 		TS: ts, UserID: "UMATRIXBOT", UserName: "Matrixbot", Ephemeral: true, BotID: "B01",
-		Text: "You mentioned <@U0EXAMPLE01>, but they're not in this channel.",
+		Text: "You mentioned <@U0EXAMPLE01>, but they're not in this room.",
 		LegacyAttachments: []blocks.LegacyAttachment{{
 			ID: 1, CallbackID: "cb", Text: "You may want to invite them.",
 			Actions: []blocks.LegacyAction{
@@ -33,21 +33,21 @@ func mentionEphemeral(ts string) messages.MessageItem {
 }
 
 type pressCall struct {
-	channel, ts string
-	attID       int
-	callbackID  string
-	serviceID   string
-	action      blocks.LegacyAction
-	ephemeral   bool
+	room, ts   string
+	attID      int
+	callbackID string
+	serviceID  string
+	action     blocks.LegacyAction
+	ephemeral  bool
 }
 
 // actionApp is an App on C1 showing msgs, whose presses are recorded and
 // answered with err.
 func actionApp(t *testing.T, err error, msgs ...messages.MessageItem) (*App, *[]pressCall) {
 	t.Helper()
-	a := newTestApp(t, withSize(120, 40), withActiveChannel("C1"), withMessages(msgs...))
+	a := newTestApp(t, withSize(120, 40), withActiveRoom("C1"), withMessages(msgs...))
 	calls := &[]pressCall{}
-	a.setInteractionPressForTest(func(ch ids.ChannelID, ts ids.MessageTS, attID int, cb, svcID string, act blocks.LegacyAction, eph bool) error {
+	a.setInteractionPressForTest(func(ch ids.RoomID, ts ids.MessageTS, attID int, cb, svcID string, act blocks.LegacyAction, eph bool) error {
 		*calls = append(*calls, pressCall{string(ch), string(ts), attID, cb, svcID, act, eph})
 		return err
 	})
@@ -82,14 +82,14 @@ func toastText(msgs []tea.Msg) string {
 
 func TestOpenActionPromptShowsButtons(t *testing.T) {
 	a, _ := actionApp(t, nil, mentionEphemeral(ephTS))
-	if !a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS}) {
+	if !a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS}) {
 		t.Fatal("openActionPrompt = false")
 	}
 	if a.mode != ModeConfirm {
 		t.Errorf("mode = %v, want ModeConfirm", a.mode)
 	}
 	view := a.confirmPrompt.View()
-	for _, want := range []string{"Matrixbot", "not in this channel", "invite them", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
+	for _, want := range []string{"Matrixbot", "not in this room", "invite them", "[1] Add Them", "[2] Dismiss", "[3] Don't Show Again"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("dialog missing %q:\n%s", want, view)
 		}
@@ -101,14 +101,14 @@ func TestOpenActionPromptShowsButtons(t *testing.T) {
 
 func TestOpenActionPromptMissingMessage(t *testing.T) {
 	a, _ := actionApp(t, nil)
-	if a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS}) {
+	if a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS}) {
 		t.Error("openActionPrompt should fail when the message is not in a pane")
 	}
 }
 
 func TestActionPromptPressSendsTheAction(t *testing.T) {
 	a, calls := actionApp(t, nil, mentionEphemeral(ephTS))
-	a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 
 	if toast := toastText(pressKey(t, a, keyPress('2'))); toast != "" {
 		t.Errorf("a successful press toasted %q", toast)
@@ -117,7 +117,7 @@ func TestActionPromptPressSendsTheAction(t *testing.T) {
 		t.Fatalf("presses = %d, want 1", len(*calls))
 	}
 	c := (*calls)[0]
-	if c.channel != "C1" || c.ts != ephTS || c.attID != 1 || c.callbackID != "cb" || c.serviceID != "B01" ||
+	if c.room != "C1" || c.ts != ephTS || c.attID != 1 || c.callbackID != "cb" || c.serviceID != "B01" ||
 		c.action.ID != "2" || c.action.Name != "ignore" || !c.ephemeral {
 		t.Errorf("press = %+v", c)
 	}
@@ -128,19 +128,19 @@ func TestActionPromptPressSendsTheAction(t *testing.T) {
 
 func TestActionPromptFailedPressToasts(t *testing.T) {
 	a, _ := actionApp(t, errors.New("boom"), mentionEphemeral(ephTS))
-	a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 
 	if got, want := toastText(pressKey(t, a, keyPress('2'))), "Couldn't send Dismiss: boom"; got != want {
 		t.Errorf("toast = %q, want %q", got, want)
 	}
-	if _, ok := a.findActionMessage(actionPromptRef{channelID: "C1", ts: ephTS}); !ok {
+	if _, ok := a.findActionMessage(actionPromptRef{roomID: "C1", ts: ephTS}); !ok {
 		t.Error("the message must stay so the press can be retried")
 	}
 }
 
 func TestActionPromptConfirmStep(t *testing.T) {
 	a, calls := actionApp(t, nil, mentionEphemeral(ephTS))
-	a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 
 	pressKey(t, a, keyPress('1'))
 	if !strings.Contains(a.confirmPrompt.View(), "Are you sure you want to add them?") || len(*calls) != 0 {
@@ -163,7 +163,7 @@ func TestActionPromptURLButtonOpensLink(t *testing.T) {
 	msg := mentionEphemeral(ephTS)
 	msg.LegacyAttachments[0].Actions[1].URL = "https://example.com/docs"
 	a, calls := actionApp(t, nil, msg)
-	a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 
 	var opened string
 	_, cmd := a.Update(keyPress('2'))
@@ -187,7 +187,7 @@ func TestActionPromptTenthButtonReachableByTab(t *testing.T) {
 	}
 	msg.LegacyAttachments[0].Actions = acts
 	a, calls := actionApp(t, nil, msg)
-	a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 
 	if strings.Contains(a.confirmPrompt.View(), "[10]") {
 		t.Error("the tenth button must not get a number key")

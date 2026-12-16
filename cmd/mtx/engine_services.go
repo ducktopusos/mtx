@@ -9,7 +9,7 @@ import (
 // a nil one restores the App's no-op default for that port.
 // TestInstallServicesCoversEveryField keeps it in step with core.Services.
 func installServices(app *ui.App, s core.Services) {
-	app.SetChannelService(s.Channel)
+	app.SetRoomService(s.Room)
 	app.SetMessageService(s.Message)
 	app.SetThreadService(s.Thread)
 	app.SetActivityService(s.Activity)

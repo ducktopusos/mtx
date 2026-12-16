@@ -112,7 +112,7 @@ func parseFrameTitle(title string) (real string, id uint64, ok bool) {
 
 // FrameOutput is the serialized writer that sits between Bubble Tea's
 // renderer and the terminal. One mutex serializes every renderer frame
-// and every side-channel write (kitty uploads), so byte streams never
+// and every side-room write (kitty uploads), so byte streams never
 // interleave.
 //
 // For a marked frame it:
@@ -150,10 +150,10 @@ type FrameOutput struct {
 	missedMove bool
 }
 
-// sideChannelWriter is the SideChannel's writer: it shares FrameOutput's
+// sideRoomWriter is the SideRoom's writer: it shares FrameOutput's
 // mutex so out-of-band writes (kitty APC uploads) cannot interleave with
 // renderer frames.
-type sideChannelWriter struct{ parent *FrameOutput }
+type sideRoomWriter struct{ parent *FrameOutput }
 
 // NewFrameOutput wraps w. frames feeds the exact-frame lookups; the
 // painter is owned here and only commits after a full successful write.
@@ -161,11 +161,11 @@ func NewFrameOutput(w io.Writer, frames *SixelFrameStore) *FrameOutput {
 	return &FrameOutput{out: w, frames: frames, painter: NewSixelPainter()}
 }
 
-// SideChannel returns the serialized side-channel writer for
+// SideRoom returns the serialized side-room writer for
 // out-of-band protocol writes (kitty uploads). It shares the same mutex
 // as renderer frames.
-func (w *FrameOutput) SideChannel() io.Writer {
-	return sideChannelWriter{parent: w}
+func (w *FrameOutput) SideRoom() io.Writer {
+	return sideRoomWriter{parent: w}
 }
 
 // Fd, Read, and Close delegate to the wrapped writer so FrameOutput
@@ -196,7 +196,7 @@ func (w *FrameOutput) Close() error {
 	return nil
 }
 
-func (s sideChannelWriter) Write(p []byte) (int, error) {
+func (s sideRoomWriter) Write(p []byte) (int, error) {
 	s.parent.mu.Lock()
 	defer s.parent.mu.Unlock()
 	return s.parent.out.Write(p)

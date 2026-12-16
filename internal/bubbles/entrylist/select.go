@@ -49,7 +49,7 @@ func (m *Model) BeginSelection(abs, col int) {
 	}
 	m.sel = selection.Range{Start: a, End: a, Active: true}
 	if m.dirtyOnDrag || !m.hasSel {
-		// The channel pane bumps once per drag: the selected row swaps
+		// The room pane bumps once per drag: the selected row swaps
 		// to its short-timestamp variant. The thread pane bumps on every
 		// change (WithDirtyOnDrag).
 		m.version++

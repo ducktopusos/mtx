@@ -11,7 +11,7 @@ import (
 )
 
 // TestMouseClick_OnFileLineDispatchesDownload: clicking a
-// "[File] <name>" line downloads the file, like `d`, in the channel
+// "[File] <name>" line downloads the file, like `d`, in the room
 // pane and in the thread pane (parent and replies), instead of
 // falling through to click-to-select.
 func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
@@ -34,7 +34,7 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 		thread bool // look for the target in the thread pane
 	}{
 		{
-			name:   "channel pane",
+			name:   "room pane",
 			target: "chan.pdf",
 			setup: func(a *App) {
 				a.focusedPanel = PanelMessages
@@ -69,7 +69,7 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := newTestApp(t, withSize(200, 60), withActiveChannel("C1"))
+			a := newTestApp(t, withSize(200, 60), withActiveRoom("C1"))
 			tc.setup(a)
 			_ = a.View()
 
@@ -77,7 +77,7 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 			x, y := -1, -1
 			for row, line := range strings.Split(ansi.Strip(a.View().Content), "\n") {
 				i := strings.Index(line, "[File] "+tc.target)
-				if tc.thread { // the channel pane may show it on the same row
+				if tc.thread { // the room pane may show it on the same row
 					i = strings.LastIndex(line, "[File] "+tc.target)
 				}
 				if i < 0 {
@@ -111,7 +111,7 @@ func TestMouseClick_OnFileLineDispatchesDownload(t *testing.T) {
 // line with no DownloadURL records no hit, so the click falls through
 // to click-to-select instead of dispatching a download.
 func TestMouseClick_OnFileLineWithoutDownloadURLFallsThrough(t *testing.T) {
-	a := newTestApp(t, withSize(200, 60), withActiveChannel("C1"), withMessages(messages.MessageItem{
+	a := newTestApp(t, withSize(200, 60), withActiveRoom("C1"), withMessages(messages.MessageItem{
 		TS: "1700000000.000100", UserID: "U1", UserName: "alice", Text: "here", Timestamp: "10:00 AM",
 		Attachments: []messages.Attachment{{Kind: "file", Name: "nolink.pdf", URL: "https://acme.matrix.com/files/U1/F1/nolink.pdf"}},
 	}))

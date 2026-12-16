@@ -25,7 +25,7 @@ func numberedDraft() string {
 	return strings.Join(lines, "\n")
 }
 
-// draftApp is an App in insert mode on C1, the channel box holding draft
+// draftApp is an App in insert mode on C1, the room box holding draft
 // with its draft preview on.
 func draftApp(t testing.TB, w, h int, draft string) *App {
 	t.Helper()
@@ -339,7 +339,7 @@ func TestClickOnDraftPreviewEntersInsert(t *testing.T) {
 	}
 	a.Update(tea.MouseClickMsg{X: a.layout.sidebarEnd + 5, Y: top, Button: tea.MouseLeft})
 	if a.mode != ModeInsert || a.focusedPanel != PanelMessages {
-		t.Fatalf("after a click on the preview: mode %v, panel %v; want insert in the channel box", a.mode, a.focusedPanel)
+		t.Fatalf("after a click on the preview: mode %v, panel %v; want insert in the room box", a.mode, a.focusedPanel)
 	}
 }
 

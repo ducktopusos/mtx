@@ -3,13 +3,13 @@
 // Full-screen image preview overlay state.
 //
 // Phase 2i of the SOLID refactor of internal/ui/app.go: extracts the
-// four overlay-state fields (previewOverlay, previewChannel,
+// four overlay-state fields (previewOverlay, previewRoom,
 // previewTS, previewAttIdx) plus the spinner tick scheduler into a
 // self-contained controller.
 //
 // The cmd-building helpers (openImagePreviewCmd, cycleImagePreviewCmd,
 // previewFetchCmd, previewMetaForOpen) STAY on App because they couple
-// to findMessageInActiveChannel which itself couples to messagepane /
+// to findMessageInActiveRoom which itself couples to messagepane /
 // threadPanel — pulling them in here would require either passing
 // several sub-model references at construction or moving the message-
 // lookup helper too. Cleaner boundary: this file owns the overlay
@@ -45,11 +45,11 @@ func previewSpinnerTickCmd() tea.Cmd {
 
 // imagePreviewController owns the full-screen image preview overlay
 // state. A nil overlay (the zero value) means no preview is currently
-// open; the channel / ts / attIdx triple identifies the message whose
+// open; the room / ts / attIdx triple identifies the message whose
 // attachment is being shown (used by cycle keys to locate siblings).
 type imagePreviewController struct {
 	overlay *imgpkg.Preview
-	channel string
+	room    string
 	ts      string
 	attIdx  int
 }
@@ -78,26 +78,26 @@ func (p *imagePreviewController) InvalidateMemo() {
 // is open. Callers that only need to query Active() should prefer it.
 func (p *imagePreviewController) Overlay() *imgpkg.Preview { return p.overlay }
 
-// Channel / TS / AttIdx return the (channel, message ts, attachment
+// Room / TS / AttIdx return the (room, message ts, attachment
 // idx) of the message whose attachment is currently displayed.
 // Meaningless when !Active.
-func (p *imagePreviewController) Channel() string { return p.channel }
-func (p *imagePreviewController) TS() string      { return p.ts }
-func (p *imagePreviewController) AttIdx() int     { return p.attIdx }
+func (p *imagePreviewController) Room() string { return p.room }
+func (p *imagePreviewController) TS() string   { return p.ts }
+func (p *imagePreviewController) AttIdx() int  { return p.attIdx }
 
 // Open installs overlay as the currently-shown preview and records the
-// (channel, ts, attIdx) source so cycle keys can locate siblings.
+// (room, ts, attIdx) source so cycle keys can locate siblings.
 // Any previous overlay is overwritten (caller is responsible for
 // closing it first if needed).
-func (p *imagePreviewController) Open(overlay *imgpkg.Preview, channel, ts string, attIdx int) {
+func (p *imagePreviewController) Open(overlay *imgpkg.Preview, room, ts string, attIdx int) {
 	p.overlay = overlay
-	p.channel = channel
+	p.room = room
 	p.ts = ts
 	p.attIdx = attIdx
 }
 
 // Close dismisses the current preview. Safe to call when no preview
-// is open (no-op). Note: leaves the channel/ts/attIdx fields populated
+// is open (no-op). Note: leaves the room/ts/attIdx fields populated
 // — they're meaningless once overlay is nil and Active() returns false.
 func (p *imagePreviewController) Close() {
 	if p.overlay == nil {
@@ -122,7 +122,7 @@ func (p *imagePreviewController) SetAttIdx(idx int) { p.attIdx = idx }
 // The arms previously lived in the monolithic Update switch at
 // app.go ~lines 1073-1130 (pre-Phase-4). The cmd-building helpers
 // (openImagePreviewCmd, previewFetchCmd, previewMetaForOpen,
-// findMessageInActiveChannel) still live on App for the reasons noted
+// findMessageInActiveRoom) still live on App for the reasons noted
 // in the file header; the reducer calls them via the `a` reference.
 //
 // Note: the modal key-trap at the top of Update (esc/q/enter/h/l
@@ -136,21 +136,21 @@ func (p *imagePreviewController) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// registered. The actual image fetch happens asynchronously;
 		// previewLoadedMsg swaps the bytes in when ready. Without
 		// this fast path the UI felt hung on slow-fetching previews
-		// (Matrix Connect channels where multi-auth retry can take
+		// (Matrix Connect rooms where multi-auth retry can take
 		// seconds).
 		// An image the load policy holds back is not fetched for the
 		// preview either: ask first, as I does.
-		if msgItem, ok := a.findMessageInActiveChannel(m.Channel, m.TS); ok && previewHeld(a.imageCtx.Policy, msgItem, m.AttIdx) {
+		if msgItem, ok := a.findMessageInActiveRoom(m.Room, m.TS); ok && previewHeld(a.imageCtx.Policy, msgItem, m.AttIdx) {
 			// m is the request to replay once the user allows it.
 			return a.promptLoadImagesForPreview(msgItem, m), true
 		}
-		cmd := a.openImagePreviewCmd(m.Channel, m.TS, m.AttIdx)
+		cmd := a.openImagePreviewCmd(m.Room, m.TS, m.AttIdx)
 		if cmd == nil {
 			return nil, true
 		}
-		name, sibCount, sibIndex := a.previewMetaForOpen(m.Channel, m.TS, m.AttIdx)
+		name, sibCount, sibIndex := a.previewMetaForOpen(m.Room, m.TS, m.AttIdx)
 		loading := imgpkg.NewLoadingPreview(name, sibCount, sibIndex)
-		p.Open(&loading, m.Channel, m.TS, m.AttIdx)
+		p.Open(&loading, m.Room, m.TS, m.AttIdx)
 		return tea.Batch(cmd, previewSpinnerTickCmd()), true
 
 	case previewSpinnerTickMsg:
@@ -184,7 +184,7 @@ func (p *imagePreviewController) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		}
 		// Cycling case: update the remembered attIdx so a subsequent
 		// cycle key starts from the new position.
-		msgItem, ok := a.findMessageInActiveChannel(p.Channel(), p.TS())
+		msgItem, ok := a.findMessageInActiveRoom(p.Room(), p.TS())
 		if !ok {
 			return nil, true
 		}

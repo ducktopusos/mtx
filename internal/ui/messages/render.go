@@ -36,24 +36,24 @@ var (
 	// linkWithLabelRe matches URLs whose scheme is in linkscheme (http(s),
 	// ftp(s), sftp, ssh, file, tel, and mailto: addresses, which Matrix
 	// auto-linkifies from typed emails into <mailto:X|X> form). The scheme
-	// allowlist means we do NOT match javascript:/data: targets, channel
+	// allowlist means we do NOT match javascript:/data: targets, room
 	// mentions <#CHANNEL_ID|name>, group mentions <!subteam^...|@team>, or
 	// other Matrix-internal angle-bracket forms — those are handled by
 	// dedicated regexes below.
 	linkWithLabelRe = regexp.MustCompile(`<((?:` + linkscheme.Alternation + `)[^|>]+)\|([^>]+)>`)
 	linkBareRe      = regexp.MustCompile(`<((?:` + linkscheme.Alternation + `)[^>]+)>`)
 
-	// Matrix user/channel mentions: <@U1234> <#C1234|channel-name>
+	// Matrix user/room mentions: <@U1234> <#C1234|room-name>
 	userMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)>`)
-	// channelMentionRe matches both wire forms Matrix accepts:
+	// roomMentionRe matches both wire forms Matrix accepts:
 	//   <#CHANNELID>          — bare ID (sometimes emitted by other clients,
 	//                           and what we used to emit ourselves)
 	//   <#CHANNELID|name>     — ID with embedded display name
 	// Group 1 is the ID; group 2 (optional) is the embedded name. When
-	// group 2 is empty we fall back to the channelNames map and finally
-	// to "channel" so the user sees something readable rather than the
+	// group 2 is empty we fall back to the roomNames map and finally
+	// to "room" so the user sees something readable rather than the
 	// raw <#CID> token.
-	channelMentionRe = regexp.MustCompile(`<#([A-Z0-9]+)(?:\|([^>]+))?>`)
+	roomMentionRe = regexp.MustCompile(`<#([A-Z0-9]+)(?:\|([^>]+))?>`)
 
 	// Matrix date tokens: <!date^TIMESTAMP^FORMAT|FALLBACK> (Matrix's
 	// canonical wire form is |FALLBACK|LINK; some senders use a
@@ -88,7 +88,7 @@ var (
 // would render in the terminal's default foreground (often light gray)
 // instead of the theme's text color. This is especially visible on
 // light-background themes (e.g. Matrix Default) with italic system
-// messages like "has joined the channel".
+// messages like "has joined the room".
 // Code styles use styles.Surface (a different bg) so they keep their own.
 func boldStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Bold(true).Foreground(styles.TextPrimary)
@@ -140,7 +140,7 @@ type SelfMentions struct {
 }
 
 // InText reports whether text mentions the user directly, through
-// @here/@channel/@everyone, or through one of their usergroups. It
+// @here/@room/@everyone, or through one of their usergroups. It
 // matches the forms renderInlineFormattingWith styles, so a message is
 // highlighted exactly when one of its mentions is.
 func (s SelfMentions) InText(text string) bool {
@@ -227,17 +227,17 @@ func osc8Hyperlink(url, label string) string {
 	return "\x1b]8;;" + url + "\x1b\\" + label + "\x1b]8;;\x1b\\"
 }
 
-// channelLinkURL is the internal address a rendered #channel mention
-// carries. The App handles the matrix:// scheme: it opens the channel in
+// roomLinkURL is the internal address a rendered #room mention
+// carries. The App handles the matrix:// scheme: it opens the room in
 // this workspace, asking to join when the user is not a member. The
-// name travels along so a join can report the channel it is joining;
+// name travels along so a join can report the room it is joining;
 // it is not an authority, only a label.
-func channelLinkURL(channelID, name string) string {
-	q := url.Values{"id": {channelID}}
+func roomLinkURL(roomID, name string) string {
+	q := url.Values{"id": {roomID}}
 	if name != "" {
 		q.Set("name", name)
 	}
-	return "matrix://channel?" + q.Encode()
+	return "matrix://room?" + q.Encode()
 }
 
 // DMLinkURL is mtx's internal address for "open the DM with userID",
@@ -770,7 +770,7 @@ func SidebarBgANSI() string {
 // FgANSI returns the ANSI escape for the current theme's primary text
 // foreground. Combine with BgANSI when re-applying styles after resets so
 // plain text following an inline-styled span (e.g. text after a mention or
-// an italic system phrase like "has joined the channel") keeps the theme's
+// an italic system phrase like "has joined the room") keeps the theme's
 // text color instead of falling back to the terminal default.
 func FgANSI() string {
 	fg := styles.TextPrimary
@@ -794,8 +794,8 @@ func SidebarFgANSI() string {
 }
 
 // SidebarMutedFgANSI is the muted sidebar foreground escape — the
-// counterpart of SidebarFgANSI for rows styled as ChannelNormal or
-// ChannelMuted. Callers in the sidebar pass this to
+// counterpart of SidebarFgANSI for rows styled as RoomNormal or
+// RoomMuted. Callers in the sidebar pass this to
 // ReapplyBgAfterResets so the dimmer foreground survives an inline
 // ANSI reset emitted by a styled prefix glyph (DM presence, group_dm,
 // etc.). Without it, the post-reset span falls back to the bright
@@ -831,10 +831,10 @@ func SidebarSelectedANSI() string {
 // path. nil disables flush collection (cold-only callers, or callers
 // that don't care about flushes — e.g., tests).
 type RenderMatrixMarkdownOpts struct {
-	UserNames    map[string]string
-	ChannelNames map[string]string
-	UserGroups   map[string]string
-	Self         SelfMentions // mentions reaching the user get selfMentionStyle
+	UserNames  map[string]string
+	RoomNames  map[string]string
+	UserGroups map[string]string
+	Self       SelfMentions // mentions reaching the user get selfMentionStyle
 
 	// Emoji-image opts (zero values disable the image path).
 	PlaceCtx     emojiutil.PlaceContext
@@ -865,19 +865,19 @@ type RenderMatrixMarkdownOpts struct {
 
 // RenderMatrixMarkdown converts Matrix-flavored markdown and emoji shortcodes
 // into lipgloss-styled terminal output. If userNames is provided, user mentions
-// like <@U1234> are resolved to display names. If channelNames is provided,
-// bare <#C1234> channel mentions (without an embedded name) are resolved
-// to #channel-name; mentions that already carry the embedded |name form
+// like <@U1234> are resolved to display names. If roomNames is provided,
+// bare <#C1234> room mentions (without an embedded name) are resolved
+// to #room-name; mentions that already carry the embedded |name form
 // don't need the map.
 //
 // RenderMatrixMarkdown is the legacy 3-arg entry point preserved for all
 // callers that don't need emoji-image rendering (tests, threads view
 // preview, etc.). New code should use RenderMatrixMarkdownWith to get the
 // image-path branch.
-func RenderMatrixMarkdown(text string, userNames map[string]string, channelNames map[string]string) string {
+func RenderMatrixMarkdown(text string, userNames map[string]string, roomNames map[string]string) string {
 	return RenderMatrixMarkdownWith(text, RenderMatrixMarkdownOpts{
-		UserNames:    userNames,
-		ChannelNames: channelNames,
+		UserNames: userNames,
+		RoomNames: roomNames,
 	})
 }
 
@@ -899,11 +899,11 @@ func renderCodeBlock(code string, width int) string {
 // RenderMatrixMarkdownOpts for the per-call configuration. With a zero
 // opts struct it is byte-identical to RenderMatrixMarkdown.
 
-func compactMatrixDeepLinksPlain(text string, userNames, channelNames map[string]string) string {
+func compactMatrixDeepLinksPlain(text string, userNames, roomNames map[string]string) string {
 	if !strings.Contains(text, "matrix://") {
 		return text
 	}
-	re := regexp.MustCompile(`<((matrix://(?:user|channel|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
+	re := regexp.MustCompile(`<((matrix://(?:user|room|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
 	return re.ReplaceAllStringFunc(text, func(match string) string {
 		m := re.FindStringSubmatch(match)
 		if len(m) < 4 {
@@ -936,12 +936,12 @@ func compactMatrixDeepLinksPlain(text string, userNames, channelNames map[string
 			if id != "" {
 				return "@" + id
 			}
-		case "channel":
+		case "room":
 			if label != "" {
 				return "#" + strings.TrimPrefix(label, "#")
 			}
-			if id != "" && channelNames != nil {
-				if name, ok := channelNames[id]; ok && name != "" {
+			if id != "" && roomNames != nil {
+				if name, ok := roomNames[id]; ok && name != "" {
 					return "#" + name
 				}
 			}
@@ -960,11 +960,11 @@ func compactMatrixDeepLinksPlain(text string, userNames, channelNames map[string
 		return match
 	})
 }
-func compactMatrixDeepLinks(text string, userNames, channelNames map[string]string) string {
+func compactMatrixDeepLinks(text string, userNames, roomNames map[string]string) string {
 	if !strings.Contains(text, "matrix://") {
 		return text
 	}
-	re := regexp.MustCompile(`<((matrix://(?:user|channel|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
+	re := regexp.MustCompile(`<((matrix://(?:user|room|app|dm)\?[^>|]+))(?:\|([^>]*))?>`)
 	return re.ReplaceAllStringFunc(text, func(match string) string {
 		m := re.FindStringSubmatch(match)
 		if len(m) < 4 {
@@ -999,10 +999,10 @@ func compactMatrixDeepLinks(text string, userNames, channelNames map[string]stri
 			} else if id != "" {
 				display = "@" + id
 			}
-		case "channel":
+		case "room":
 			name := strings.TrimPrefix(plainLabel, "#")
-			if name == "" && id != "" && channelNames != nil {
-				name = channelNames[id]
+			if name == "" && id != "" && roomNames != nil {
+				name = roomNames[id]
 			}
 			if name == "" {
 				name = u.Query().Get("name")
@@ -1014,7 +1014,7 @@ func compactMatrixDeepLinks(text string, userNames, channelNames map[string]stri
 			} else if id != "" {
 				display = "#" + id
 			}
-			linkURL = channelLinkURL(id, name)
+			linkURL = roomLinkURL(id, name)
 		case "app":
 			display = label
 			linkURL = raw
@@ -1029,7 +1029,7 @@ func compactMatrixDeepLinks(text string, userNames, channelNames map[string]stri
 }
 
 func RenderMatrixMarkdownWith(text string, opts RenderMatrixMarkdownOpts) string {
-	text = compactMatrixDeepLinks(text, opts.UserNames, opts.ChannelNames)
+	text = compactMatrixDeepLinks(text, opts.UserNames, opts.RoomNames)
 	// Handle code blocks first (before other formatting to avoid conflicts)
 	text = codeBlockRe.ReplaceAllStringFunc(text, func(match string) string {
 		inner := codeBlockRe.FindStringSubmatch(match)[1]
@@ -1107,7 +1107,7 @@ func RenderMatrixMarkdownWith(text string, opts RenderMatrixMarkdownOpts) string
 
 func renderInlineFormattingWith(text string, opts RenderMatrixMarkdownOpts) string {
 	userNames := opts.UserNames
-	channelNames := opts.ChannelNames
+	roomNames := opts.RoomNames
 	// Inline code (before bold/italic to avoid conflicts inside code)
 	text = inlineCodeRe.ReplaceAllStringFunc(text, func(match string) string {
 		inner := inlineCodeRe.FindStringSubmatch(match)[1]
@@ -1159,7 +1159,7 @@ func renderInlineFormattingWith(text string, opts RenderMatrixMarkdownOpts) stri
 	})
 
 	// Date tokens: <!date^TS^FORMAT|FALLBACK> -> local-formatted date.
-	// Done before channel/user mentions; the token never contains
+	// Done before room/user mentions; the token never contains
 	// <#/<@ forms.
 	text = dateTokenRe.ReplaceAllStringFunc(text, renderDateToken)
 
@@ -1176,9 +1176,9 @@ func renderInlineFormattingWith(text string, opts RenderMatrixMarkdownOpts) stri
 		return style.Render(usergroupDisplay(opts.UserGroups, groups[1], groups[2]))
 	})
 
-	// Broadcast mentions: <!here> / <!channel> / <!everyone> (labels,
+	// Broadcast mentions: <!here> / <!room> / <!everyone> (labels,
 	// when present, duplicate the keyword and are dropped) -> styled
-	// @here / @channel / @everyone. Shares specialMentionRe with
+	// @here / @room / @everyone. Shares specialMentionRe with
 	// FlattenMrkdwn (flatten.go). Runs after the date and subteam
 	// passes so their `<!...>` forms are already consumed.
 	text = specialMentionRe.ReplaceAllStringFunc(text, func(match string) string {
@@ -1189,31 +1189,31 @@ func renderInlineFormattingWith(text string, opts RenderMatrixMarkdownOpts) stri
 		return style.Render("@" + specialMentionRe.FindStringSubmatch(match)[1])
 	})
 
-	// Channel mentions: <#C1234|channel-name> -> #channel-name, or
-	// <#C1234> -> #resolved-name (via channelNames map). When the
-	// channel can't be resolved we render "#unknown" so the user sees
+	// Room mentions: <#C1234|room-name> -> #room-name, or
+	// <#C1234> -> #resolved-name (via roomNames map). When the
+	// room can't be resolved we render "#unknown" so the user sees
 	// something readable rather than the raw <#CID> token.
 	//
 	// The label is also an OSC 8 hyperlink to an internal matrix://
-	// address: clicking a channel name opens the conversation (or
+	// address: clicking a room name opens the conversation (or
 	// offers to join it), rather than doing nothing. The App owns that
 	// scheme; it never reaches the OS launcher.
-	text = channelMentionRe.ReplaceAllStringFunc(text, func(match string) string {
-		groups := channelMentionRe.FindStringSubmatch(match)
-		channelID := groups[1]
+	text = roomMentionRe.ReplaceAllStringFunc(text, func(match string) string {
+		groups := roomMentionRe.FindStringSubmatch(match)
+		roomID := groups[1]
 		name := ""
 		if len(groups) > 2 {
 			name = groups[2]
 		}
-		if name == "" && channelNames != nil {
-			if resolved, ok := channelNames[channelID]; ok {
+		if name == "" && roomNames != nil {
+			if resolved, ok := roomNames[roomID]; ok {
 				name = resolved
 			}
 		}
 		if name == "" {
 			name = "unknown"
 		}
-		return osc8Hyperlink(channelLinkURL(channelID, name), mentionStyle().Render("#"+name))
+		return osc8Hyperlink(roomLinkURL(roomID, name), mentionStyle().Render("#"+name))
 	})
 
 	// User mentions: <@U1234> -> @DisplayName (or @U1234 if not resolved)
@@ -1428,13 +1428,13 @@ func renderEmojiTokensInline(
 // MatrixMrkdwnToCommonMark converts Matrix-flavored mrkdwn into CommonMark
 // markdown. It is the plain-text sibling of RenderMatrixMarkdown: same input
 // format, but the output is CommonMark rather than lipgloss-styled ANSI.
-func MatrixMrkdwnToCommonMark(text string, userNames map[string]string, channelNames map[string]string) string {
-	return MatrixMrkdwnToCommonMarkWithUserGroups(text, userNames, channelNames, nil)
+func MatrixMrkdwnToCommonMark(text string, userNames map[string]string, roomNames map[string]string) string {
+	return MatrixMrkdwnToCommonMarkWithUserGroups(text, userNames, roomNames, nil)
 }
 
 // MatrixMrkdwnToCommonMarkWithUserGroups is MatrixMrkdwnToCommonMark with
 // a workspace-scoped Matrix usergroup map for resolving bare subteam IDs.
-func MatrixMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
+func MatrixMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]string, roomNames map[string]string, userGroups map[string]string) string {
 	// Protect code blocks: extract, convert, and replace with placeholders.
 	// Fences longer than three backticks go first, kept whole with their
 	// own length, so a ``` inside one (MessageTextSource fences a table
@@ -1447,7 +1447,7 @@ func MatrixMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]st
 		codeBlocks = append(codeBlocks, "```\n"+inner+"\n```")
 		return placeholder
 	})
-	text = compactMatrixDeepLinksPlain(text, userNames, channelNames)
+	text = compactMatrixDeepLinksPlain(text, userNames, roomNames)
 
 	// Protect inline code.
 	var inlineCodes []string
@@ -1463,11 +1463,11 @@ func MatrixMrkdwnToCommonMarkWithUserGroups(text string, userNames map[string]st
 	for _, line := range lines {
 		if strings.HasPrefix(line, "> ") {
 			quoted := strings.TrimPrefix(line, "> ")
-			quoted = matrixMrkdwnToCommonMarkInline(quoted, userNames, channelNames, userGroups)
+			quoted = matrixMrkdwnToCommonMarkInline(quoted, userNames, roomNames, userGroups)
 			quoted = matrixEntityDecoder.Replace(quoted)
 			line = "> " + quoted
 		} else {
-			line = matrixMrkdwnToCommonMarkInline(line, userNames, channelNames, userGroups)
+			line = matrixMrkdwnToCommonMarkInline(line, userNames, roomNames, userGroups)
 			line = matrixEntityDecoder.Replace(line)
 		}
 		result = append(result, line)
@@ -1543,7 +1543,7 @@ func protectLongFences(text string, blocks *[]string) string {
 
 // matrixMrkdwnToCommonMarkInline converts inline Matrix formatting tokens
 // to their CommonMark equivalents without any ANSI styling.
-func matrixMrkdwnToCommonMarkInline(text string, userNames map[string]string, channelNames map[string]string, userGroups map[string]string) string {
+func matrixMrkdwnToCommonMarkInline(text string, userNames map[string]string, roomNames map[string]string, userGroups map[string]string) string {
 	text = boldRe.ReplaceAllString(text, "**$1**")
 
 	text = strikethroughRe.ReplaceAllString(text, "~~$1~~")
@@ -1559,15 +1559,15 @@ func matrixMrkdwnToCommonMarkInline(text string, userNames map[string]string, ch
 		return strings.TrimPrefix(url, "mailto:")
 	})
 
-	text = channelMentionRe.ReplaceAllStringFunc(text, func(match string) string {
-		groups := channelMentionRe.FindStringSubmatch(match)
-		channelID := groups[1]
+	text = roomMentionRe.ReplaceAllStringFunc(text, func(match string) string {
+		groups := roomMentionRe.FindStringSubmatch(match)
+		roomID := groups[1]
 		name := ""
 		if len(groups) > 2 {
 			name = groups[2]
 		}
-		if name == "" && channelNames != nil {
-			if resolved, ok := channelNames[channelID]; ok {
+		if name == "" && roomNames != nil {
+			if resolved, ok := roomNames[roomID]; ok {
 				name = resolved
 			}
 		}

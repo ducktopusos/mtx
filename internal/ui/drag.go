@@ -186,7 +186,7 @@ func motionFlushTickCmd() tea.Cmd {
 //
 // tea.MouseClickMsg and tea.MouseWheelMsg deliberately do NOT route
 // through here. MouseClick is a multi-panel router (workspace rail,
-// sidebar, channels, reactions, image preview, drag-begin) whose
+// sidebar, rooms, reactions, image preview, drag-begin) whose
 // drag-begin is only one of many outcomes; MouseWheel is pure
 // viewport scrolling unrelated to drag. Both belong in a future
 // reducer_mouse.go (Phase 4m) once their non-drag responsibilities

@@ -11,7 +11,7 @@ import (
 	"mtx/internal/ui/messages"
 )
 
-// botStatusApp is normalOpts at 200x30 (wide enough to draw the channel
+// botStatusApp is normalOpts at 200x30 (wide enough to draw the room
 // and thread panes side by side) with typing indicators on and the bot
 // UBOT named Atlas.
 func botStatusApp(t *testing.T) *App {
@@ -22,21 +22,21 @@ func botStatusApp(t *testing.T) *App {
 	return a
 }
 
-func atlasStatus(channelID, threadTS, status string) BotStatusMsg {
-	return BotStatusMsg{WorkspaceID: "T1", ChannelID: channelID, ThreadTS: threadTS, BotUserID: "UBOT", Status: status}
+func atlasStatus(roomID, threadTS, status string) BotStatusMsg {
+	return BotStatusMsg{WorkspaceID: "T1", RoomID: roomID, ThreadTS: threadTS, BotUserID: "UBOT", Status: status}
 }
 
-// channelIndicator is the channel pane's typing row as plain text.
-func channelIndicator(a *App) string {
+// roomIndicator is the room pane's typing row as plain text.
+func roomIndicator(a *App) string {
 	return strings.TrimSpace(ansi.Strip(a.renderTypingLine()))
 }
 
-func TestBotStatus_ChannelPaneSaysTheBotIsWorking(t *testing.T) {
+func TestBotStatus_RoomPaneSaysTheBotIsWorking(t *testing.T) {
 	a := botStatusApp(t)
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 
-	if got, want := channelIndicator(a), "Atlas is working..."; got != want {
-		t.Errorf("channel indicator = %q, want %q", got, want)
+	if got, want := roomIndicator(a), "Atlas is working..."; got != want {
+		t.Errorf("room indicator = %q, want %q", got, want)
 	}
 }
 
@@ -45,27 +45,27 @@ func TestBotStatus_EmptyStatusClearsIt(t *testing.T) {
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 	a.Update(atlasStatus("C1", "100.1", ""))
 
-	if got := channelIndicator(a); got != "" {
-		t.Errorf("channel indicator = %q after the bot cleared its status, want none", got)
+	if got := roomIndicator(a); got != "" {
+		t.Errorf("room indicator = %q after the bot cleared its status, want none", got)
 	}
 }
 
-func TestBotStatus_OnlyShownInItsOwnChannel(t *testing.T) {
+func TestBotStatus_OnlyShownInItsOwnRoom(t *testing.T) {
 	a := botStatusApp(t)
 	a.Update(atlasStatus("C2", "100.1", "Thinking..."))
 
-	if got := channelIndicator(a); got != "" {
+	if got := roomIndicator(a); got != "" {
 		t.Errorf("C1 indicator = %q for a status in C2, want none", got)
 	}
 }
 
 func TestBotStatus_SharesTheRowWithPeopleTyping(t *testing.T) {
 	a := botStatusApp(t)
-	a.Update(UserTypingMsg{ChannelID: "C1", UserID: "U1", WorkspaceID: "T1"})
+	a.Update(UserTypingMsg{RoomID: "C1", UserID: "U1", WorkspaceID: "T1"})
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 
-	if got, want := channelIndicator(a), "alice is typing... · Atlas is working..."; got != want {
-		t.Errorf("channel indicator = %q, want %q", got, want)
+	if got, want := roomIndicator(a), "alice is typing... · Atlas is working..."; got != want {
+		t.Errorf("room indicator = %q, want %q", got, want)
 	}
 }
 
@@ -73,21 +73,21 @@ func TestBotStatus_TwoBotsWorking(t *testing.T) {
 	a := botStatusApp(t)
 	a.SetUserNames(map[string]string{"UBOT": "Atlas", "UBOT2": "Bolt"})
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
-	a.Update(BotStatusMsg{ChannelID: "C1", ThreadTS: "100.2", BotUserID: "UBOT2", Status: "is searching"})
+	a.Update(BotStatusMsg{RoomID: "C1", ThreadTS: "100.2", BotUserID: "UBOT2", Status: "is searching"})
 
-	if got, want := channelIndicator(a), "Atlas and Bolt are working..."; got != want {
-		t.Errorf("channel indicator = %q, want %q", got, want)
+	if got, want := roomIndicator(a), "Atlas and Bolt are working..."; got != want {
+		t.Errorf("room indicator = %q, want %q", got, want)
 	}
 }
 
-// One bot working on two threads in the channel is still one bot.
+// One bot working on two threads in the room is still one bot.
 func TestBotStatus_OneBotInTwoThreadsIsNamedOnce(t *testing.T) {
 	a := botStatusApp(t)
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 	a.Update(atlasStatus("C1", "100.2", "Thinking..."))
 
-	if got, want := channelIndicator(a), "Atlas is working..."; got != want {
-		t.Errorf("channel indicator = %q, want %q", got, want)
+	if got, want := roomIndicator(a), "Atlas is working..."; got != want {
+		t.Errorf("room indicator = %q, want %q", got, want)
 	}
 }
 
@@ -97,8 +97,8 @@ func TestBotStatus_IgnoredWithTypingIndicatorsOff(t *testing.T) {
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 	a.SetTypingEnabled(true)
 
-	if got := channelIndicator(a); got != "" {
-		t.Errorf("channel indicator = %q for a status that arrived while indicators were off, want none", got)
+	if got := roomIndicator(a); got != "" {
+		t.Errorf("room indicator = %q for a status that arrived while indicators were off, want none", got)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestBotStatus_ExpiresAfterTwoMinutes(t *testing.T) {
 	if _, cmd = a.Update(TypingExpiredMsg{}); cmd == nil {
 		t.Error("expiry tick stopped while the status was still live")
 	}
-	if got, want := channelIndicator(a), "Atlas is working..."; got != want {
+	if got, want := roomIndicator(a), "Atlas is working..."; got != want {
 		t.Errorf("at 1m59s indicator = %q, want %q", got, want)
 	}
 
@@ -127,13 +127,13 @@ func TestBotStatus_ExpiresAfterTwoMinutes(t *testing.T) {
 	if _, cmd = a.Update(TypingExpiredMsg{}); cmd != nil {
 		t.Error("expiry tick kept running with nothing left to expire")
 	}
-	if got := channelIndicator(a); got != "" {
+	if got := roomIndicator(a); got != "" {
 		t.Errorf("at 2m01s indicator = %q, want none", got)
 	}
 }
 
 func botReply(userID string) NewMessageMsg {
-	return NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	return NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "200.1", ThreadTS: "100.1", UserID: userID, UserName: "x", Text: "Hello!",
 	}}
 }
@@ -144,8 +144,8 @@ func TestBotStatus_TheBotsReplyClearsIt(t *testing.T) {
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 	a.Update(botReply("UBOT"))
 
-	if got := channelIndicator(a); got != "" {
-		t.Errorf("channel indicator = %q after the bot replied, want none", got)
+	if got := roomIndicator(a); got != "" {
+		t.Errorf("room indicator = %q after the bot replied, want none", got)
 	}
 }
 
@@ -154,8 +154,8 @@ func TestBotStatus_SomeoneElsesReplyKeepsIt(t *testing.T) {
 	a.Update(atlasStatus("C1", "100.1", "Thinking..."))
 	a.Update(botReply("U1"))
 
-	if got, want := channelIndicator(a), "Atlas is working..."; got != want {
-		t.Errorf("channel indicator = %q after alice replied, want %q", got, want)
+	if got, want := roomIndicator(a), "Atlas is working..."; got != want {
+		t.Errorf("room indicator = %q after alice replied, want %q", got, want)
 	}
 }
 
@@ -165,8 +165,8 @@ func openThreadOnSelected(t *testing.T, a *App) string {
 	t.Helper()
 	focusMessages(t, a)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
-	if !a.threadVisible || a.threadPanel.ChannelID() != "C1" {
-		t.Fatalf("precondition: thread visible=%v channel=%q, want a C1 thread open", a.threadVisible, a.threadPanel.ChannelID())
+	if !a.threadVisible || a.threadPanel.RoomID() != "C1" {
+		t.Fatalf("precondition: thread visible=%v room=%q, want a C1 thread open", a.threadVisible, a.threadPanel.RoomID())
 	}
 	return a.threadPanel.ThreadTS()
 }

@@ -18,7 +18,7 @@ func TestInteractionServiceNilFuncIsUnsupported(t *testing.T) {
 func TestInteractionServicePassesArguments(t *testing.T) {
 	var got []any
 	svc := NewInteractionService(InteractionServiceFuncs{
-		PressAttachmentAction: func(ch ids.ChannelID, ts ids.MessageTS, attID int, cb, svcID string, act blocks.LegacyAction, eph bool) error {
+		PressAttachmentAction: func(ch ids.RoomID, ts ids.MessageTS, attID int, cb, svcID string, act blocks.LegacyAction, eph bool) error {
 			got = []any{ch, ts, attID, cb, svcID, act.Name, eph}
 			return nil
 		},
@@ -26,7 +26,7 @@ func TestInteractionServicePassesArguments(t *testing.T) {
 	if err := svc.PressAttachmentAction("C1", "1.0", 7, "cb", "B01", blocks.LegacyAction{Name: "ignore"}, true); err != nil {
 		t.Fatal(err)
 	}
-	want := []any{ids.ChannelID("C1"), ids.MessageTS("1.0"), 7, "cb", "B01", "ignore", true}
+	want := []any{ids.RoomID("C1"), ids.MessageTS("1.0"), 7, "cb", "B01", "ignore", true}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("arg %d = %v, want %v", i, got[i], want[i])

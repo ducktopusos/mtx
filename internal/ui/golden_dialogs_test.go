@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"mtx/internal/bubbles/channelpicker"
 	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/core"
 	"mtx/internal/core/blocks"
 	"mtx/internal/ui/draftlist"
@@ -79,10 +79,10 @@ func scrollingMarkRows() []marks.Row {
 	out := make([]marks.Row, 0, 14)
 	for i := range 14 {
 		r := marks.Row{
-			Letter:      string(rune('a' + i)),
-			ChannelName: fmt.Sprintf("channel-%02d", i+1),
-			AuthorName:  "alice",
-			Excerpt:     fmt.Sprintf("message %02d", i+1),
+			Letter:     string(rune('a' + i)),
+			RoomName:   fmt.Sprintf("room-%02d", i+1),
+			AuthorName: "alice",
+			Excerpt:    fmt.Sprintf("message %02d", i+1),
 		}
 		if i == 6 {
 			r.Excerpt = "an excerpt much too long for the marks box to hold on a single row"
@@ -94,18 +94,18 @@ func scrollingMarkRows() []marks.Row {
 
 const longThemeName = "Theme with a name far too long to fit inside the switcher box"
 
-func scrollingFinderItems() []core.ChannelFinderItem {
-	out := make([]core.ChannelFinderItem, 0, 15)
+func scrollingFinderItems() []core.RoomFinderItem {
+	out := make([]core.RoomFinderItem, 0, 15)
 	for i := range 15 {
-		name := fmt.Sprintf("channel-%02d", i+1)
+		name := fmt.Sprintf("room-%02d", i+1)
 		if i == 7 {
-			name = "channel-with-a-name-much-too-long-for-the-finder-box-to-hold"
+			name = "room-with-a-name-much-too-long-for-the-finder-box-to-hold"
 		}
-		typ := "channel"
+		typ := "room"
 		if i == 3 {
 			typ = "private"
 		}
-		out = append(out, core.ChannelFinderItem{
+		out = append(out, core.RoomFinderItem{
 			ID: fmt.Sprintf("C%02d", i+10), Name: name, Type: typ,
 			Joined: i != 5, LastVisited: int64(100 - i),
 		})
@@ -117,7 +117,7 @@ func searchItems(n int) []searchresults.Item {
 	out := make([]searchresults.Item, 0, n)
 	for i := range n {
 		out = append(out, searchresults.Item{
-			ChannelID: "C1", ChannelName: fmt.Sprintf("eng-%d", i+1),
+			RoomID: "C1", RoomName: fmt.Sprintf("eng-%d", i+1),
 			UserName: "alice", TS: fmt.Sprintf("%d.0", i+1),
 			Text: "we deploy the service on friday afternoons and then watch the " +
 				"dashboards for a long while before anyone is allowed to go home",
@@ -131,7 +131,7 @@ func dialogGoldens() []dialogGolden {
 	themeShown := func(a *App) bool { return a.themeSwitcher.IsVisible() }
 	wsShown := func(a *App) bool { return a.workspaceFinder.IsVisible() }
 	presShown := func(a *App) bool { return a.presenceMenu.IsVisible() }
-	finderShown := func(a *App) bool { return a.channelFinder.IsVisible() }
+	finderShown := func(a *App) bool { return a.roomFinder.IsVisible() }
 	marksShown := func(a *App) bool { return a.marksOverlay.IsVisible() }
 	draftsShown := func(a *App) bool { return a.draftList.IsVisible() }
 	reactShown := func(a *App) bool { return a.reactionPicker.IsVisible() }
@@ -285,21 +285,21 @@ func dialogGoldens() []dialogGolden {
 			},
 		},
 		{
-			name: "dialog_channel_finder_scroll", want: "Switch Channel", shown: finderShown,
+			name: "dialog_room_finder_scroll", want: "Switch Room", shown: finderShown,
 			open: func(t *testing.T, a *App) {
-				a.SetChannelFinderItems(scrollingFinderItems())
-				a.channelFinder.Open()
-				repeat(12, func() { a.channelFinder.HandleKey("down") })
-				a.SetMode(ModeChannelFinder)
+				a.SetRoomFinderItems(scrollingFinderItems())
+				a.roomFinder.Open()
+				repeat(12, func() { a.roomFinder.HandleKey("down") })
+				a.SetMode(ModeRoomFinder)
 			},
 		},
 		{
-			name: "dialog_channel_finder_no_match", want: "No matching channels", shown: finderShown,
+			name: "dialog_room_finder_no_match", want: "No matching rooms", shown: finderShown,
 			open: func(t *testing.T, a *App) {
-				a.SetChannelFinderItems(goldenFinderItems())
-				a.channelFinder.Open()
-				typeKeys(a.channelFinder.HandleKey, "zqz")
-				a.SetMode(ModeChannelFinder)
+				a.SetRoomFinderItems(goldenFinderItems())
+				a.roomFinder.Open()
+				typeKeys(a.roomFinder.HandleKey, "zqz")
+				a.SetMode(ModeRoomFinder)
 			},
 		},
 		{
@@ -462,7 +462,7 @@ func dialogGoldens() []dialogGolden {
 			shown: func(a *App) bool { return a.confirmPrompt.IsVisible() },
 			open: func(t *testing.T, a *App) {
 				a.openConfirmPrompt("Leave #general?",
-					"You will stop receiving messages from #general. You can rejoin at any time from the channel finder.",
+					"You will stop receiving messages from #general. You can rejoin at any time from the room finder.",
 					func() tea.Msg { return nil })
 			},
 		},
@@ -471,10 +471,10 @@ func dialogGoldens() []dialogGolden {
 			shown: func(a *App) bool { return a.compose.MentionPickerView(80) != "" },
 			open: func(t *testing.T, a *App) {
 				a.compose.SetUsers([]mentionpicker.User{
-					{ID: "U1", DisplayName: "alice", Username: "alice", InChannel: true},
-					{ID: "U2", DisplayName: "bob", Username: "bob", InChannel: true},
+					{ID: "U1", DisplayName: "alice", Username: "alice", InRoom: true},
+					{ID: "U2", DisplayName: "bob", Username: "bob", InRoom: true},
 					{ID: "U3", DisplayName: "carol", Username: "carol"},
-					{ID: "U4", DisplayName: "dave", Username: "dave", IsExternal: true, InChannel: true},
+					{ID: "U4", DisplayName: "dave", Username: "dave", IsExternal: true, InRoom: true},
 				})
 				a.SetMode(ModeInsert)
 				_ = a.compose.Focus()
@@ -482,12 +482,12 @@ func dialogGoldens() []dialogGolden {
 			},
 		},
 		{
-			name:  "popup_channel",
-			shown: func(a *App) bool { return a.compose.ChannelPickerView(80) != "" },
+			name:  "popup_room",
+			shown: func(a *App) bool { return a.compose.RoomPickerView(80) != "" },
 			open: func(t *testing.T, a *App) {
-				a.compose.SetChannels([]channelpicker.Channel{
-					{ID: "C1", Name: "general", Type: "channel"},
-					{ID: "C2", Name: "engineering", Type: "channel"},
+				a.compose.SetRooms([]roompicker.Room{
+					{ID: "C1", Name: "general", Type: "room"},
+					{ID: "C2", Name: "engineering", Type: "room"},
 					{ID: "G1", Name: "secret-plans", Type: "private"},
 					{ID: "D1", Name: "bob", Type: "dm"},
 				})

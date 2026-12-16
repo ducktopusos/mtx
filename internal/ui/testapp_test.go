@@ -48,13 +48,13 @@ func TestNewTestApp_WithRenderPopulatesLayout(t *testing.T) {
 // this keeps the `unused` linter quiet until Task 2 converts the 15
 // ad-hoc builders onto them.
 
-func TestNewTestApp_WithChannelsAndActiveChannel(t *testing.T) {
+func TestNewTestApp_WithRoomsAndActiveRoom(t *testing.T) {
 	a := newTestApp(t,
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"},
 		),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	got := a.sidebar.Items()
 	if len(got) != 2 {
@@ -68,8 +68,8 @@ func TestNewTestApp_WithChannelsAndActiveChannel(t *testing.T) {
 	if got[1].ID != "C2" || got[1].Name != "random" {
 		t.Errorf("sidebar item[1] = {ID:%q Name:%q}, want {ID:\"C2\" Name:\"random\"}", got[1].ID, got[1].Name)
 	}
-	if a.activeChannelID != "C1" {
-		t.Errorf("activeChannelID = %q, want %q", a.activeChannelID, "C1")
+	if a.activeRoomID != "C1" {
+		t.Errorf("activeRoomID = %q, want %q", a.activeRoomID, "C1")
 	}
 }
 
@@ -80,11 +80,11 @@ func TestNewTestApp_WithMode(t *testing.T) {
 	}
 }
 
-func TestNewTestApp_WithChannelService(t *testing.T) {
-	a := newTestApp(t, withChannelService(core.ChannelServiceFuncs{
-		SyncedAt: func(ids.ChannelID) int64 { return 42 },
+func TestNewTestApp_WithRoomService(t *testing.T) {
+	a := newTestApp(t, withRoomService(core.RoomServiceFuncs{
+		SyncedAt: func(ids.RoomID) int64 { return 42 },
 	}))
-	if got := a.channels.SyncedAt("C1"); got != 42 {
+	if got := a.rooms.SyncedAt("C1"); got != 42 {
 		t.Errorf("SyncedAt = %d, want 42 (injected service not wired)", got)
 	}
 }
@@ -98,16 +98,16 @@ func TestNewTestApp_WithWindowSplit(t *testing.T) {
 
 func TestNewTestApp_WithThreadsView(t *testing.T) {
 	a := newTestApp(t, withThreadsView([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ReplyCount: 2},
+		{RoomID: "C1", ThreadTS: "1.0", ReplyCount: 2},
 	}))
 	got := a.threadsView.Summaries()
 	if len(got) != 1 {
 		t.Fatalf("thread summary count = %d, want 1", len(got))
 	}
 	// Identity, not just arity: the summary must be the one we passed.
-	if got[0].ChannelID != "C1" || got[0].ThreadTS != "1.0" || got[0].ReplyCount != 2 {
-		t.Errorf("summary[0] = {ChannelID:%q ThreadTS:%q ReplyCount:%d}, want {\"C1\" \"1.0\" 2}",
-			got[0].ChannelID, got[0].ThreadTS, got[0].ReplyCount)
+	if got[0].RoomID != "C1" || got[0].ThreadTS != "1.0" || got[0].ReplyCount != 2 {
+		t.Errorf("summary[0] = {RoomID:%q ThreadTS:%q ReplyCount:%d}, want {\"C1\" \"1.0\" 2}",
+			got[0].RoomID, got[0].ThreadTS, got[0].ReplyCount)
 	}
 }
 
@@ -118,19 +118,19 @@ type testAppCfg struct {
 	winSize       *[2]int
 	msgs          []messages.MessageItem
 	hasMsgs       bool
-	channels      []sidebar.ChannelItem
-	hasChannels   bool
+	rooms         []sidebar.RoomItem
+	hasRooms      bool
 	workspaces    []workspace.WorkspaceItem
 	hasWorkspaces bool
 	mode          Mode
-	activeChannel string
+	activeRoom    string
 	activeTeam    string
 	render        bool
-	chanSvc       *core.ChannelServiceFuncs
+	chanSvc       *core.RoomServiceFuncs
 	splits        []wintree.Dir
 	threadSums    []cache.ThreadSummary
 	hasThreadSums bool
-	finderItems   []core.ChannelFinderItem
+	finderItems   []core.RoomFinderItem
 	openFinder    bool
 	view          View
 }
@@ -172,7 +172,7 @@ func withWindowSize(w, h int) testOpt {
 	}
 }
 
-// withMessages, withChannels and withWorkspaces each record a separate
+// withMessages, withRooms and withWorkspaces each record a separate
 // "was this option passed" flag rather than testing len(...) > 0 in
 // buildTestApp. The distinction matters: the underlying setters are not
 // no-ops for an empty argument list. App.SetWorkspaces(nil) still bumps
@@ -186,13 +186,13 @@ func withMessages(msgs ...messages.MessageItem) testOpt {
 	return func(c *testAppCfg) { c.msgs, c.hasMsgs = msgs, true }
 }
 
-func withChannels(items ...sidebar.ChannelItem) testOpt {
-	return func(c *testAppCfg) { c.channels, c.hasChannels = items, true }
+func withRooms(items ...sidebar.RoomItem) testOpt {
+	return func(c *testAppCfg) { c.rooms, c.hasRooms = items, true }
 }
 
 // withWorkspaces routes through App.SetWorkspaces, which fills the
 // workspace rail, refreshes its unread counts, and mirrors the set into
-// the workspace finder. Applied before withChannels, matching the order
+// the workspace finder. Applied before withRooms, matching the order
 // the legacy builders used.
 func withWorkspaces(items ...workspace.WorkspaceItem) testOpt {
 	return func(c *testAppCfg) { c.workspaces, c.hasWorkspaces = items, true }
@@ -200,17 +200,17 @@ func withWorkspaces(items ...workspace.WorkspaceItem) testOpt {
 
 func withMode(m Mode) testOpt { return func(c *testAppCfg) { c.mode = m } }
 
-func withActiveChannel(id string) testOpt {
-	return func(c *testAppCfg) { c.activeChannel = id }
+func withActiveRoom(id string) testOpt {
+	return func(c *testAppCfg) { c.activeRoom = id }
 }
 
 // withActiveTeam sets a.activeTeamID. Plain field assignment, like
-// withActiveChannel — the App has no SetActiveTeam.
+// withActiveRoom — the App has no SetActiveTeam.
 func withActiveTeam(id string) testOpt {
 	return func(c *testAppCfg) { c.activeTeam = id }
 }
 
-// withView sets a.view (ViewChannels / ViewThreads). Plain field
+// withView sets a.view (ViewRooms / ViewThreads). Plain field
 // assignment, applied before withRender so the render reflects it.
 func withView(v View) testOpt { return func(c *testAppCfg) { c.view = v } }
 
@@ -218,7 +218,7 @@ func withView(v View) testOpt { return func(c *testAppCfg) { c.view = v } }
 // populated. Required by any test that does mouse hit-testing.
 func withRender() testOpt { return func(c *testAppCfg) { c.render = true } }
 
-func withChannelService(f core.ChannelServiceFuncs) testOpt {
+func withRoomService(f core.RoomServiceFuncs) testOpt {
 	return func(c *testAppCfg) { c.chanSvc = &f }
 }
 
@@ -227,15 +227,15 @@ func withWindowSplit(dir wintree.Dir) testOpt {
 	return func(c *testAppCfg) { c.splits = append(c.splits, dir) }
 }
 
-// withChannelFinderOpen seeds the channel finder's item list and opens
+// withRoomFinderOpen seeds the room finder's item list and opens
 // the overlay. It does NOT set the mode; pair it with
-// withMode(ModeChannelFinder), which newTestApp applies afterwards.
+// withMode(ModeRoomFinder), which newTestApp applies afterwards.
 // Open-before-SetMode is the order both legacy builders used.
 //
-// App.SetChannelFinderItems is a one-line forwarder to
-// channelFinder.SetItems (app.go:2068), so builders that called either
+// App.SetRoomFinderItems is a one-line forwarder to
+// roomFinder.SetItems (app.go:2068), so builders that called either
 // one converge here.
-func withChannelFinderOpen(items ...core.ChannelFinderItem) testOpt {
+func withRoomFinderOpen(items ...core.RoomFinderItem) testOpt {
 	return func(c *testAppCfg) { c.finderItems, c.openFinder = items, true }
 }
 
@@ -247,11 +247,11 @@ func withThreadsView(sums []cache.ThreadSummary) testOpt {
 // into testAppCfg; the effects are then applied in one fixed sequence
 // regardless of the order the options were passed:
 //
-//	size → workspaces → channels → channelService → messages →
-//	threadsView → activeChannel → activeTeam → channelFinder →
+//	size → workspaces → rooms → roomService → messages →
+//	threadsView → activeRoom → activeTeam → roomFinder →
 //	splits → mode → view → render
 //
-// So withMessages(...) before or after withChannels(...) produces the
+// So withMessages(...) before or after withRooms(...) produces the
 // same App. Individual options are still last-wins (a second withSize
 // overwrites the first), and withWindowSplit is deliberately
 // order-sensitive: it appends, so splits apply in argument order.
@@ -274,7 +274,7 @@ func newTestApp(t testing.TB, opts ...testOpt) *App {
 // the TB is there so a future assertion inside the builder reports at
 // the caller's line.
 func buildTestApp(opts ...testOpt) *App {
-	cfg := testAppCfg{w: 120, h: 30, mode: ModeNormal, view: ViewChannels}
+	cfg := testAppCfg{w: 120, h: 30, mode: ModeNormal, view: ViewRooms}
 	for _, o := range opts {
 		o(&cfg)
 	}
@@ -289,11 +289,11 @@ func buildTestApp(opts ...testOpt) *App {
 	if cfg.hasWorkspaces {
 		a.SetWorkspaces(cfg.workspaces)
 	}
-	if cfg.hasChannels {
-		a.SetChannels(cfg.channels)
+	if cfg.hasRooms {
+		a.SetRooms(cfg.rooms)
 	}
 	if cfg.chanSvc != nil {
-		setChannelFuncsForTest(a, *cfg.chanSvc)
+		setRoomFuncsForTest(a, *cfg.chanSvc)
 	}
 	if cfg.hasMsgs {
 		a.messagepane.SetMessages(cfg.msgs)
@@ -301,15 +301,15 @@ func buildTestApp(opts ...testOpt) *App {
 	if cfg.hasThreadSums {
 		a.threadsView.SetSummaries(cfg.threadSums)
 	}
-	if cfg.activeChannel != "" {
-		a.activeChannelID = cfg.activeChannel
+	if cfg.activeRoom != "" {
+		a.activeRoomID = cfg.activeRoom
 	}
 	if cfg.activeTeam != "" {
 		a.activeTeamID = cfg.activeTeam
 	}
 	if cfg.openFinder {
-		a.SetChannelFinderItems(cfg.finderItems)
-		a.channelFinder.Open()
+		a.SetRoomFinderItems(cfg.finderItems)
+		a.roomFinder.Open()
 	}
 	for _, d := range cfg.splits {
 		_ = a.splitWindow(d)
@@ -343,7 +343,7 @@ func buildTestApp(opts ...testOpt) *App {
 	if cfg.mode != ModeNormal {
 		a.SetMode(cfg.mode)
 	}
-	// Unconditional: NewApp already sets ViewChannels, which is also the
+	// Unconditional: NewApp already sets ViewRooms, which is also the
 	// cfg default, so this is a no-op unless withView asked otherwise.
 	a.view = cfg.view
 	if cfg.render {

@@ -50,10 +50,10 @@ func TestParseSlashCommand(t *testing.T) {
 
 // runCall records one CommandService.Run.
 type runCall struct {
-	teamID, channelID, threadTS, name, args string
+	teamID, roomID, threadTS, name, args string
 }
 
-// slashApp is an App in insert mode on C1 in team T1, its channel
+// slashApp is an App in insert mode on C1 in team T1, its room
 // composer bound to (T1, C1), whose command runs are recorded and
 // answered with err.
 func slashApp(t *testing.T, err error) (*App, *[]runCall) {
@@ -62,7 +62,7 @@ func slashApp(t *testing.T, err error) (*App, *[]runCall) {
 	a.focusedPanel = PanelMessages
 	a.compose.SetDraftContext("T1", "C1", "")
 	calls := &[]runCall{}
-	a.setCommandRunnerForTest(func(team string, ch ids.ChannelID, th ids.ThreadTS, name, args string) error {
+	a.setCommandRunnerForTest(func(team string, ch ids.RoomID, th ids.ThreadTS, name, args string) error {
 		*calls = append(*calls, runCall{team, string(ch), string(th), name, args})
 		return err
 	})
@@ -75,7 +75,7 @@ func pressEnter(a *App) tea.Cmd {
 	return cmd
 }
 
-func TestSlashCommand_ChannelComposerRunsRemote(t *testing.T) {
+func TestSlashCommand_RoomComposerRunsRemote(t *testing.T) {
 	a, calls := slashApp(t, nil)
 	a.compose.SetValue("/giphy cats")
 
@@ -84,7 +84,7 @@ func TestSlashCommand_ChannelComposerRunsRemote(t *testing.T) {
 	if len(ran) != 1 {
 		t.Fatalf("commandRanMsg delivered %d times, want 1", len(ran))
 	}
-	want := runCall{teamID: "T1", channelID: "C1", threadTS: "", name: "/giphy", args: "cats"}
+	want := runCall{teamID: "T1", roomID: "C1", threadTS: "", name: "/giphy", args: "cats"}
 	if len(*calls) != 1 || (*calls)[0] != want {
 		t.Fatalf("Run calls = %+v, want [%+v]", *calls, want)
 	}
@@ -97,7 +97,7 @@ func TestSlashCommand_ChannelComposerRunsRemote(t *testing.T) {
 }
 
 // The command runs in the workspace it was typed in, even when the user
-// switches workspace before the run starts: the channel ID belongs to
+// switches workspace before the run starts: the room ID belongs to
 // that workspace.
 func TestSlashCommand_RunsInTheWorkspaceItWasTypedIn(t *testing.T) {
 	a, calls := slashApp(t, nil)
@@ -141,7 +141,7 @@ func TestSlashCommand_ThreadComposerRunsInThread(t *testing.T) {
 
 	cmd := pressEnter(a)
 	_ = deliveredMsgs[commandRanMsg](t, cmd)
-	want := runCall{teamID: "T1", channelID: "C1", threadTS: "10.0", name: "/giphy", args: "cats"}
+	want := runCall{teamID: "T1", roomID: "C1", threadTS: "10.0", name: "/giphy", args: "cats"}
 	if len(*calls) != 1 || (*calls)[0] != want {
 		t.Fatalf("Run calls = %+v, want [%+v]", *calls, want)
 	}
@@ -254,7 +254,7 @@ func TestSlashCommand_FailureToasts(t *testing.T) {
 }
 
 // The GIF a command posts arrives with user = you and bot_id = the app
-// (ws_posted_gif.json). A command never marks the channel in flight, so
+// (ws_posted_gif.json). A command never marks the room in flight, so
 // reduceNewMessage's self-send guards must not swallow it.
 func TestSlashCommand_PostedResultIsNotSwallowedAsSelfSend(t *testing.T) {
 	a, _ := slashApp(t, nil)
@@ -262,7 +262,7 @@ func TestSlashCommand_PostedResultIsNotSwallowedAsSelfSend(t *testing.T) {
 	a.compose.SetValue("/giphy cats")
 	ran := deliveredMsgs[commandRanMsg](t, pressEnter(a))
 	a.Update(ran[0])
-	a.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	a.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "99.000100", UserID: "U0EXAMPLE01", BotID: "B0EXAMPLE01", Text: "cats",
 	}})
 	msgs := a.messagepane.Messages()
@@ -298,7 +298,7 @@ func TestSlashCommand_FailurePutsTypedFormBack(t *testing.T) {
 	// The composer shows what the user typed (@alice), not the wire
 	// form (<@U9>) the command was run with.
 	a, calls := slashApp(t, &core.CommandError{Code: "restricted_action"})
-	a.compose.SetUsers([]mentionpicker.User{{ID: "U9", DisplayName: "alice", Username: "alice", InChannel: true}})
+	a.compose.SetUsers([]mentionpicker.User{{ID: "U9", DisplayName: "alice", Username: "alice", InRoom: true}})
 	a.compose.SetValue("/invite @alice")
 	ran := deliveredMsgs[commandRanMsg](t, pressEnter(a))
 	if (*calls)[0].args != "<@U9>" {
@@ -349,7 +349,7 @@ func TestSlashCommand_ThreadFailurePutsTextBackInThread(t *testing.T) {
 		t.Errorf("thread compose = %q, want the command put back", got)
 	}
 	if got := a.compose.Value(); got != "" {
-		t.Errorf("channel compose = %q, want untouched", got)
+		t.Errorf("room compose = %q, want untouched", got)
 	}
 }
 

@@ -22,7 +22,7 @@ func svgAttachment() messages.Attachment {
 
 func TestOKey_ImageWithoutThumbnailDownloadsAndOpens(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Attachments: []messages.Attachment{svgAttachment()}},
@@ -40,7 +40,7 @@ func TestOKey_ImageWithoutThumbnailDownloadsAndOpens(t *testing.T) {
 func TestOKey_PreviewableImageWinsOverThumbless(t *testing.T) {
 	_, _, _, png := imageBearingMessage(t)
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Attachments: []messages.Attachment{svgAttachment(), png.Attachments[0]}},
@@ -59,7 +59,7 @@ func TestVKey_ThumblessImageInThreadDownloadsAndOpens(t *testing.T) {
 	parent := messages.MessageItem{TS: "1.0", UserName: "bob", Text: "thread"}
 	reply := messages.MessageItem{TS: "2.0", UserName: "alice", Attachments: []messages.Attachment{svgAttachment()}}
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
 	app.threadPanel.SetThread(parent, []messages.MessageItem{reply}, "C123", parent.TS)
@@ -76,7 +76,7 @@ func TestOKey_ThumblessImageWithoutURLNoop(t *testing.T) {
 	att := svgAttachment()
 	att.DownloadURL = ""
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Attachments: []messages.Attachment{att}},

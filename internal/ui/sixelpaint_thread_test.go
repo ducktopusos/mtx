@@ -13,12 +13,12 @@ import (
 )
 
 // sixelThreadApp is an App with the thread pane open on a reply that
-// carries a sixel image, rendered once at width x height. The channel
+// carries a sixel image, rendered once at width x height. The room
 // pane shows only the image-free parent, so every placement comes from
 // the thread.
 func sixelThreadApp(t *testing.T, width, height int) (*App, messages.MessageItem) {
 	t.Helper()
-	channelID, _, fileID, reply := imageBearingMessage(t)
+	roomID, _, fileID, reply := imageBearingMessage(t)
 	reply.TS = "1700000000.000200"
 	parent := messages.MessageItem{TS: "1700000000.000100", UserID: "U2", UserName: "bob", Text: "parent", Timestamp: "10:29 AM"}
 
@@ -45,11 +45,11 @@ func sixelThreadApp(t *testing.T, width, height int) (*App, messages.MessageItem
 		CellPixels: stdimage.Pt(8, 16),
 		MaxRows:    20,
 	})
-	a.activeChannelID = channelID
+	a.activeRoomID = roomID
 	a.messagepane.SetMessages([]messages.MessageItem{parent})
 	a.threadVisible = true
 	a.focusedPanel = PanelThread
-	a.threadPanel.SetThread(parent, []messages.MessageItem{reply}, channelID, parent.TS)
+	a.threadPanel.SetThread(parent, []messages.MessageItem{reply}, roomID, parent.TS)
 	_ = a.View()
 	return a, reply
 }
@@ -121,7 +121,7 @@ func TestThreadSixelRect_StopsAtTheCompose(t *testing.T) {
 	}
 }
 
-// A sixel avatar service reaches every pane: the channel window, the
+// A sixel avatar service reaches every pane: the room window, the
 // thread pane, and a window split off later. Each places its avatars
 // in its own band of the screen.
 func TestSetAvatarService_SixelAvatarsReachEveryPane(t *testing.T) {
@@ -136,7 +136,7 @@ func TestSetAvatarService_SixelAvatarsReachEveryPane(t *testing.T) {
 	))
 	parent := messages.MessageItem{TS: "1700000000.000100", UserID: "U2", UserName: "bob", Text: "parent", Timestamp: "10:29 AM"}
 	reply := messages.MessageItem{TS: "1700000000.000200", UserID: "U3", UserName: "cat", Text: "reply", Timestamp: "10:30 AM"}
-	a.activeChannelID = "C123"
+	a.activeRoomID = "C123"
 	a.messagepane.SetMessages([]messages.MessageItem{parent})
 	a.threadVisible = true
 	a.threadPanel.SetThread(parent, []messages.MessageItem{reply}, "C123", parent.TS)
@@ -164,8 +164,8 @@ func TestSetAvatarService_SixelAvatarsReachEveryPane(t *testing.T) {
 }
 
 // The Threads and Activity views draw the thread pane exactly as the
-// channels view does, so its images are placed there too; only the
-// channel windows, which those views replace with a list, place none.
+// rooms view does, so its images are placed there too; only the
+// room windows, which those views replace with a list, place none.
 func TestCollectSixelPlacements_ThreadPaneInEveryView(t *testing.T) {
 	for _, view := range []View{ViewThreads, ViewActivity} {
 		t.Run(fmt.Sprint(view), func(t *testing.T) {

@@ -14,25 +14,25 @@ import (
 	"mtx/internal/ui/sidebar"
 )
 
-func openChannelFinder(t *testing.T) *App {
+func openRoomFinder(t *testing.T) *App {
 	t.Helper()
 	return newTestApp(t,
 		withSize(80, 24),
 		// Descending LastVisited keeps these in declared order under the
 		// empty-query sort, so row N maps to items[N].
-		withChannelFinderOpen(
-			core.ChannelFinderItem{ID: "C1", Name: "alpha", Type: "channel", Joined: true, LastVisited: 300},
-			core.ChannelFinderItem{ID: "C2", Name: "bravo", Type: "channel", Joined: true, LastVisited: 200},
-			core.ChannelFinderItem{ID: "C3", Name: "charlie", Type: "channel", Joined: true, LastVisited: 100},
+		withRoomFinderOpen(
+			core.RoomFinderItem{ID: "C1", Name: "alpha", Type: "room", Joined: true, LastVisited: 300},
+			core.RoomFinderItem{ID: "C2", Name: "bravo", Type: "room", Joined: true, LastVisited: 200},
+			core.RoomFinderItem{ID: "C3", Name: "charlie", Type: "room", Joined: true, LastVisited: 100},
 		),
-		withMode(ModeChannelFinder),
+		withMode(ModeRoomFinder),
 	)
 }
 
-// boxOrigin returns the top-left screen coords of the active channel
+// boxOrigin returns the top-left screen coords of the active room
 // finder box, mirroring overlay.DimmedOverlay's centering.
-func channelFinderOrigin(app *App) (int, int) {
-	w, h := app.channelFinder.BoxSize(app.width, app.height)
+func roomFinderOrigin(app *App) (int, int) {
+	w, h := app.roomFinder.BoxSize(app.width, app.height)
 	x := (app.width - w) / 2
 	y := (app.height - h) / 2
 	if x < 0 {
@@ -47,8 +47,8 @@ func channelFinderOrigin(app *App) (int, int) {
 // TestModalClick_OnRowActivates verifies that clicking a list row selects
 // that item and activates it (Enter), closing the modal.
 func TestModalClick_OnRowActivates(t *testing.T) {
-	app := openChannelFinder(t)
-	startX, startY := channelFinderOrigin(app)
+	app := openRoomFinder(t)
+	startX, startY := roomFinderOrigin(app)
 
 	// Row offset 2 from the first list row. NewApp pins Threads at the top,
 	// so offset 0=Threads, 1=C1, 2=C2.
@@ -60,14 +60,14 @@ func TestModalClick_OnRowActivates(t *testing.T) {
 		t.Fatal("clicking a row should return an activation cmd")
 	}
 	msg := cmd()
-	sel, ok := msg.(ChannelSelectedMsg)
+	sel, ok := msg.(RoomSelectedMsg)
 	if !ok {
-		t.Fatalf("expected ChannelSelectedMsg, got %T", msg)
+		t.Fatalf("expected RoomSelectedMsg, got %T", msg)
 	}
 	if sel.ID != "C2" {
 		t.Errorf("clicked C2's row, selected ID = %q, want C2", sel.ID)
 	}
-	if app.channelFinder.IsVisible() {
+	if app.roomFinder.IsVisible() {
 		t.Error("finder should close after activating a row")
 	}
 	if app.mode != ModeNormal {
@@ -78,12 +78,12 @@ func TestModalClick_OnRowActivates(t *testing.T) {
 // TestModalClick_OutsideDismisses verifies that clicking outside the modal
 // box dismisses it (Esc path) without selecting anything.
 func TestModalClick_OutsideDismisses(t *testing.T) {
-	app := openChannelFinder(t)
+	app := openRoomFinder(t)
 
 	// Top-left corner is outside the centered box.
 	reduceMouseClick(app, tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
 
-	if app.channelFinder.IsVisible() {
+	if app.roomFinder.IsVisible() {
 		t.Error("finder should be dismissed by an outside click")
 	}
 	if app.mode != ModeNormal {
@@ -108,7 +108,7 @@ func TestModalClick_OutsideDismissesFilteringWorkspaceFinder(t *testing.T) {
 		t.Fatalf("precondition: finder visible = %v, mode = %v", app.workspaceFinder.IsVisible(), app.mode)
 	}
 
-	app.actionQueue = []actionPromptRef{{channelID: "C1", ts: "1.000"}} // arrived while :spaces was open
+	app.actionQueue = []actionPromptRef{{roomID: "C1", ts: "1.000"}} // arrived while :spaces was open
 
 	cmd := reduceMouseClick(app, tea.MouseClickMsg{Button: tea.MouseLeft, X: 0, Y: 0})
 
@@ -133,19 +133,19 @@ func TestModalClick_OutsideDismissesFilteringWorkspaceFinder(t *testing.T) {
 // but not on a list row (e.g. the title area) neither activates nor
 // dismisses the modal.
 func TestModalClick_InsideNonRowIsNoop(t *testing.T) {
-	app := openChannelFinder(t)
-	startX, startY := channelFinderOrigin(app)
+	app := openRoomFinder(t)
+	startX, startY := roomFinderOrigin(app)
 
 	// Title row sits at box-local y=2, above the list (y>=5).
 	cmd := reduceMouseClick(app, tea.MouseClickMsg{Button: tea.MouseLeft, X: startX + 3, Y: startY + 2})
 	if cmd != nil {
 		t.Errorf("clicking the title area should not return a cmd, got %v", cmd)
 	}
-	if !app.channelFinder.IsVisible() {
+	if !app.roomFinder.IsVisible() {
 		t.Error("finder should stay open when clicking inside but not on a row")
 	}
-	if app.mode != ModeChannelFinder {
-		t.Errorf("mode = %v, want ModeChannelFinder (unchanged)", app.mode)
+	if app.mode != ModeRoomFinder {
+		t.Errorf("mode = %v, want ModeRoomFinder (unchanged)", app.mode)
 	}
 }
 
@@ -157,18 +157,18 @@ func TestModalClick_WorkspaceSearchRowActivates(t *testing.T) {
 	app := NewApp()
 	app.width = 80
 	app.height = 24
-	app.activeChannelID = "C1"
-	// Lookup hit = member channel; a miss would toast instead of navigate.
-	app.setChannelLookupFuncForTest(func(id ids.ChannelID) (string, string, bool) {
-		return "dev", "channel", id == "C3"
+	app.activeRoomID = "C1"
+	// Lookup hit = member room; a miss would toast instead of navigate.
+	app.setRoomLookupFuncForTest(func(id ids.RoomID) (string, string, bool) {
+		return "dev", "room", id == "C3"
 	})
 	app.searchResults.Open()
 	app.SetMode(ModeWorkspaceSearch)
 	app.searchResults.HandleKey("q")
 	app.searchResults.HandleKey("enter")
 	app.searchResults.SetResults([]searchresults.Item{
-		{ChannelID: "C2", ChannelName: "ops", TS: "2.0"},
-		{ChannelID: "C3", ChannelName: "dev", TS: "3.0"},
+		{RoomID: "C2", RoomName: "ops", TS: "2.0"},
+		{RoomID: "C3", RoomName: "dev", TS: "3.0"},
 	}, 2)
 
 	w, h := app.searchResults.BoxSize(app.width, app.height)
@@ -182,9 +182,9 @@ func TestModalClick_WorkspaceSearchRowActivates(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("clicking a result row should return an activation cmd")
 	}
-	var selected *ChannelSelectedMsg
+	var selected *RoomSelectedMsg
 	for _, m := range drainCmd(cmd) {
-		if cs, ok := m.(ChannelSelectedMsg); ok {
+		if cs, ok := m.(RoomSelectedMsg); ok {
 			selected = &cs
 		}
 	}
@@ -221,8 +221,8 @@ func TestModalClick_HelpOutsideDismisses(t *testing.T) {
 // with modifier suggestions showing only hides them, but one outside
 // click still closes the ctrl+f modal.
 func TestModalClick_OutsideDismissesWorkspaceSearchWithSuggestions(t *testing.T) {
-	app := newTestApp(t, withSize(120, 40), withChannels(
-		sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
+	app := newTestApp(t, withSize(120, 40), withRooms(
+		sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
 	))
 	_ = dispatchModeKey(app, keyMod('f', tea.ModCtrl))
 	for _, r := range "in:g" {

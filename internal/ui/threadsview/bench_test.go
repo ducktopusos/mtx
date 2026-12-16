@@ -13,9 +13,9 @@ func BenchmarkViewScroll(b *testing.B) {
 	summaries := make([]cache.ThreadSummary, 200)
 	for i := range summaries {
 		summaries[i] = cache.ThreadSummary{
-			ChannelID:    fmt.Sprintf("C%03d", i),
-			ChannelName:  fmt.Sprintf("ch-%03d", i),
-			ChannelType:  "channel",
+			RoomID:       fmt.Sprintf("C%03d", i),
+			RoomName:     fmt.Sprintf("ch-%03d", i),
+			RoomType:     "room",
 			ThreadTS:     fmt.Sprintf("%d.000000", 1700000000+i),
 			ParentUserID: "U1",
 			ParentText:   "Parent text with **bold** and `code` and <@U2> mention; medium length.",

@@ -8,9 +8,9 @@ func testMark(letter string) Mark {
 	return Mark{
 		WorkspaceID: "T1",
 		Letter:      letter,
-		ChannelID:   "C1",
+		RoomID:      "C1",
 		MessageTS:   "1700000001.000000",
-		ChannelName: "general",
+		RoomName:    "general",
 		AuthorName:  "alice",
 		Excerpt:     "hello world",
 	}
@@ -28,7 +28,7 @@ func TestUpsertMark_ReplacesInPlace(t *testing.T) {
 	}
 	// Overwrite the same letter: previous location is discarded.
 	replaced := testMark("a")
-	replaced.ChannelID = "C2"
+	replaced.RoomID = "C2"
 	replaced.MessageTS = "1700000002.000000"
 	if err := db.UpsertMark("T1", "a", replaced); err != nil {
 		t.Fatalf("UpsertMark B: %v", err)
@@ -41,7 +41,7 @@ func TestUpsertMark_ReplacesInPlace(t *testing.T) {
 	if len(marks) != 1 {
 		t.Fatalf("len(marks) = %d, want 1", len(marks))
 	}
-	if marks[0].ChannelID != "C2" || marks[0].MessageTS != "1700000002.000000" {
+	if marks[0].RoomID != "C2" || marks[0].MessageTS != "1700000002.000000" {
 		t.Fatalf("mark after overwrite = %+v, want the new location", marks[0])
 	}
 }
@@ -124,7 +124,7 @@ func TestUpsertMark_RejectsEmptyKey(t *testing.T) {
 	}
 }
 
-func TestUpsertMark_RoundTripsChannelType(t *testing.T) {
+func TestUpsertMark_RoundTripsRoomType(t *testing.T) {
 	db, err := New(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestUpsertMark_RoundTripsChannelType(t *testing.T) {
 
 	m := testMark("A")
 	m.MessageTS = ""
-	m.ChannelType = "dm"
+	m.RoomType = "dm"
 	if err := db.UpsertMark("T1", "A", m); err != nil {
 		t.Fatalf("UpsertMark: %v", err)
 	}
@@ -141,12 +141,12 @@ func TestUpsertMark_RoundTripsChannelType(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMarks: %v", err)
 	}
-	if len(marks) != 1 || marks[0].ChannelType != "dm" || marks[0].MessageTS != "" {
-		t.Fatalf("marks = %+v, want one dm channel mark", marks)
+	if len(marks) != 1 || marks[0].RoomType != "dm" || marks[0].MessageTS != "" {
+		t.Fatalf("marks = %+v, want one dm room mark", marks)
 	}
 }
 
-func TestUpsertMark_ChannelMarkClearsMessageTS(t *testing.T) {
+func TestUpsertMark_RoomMarkClearsMessageTS(t *testing.T) {
 	db, err := New(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -160,26 +160,26 @@ func TestUpsertMark_ChannelMarkClearsMessageTS(t *testing.T) {
 	}
 	chanMark := testMark("A")
 	chanMark.MessageTS = ""
-	chanMark.ChannelType = "channel"
+	chanMark.RoomType = "room"
 	if err := db.UpsertMark("T1", "A", chanMark); err != nil {
-		t.Fatalf("UpsertMark channel: %v", err)
+		t.Fatalf("UpsertMark room: %v", err)
 	}
 	marks, err := db.ListMarks("T1")
 	if err != nil {
 		t.Fatalf("ListMarks: %v", err)
 	}
-	if len(marks) != 1 || marks[0].MessageTS != "" || marks[0].ThreadTS != "" || marks[0].ChannelType != "channel" {
-		t.Fatalf("marks = %+v, want the channel mark with no message", marks)
+	if len(marks) != 1 || marks[0].MessageTS != "" || marks[0].ThreadTS != "" || marks[0].RoomType != "room" {
+		t.Fatalf("marks = %+v, want the room mark with no message", marks)
 	}
 }
 
-func TestMigrate_AddsMarksChannelType(t *testing.T) {
+func TestMigrate_AddsMarksRoomType(t *testing.T) {
 	path := t.TempDir() + "/mtx.db"
 	db, err := New(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.conn.Exec("ALTER TABLE marks DROP COLUMN channel_type"); err != nil {
+	if _, err := db.conn.Exec("ALTER TABLE marks DROP COLUMN room_type"); err != nil {
 		t.Fatalf("drop column: %v", err)
 	}
 	db.Close()
@@ -189,7 +189,7 @@ func TestMigrate_AddsMarksChannelType(t *testing.T) {
 		t.Fatalf("reopen: %v", err)
 	}
 	defer db.Close()
-	has, err := db.hasColumn("marks", "channel_type")
+	has, err := db.hasColumn("marks", "room_type")
 	if err != nil || !has {
 		t.Fatalf("hasColumn = %v, %v; want true", has, err)
 	}

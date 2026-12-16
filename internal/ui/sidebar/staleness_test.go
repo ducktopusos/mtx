@@ -19,7 +19,7 @@ func TestIsStale(t *testing.T) {
 
 	cases := []struct {
 		name       string
-		item       ChannelItem
+		item       RoomItem
 		hasUnread  bool
 		lastReadTS string
 		threshold  time.Duration
@@ -27,61 +27,61 @@ func TestIsStale(t *testing.T) {
 	}{
 		{
 			name:       "fresh: read 1 day ago",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-24 * time.Hour)),
 			threshold:  threshold,
 			want:       false,
 		},
 		{
 			name:       "stale: read 60 days ago",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-60 * 24 * time.Hour)),
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "edge: read exactly 30 days ago is NOT stale",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-30 * 24 * time.Hour)),
 			threshold:  threshold,
 			want:       false,
 		},
 		{
 			name:       "edge: read 30 days + 1 minute ago IS stale",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-30*24*time.Hour - time.Minute)),
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "exception: unread > 0 is never stale",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-90 * 24 * time.Hour)),
 			hasUnread:  true,
 			threshold:  threshold,
 			want:       false,
 		},
 		{
-			name:       "exception: custom-section channel is never stale",
-			item:       ChannelItem{ID: "C1", Section: "Engineering"},
+			name:       "exception: custom-section room is never stale",
+			item:       RoomItem{ID: "C1", Section: "Engineering"},
 			lastReadTS: tsAt(now.Add(-90 * 24 * time.Hour)),
 			threshold:  threshold,
 			want:       false,
 		},
 		{
-			// Public/private channels always include a last_read in
+			// Public/private rooms always include a last_read in
 			// client.counts, so an empty value here likely means
 			// "brand-new join, counts hasn't refreshed yet" -- show
 			// rather than hide.
-			name:       "empty LastReadTS on public channel is NOT stale",
-			item:       ChannelItem{ID: "C1", Type: "channel"},
+			name:       "empty LastReadTS on public room is NOT stale",
+			item:       RoomItem{ID: "C1", Type: "room"},
 			lastReadTS: "",
 			threshold:  threshold,
 			want:       false,
 		},
 		{
-			name:       "empty LastReadTS on private channel is NOT stale",
-			item:       ChannelItem{ID: "C1", Type: "private"},
+			name:       "empty LastReadTS on private room is NOT stale",
+			item:       RoomItem{ID: "C1", Type: "private"},
 			lastReadTS: "",
 			threshold:  threshold,
 			want:       false,
@@ -92,21 +92,21 @@ func TestIsStale(t *testing.T) {
 			// lastReadTS) is the canonical "this conversation is
 			// closed/stale" signal for these types.
 			name:       "empty LastReadTS on dm IS stale",
-			item:       ChannelItem{ID: "DM1", Type: "dm"},
+			item:       RoomItem{ID: "DM1", Type: "dm"},
 			lastReadTS: "",
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "empty LastReadTS on group_dm IS stale",
-			item:       ChannelItem{ID: "MPDM1", Type: "group_dm"},
+			item:       RoomItem{ID: "MPDM1", Type: "group_dm"},
 			lastReadTS: "",
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "empty LastReadTS on stale dm respects unread exception",
-			item:       ChannelItem{ID: "DM1", Type: "dm"},
+			item:       RoomItem{ID: "DM1", Type: "dm"},
 			lastReadTS: "",
 			hasUnread:  true,
 			threshold:  threshold,
@@ -114,54 +114,54 @@ func TestIsStale(t *testing.T) {
 		},
 		{
 			name:       "empty LastReadTS respects threshold=0 disable",
-			item:       ChannelItem{ID: "MPDM1", Type: "group_dm"},
+			item:       RoomItem{ID: "MPDM1", Type: "group_dm"},
 			lastReadTS: "",
 			threshold:  0,
 			want:       false,
 		},
 		{
 			name:       "malformed LastReadTS is treated as not stale",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: "not-a-timestamp",
 			threshold:  threshold,
 			want:       false,
 		},
 		{
 			name:       "future LastReadTS is treated as not stale",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(24 * time.Hour)),
 			threshold:  threshold,
 			want:       false,
 		},
 		{
 			// Matrix uses "0000000000.000000" as the LastRead value for
-			// channels the user has never read. These should be
+			// rooms the user has never read. These should be
 			// treated as the most-stale of all (never opened) and
 			// auto-hidden. Regression: previously parseMatrixTS
 			// rejected sec<=0, so these stayed visible forever.
 			name:       "Matrix 'never read' sentinel '0000000000.000000' is stale",
-			item:       ChannelItem{ID: "MPDM1"},
+			item:       RoomItem{ID: "MPDM1"},
 			lastReadTS: "0000000000.000000",
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "Matrix 'never read' bare zero '0' is stale",
-			item:       ChannelItem{ID: "MPDM2"},
+			item:       RoomItem{ID: "MPDM2"},
 			lastReadTS: "0",
 			threshold:  threshold,
 			want:       true,
 		},
 		{
 			name:       "threshold 0 disables staleness entirely",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-365 * 24 * time.Hour)),
 			threshold:  0,
 			want:       false,
 		},
 		{
 			name:       "negative threshold disables staleness",
-			item:       ChannelItem{ID: "C1"},
+			item:       RoomItem{ID: "C1"},
 			lastReadTS: tsAt(now.Add(-365 * 24 * time.Hour)),
 			threshold:  -time.Hour,
 			want:       false,
@@ -187,25 +187,25 @@ func formatMatrixTS(t time.Time) string {
 	return formatTSPair(sec, usec)
 }
 
-// TestSidebar_HidesStaleChannels asserts that the Model filters out
-// items that IsStale() reports as stale, that the active channel is
+// TestSidebar_HidesStaleRooms asserts that the Model filters out
+// items that IsStale() reports as stale, that the active room is
 // always exempt, and that disabling the threshold keeps everything
 // visible.
-func TestSidebar_HidesStaleChannels(t *testing.T) {
+func TestSidebar_HidesStaleRooms(t *testing.T) {
 	now := time.Date(2026, 4, 29, 12, 0, 0, 0, time.UTC)
 	tsAt := func(t time.Time) string { return formatMatrixTS(t) }
 	stale := tsAt(now.Add(-90 * 24 * time.Hour))
 	fresh := tsAt(now.Add(-1 * 24 * time.Hour))
 
-	items := []ChannelItem{
-		{ID: "C-fresh", Name: "general", Type: "channel"},
-		{ID: "C-stale", Name: "old-project", Type: "channel"},
-		{ID: "C-stale-unread", Name: "old-but-pinged", Type: "channel"},
-		{ID: "C-stale-section", Name: "alerts-old", Type: "channel", Section: "Alerts"},
+	items := []RoomItem{
+		{ID: "C-fresh", Name: "general", Type: "room"},
+		{ID: "C-stale", Name: "old-project", Type: "room"},
+		{ID: "C-stale-unread", Name: "old-but-pinged", Type: "room"},
+		{ID: "C-stale-section", Name: "alerts-old", Type: "room", Section: "Alerts"},
 		{ID: "DM-stale-active", Name: "alice", Type: "dm"},
 	}
 
-	// Per-channel read state, mirroring what the live readStateReader
+	// Per-room read state, mirroring what the live readStateReader
 	// (DB-backed) would return. C-stale-unread carries a HasUnread=true
 	// signal to exercise the unread-exception branch of IsStale.
 	readState := map[string]cache.ReadState{
@@ -220,7 +220,7 @@ func TestSidebar_HidesStaleChannels(t *testing.T) {
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
 	m.SetNowFunc(func() time.Time { return now })
 	m.SetStaleThreshold(30 * 24 * time.Hour)
-	m.SetActiveChannelID("DM-stale-active")
+	m.SetActiveRoomID("DM-stale-active")
 
 	visibleIDs := func() []string {
 		var ids []string
@@ -235,7 +235,7 @@ func TestSidebar_HidesStaleChannels(t *testing.T) {
 		"C-fresh":         true, // fresh, never stale
 		"C-stale-unread":  true, // unread exception
 		"C-stale-section": true, // custom-section exception
-		"DM-stale-active": true, // active-channel exception
+		"DM-stale-active": true, // active-room exception
 	}
 	wantAbsent := map[string]bool{
 		"C-stale": true, // genuinely stale
@@ -269,7 +269,7 @@ func TestSidebar_HidesStaleChannels(t *testing.T) {
 // unread and the App calls Invalidate, which must bring the row back.
 func TestSidebar_RevealsHiddenDMWhenItTurnsUnread(t *testing.T) {
 	readState := map[string]cache.ReadState{}
-	m := New([]ChannelItem{{ID: "C-general", Name: "general", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C-general", Name: "general", Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
 	m.SetStaleThreshold(30 * 24 * time.Hour)
 
@@ -282,7 +282,7 @@ func TestSidebar_RevealsHiddenDMWhenItTurnsUnread(t *testing.T) {
 		return false
 	}
 
-	m.UpsertItem(ChannelItem{ID: "D-new", Name: "newcomer", Type: "dm"})
+	m.UpsertItem(RoomItem{ID: "D-new", Name: "newcomer", Type: "dm"})
 	if visible("D-new") {
 		t.Fatal("a DM with no last_read and nothing unread should start hidden")
 	}
@@ -308,14 +308,14 @@ func TestSidebar_RevealKeepsAgedSelectedRow(t *testing.T) {
 	readState := map[string]cache.ReadState{
 		"D-old": {LastReadTS: formatMatrixTS(now.Add(-threshold + time.Hour))},
 	}
-	m := New([]ChannelItem{
-		{ID: "C-general", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C-general", Name: "general", Type: "room"},
 		{ID: "D-old", Name: "zed", Type: "dm"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
 	m.SetNowFunc(func() time.Time { return now })
 	m.SetStaleThreshold(threshold)
-	m.UpsertItem(ChannelItem{ID: "D-new", Name: "amy", Type: "dm"})
+	m.UpsertItem(RoomItem{ID: "D-new", Name: "amy", Type: "dm"})
 	m.SelectByID("D-old")
 	if got := m.SelectedID(); got != "D-old" {
 		t.Fatalf("setup: SelectedID() = %q, want D-old", got)
@@ -344,7 +344,7 @@ func TestSidebar_RevealKeepsAgedSelectedRow(t *testing.T) {
 // never adds a row that is already shown, however often it runs.
 func TestSidebar_RevealOnlyAddsHiddenUnreadMatches(t *testing.T) {
 	readState := map[string]cache.ReadState{}
-	m := New([]ChannelItem{
+	m := New([]RoomItem{
 		{ID: "D-shown", Name: "alex", Type: "dm"},
 		{ID: "D-read", Name: "alma", Type: "dm"},
 		{ID: "D-match", Name: "alva", Type: "dm"},

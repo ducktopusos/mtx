@@ -14,9 +14,9 @@ func manySummaries(n int) []cache.ThreadSummary {
 	out := make([]cache.ThreadSummary, n)
 	for i := range out {
 		out[i] = cache.ThreadSummary{
-			ChannelID:    fmt.Sprintf("C%04d", i),
-			ChannelName:  fmt.Sprintf("ch-%04d", i),
-			ChannelType:  []string{"channel", "private", "dm"}[i%3],
+			RoomID:       fmt.Sprintf("C%04d", i),
+			RoomName:     fmt.Sprintf("ch-%04d", i),
+			RoomType:     []string{"room", "private", "dm"}[i%3],
 			ThreadTS:     fmt.Sprintf("%d.000000", 1700000000+i),
 			ParentUserID: "U1",
 			ParentText:   fmt.Sprintf("parent %d with *bold* and `code` and <@U2> mention", i),

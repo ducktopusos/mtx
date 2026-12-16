@@ -31,7 +31,7 @@ func newMessageUsers() []newmessagepicker.User {
 }
 
 func newMessageOpts() []testOpt {
-	return []testOpt{withChannelService(core.ChannelServiceFuncs{
+	return []testOpt{withRoomService(core.RoomServiceFuncs{
 		OpenConversation: func(userIDs []string, requestID uint64) core.Cmd {
 			ids := append([]string(nil), userIDs...)
 			return func() core.Msg {

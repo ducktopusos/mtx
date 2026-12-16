@@ -9,7 +9,7 @@
 //
 // App keeps thin wrappers (navigateBack / navigateForward) that turn
 // this store's pure data-structure result into a tea.Cmd carrying a
-// ChannelSelectedMsg{FromHistory:true}. Everything else — the stale-
+// RoomSelectedMsg{FromHistory:true}. Everything else — the stale-
 // entry skip-and-drop FSM, the cap-at-50 eviction, the forward-path
 // truncation on new visits — lives here.
 //
@@ -24,7 +24,7 @@ import (
 )
 
 // navStack is a per-workspace browser-style back/forward history of
-// locations — the channel plus the message/thread position the user
+// locations — the room plus the message/thread position the user
 // was at when they left it. cursor points at the current entry;
 // len(entries)==0 is the empty state with cursor==-1.
 type navStack struct {
@@ -56,20 +56,20 @@ func (s *navHistoryStore) Stack(teamID string) *navStack {
 }
 
 // Push appends loc onto the team's navigation stack. loc is the
-// channel being OPENED (the arriving channel), exactly as the pre-
+// room being OPENED (the arriving room), exactly as the pre-
 // position history pushed — the arriving position is not known yet and
-// is folded into the entry later, when the user leaves the channel, via
+// is folded into the entry later, when the user leaves the room, via
 // UpdateCurrent.
 // Behavior:
 //   - Lazy-creates the stack on first push.
 //   - Dedupes consecutive: a no-op if the entry at the cursor names the
-//     same channel as loc — returning to a channel at a different
+//     same room as loc — returning to a room at a different
 //     position is still not a new entry.
 //   - Truncates the forward path: cursor < len-1 entries beyond cursor
 //     are dropped (browser-style "new visit kills forward history").
 //   - Caps at navStackMax: drops oldest entries and shifts cursor.
 func (s *navHistoryStore) Push(teamID string, loc Location) {
-	if teamID == "" || loc.ChannelID == "" {
+	if teamID == "" || loc.RoomID == "" {
 		return
 	}
 	stack, ok := s.stacks[teamID]
@@ -77,7 +77,7 @@ func (s *navHistoryStore) Push(teamID string, loc Location) {
 		stack = &navStack{cursor: -1}
 		s.stacks[teamID] = stack
 	}
-	if stack.cursor >= 0 && stack.cursor < len(stack.entries) && stack.entries[stack.cursor].ChannelID == loc.ChannelID {
+	if stack.cursor >= 0 && stack.cursor < len(stack.entries) && stack.entries[stack.cursor].RoomID == loc.RoomID {
 		return
 	}
 	if stack.cursor < len(stack.entries)-1 {
@@ -93,41 +93,41 @@ func (s *navHistoryStore) Push(teamID string, loc Location) {
 }
 
 // UpdateCurrent overwrites the entry at the cursor with loc, but only
-// when that entry already names the same channel — i.e. the entry for
-// the channel the user is leaving. This is how the stack picks up the
-// departing position without growing: the entry's channel was recorded
+// when that entry already names the same room — i.e. the entry for
+// the room the user is leaving. This is how the stack picks up the
+// departing position without growing: the entry's room was recorded
 // on arrival (Push), and its position is filled in when the user
 // departs. A no-op when the team has no stack, when the cursor is at
-// -1, or when the channels differ.
+// -1, or when the rooms differ.
 func (s *navHistoryStore) UpdateCurrent(teamID string, loc Location) {
 	stack, ok := s.stacks[teamID]
 	if !ok || stack.cursor < 0 || stack.cursor >= len(stack.entries) {
 		return
 	}
-	if stack.entries[stack.cursor].ChannelID != loc.ChannelID {
+	if stack.entries[stack.cursor].RoomID != loc.RoomID {
 		return
 	}
 	stack.entries[stack.cursor] = loc
 }
 
 // Walk advances the cursor on teamID's stack by step (±1), skipping
-// any entries whose channel no longer resolves via lookup and dropping
+// any entries whose room no longer resolves via lookup and dropping
 // them from the stack. Returns the resolved location on success, or
 // ok=false at the stack boundary, when the team has no stack, or when
 // the cursor is at -1 (empty state).
 //
 // If lookup is nil, all entries are treated as valid (used in tests
-// that don't wire a ChannelLookupFunc).
+// that don't wire a RoomLookupFunc).
 //
 // On return, the stack's cursor points at the surviving target entry
 // (or stays put if no valid target was found). Stale entries
 // discovered during the walk are removed regardless of outcome.
 //
 // Only the CHANNEL is validated here; a location whose message is gone
-// is walked to anyway and degrades downstream (the channel opens and
+// is walked to anyway and degrades downstream (the room opens and
 // the user is told the message was not found) rather than being
 // dropped.
-func (s *navHistoryStore) Walk(teamID string, step int, lookup core.ChannelLookupFunc) (Location, bool) {
+func (s *navHistoryStore) Walk(teamID string, step int, lookup core.RoomLookupFunc) (Location, bool) {
 	stack, exists := s.stacks[teamID]
 	if !exists || stack.cursor < 0 {
 		return Location{}, false
@@ -144,7 +144,7 @@ func (s *navHistoryStore) Walk(teamID string, step int, lookup core.ChannelLooku
 	for idx >= 0 && idx < len(stack.entries) {
 		entry := stack.entries[idx]
 		if lookup != nil {
-			_, _, valid := lookup(entry.ChannelID)
+			_, _, valid := lookup(entry.RoomID)
 			if valid {
 				found, foundIndex = entry, idx
 				break

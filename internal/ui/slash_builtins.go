@@ -15,7 +15,7 @@ import (
 	"mtx/internal/chatfmt"
 	"mtx/internal/core"
 	"mtx/internal/ids"
-	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/roomfinder"
 )
 
 // slashAway toggles presence, as the web client's /away did twice in a
@@ -63,25 +63,25 @@ func slashUnsupported(name string) commandFunc {
 // slashLeave leaves the current room (Matrix leave). /close and /part are
 // aliases.
 func slashLeave(a *App, args commandArgs) tea.Cmd {
-	chID := args.Origin.channelID
+	chID := args.Origin.roomID
 	if chID == "" {
-		chID = a.activeChannelID
+		chID = a.activeRoomID
 	}
 	if chID == "" {
-		return a.refuseCommand(args.Origin, "No channel to leave")
+		return a.refuseCommand(args.Origin, "No room to leave")
 	}
-	name, _, _ := a.channels.Lookup(ids.ChannelID(chID))
+	name, _, _ := a.rooms.Lookup(ids.RoomID(chID))
 	if name == "" {
 		name = chID
 	}
-	msg := a.channels.Leave(ids.ChannelID(chID), name)
+	msg := a.rooms.Leave(ids.RoomID(chID), name)
 	if msg == nil {
 		return a.refuseCommand(args.Origin, "/leave isn't supported")
 	}
 	return func() tea.Msg { return msg }
 }
 
-// slashOpen switches to a channel, joining it first if needed, as the
+// slashOpen switches to a room, joining it first if needed, as the
 // web client's /open did (navigation only, no chat.command). /join is
 // its alias (client_app_commands.json: alias_of "/open").
 //
@@ -89,75 +89,75 @@ func slashLeave(a *App, args commandArgs) tea.Cmd {
 // not hold continues as its label, like a typed name. A name resolves
 // against the finder first; a name the user is not in is looked up on the
 // server, since the finder holds only the user's own conversations until
-// a search runs. The answer comes back as channelLookupMsg. name is the
+// a search runs. The answer comes back as roomLookupMsg. name is the
 // command as typed (/open or /join), for the usage line.
 func slashOpen(name string) commandFunc {
 	return func(a *App, args commandArgs) tea.Cmd {
 		if strings.TrimSpace(args.Rest) == "" {
-			return a.refuseCommand(args.Origin, "Usage: "+name+" #channel")
+			return a.refuseCommand(args.Origin, "Usage: "+name+" #room")
 		}
-		channel := strings.TrimPrefix(args.Fields[0], "#")
-		if mentioned := chatfmt.MentionedChannels(args.Rest); len(mentioned) > 0 {
-			if item, ok := a.findChannelByID(mentioned[0].ID); ok {
-				return a.openChannel(channelResultOf(item))
+		room := strings.TrimPrefix(args.Fields[0], "#")
+		if mentioned := chatfmt.MentionedRooms(args.Rest); len(mentioned) > 0 {
+			if item, ok := a.findRoomByID(mentioned[0].ID); ok {
+				return a.openRoom(roomResultOf(item))
 			}
 			if mentioned[0].Label != "" {
-				channel = mentioned[0].Label
+				room = mentioned[0].Label
 			}
 		}
-		if item, ok := matchChannelByName(a.channelFinder.Items(), channel); ok {
-			return a.openChannel(channelResultOf(item))
+		if item, ok := matchRoomByName(a.roomFinder.Items(), room); ok {
+			return a.openRoom(roomResultOf(item))
 		}
-		channels, teamID, origin := a.channels, a.activeTeamID, args.Origin
+		rooms, teamID, origin := a.rooms, a.activeTeamID, args.Origin
 		return func() tea.Msg {
-			item, found := matchChannelByName(channels.SearchRemote(channel), channel)
-			return channelLookupMsg{teamID: teamID, origin: origin, name: channel, item: item, found: found}
+			item, found := matchRoomByName(rooms.SearchRemote(room), room)
+			return roomLookupMsg{teamID: teamID, origin: origin, name: room, item: item, found: found}
 		}
 	}
 }
 
-// channelLookupMsg is the server's answer to a /open name the finder did
+// roomLookupMsg is the server's answer to a /open name the finder did
 // not hold. name is as the user typed it, without the "#"; teamID is the
 // workspace the lookup ran in, so an answer that arrives after a switch
 // is dropped; origin is where /open was typed, to give the text back when
 // nothing matches.
-type channelLookupMsg struct {
+type roomLookupMsg struct {
 	teamID string
 	origin commandOrigin
 	name   string
-	item   core.ChannelFinderItem
+	item   core.RoomFinderItem
 	found  bool
 }
 
-// findChannelByID returns the finder's row for a channel ID. Synthetic
+// findRoomByID returns the finder's row for a room ID. Synthetic
 // destinations never match.
-func (a *App) findChannelByID(id string) (core.ChannelFinderItem, bool) {
-	for _, it := range a.channelFinder.Items() {
+func (a *App) findRoomByID(id string) (core.RoomFinderItem, bool) {
+	for _, it := range a.roomFinder.Items() {
 		if !it.Synthetic && it.ID == id {
 			return it, true
 		}
 	}
-	return core.ChannelFinderItem{}, false
+	return core.RoomFinderItem{}, false
 }
 
-// matchChannelByName finds the channel named name among items, joined or
+// matchRoomByName finds the room named name among items, joined or
 // not. A leading "#" is ignored and the match is case- and
-// accent-insensitive. Only channels and private channels match: a DM
-// named the same is not a channel, and synthetic destinations are never
+// accent-insensitive. Only rooms and private rooms match: a DM
+// named the same is not a room, and synthetic destinations are never
 // one.
-func matchChannelByName(items []core.ChannelFinderItem, name string) (core.ChannelFinderItem, bool) {
-	matches := core.ChannelNameMatcher(name)
+func matchRoomByName(items []core.RoomFinderItem, name string) (core.RoomFinderItem, bool) {
+	matches := core.RoomNameMatcher(name)
 	for _, it := range items {
 		if !it.Synthetic && matches(it.Type, it.Name) {
 			return it, true
 		}
 	}
-	return core.ChannelFinderItem{}, false
+	return core.RoomFinderItem{}, false
 }
 
-// channelResultOf is the finder result openChannel takes for a row.
-func channelResultOf(it core.ChannelFinderItem) channelfinder.ChannelResult {
-	return channelfinder.ChannelResult{ID: it.ID, Name: it.Name, Type: it.Type, Joined: it.Joined}
+// roomResultOf is the finder result openRoom takes for a row.
+func roomResultOf(it core.RoomFinderItem) roomfinder.RoomResult {
+	return roomfinder.RoomResult{ID: it.ID, Name: it.Name, Type: it.Type, Joined: it.Joined}
 }
 
 // slashMsg opens the DM with one user. The web client's /msg resolved
@@ -192,86 +192,86 @@ func slashMsg(name string) commandFunc {
 	}
 }
 
-// slashStar stars the conversation the command was typed in
-// (stars.add, the call behind the web client's "Star channel"). The
+// slashFav stars the conversation the command was typed in
+// (stars.add, the call behind the web client's "Favourite room"). The
 // sidebar row moves into the Starred section optimistically; a refusal
-// (ChannelStarSetMsg with Err set) moves it back.
-func slashStar(a *App, args commandArgs) tea.Cmd {
-	return a.setConversationStarred(args, true)
+// (RoomFavouriteSetMsg with Err set) moves it back.
+func slashFav(a *App, args commandArgs) tea.Cmd {
+	return a.setConversationFavourite(args, true)
 }
 
-// slashUnstar un-stars it (stars.remove).
-func slashUnstar(a *App, args commandArgs) tea.Cmd {
-	return a.setConversationStarred(args, false)
+// slashUnfav unfavourites it (stars.remove).
+func slashUnfav(a *App, args commandArgs) tea.Cmd {
+	return a.setConversationFavourite(args, false)
 }
 
-// setConversationStarred is the body of /fav and /unfav. The
+// setConversationFavourite is the body of /fav and /unfav. The
 // conversation is the one the composer belongs to: a thread composer
-// stars its parent channel, since Matrix stars are conversation-level.
-func (a *App) setConversationStarred(args commandArgs, starred bool) tea.Cmd {
-	chID := args.Origin.channelID
+// favourites its parent room, since Matrix stars are conversation-level.
+func (a *App) setConversationFavourite(args commandArgs, favourite bool) tea.Cmd {
+	chID := args.Origin.roomID
 	if chID == "" {
-		chID = a.activeChannelID
+		chID = a.activeRoomID
 	}
 	if chID == "" {
-		return a.refuseCommand(args.Origin, "No conversation to star")
+		return a.refuseCommand(args.Origin, "No conversation to favourite")
 	}
-	cmd := a.setStarredChannel(chID, starred)
+	cmd := a.setFavouriteRoom(chID, favourite)
 	if cmd == nil {
 		return a.refuseCommand(args.Origin, "That conversation isn't in the sidebar")
 	}
 	return cmd
 }
 
-// starSnapshot is a sidebar row's star state before an optimistic
+// favouriteSnapshot is a sidebar row's favourite state before an optimistic
 // move, restored when Matrix refuses the change.
-type starSnapshot struct {
-	starred bool
-	section string
+type favouriteSnapshot struct {
+	favourite bool
+	section   string
 }
 
-// setStarredChannel is the shared body of every path that sets a star:
+// setFavouriteRoom is the shared body of every path that sets a star:
 // /fav, /unfav, and a click on the header glyph. It moves the sidebar
 // row optimistically, updates the header glyph, and dispatches the
-// SetStarred command whose ChannelStarSetMsg arm reverts both on a
+// SetFavourite command whose RoomFavouriteSetMsg arm reverts both on a
 // refusal, restoring the row's pre-request state (not merely the
 // opposite of the request) and ignoring replies a newer request
-// superseded. nil means the channel isn't in the sidebar (or there is
+// superseded. nil means the room isn't in the sidebar (or there is
 // nothing to send); the caller words its own refusal.
-func (a *App) setStarredChannel(channelID string, starred bool) tea.Cmd {
+func (a *App) setFavouriteRoom(roomID string, favourite bool) tea.Cmd {
 	// Everything below is scoped to the workspace the request runs in:
-	// on a grid the same channel ID exists in sibling workspaces, and a
+	// on a grid the same room ID exists in sibling workspaces, and a
 	// reply arriving after a workspace switch must not touch the
 	// workspace now on screen.
 	teamID := a.activeTeamID
-	key := teamID + "\x00" + channelID
+	key := teamID + "\x00" + roomID
 	// The row's pre-request state, kept until the request settles; a
 	// second request while one is pending keeps the FIRST snapshot, so
 	// the restore lands on what Matrix actually held before the burst.
-	if a.starSnapshots == nil {
-		a.starSnapshots = map[string]starSnapshot{}
+	if a.favouriteSnapshots == nil {
+		a.favouriteSnapshots = map[string]favouriteSnapshot{}
 	}
-	if _, pending := a.starSnapshots[key]; !pending {
-		if prev, section, ok := a.sidebar.ItemStarState(channelID); ok {
-			a.starSnapshots[key] = starSnapshot{starred: prev, section: section}
+	if _, pending := a.favouriteSnapshots[key]; !pending {
+		if prev, section, ok := a.sidebar.ItemFavouriteState(roomID); ok {
+			a.favouriteSnapshots[key] = favouriteSnapshot{favourite: prev, section: section}
 		}
 	}
-	if a.starSeqs == nil {
-		a.starSeqs = map[string]int{}
+	if a.favouriteSeqs == nil {
+		a.favouriteSeqs = map[string]int{}
 	}
-	a.starSeqs[key]++
-	seq := a.starSeqs[key]
+	a.favouriteSeqs[key]++
+	seq := a.favouriteSeqs[key]
 
-	if !a.sidebar.SetItemStarred(channelID, starred) {
+	if !a.sidebar.SetItemFavourite(roomID, favourite) {
 		return nil
 	}
-	a.syncHeaderStar()
-	inner := teaCmd(a.channels.SetStarred(ids.TeamID(teamID), ids.ChannelID(channelID), starred))
+	a.syncHeaderFavourite()
+	inner := teaCmd(a.rooms.SetFavourite(ids.TeamID(teamID), ids.RoomID(roomID), favourite))
 	if inner == nil {
 		return nil
 	}
 	return func() tea.Msg {
-		msg, ok := inner().(ChannelStarSetMsg)
+		msg, ok := inner().(RoomFavouriteSetMsg)
 		if !ok {
 			return nil
 		}
@@ -280,25 +280,25 @@ func (a *App) setStarredChannel(channelID string, starred bool) tea.Cmd {
 	}
 }
 
-// syncHeaderStar pushes each open window's channel star state to that
+// syncHeaderFavourite pushes each open window's room favourite state to that
 // window's header glyph - every split, not only the focused pane, so
 // two windows showing conversations whose stars differ (or changed)
-// never disagree. Called wherever the active channel, a sidebar item
-// swap, or a star change can move a glyph.
-func (a *App) syncHeaderStar() {
+// never disagree. Called wherever the active room, a sidebar item
+// swap, or a favourite change can move a glyph.
+func (a *App) syncHeaderFavourite() {
 	for _, id := range a.wins.Leaves() {
 		winChID := ""
 		if id == a.focusedWin {
-			winChID = a.activeChannelID
-		} else if ch, ok := a.wins.Channel(id); ok {
+			winChID = a.activeRoomID
+		} else if ch, ok := a.wins.Room(id); ok {
 			winChID = ch.ID
 		}
 		if winChID == "" {
 			continue
 		}
-		starred, _ := a.sidebar.IsItemStarred(winChID)
+		favourite, _ := a.sidebar.IsItemFavourite(winChID)
 		if model := a.winModels[id]; model != nil {
-			model.SetChannelStarred(starred)
+			model.SetRoomFavourite(favourite)
 		}
 	}
 }

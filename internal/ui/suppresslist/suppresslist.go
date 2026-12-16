@@ -21,7 +21,7 @@ import (
 type Row struct {
 	Key   int
 	Who   string // the author's name, or ID when unknown
-	Where string // "#channel", "this conversation" or "everywhere"
+	Where string // "#room", "this conversation" or "everywhere"
 }
 
 // Result is what HandleKey returns when the user acts: Remove names the

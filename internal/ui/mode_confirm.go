@@ -30,8 +30,8 @@ func (a *App) afterConfirmPrompt(cmd tea.Cmd) tea.Cmd {
 		}
 		a.clearShownPrompt()
 		if restore && thread && !a.threadVisible {
-			// A channel switch closed the thread while the dialog was
-			// up: the channel composer is the one left to type in.
+			// A room switch closed the thread while the dialog was
+			// up: the room composer is the one left to type in.
 			thread = false
 			a.focusedPanel = PanelMessages
 		}
@@ -44,7 +44,7 @@ func (a *App) afterConfirmPrompt(cmd tea.Cmd) tea.Cmd {
 				focus = a.compose.Focus()
 			}
 			// A read-only refusal that landed while the dialog was
-			// up disabled the channel composer without leaving insert
+			// up disabled the room composer without leaving insert
 			// mode (it wasn't in it): don't hand the user back into it.
 			if drop := a.dropInsertIfComposeDisabled(); drop != nil {
 				return tea.Batch(cmd, drop, a.tryOpenActionPrompt())

@@ -15,27 +15,27 @@ import (
 	"mtx/internal/ui/messages"
 )
 
-// A #channel mention renders as a clickable internal link: the click
-// produces OpenLinkMsg, and the App opens the channel in place.
-func TestChannelMentionClickOpensChannel(t *testing.T) {
-	a := newTestApp(t, withSize(120, 60), withActiveChannel("C0"),
+// A #room mention renders as a clickable internal link: the click
+// produces OpenLinkMsg, and the App opens the room in place.
+func TestRoomMentionClickOpensRoom(t *testing.T) {
+	a := newTestApp(t, withSize(120, 60), withActiveRoom("C0"),
 		withMessages(messages.MessageItem{
 			TS: "1.0", UserName: "alice",
 			Text: "Please open a request in <#C123|help-desk>.",
 		}))
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
-		{ID: "C123", Name: "help-desk", Type: "channel", Joined: true},
+	a.roomFinder.SetItems([]core.RoomFinderItem{
+		{ID: "C123", Name: "help-desk", Type: "room", Joined: true},
 	})
 	_ = a.View()
 	_ = a.View()
 
 	rects := a.messagepane.LastHitsForKindForTest(entrylist.HitLink)
 	if len(rects) == 0 {
-		t.Fatal("channel mention rendered no link hit rect")
+		t.Fatal("room mention rendered no link hit rect")
 	}
 	h := rects[0]
-	if !strings.HasPrefix(h.FileID, "matrix://channel?") {
-		t.Fatalf("mention hit URL = %q, want a matrix://channel link", h.FileID)
+	if !strings.HasPrefix(h.FileID, "matrix://room?") {
+		t.Fatalf("mention hit URL = %q, want a matrix://room link", h.FileID)
 	}
 	cmd := clickAtContent(a, (h.ColStart+h.ColEnd)/2, (h.RowStart+h.RowEnd)/2)
 	if cmd == nil {
@@ -48,34 +48,34 @@ func TestChannelMentionClickOpensChannel(t *testing.T) {
 	}
 
 	_, cmd = a.Update(open)
-	var selected *ChannelSelectedMsg
+	var selected *RoomSelectedMsg
 	for _, msg := range drainBatch(cmd) {
-		if cs, ok := msg.(ChannelSelectedMsg); ok {
+		if cs, ok := msg.(RoomSelectedMsg); ok {
 			selected = &cs
 		}
 	}
 	if selected == nil {
-		t.Fatal("opening the mention dispatched no ChannelSelectedMsg")
+		t.Fatal("opening the mention dispatched no RoomSelectedMsg")
 	}
-	if selected.ID != "C123" || selected.Name != "help-desk" || selected.Type != "channel" {
-		t.Errorf("selected = %+v, want C123/help-desk/channel", selected)
+	if selected.ID != "C123" || selected.Name != "help-desk" || selected.Type != "room" {
+		t.Errorf("selected = %+v, want C123/help-desk/room", selected)
 	}
 }
 
-// A mention of a channel the user is not in asks for a join, using the
+// A mention of a room the user is not in asks for a join, using the
 // label the mention carried.
-func TestChannelMentionClickJoinsUnknownChannel(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C0"))
+func TestRoomMentionClickJoinsUnknownRoom(t *testing.T) {
+	a := newTestApp(t, withActiveRoom("C0"))
 	var joined []string
-	setChannelFuncsForTest(a, core.ChannelServiceFuncs{
-		Lookup: func(ids.ChannelID) (string, string, bool) { return "", "", false },
-		Join: func(id ids.ChannelID, name string) core.Msg {
+	setRoomFuncsForTest(a, core.RoomServiceFuncs{
+		Lookup: func(ids.RoomID) (string, string, bool) { return "", "", false },
+		Join: func(id ids.RoomID, name string) core.Msg {
 			joined = append(joined, string(id)+"/"+name)
-			return ChannelJoinedMsg{ID: string(id), Name: name}
+			return RoomJoinedMsg{ID: string(id), Name: name}
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C999&name=help-scratch"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://room?id=C999&name=help-scratch"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C999/help-scratch" {
@@ -93,31 +93,31 @@ func TestUnknownMatrixLinkIsRefused(t *testing.T) {
 	}
 }
 
-// A channel link with no channel id is refused rather than joining "".
-func TestChannelMentionWithoutIDIsRefused(t *testing.T) {
+// A room link with no room id is refused rather than joining "".
+func TestRoomMentionWithoutIDIsRefused(t *testing.T) {
 	a := newTestApp(t)
-	a.Update(OpenLinkMsg{URL: "matrix://channel?name=general"})
-	if got := statusbarText(a); !strings.Contains(got, "no channel") {
-		t.Errorf("status bar = %q, want the missing-channel toast", got)
+	a.Update(OpenLinkMsg{URL: "matrix://room?name=general"})
+	if got := statusbarText(a); !strings.Contains(got, "no room") {
+		t.Errorf("status bar = %q, want the missing-room toast", got)
 	}
 }
 
 // The keyboard route offers the mention too: with only a mention in the
 // message, `o` dispatches its internal link directly.
-func TestChannelMentionKeyboardOpen(t *testing.T) {
-	a := newTestApp(t, withSize(120, 60), withActiveChannel("C0"),
+func TestRoomMentionKeyboardOpen(t *testing.T) {
+	a := newTestApp(t, withSize(120, 60), withActiveRoom("C0"),
 		withMessages(messages.MessageItem{
 			TS: "1.0", UserName: "alice",
 			Text: "Please open a request in <#C123|help-desk>.",
 		}))
 	focusMessages(t, a)
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
-		{ID: "C123", Name: "help-desk", Type: "channel", Joined: true},
+	a.roomFinder.SetItems([]core.RoomFinderItem{
+		{ID: "C123", Name: "help-desk", Type: "room", Joined: true},
 	})
 
-	var selected *ChannelSelectedMsg
+	var selected *RoomSelectedMsg
 	for _, msg := range pressKey(t, a, keyPress('o')) {
-		if cs, ok := msg.(ChannelSelectedMsg); ok {
+		if cs, ok := msg.(RoomSelectedMsg); ok {
 			selected = &cs
 		}
 	}
@@ -148,21 +148,21 @@ func TestMalformedMatrixLinkIsRefused(t *testing.T) {
 
 // The link picker labels internal Matrix links as in-app.
 
-func TestChannelMentionClickJoinsBrowseableChannel(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C0"))
+func TestRoomMentionClickJoinsBrowseableRoom(t *testing.T) {
+	a := newTestApp(t, withActiveRoom("C0"))
 	var joined []string
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
-		{ID: "C777", Name: "browseable", Type: "channel", Joined: false},
+	a.roomFinder.SetItems([]core.RoomFinderItem{
+		{ID: "C777", Name: "browseable", Type: "room", Joined: false},
 	})
-	setChannelFuncsForTest(a, core.ChannelServiceFuncs{
-		Lookup: func(ids.ChannelID) (string, string, bool) { return "browseable", "channel", true },
-		Join: func(id ids.ChannelID, name string) core.Msg {
+	setRoomFuncsForTest(a, core.RoomServiceFuncs{
+		Lookup: func(ids.RoomID) (string, string, bool) { return "browseable", "room", true },
+		Join: func(id ids.RoomID, name string) core.Msg {
 			joined = append(joined, string(id)+"/"+name)
-			return ChannelJoinedMsg{ID: string(id), Name: name}
+			return RoomJoinedMsg{ID: string(id), Name: name}
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C777&name=browseable"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://room?id=C777&name=browseable"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C777/browseable" {
@@ -174,7 +174,7 @@ func TestChannelMentionClickJoinsBrowseableChannel(t *testing.T) {
 // broken link.
 func TestJoinFailureToasts(t *testing.T) {
 	a := newTestApp(t)
-	a.Update(ChannelJoinFailedMsg{ID: "C9", Name: "secret", Err: errors.New("not_allowed")})
+	a.Update(RoomJoinFailedMsg{ID: "C9", Name: "secret", Err: errors.New("not_allowed")})
 	if got := statusbarText(a); !strings.Contains(got, "Could not join #secret") || !strings.Contains(got, "not_allowed") {
 		t.Errorf("status bar = %q, want the join-failure toast with its reason", got)
 	}
@@ -182,19 +182,19 @@ func TestJoinFailureToasts(t *testing.T) {
 
 // A resolved bare mention carries its name in the renderer's map, not in
 // the keyboard URL. The join must still find it instead of refusing.
-func TestChannelMentionClickUsesResolvedName(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C0"))
-	a.channelNames = map[string]string{"C9": "ops"}
+func TestRoomMentionClickUsesResolvedName(t *testing.T) {
+	a := newTestApp(t, withActiveRoom("C0"))
+	a.roomNames = map[string]string{"C9": "ops"}
 	var joined []string
-	setChannelFuncsForTest(a, core.ChannelServiceFuncs{
-		Lookup: func(ids.ChannelID) (string, string, bool) { return "", "", false },
-		Join: func(id ids.ChannelID, name string) core.Msg {
+	setRoomFuncsForTest(a, core.RoomServiceFuncs{
+		Lookup: func(ids.RoomID) (string, string, bool) { return "", "", false },
+		Join: func(id ids.RoomID, name string) core.Msg {
 			joined = append(joined, string(id)+"/"+name)
-			return ChannelJoinedMsg{ID: string(id), Name: name}
+			return RoomJoinedMsg{ID: string(id), Name: name}
 		},
 	})
 
-	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://channel?id=C9"})
+	_, cmd := a.Update(OpenLinkMsg{URL: "matrix://room?id=C9"})
 	drainBatch(cmd)
 
 	if len(joined) != 1 || joined[0] != "C9/ops" {
@@ -206,7 +206,7 @@ func TestChannelMentionClickUsesResolvedName(t *testing.T) {
 // from the URL's own name or the renderer's resolved map.
 func TestInternalLinkLabel(t *testing.T) {
 	a := newTestApp(t)
-	a.channelNames = map[string]string{"C9": "ops"}
+	a.roomNames = map[string]string{"C9": "ops"}
 	a.userNames = map[string]string{"U9": "ada"}
 	cases := []struct{ raw, label, want string }{
 		{"matrix://user?id=U9", "", "@ada"},
@@ -215,10 +215,10 @@ func TestInternalLinkLabel(t *testing.T) {
 		{messages.DMLinkURL("U9"), "", "@ada"},
 		{messages.DMLinkURL("U9"), "@bob", "@bob"},
 		{messages.DMLinkURL("U404"), "", ""},
-		{"matrix://channel?id=C9", "", "#ops"},
-		{"matrix://channel?id=C9&name=eng", "", "#eng"},
-		{"matrix://channel?id=C9&name=eng", "#custom", "#custom"},
-		{"matrix://channel?id=C404", "", ""},
+		{"matrix://room?id=C9", "", "#ops"},
+		{"matrix://room?id=C9&name=eng", "", "#eng"},
+		{"matrix://room?id=C9&name=eng", "#custom", "#custom"},
+		{"matrix://room?id=C404", "", ""},
 		{"https://example.com", "", ""},
 	}
 	for _, tc := range cases {
@@ -329,8 +329,8 @@ func TestDMLinkOpensConversation(t *testing.T) {
 	if !ok || len(got.userIDs) != 1 || got.userIDs[0] != "U42" {
 		t.Fatalf("opened %+v, want the DM with U42", got)
 	}
-	// Opened like a #channel link: normal mode, composer not focused.
-	a.Update(NewMessageOpenedMsg{ChannelID: "D42", UserIDs: []string{"U42"}, RequestID: got.reqID})
+	// Opened like a #room link: normal mode, composer not focused.
+	a.Update(NewMessageOpenedMsg{RoomID: "D42", UserIDs: []string{"U42"}, RequestID: got.reqID})
 	if a.mode != ModeNormal || composeFocused(&a.compose) {
 		t.Errorf("mode = %v, compose focused = %v; want normal mode, blurred", a.mode, composeFocused(&a.compose))
 	}
@@ -340,7 +340,7 @@ func TestDMLinkOpensConversation(t *testing.T) {
 	_, cmd = a.Update(OpenLinkMsg{URL: messages.DMLinkURL("U43")})
 	late := cmd().(openedConversationMsg)
 	a.Update(EnterNewMessageMsg{})
-	a.Update(NewMessageOpenedMsg{ChannelID: "D43", UserIDs: []string{"U43"}, RequestID: late.reqID})
+	a.Update(NewMessageOpenedMsg{RoomID: "D43", UserIDs: []string{"U43"}, RequestID: late.reqID})
 	if a.mode != ModeNewMessage || !a.newMessagePicker.IsVisible() {
 		t.Errorf("mode = %v, picker visible = %v; want the picker open", a.mode, a.newMessagePicker.IsVisible())
 	}

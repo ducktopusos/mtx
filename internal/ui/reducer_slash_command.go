@@ -14,7 +14,7 @@ import (
 )
 
 var reduceSlashCommand reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
-	if lookup, ok := msg.(channelLookupMsg); ok {
+	if lookup, ok := msg.(roomLookupMsg); ok {
 		// An answer for a workspace the user has since left is dropped;
 		// the command goes back to the conversation it was typed in.
 		if lookup.teamID != a.activeTeamID {
@@ -22,9 +22,9 @@ var reduceSlashCommand reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		if !lookup.found {
-			return a.refuseCommand(lookup.origin, "No channel named #"+lookup.name), true
+			return a.refuseCommand(lookup.origin, "No room named #"+lookup.name), true
 		}
-		return a.openChannel(channelResultOf(lookup.item)), true
+		return a.openRoom(roomResultOf(lookup.item)), true
 	}
 	m, ok := msg.(commandRanMsg)
 	if !ok {
@@ -33,7 +33,7 @@ var reduceSlashCommand reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	if m.err == nil {
 		return nil, true
 	}
-	a.offerTypedBack(commandOrigin{teamID: m.teamID, channelID: m.channelID, threadTS: m.threadTS, typed: m.text})
+	a.offerTypedBack(commandOrigin{teamID: m.teamID, roomID: m.roomID, threadTS: m.threadTS, typed: m.text})
 	return toastWithClear(a, commandFailureText(m.name, m.err), 4*time.Second), true
 }
 

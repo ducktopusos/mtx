@@ -5,15 +5,15 @@ import (
 	"time"
 )
 
-// EdgeChannelUpdate is what edgeapi's channels/info can tell us about a
-// channel — and nothing more.
+// EdgeRoomUpdate is what edgeapi's rooms/info can tell us about a
+// room — and nothing more.
 //
-// Deliberately not cache.Channel. The full struct has fields no edge
-// response carries (IsMember, IsStarred), and a caller filling those
-// with zero values and handing them to UpsertChannel is exactly the
+// Deliberately not cache.Room. The full struct has fields no edge
+// response carries (IsMember, IsFavourite), and a caller filling those
+// with zero values and handing them to UpsertRoom is exactly the
 // silent data loss this type exists to make impossible. If a field is
 // absent here, the column it maps to is preserved.
-type EdgeChannelUpdate struct {
+type EdgeRoomUpdate struct {
 	ID      string
 	Name    string
 	Type    string
@@ -21,43 +21,43 @@ type EdgeChannelUpdate struct {
 	Version int64
 }
 
-// UpdateChannelFromEdge applies a revalidation result, touching only
-// the columns channels/info actually populates.
+// UpdateRoomFromEdge applies a revalidation result, touching only
+// the columns rooms/info actually populates.
 //
-// is_member is NOT among them: 0 of 36 observed channels/info results
+// is_member is NOT among them: 0 of 36 observed rooms/info results
 // carried it, because membership comes back as the response's
-// top-level member_channels array instead. Use ApplyMembership for
-// that. is_starred, last_read_ts, has_unread and mention_count come
+// top-level member_rooms array instead. Use ApplyMembership for
+// that. is_favourite, last_read_ts, has_unread and mention_count come
 // from other sources entirely and are likewise preserved. (This list
 // named unread_count until mention badges landed and dropped that
 // never-read column from the schema.)
 //
 // A row that does not exist is left alone rather than inserted: this
-// is a revalidation writer, and an unknown channel must go through
-// UpsertChannel, which knows every column.
-func (db *DB) UpdateChannelFromEdge(u EdgeChannelUpdate) error {
+// is a revalidation writer, and an unknown room must go through
+// UpsertRoom, which knows every column.
+func (db *DB) UpdateRoomFromEdge(u EdgeRoomUpdate) error {
 	_, err := db.conn.Exec(`
-		UPDATE channels
+		UPDATE rooms
 		SET name = ?, type = ?, topic = ?, version = ?
 		WHERE id = ?`,
 		u.Name, u.Type, u.Topic, u.Version, u.ID)
 	if err != nil {
-		return fmt.Errorf("updating channel %s from edge: %w", u.ID, err)
+		return fmt.Errorf("updating room %s from edge: %w", u.ID, err)
 	}
 	return nil
 }
 
-// MembershipSnapshot is one channels/info response's answer about
+// MembershipSnapshot is one rooms/info response's answer about
 // membership — including the answer "none given".
 //
 // The fields are unexported and reachable only through
 // MembershipReported and MembershipUnreported because the whole point
 // of the type is a distinction a []string cannot carry: whether the
-// server said anything at all. member_channels is ABSENT from 13 of 18
-// observed channels/info responses, every one of which sent
+// server said anything at all. member_rooms is ABSENT from 13 of 18
+// observed rooms/info responses, every one of which sent
 // check_membership:true — one of them having asked about 11 ids, another
 // about 20. Reading that absence as "none of these are members" marks
-// the user a non-member of all 20 on an ordinary channel switch,
+// the user a non-member of all 20 on an ordinary room switch,
 // silently. encoding/json cannot tell the two apart either: an absent
 // key and a literal [] both decode to a nil slice.
 //
@@ -73,14 +73,14 @@ type MembershipSnapshot struct {
 }
 
 // MembershipReported is the snapshot for a response that carried
-// member_channels. Membership is then authoritative for the ids the
+// member_rooms. Membership is then authoritative for the ids the
 // request sent: one named here is a member, and one named neither here
 // nor in failedIDs is a genuine non-member.
 //
 // failedIDs is the response's failed_ids. It is required rather than
 // optional because a caller who omits it clears is_member for ids the
 // server explicitly could not answer about — in 4 of the 5 observed
-// responses carrying member_channels, members plus failures accounted
+// responses carrying member_rooms, members plus failures accounted
 // for every id sent (52+11=63, 29+2=31, 20+0=20, 1+0=1), so the
 // omission is not a rare edge.
 //
@@ -92,19 +92,19 @@ func MembershipReported(memberIDs, failedIDs []string) MembershipSnapshot {
 }
 
 // MembershipUnreported is the snapshot for a response with no
-// member_channels key at all: no membership information, so nothing is
+// member_rooms key at all: no membership information, so nothing is
 // written and every queried id keeps what it had. This is the common
 // case, not the exceptional one — 13 of 18 observed responses.
 func MembershipUnreported() MembershipSnapshot { return MembershipSnapshot{} }
 
-// ApplyMembership records the membership snapshot from a channels/info
+// ApplyMembership records the membership snapshot from a rooms/info
 // response.
 //
 // queriedIDs is every id the request sent. What happens to each of them
 // depends on what the response actually said:
 //
 //   - snap unreported: nothing is written at all. See MembershipSnapshot.
-//   - id in member_channels: is_member set.
+//   - id in member_rooms: is_member set.
 //   - id in failed_ids: preserved. The server could not resolve the id,
 //     which is not an answer about membership; clearing it would treat a
 //     lookup error as a departure, and setting it would invent one.
@@ -112,41 +112,41 @@ func MembershipUnreported() MembershipSnapshot { return MembershipSnapshot{} }
 //     only genuine non-membership.
 //
 // An id that was never queried is untouched in every case —
-// member_channels is a snapshot over what was asked, not a
+// member_rooms is a snapshot over what was asked, not a
 // workspace-wide list, so treating unqueried ids as non-members would
-// drop the user out of every channel outside the current batch.
+// drop the user out of every room outside the current batch.
 //
 // An id in both lists is treated as a member: an affirmative naming
 // outranks a failure to resolve.
 //
-// # Building the snapshot from edge.ChannelsInfoResult
+// # Building the snapshot from edge.RoomsInfoResult
 //
-// ChannelsInfoResult carries MemberChannels and FailedIDs but does not
+// RoomsInfoResult carries MemberRooms and FailedIDs but does not
 // record presence, and cannot as written: encoding/json gives a nil
-// slice for both an absent member_channels and a literal []. A caller
+// slice for both an absent member_rooms and a literal []. A caller
 // therefore has only one signal available today, and must use it:
 //
 //	snap := cache.MembershipUnreported()
-//	if len(res.MemberChannels) > 0 {
-//		snap = cache.MembershipReported(res.MemberChannels, res.FailedIDs)
+//	if len(res.MemberRooms) > 0 {
+//		snap = cache.MembershipReported(res.MemberRooms, res.FailedIDs)
 //	}
 //
 // Passing MembershipReported unconditionally is the bug this type
 // exists to prevent. The heuristic's one blind spot is a response that
-// reported an explicitly empty member_channels: that reads as
-// unreported, so a channel the user left stays marked joined until some
+// reported an explicitly empty member_rooms: that reads as
+// unreported, so a room the user left stays marked joined until some
 // later response names members. No observed response is in that state —
-// all 5 that carried member_channels named at least one id — and the
+// all 5 that carried member_rooms named at least one id — and the
 // error direction is a stale join flag rather than dropping the user
-// out of every channel in the batch.
+// out of every room in the batch.
 //
 // There is a second hazard the caller cannot work around, and it is why
-// edge should expose presence itself. ChannelsInfo accumulates over
-// 60-id batches, so one ChannelsInfoResult can span responses that
+// edge should expose presence itself. RoomsInfo accumulates over
+// 60-id batches, so one RoomsInfoResult can span responses that
 // disagree: if the first batch reports membership and the second does
 // not, the accumulated result looks reported while holding no answer at
 // all for the second batch's ids — and applying it against the full
-// queried set clears every one of them. With member_channels absent
+// queried set clears every one of them. With member_rooms absent
 // from 13 of 18 responses, mixed batches are the expected case, not a
 // corner. Until edge records which ids were covered by a reporting
 // batch, a caller must keep each ApplyMembership call to a single
@@ -169,7 +169,7 @@ func (db *DB) ApplyMembership(workspaceID string, queriedIDs []string, snap Memb
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	stmt, err := tx.Prepare(`UPDATE channels SET is_member = ? WHERE id = ? AND workspace_id = ?`)
+	stmt, err := tx.Prepare(`UPDATE rooms SET is_member = ? WHERE id = ? AND workspace_id = ?`)
 	if err != nil {
 		return fmt.Errorf("applying membership: %w", err)
 	}
@@ -187,7 +187,7 @@ func (db *DB) ApplyMembership(workspaceID string, queriedIDs []string, snap Memb
 }
 
 // EdgeUserUpdate is what edgeapi's users/info and users/search can tell
-// us about a user. Same contract as EdgeChannelUpdate: absent field
+// us about a user. Same contract as EdgeRoomUpdate: absent field
 // means "preserve the column", never "clear it".
 type EdgeUserUpdate struct {
 	ID          string

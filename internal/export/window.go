@@ -1,4 +1,4 @@
-// This file defines the date window a channel export covers. It parses
+// This file defines the date window a room export covers. It parses
 // the --since/--until calendar dates in the requested timezone, widens
 // them by the --overlap margin, and answers whether a Matrix timestamp
 // falls inside the result. It is pure time arithmetic with no I/O.
@@ -20,7 +20,7 @@ const dateLayout = "2006-01-02"
 // timezone or overlap cannot describe a non-empty export window.
 var ErrInvalidWindow = errors.New("invalid export window")
 
-// Window is the half-open interval of a channel export. Since and Until
+// Window is the half-open interval of a room export. Since and Until
 // are the dates the user asked for; Start and End are those bounds
 // widened by the overlap margin, and are what messages are tested
 // against. All four are midnights in Location.

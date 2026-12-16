@@ -6,14 +6,14 @@ import (
 	"mtx/internal/cache"
 )
 
-// MentionTotal adds up the badges: a muted channel's mention counts, a
-// plain unread adds nothing, and a stale count on a read channel is
+// MentionTotal adds up the badges: a muted room's mention counts, a
+// plain unread adds nothing, and a stale count on a read room is
 // ignored, the same as the rows.
 func TestMentionTotal(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "Eng"},
-		{ID: "C3", Name: "muted", Type: "channel", Section: "Eng", IsMuted: true},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "two", Type: "room", Section: "Eng"},
+		{ID: "C3", Name: "muted", Type: "room", Section: "Eng", IsMuted: true},
 		{ID: "D1", Name: "dm", Type: "dm", Section: "Eng"},
 		{ID: "D2", Name: "read dm", Type: "dm", Section: "Eng"},
 	})

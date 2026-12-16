@@ -36,7 +36,7 @@ func BenchmarkViewScroll(b *testing.B) {
 }
 
 // BenchmarkBuildCache measures a full cache build of a 200-message
-// channel: the cost of every channel switch, SetMessages, width change and
+// room: the cost of every room switch, SetMessages, width change and
 // theme change.
 func BenchmarkBuildCache(b *testing.B) {
 	msgs := make([]MessageItem, 200)
@@ -64,7 +64,7 @@ func BenchmarkBuildCache(b *testing.B) {
 // invalidated the entire pre-rendered entry cache and forced a full
 // per-message re-render of every loaded message.
 //
-// Expected costs on a 200-message channel (matches the [perf] trace at
+// Expected costs on a 200-message room (matches the [perf] trace at
 // docs/perf notes from 2026-05-24):
 //   - Pre-fix:  ~12 ms per message  -> ~600 ms / iter at N=50, much higher at N=200
 //   - Post-fix: O(1) re-render of the selected row only -> sub-millisecond / iter

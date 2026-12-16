@@ -131,14 +131,14 @@ func NamesDeepLink(text, kind, id string) bool {
 
 var deepLinkTokenRe = regexp.MustCompile(`<([^>|]+)(?:\|([^>]*))?>`)
 
-func messageMentionsChannel(msg MessageItem, channelID string) bool {
-	if channelID == "" {
+func messageMentionsRoom(msg MessageItem, roomID string) bool {
+	if roomID == "" {
 		return false
 	}
-	needle := "<#" + channelID
+	needle := "<#" + roomID
 	found := false
 	walkMessageText(msg, func(text string) {
-		if !found && (strings.Contains(text, needle) || NamesDeepLink(text, "channel", channelID)) {
+		if !found && (strings.Contains(text, needle) || NamesDeepLink(text, "room", roomID)) {
 			found = true
 		}
 	})

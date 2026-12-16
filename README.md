@@ -23,7 +23,7 @@ rooms locally in SQLite.
   verify the device or set up key backup.
 - **Spaces in the workspace rail.** The first rail entry holds rooms that are
   in no space. Each top-level space follows. `1`–`9` switch between them.
-- **Threads.** Open a thread beside the channel, or list the threads you
+- **Threads.** Open a thread beside the room, or list the threads you
   started or replied in from the sidebar.
 - **Activity.** Mentions and highlights collected from the rooms in the
   active space.

@@ -1,6 +1,6 @@
 // internal_links.go
 //
-// Links to mtx itself: the matrix:// addresses rendered for #channel
+// Links to mtx itself: the matrix:// addresses rendered for #room
 // mentions, and any other Matrix deep link a message carries
 // (matrix://user opens the profile dialog, matrix://dm the DM with an
 // @user mention's person). They never
@@ -17,7 +17,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"mtx/internal/ids"
-	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/roomfinder"
 )
 
 // openInternalLink handles a matrix:// link. handled is false for every
@@ -37,9 +37,9 @@ func (a *App) openInternalLink(raw string) (cmd tea.Cmd, handled bool) {
 		return toastWithClear(a, "mtx can't open this Matrix link", 2*time.Second), true
 	}
 	switch strings.ToLower(u.Host) {
-	case "channel":
+	case "room":
 		q := u.Query()
-		return a.openChannelLink(q.Get("id"), q.Get("name")), true
+		return a.openRoomLink(q.Get("id"), q.Get("name")), true
 	case "user":
 		// An app's link to a person (Jira: matrix://user?team=T&id=U).
 		// The link's team is not used: on Enterprise Grid it can name
@@ -75,9 +75,9 @@ func (a *App) openInternalLink(raw string) (cmd tea.Cmd, handled bool) {
 	}
 }
 
-// internalLinkLabel names an internal link for display. A bare channel
+// internalLinkLabel names an internal link for display. A bare room
 // mention's URL carries no label (extraction has no name map), and a
-// resolved name may live only in the renderer's channel-name map; a
+// resolved name may live only in the renderer's room-name map; a
 // bare matrix://user link is named from the user-name map the same way.
 func (a *App) internalLinkLabel(raw, label string) string {
 	if label != "" || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "matrix:") {
@@ -94,13 +94,13 @@ func (a *App) internalLinkLabel(raw, label string) string {
 		}
 		return label
 	}
-	if !strings.EqualFold(u.Host, "channel") {
+	if !strings.EqualFold(u.Host, "room") {
 		return label
 	}
 	q := u.Query()
 	name := q.Get("name")
 	if name == "" {
-		name = a.channelNames[q.Get("id")]
+		name = a.roomNames[q.Get("id")]
 	}
 	if name == "" {
 		return label
@@ -108,55 +108,55 @@ func (a *App) internalLinkLabel(raw, label string) string {
 	return "#" + name
 }
 
-// openChannelLink opens channelID in the active workspace, joining it
+// openRoomLink opens roomID in the active workspace, joining it
 // when the user is not a member. name is the mention's label, used when
-// the channel is not in the local store (joining needs a name to show).
-func (a *App) openChannelLink(channelID, name string) tea.Cmd {
-	if channelID == "" {
-		return toastWithClear(a, "This channel link has no channel", 2*time.Second)
+// the room is not in the local store (joining needs a name to show).
+func (a *App) openRoomLink(roomID, name string) tea.Cmd {
+	if roomID == "" {
+		return toastWithClear(a, "This room link has no room", 2*time.Second)
 	}
 	// The finder knows membership; Lookup alone does not (it also holds
-	// browseable channels the user has not joined).
-	if it, ok := a.findChannelByID(channelID); ok {
+	// browseable rooms the user has not joined).
+	if it, ok := a.findRoomByID(roomID); ok {
 		if it.Name != "" {
 			name = it.Name
 		}
 		chType := it.Type
 		if chType == "" {
-			chType = "channel"
+			chType = "room"
 		}
-		return a.openChannel(channelfinder.ChannelResult{
-			ID: channelID, Name: name, Type: chType, Joined: it.Joined,
+		return a.openRoom(roomfinder.RoomResult{
+			ID: roomID, Name: name, Type: chType, Joined: it.Joined,
 		})
 	}
-	if local, chType, ok := a.channels.Lookup(ids.ChannelID(channelID)); ok {
+	if local, chType, ok := a.rooms.Lookup(ids.RoomID(roomID)); ok {
 		if local != "" {
 			name = local
 		}
 		if chType == "" {
-			chType = "channel"
+			chType = "room"
 		}
 		// Known to the workspace but not in the finder: membership is
 		// unknown here, so let the join path decide. conversations.join
-		// succeeds for a channel the user is already in.
-		return a.openChannel(channelfinder.ChannelResult{
-			ID: channelID, Name: name, Type: chType,
+		// succeeds for a room the user is already in.
+		return a.openRoom(roomfinder.RoomResult{
+			ID: roomID, Name: name, Type: chType,
 		})
 	}
 	if name == "" || name == "unknown" {
 		// A resolved bare mention (<#C9>) carries its name in the
 		// renderer's map, not in the extracted URL; the keyboard path
 		// still needs it to join.
-		if resolved := a.channelNames[channelID]; resolved != "" {
+		if resolved := a.roomNames[roomID]; resolved != "" {
 			name = resolved
 		}
 	}
 	if name == "" || name == "unknown" {
 		// Without a name there is nothing to show while joining (and
 		// the mention itself was never resolved).
-		return toastWithClear(a, "That channel isn't in this workspace", 2*time.Second)
+		return toastWithClear(a, "That room isn't in this workspace", 2*time.Second)
 	}
-	return a.openChannel(channelfinder.ChannelResult{
-		ID: channelID, Name: name, Type: "channel",
+	return a.openRoom(roomfinder.RoomResult{
+		ID: roomID, Name: name, Type: "room",
 	})
 }

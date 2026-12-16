@@ -49,18 +49,18 @@ type reactionAdapter struct {
 	recordFrecent FrecentRecordFunc
 }
 
-func (r reactionAdapter) Add(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error {
+func (r reactionAdapter) Add(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error {
 	if r.add == nil {
 		return nil
 	}
-	return r.add(channelID, messageTS, emoji)
+	return r.add(roomID, messageTS, emoji)
 }
 
-func (r reactionAdapter) Remove(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error {
+func (r reactionAdapter) Remove(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error {
 	if r.remove == nil {
 		return nil
 	}
-	return r.remove(channelID, messageTS, emoji)
+	return r.remove(roomID, messageTS, emoji)
 }
 
 func (r reactionAdapter) LoadFrecent(limit int) []EmojiEntry {
@@ -80,9 +80,9 @@ func (r reactionAdapter) RecordFrecent(emoji string) {
 // InteractionServiceFuncs bundles the closures behind an InteractionService.
 // A nil func makes its method return errors.ErrUnsupported.
 type InteractionServiceFuncs struct {
-	PressAttachmentAction func(channelID ids.ChannelID, messageTS ids.MessageTS,
+	PressAttachmentAction func(roomID ids.RoomID, messageTS ids.MessageTS,
 		attachmentID int, callbackID, serviceID string, action blocks.LegacyAction, ephemeral bool) error
-	PressBlockAction func(teamID string, channelID ids.ChannelID, messageTS ids.MessageTS, serviceID, blockID string, action blocks.ActionElement) error
+	PressBlockAction func(teamID string, roomID ids.RoomID, messageTS ids.MessageTS, serviceID, blockID string, action blocks.ActionElement) error
 }
 
 // NewInteractionService builds an InteractionService from fns. Used by
@@ -93,27 +93,27 @@ func NewInteractionService(fns InteractionServiceFuncs) InteractionService {
 
 type interactionAdapter struct{ fns InteractionServiceFuncs }
 
-func (i interactionAdapter) PressAttachmentAction(channelID ids.ChannelID, messageTS ids.MessageTS,
+func (i interactionAdapter) PressAttachmentAction(roomID ids.RoomID, messageTS ids.MessageTS,
 	attachmentID int, callbackID, serviceID string, action blocks.LegacyAction, ephemeral bool) error {
 	if i.fns.PressAttachmentAction == nil {
 		return errors.ErrUnsupported
 	}
-	return i.fns.PressAttachmentAction(channelID, messageTS, attachmentID, callbackID, serviceID, action, ephemeral)
+	return i.fns.PressAttachmentAction(roomID, messageTS, attachmentID, callbackID, serviceID, action, ephemeral)
 }
 
-func (i interactionAdapter) PressBlockAction(teamID string, channelID ids.ChannelID, messageTS ids.MessageTS,
+func (i interactionAdapter) PressBlockAction(teamID string, roomID ids.RoomID, messageTS ids.MessageTS,
 	serviceID, blockID string, action blocks.ActionElement) error {
 	if i.fns.PressBlockAction == nil {
 		return errors.ErrUnsupported
 	}
-	return i.fns.PressBlockAction(teamID, channelID, messageTS, serviceID, blockID, action)
+	return i.fns.PressBlockAction(teamID, roomID, messageTS, serviceID, blockID, action)
 }
 
 // CommandServiceFuncs bundles the closures behind a CommandService. A nil
 // Run makes Run return errors.ErrUnsupported. A nil List makes List
 // return nil.
 type CommandServiceFuncs struct {
-	Run  func(teamID string, channelID ids.ChannelID, threadTS ids.ThreadTS, command, args string) error
+	Run  func(teamID string, roomID ids.RoomID, threadTS ids.ThreadTS, command, args string) error
 	List func() []SlashCommand
 }
 
@@ -125,11 +125,11 @@ func NewCommandService(fns CommandServiceFuncs) CommandService {
 
 type commandAdapter struct{ fns CommandServiceFuncs }
 
-func (c commandAdapter) Run(teamID string, channelID ids.ChannelID, threadTS ids.ThreadTS, command, args string) error {
+func (c commandAdapter) Run(teamID string, roomID ids.RoomID, threadTS ids.ThreadTS, command, args string) error {
 	if c.fns.Run == nil {
 		return errors.ErrUnsupported
 	}
-	return c.fns.Run(teamID, channelID, threadTS, command, args)
+	return c.fns.Run(teamID, roomID, threadTS, command, args)
 }
 
 // DraftServiceFuncs bundles the closures behind a DraftService. A nil
@@ -192,7 +192,7 @@ type ThreadServiceFuncs struct {
 	SendReply           ThreadReplySendFunc
 	ListFetch           ThreadsListFetchFunc
 	EnsureSubscriptions func(teamID ids.TeamID)
-	ThreadLastRead      func(channelID ids.ChannelID, threadTS ids.ThreadTS) string
+	ThreadLastRead      func(roomID ids.RoomID, threadTS ids.ThreadTS) string
 }
 
 // NewThreadService builds a ThreadService from a ThreadServiceFuncs
@@ -206,32 +206,32 @@ type threadAdapter struct {
 	fns ThreadServiceFuncs
 }
 
-func (t threadAdapter) Fetch(channelID ids.ChannelID, threadTS ids.ThreadTS) Msg {
+func (t threadAdapter) Fetch(roomID ids.RoomID, threadTS ids.ThreadTS) Msg {
 	if t.fns.Fetch == nil {
 		return nil
 	}
-	return t.fns.Fetch(channelID, threadTS)
+	return t.fns.Fetch(roomID, threadTS)
 }
 
-func (t threadAdapter) CacheRead(channelID ids.ChannelID, threadTS ids.ThreadTS) []MessageItem {
+func (t threadAdapter) CacheRead(roomID ids.RoomID, threadTS ids.ThreadTS) []MessageItem {
 	if t.fns.CacheRead == nil {
 		return nil
 	}
-	return t.fns.CacheRead(channelID, threadTS)
+	return t.fns.CacheRead(roomID, threadTS)
 }
 
-func (t threadAdapter) Mark(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd {
+func (t threadAdapter) Mark(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd {
 	if t.fns.Mark == nil {
 		return nil
 	}
-	return t.fns.Mark(channelID, threadTS, ts)
+	return t.fns.Mark(roomID, threadTS, ts)
 }
 
-func (t threadAdapter) SendReply(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, broadcast bool) Msg {
+func (t threadAdapter) SendReply(roomID ids.RoomID, threadTS ids.ThreadTS, text string, broadcast bool) Msg {
 	if t.fns.SendReply == nil {
 		return nil
 	}
-	return t.fns.SendReply(channelID, threadTS, text, broadcast)
+	return t.fns.SendReply(roomID, threadTS, text, broadcast)
 }
 
 func (t threadAdapter) ListFetch(teamID ids.TeamID) Msg {
@@ -248,11 +248,11 @@ func (t threadAdapter) EnsureSubscriptions(teamID ids.TeamID) {
 	t.fns.EnsureSubscriptions(teamID)
 }
 
-func (t threadAdapter) ThreadLastRead(channelID ids.ChannelID, threadTS ids.ThreadTS) string {
+func (t threadAdapter) ThreadLastRead(roomID ids.RoomID, threadTS ids.ThreadTS) string {
 	if t.fns.ThreadLastRead == nil {
 		return ""
 	}
-	return t.fns.ThreadLastRead(channelID, threadTS)
+	return t.fns.ThreadLastRead(roomID, threadTS)
 }
 
 // ActivityServiceFuncs is the closure bundle accepted by
@@ -320,218 +320,218 @@ type messageAdapter struct {
 	fns MessageServiceFuncs
 }
 
-func (m messageAdapter) Send(channelID ids.ChannelID, text string) Msg {
+func (m messageAdapter) Send(roomID ids.RoomID, text string) Msg {
 	if m.fns.Send == nil {
 		return nil
 	}
-	return m.fns.Send(channelID, text)
+	return m.fns.Send(roomID, text)
 }
 
-func (m messageAdapter) Reply(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg {
+func (m messageAdapter) Reply(roomID ids.RoomID, replyToTS ids.MessageTS, text string) Msg {
 	if m.fns.Reply == nil {
-		return m.Send(channelID, text)
+		return m.Send(roomID, text)
 	}
-	return m.fns.Reply(channelID, replyToTS, text)
+	return m.fns.Reply(roomID, replyToTS, text)
 }
 
-func (m messageAdapter) Forward(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (ForwardResult, error) {
+func (m messageAdapter) Forward(ctx context.Context, teamID string, sourceRoomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationRoomID ids.RoomID) (ForwardResult, error) {
 	if m.fns.Forward == nil {
 		return ForwardResult{}, errors.New("message forwarding is unsupported")
 	}
-	return m.fns.Forward(ctx, teamID, sourceChannelID, ts, threadTS, destinationChannelID)
+	return m.fns.Forward(ctx, teamID, sourceRoomID, ts, threadTS, destinationRoomID)
 }
 
-func (m messageAdapter) Edit(channelID ids.ChannelID, ts ids.MessageTS, newText string) Msg {
+func (m messageAdapter) Edit(roomID ids.RoomID, ts ids.MessageTS, newText string) Msg {
 	if m.fns.Edit == nil {
 		return nil
 	}
-	return m.fns.Edit(channelID, ts, newText)
+	return m.fns.Edit(roomID, ts, newText)
 }
 
-func (m messageAdapter) Delete(channelID ids.ChannelID, ts ids.MessageTS) Msg {
+func (m messageAdapter) Delete(roomID ids.RoomID, ts ids.MessageTS) Msg {
 	if m.fns.Delete == nil {
 		return nil
 	}
-	return m.fns.Delete(channelID, ts)
+	return m.fns.Delete(roomID, ts)
 }
 
-func (m messageAdapter) RemoveAttachment(teamID string, channelID ids.ChannelID, ts ids.MessageTS, attachmentID int) Msg {
+func (m messageAdapter) RemoveAttachment(teamID string, roomID ids.RoomID, ts ids.MessageTS, attachmentID int) Msg {
 	if m.fns.RemoveAttachment == nil {
 		return nil
 	}
-	return m.fns.RemoveAttachment(teamID, channelID, ts, attachmentID)
+	return m.fns.RemoveAttachment(teamID, roomID, ts, attachmentID)
 }
 
-func (m messageAdapter) MarkUnread(channelID ids.ChannelID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg {
+func (m messageAdapter) MarkUnread(roomID ids.RoomID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg {
 	if m.fns.MarkUnread == nil {
 		return nil
 	}
-	return m.fns.MarkUnread(channelID, threadTS, boundaryTS, unreadCount)
+	return m.fns.MarkUnread(roomID, threadTS, boundaryTS, unreadCount)
 }
 
-func (m messageAdapter) Permalink(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
+func (m messageAdapter) Permalink(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
 	if m.fns.Permalink == nil {
 		return "", nil
 	}
-	return m.fns.Permalink(ctx, channelID, ts, threadTS)
+	return m.fns.Permalink(ctx, roomID, ts, threadTS)
 }
 
-// ChannelServiceFuncs is the closure bundle accepted by
-// NewChannelService. Any field may be nil; the resulting service
+// RoomServiceFuncs is the closure bundle accepted by
+// NewRoomService. Any field may be nil; the resulting service
 // no-ops that operation.
-type ChannelServiceFuncs struct {
-	Fetch               ChannelFetchFunc
+type RoomServiceFuncs struct {
+	Fetch               RoomFetchFunc
 	FetchOlder          OlderMessagesFetchFunc
-	FetchAround         func(channelID ids.ChannelID, ts ids.MessageTS) Msg
-	ReadCache           ChannelCacheReadFunc
-	ReadCacheRange      func(channelID ids.ChannelID, oldestTS, newestTS ids.MessageTS) []MessageItem
-	SyncedAt            func(channelID ids.ChannelID) int64
-	MarkRead            func(channelID ids.ChannelID, ts ids.MessageTS) Msg
-	Lookup              ChannelLookupFunc
-	Join                JoinChannelFunc
-	Leave               LeaveChannelFunc
-	RecordVisit         ChannelVisitRecorder
-	MembershipFetch     func(channelID ids.ChannelID)
+	FetchAround         func(roomID ids.RoomID, ts ids.MessageTS) Msg
+	ReadCache           RoomCacheReadFunc
+	ReadCacheRange      func(roomID ids.RoomID, oldestTS, newestTS ids.MessageTS) []MessageItem
+	SyncedAt            func(roomID ids.RoomID) int64
+	MarkRead            func(roomID ids.RoomID, ts ids.MessageTS) Msg
+	Lookup              RoomLookupFunc
+	Join                JoinRoomFunc
+	Leave               LeaveRoomFunc
+	RecordVisit         RoomVisitRecorder
+	MembershipFetch     func(roomID ids.RoomID)
 	OpenConversation    func(userIDs []string, requestID uint64) Cmd
-	SearchRemote        func(query string) []ChannelFinderItem
-	MessagingCapability func(channelID ids.ChannelID) Cmd
-	SetStarred          func(teamID ids.TeamID, channelID ids.ChannelID, starred bool) Cmd
-	Info                func(ctx context.Context, teamID ids.TeamID, channelID ids.ChannelID) (ChannelInfo, error)
+	SearchRemote        func(query string) []RoomFinderItem
+	MessagingCapability func(roomID ids.RoomID) Cmd
+	SetFavourite        func(teamID ids.TeamID, roomID ids.RoomID, favourite bool) Cmd
+	Info                func(ctx context.Context, teamID ids.TeamID, roomID ids.RoomID) (RoomInfo, error)
 }
 
-// NewChannelService builds a ChannelService from a
-// ChannelServiceFuncs bundle.
-func NewChannelService(fns ChannelServiceFuncs) ChannelService {
-	return channelAdapter{fns: fns}
+// NewRoomService builds a RoomService from a
+// RoomServiceFuncs bundle.
+func NewRoomService(fns RoomServiceFuncs) RoomService {
+	return roomAdapter{fns: fns}
 }
 
-type channelAdapter struct {
-	fns ChannelServiceFuncs
+type roomAdapter struct {
+	fns RoomServiceFuncs
 }
 
-func (c channelAdapter) Fetch(channelID ids.ChannelID, channelName string) Msg {
+func (c roomAdapter) Fetch(roomID ids.RoomID, roomName string) Msg {
 	if c.fns.Fetch == nil {
 		return nil
 	}
-	return c.fns.Fetch(channelID, channelName)
+	return c.fns.Fetch(roomID, roomName)
 }
 
-func (c channelAdapter) FetchOlder(channelID ids.ChannelID, oldestTS ids.MessageTS) Msg {
+func (c roomAdapter) FetchOlder(roomID ids.RoomID, oldestTS ids.MessageTS) Msg {
 	if c.fns.FetchOlder == nil {
 		return nil
 	}
-	return c.fns.FetchOlder(channelID, oldestTS)
+	return c.fns.FetchOlder(roomID, oldestTS)
 }
 
-func (c channelAdapter) FetchAround(channelID ids.ChannelID, ts ids.MessageTS) Msg {
+func (c roomAdapter) FetchAround(roomID ids.RoomID, ts ids.MessageTS) Msg {
 	if c.fns.FetchAround == nil {
 		return nil
 	}
-	return c.fns.FetchAround(channelID, ts)
+	return c.fns.FetchAround(roomID, ts)
 }
 
-func (c channelAdapter) ReadCache(channelID ids.ChannelID) []MessageItem {
+func (c roomAdapter) ReadCache(roomID ids.RoomID) []MessageItem {
 	if c.fns.ReadCache == nil {
 		return nil
 	}
-	return c.fns.ReadCache(channelID)
+	return c.fns.ReadCache(roomID)
 }
 
-func (c channelAdapter) ReadCacheRange(channelID ids.ChannelID, oldestTS, newestTS ids.MessageTS) []MessageItem {
+func (c roomAdapter) ReadCacheRange(roomID ids.RoomID, oldestTS, newestTS ids.MessageTS) []MessageItem {
 	if c.fns.ReadCacheRange == nil {
 		return nil
 	}
-	return c.fns.ReadCacheRange(channelID, oldestTS, newestTS)
+	return c.fns.ReadCacheRange(roomID, oldestTS, newestTS)
 }
 
-func (c channelAdapter) SyncedAt(channelID ids.ChannelID) int64 {
+func (c roomAdapter) SyncedAt(roomID ids.RoomID) int64 {
 	if c.fns.SyncedAt == nil {
 		return 0
 	}
-	return c.fns.SyncedAt(channelID)
+	return c.fns.SyncedAt(roomID)
 }
 
-func (c channelAdapter) MarkRead(channelID ids.ChannelID, ts ids.MessageTS) Msg {
+func (c roomAdapter) MarkRead(roomID ids.RoomID, ts ids.MessageTS) Msg {
 	if c.fns.MarkRead == nil {
 		return nil
 	}
-	return c.fns.MarkRead(channelID, ts)
+	return c.fns.MarkRead(roomID, ts)
 }
 
-func (c channelAdapter) Lookup(channelID ids.ChannelID) (name, channelType string, ok bool) {
+func (c roomAdapter) Lookup(roomID ids.RoomID) (name, roomType string, ok bool) {
 	if c.fns.Lookup == nil {
 		return "", "", false
 	}
-	return c.fns.Lookup(channelID)
+	return c.fns.Lookup(roomID)
 }
 
-func (c channelAdapter) Join(channelID ids.ChannelID, channelName string) Msg {
+func (c roomAdapter) Join(roomID ids.RoomID, roomName string) Msg {
 	if c.fns.Join == nil {
 		return nil
 	}
-	return c.fns.Join(channelID, channelName)
+	return c.fns.Join(roomID, roomName)
 }
 
-func (c channelAdapter) Leave(channelID ids.ChannelID, channelName string) Msg {
+func (c roomAdapter) Leave(roomID ids.RoomID, roomName string) Msg {
 	if c.fns.Leave == nil {
 		return nil
 	}
-	return c.fns.Leave(channelID, channelName)
+	return c.fns.Leave(roomID, roomName)
 }
 
-func (c channelAdapter) RecordVisit(channelID ids.ChannelID) {
+func (c roomAdapter) RecordVisit(roomID ids.RoomID) {
 	if c.fns.RecordVisit == nil {
 		return
 	}
-	c.fns.RecordVisit(channelID)
+	c.fns.RecordVisit(roomID)
 }
 
-func (c channelAdapter) MembershipFetch(channelID ids.ChannelID) {
+func (c roomAdapter) MembershipFetch(roomID ids.RoomID) {
 	if c.fns.MembershipFetch == nil {
 		return
 	}
-	c.fns.MembershipFetch(channelID)
+	c.fns.MembershipFetch(roomID)
 }
 
-func (c channelAdapter) SearchRemote(query string) []ChannelFinderItem {
+func (c roomAdapter) SearchRemote(query string) []RoomFinderItem {
 	if c.fns.SearchRemote == nil {
 		return nil
 	}
 	return c.fns.SearchRemote(query)
 }
 
-func (c channelAdapter) OpenConversation(userIDs []string, requestID uint64) Cmd {
+func (c roomAdapter) OpenConversation(userIDs []string, requestID uint64) Cmd {
 	if c.fns.OpenConversation == nil {
 		return nil
 	}
 	return c.fns.OpenConversation(userIDs, requestID)
 }
 
-func (c channelAdapter) MessagingCapability(channelID ids.ChannelID) Cmd {
+func (c roomAdapter) MessagingCapability(roomID ids.RoomID) Cmd {
 	if c.fns.MessagingCapability == nil {
 		return nil
 	}
-	return c.fns.MessagingCapability(channelID)
+	return c.fns.MessagingCapability(roomID)
 }
 
-func (c channelAdapter) SetStarred(teamID ids.TeamID, channelID ids.ChannelID, starred bool) Cmd {
-	if c.fns.SetStarred == nil {
+func (c roomAdapter) SetFavourite(teamID ids.TeamID, roomID ids.RoomID, favourite bool) Cmd {
+	if c.fns.SetFavourite == nil {
 		return nil
 	}
-	return c.fns.SetStarred(teamID, channelID, starred)
+	return c.fns.SetFavourite(teamID, roomID, favourite)
 }
 
-func (c channelAdapter) Info(ctx context.Context, teamID ids.TeamID, channelID ids.ChannelID) (ChannelInfo, error) {
+func (c roomAdapter) Info(ctx context.Context, teamID ids.TeamID, roomID ids.RoomID) (RoomInfo, error) {
 	if c.fns.Info == nil {
-		return ChannelInfo{}, errors.ErrUnsupported
+		return RoomInfo{}, errors.ErrUnsupported
 	}
-	return c.fns.Info(ctx, teamID, channelID)
+	return c.fns.Info(ctx, teamID, roomID)
 }
 
 // SearchServiceFuncs is the closure bundle accepted by
 // NewSearchService. Any field may be nil; that operation no-ops.
 type SearchServiceFuncs struct {
-	SearchChannel   func(channelID ids.ChannelID, query string) Msg
+	SearchRoom      func(roomID ids.RoomID, query string) Msg
 	SearchWorkspace func(query string) Msg
 }
 
@@ -541,11 +541,11 @@ func NewSearchService(fns SearchServiceFuncs) SearchService { return searchAdapt
 
 type searchAdapter struct{ fns SearchServiceFuncs }
 
-func (s searchAdapter) SearchChannel(channelID ids.ChannelID, query string) Msg {
-	if s.fns.SearchChannel == nil {
+func (s searchAdapter) SearchRoom(roomID ids.RoomID, query string) Msg {
+	if s.fns.SearchRoom == nil {
 		return nil
 	}
-	return s.fns.SearchChannel(channelID, query)
+	return s.fns.SearchRoom(roomID, query)
 }
 
 func (s searchAdapter) SearchWorkspace(query string) Msg {
@@ -557,22 +557,22 @@ func (s searchAdapter) SearchWorkspace(query string) Msg {
 
 // NewFileService builds a FileService from closures.
 func NewFileService(
-	upload func(channelID, threadTS, caption string, attachments []PendingAttachment) Cmd,
+	upload func(roomID, threadTS, caption string, attachments []PendingAttachment) Cmd,
 	download func(ctx context.Context, url, name string) (string, error),
 ) FileService {
 	return fileAdapter{upload: upload, download: download}
 }
 
 type fileAdapter struct {
-	upload   func(channelID, threadTS, caption string, attachments []PendingAttachment) Cmd
+	upload   func(roomID, threadTS, caption string, attachments []PendingAttachment) Cmd
 	download func(ctx context.Context, url, name string) (string, error)
 }
 
-func (f fileAdapter) Upload(channelID, threadTS, caption string, attachments []PendingAttachment) Cmd {
+func (f fileAdapter) Upload(roomID, threadTS, caption string, attachments []PendingAttachment) Cmd {
 	if f.upload == nil {
 		return nil
 	}
-	return f.upload(channelID, threadTS, caption, attachments)
+	return f.upload(roomID, threadTS, caption, attachments)
 }
 
 func (f fileAdapter) Download(ctx context.Context, url, name string) (string, error) {
@@ -589,7 +589,7 @@ type DesktopServiceFuncs struct {
 	Open          func(target string) error
 	ReadClipboard func(f ClipboardFormat) []byte
 	Stat          func(path string) (fs.FileInfo, error)
-	SaveThread    func(parent MessageItem, replies []MessageItem, userNames, channelNames map[string]string, channelName string) (string, error)
+	SaveThread    func(parent MessageItem, replies []MessageItem, userNames, roomNames map[string]string, roomName string) (string, error)
 	ReportStatus  func(unread, otherUnread, mentions int, workspace, title string)
 }
 
@@ -622,11 +622,11 @@ func (d desktopAdapter) Stat(path string) (fs.FileInfo, error) {
 	return d.fns.Stat(path)
 }
 
-func (d desktopAdapter) SaveThread(parent MessageItem, replies []MessageItem, userNames, channelNames map[string]string, channelName string) (string, error) {
+func (d desktopAdapter) SaveThread(parent MessageItem, replies []MessageItem, userNames, roomNames map[string]string, roomName string) (string, error) {
 	if d.fns.SaveThread == nil {
 		return "", nil
 	}
-	return d.fns.SaveThread(parent, replies, userNames, channelNames, channelName)
+	return d.fns.SaveThread(parent, replies, userNames, roomNames, roomName)
 }
 
 func (d desktopAdapter) ReportStatus(unread, otherUnread, mentions int, workspace, title string) {
@@ -676,7 +676,7 @@ func (e editorAdapter) TakeDraft(path string) (string, error) {
 // NewPresenceService builds a PresenceService from closures.
 func NewPresenceService(
 	setStatus func(action PresenceAction, snoozeMinutes int),
-	sendTyping func(channelID string),
+	sendTyping func(roomID string),
 	setCustomStatus func(text, emoji string, expiration int64),
 	recentStatuses func(teamID string) ([]RecentStatus, error),
 ) PresenceService {
@@ -685,7 +685,7 @@ func NewPresenceService(
 
 type presenceAdapter struct {
 	setStatus       func(action PresenceAction, snoozeMinutes int)
-	sendTyping      func(channelID string)
+	sendTyping      func(roomID string)
 	setCustomStatus func(text, emoji string, expiration int64)
 	recentStatuses  func(teamID string) ([]RecentStatus, error)
 }
@@ -709,9 +709,9 @@ func (p presenceAdapter) SetStatus(action PresenceAction, snoozeMinutes int) {
 	}
 }
 
-func (p presenceAdapter) SendTyping(channelID string) {
+func (p presenceAdapter) SendTyping(roomID string) {
 	if p.sendTyping != nil {
-		p.sendTyping(channelID)
+		p.sendTyping(roomID)
 	}
 }
 
@@ -788,22 +788,22 @@ func (s suppressionAdapter) Remove(teamID string, rule SuppressRule) error {
 
 // NewUnreadService builds an UnreadService from closures.
 func NewUnreadService(
-	channelReadStates func() map[string]ReadState,
+	roomReadStates func() map[string]ReadState,
 	unreadWorkspaces func() []string,
 ) UnreadService {
-	return unreadAdapter{channelReadStates: channelReadStates, unreadWorkspaces: unreadWorkspaces}
+	return unreadAdapter{roomReadStates: roomReadStates, unreadWorkspaces: unreadWorkspaces}
 }
 
 type unreadAdapter struct {
-	channelReadStates func() map[string]ReadState
-	unreadWorkspaces  func() []string
+	roomReadStates   func() map[string]ReadState
+	unreadWorkspaces func() []string
 }
 
-func (u unreadAdapter) ChannelReadStates() map[string]ReadState {
-	if u.channelReadStates == nil {
+func (u unreadAdapter) RoomReadStates() map[string]ReadState {
+	if u.roomReadStates == nil {
 		return nil
 	}
-	return u.channelReadStates()
+	return u.roomReadStates()
 }
 
 func (u unreadAdapter) UnreadWorkspaces() []string {
@@ -901,68 +901,68 @@ func (a avatarAdapter) ReplyAvatar(userID string) string {
 
 // Closure types accepted by the service constructors.
 
-// ChannelFetchFunc is called when the user selects a channel.
-type ChannelFetchFunc func(channelID ids.ChannelID, channelName string) Msg
+// RoomFetchFunc is called when the user selects a room.
+type RoomFetchFunc func(roomID ids.RoomID, roomName string) Msg
 
-// ChannelCacheReadFunc is called synchronously when the user selects a
-// channel; it returns cached messages from local storage. Returning a
+// RoomCacheReadFunc is called synchronously when the user selects a
+// room; it returns cached messages from local storage. Returning a
 // non-empty slice causes the messagepane to render immediately without
 // the loading spinner. Returning nil falls through to the network
 // fetcher.
-type ChannelCacheReadFunc func(channelID ids.ChannelID) []MessageItem
+type RoomCacheReadFunc func(roomID ids.RoomID) []MessageItem
 
-// OlderMessagesFetchFunc is called when the user scrolls to the top of a channel.
-type OlderMessagesFetchFunc func(channelID ids.ChannelID, oldestTS ids.MessageTS) Msg
+// OlderMessagesFetchFunc is called when the user scrolls to the top of a room.
+type OlderMessagesFetchFunc func(roomID ids.RoomID, oldestTS ids.MessageTS) Msg
 
 // MessageSendFunc is called when the user sends a message. Returns a Msg with the result.
-type MessageSendFunc func(channelID ids.ChannelID, text string) Msg
+type MessageSendFunc func(roomID ids.RoomID, text string) Msg
 
 // MessageReplyFunc sends a direct reply to a message.
-type MessageReplyFunc func(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg
+type MessageReplyFunc func(roomID ids.RoomID, replyToTS ids.MessageTS, text string) Msg
 
 // MessageForwardFunc forwards a message within the captured workspace,
 // without producing normal send/compose events.
-type MessageForwardFunc func(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (ForwardResult, error)
+type MessageForwardFunc func(ctx context.Context, teamID string, sourceRoomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationRoomID ids.RoomID) (ForwardResult, error)
 
 // MessageEditFunc performs the chat.update API call. Returns a Msg
 // (typically MessageEditedMsg) describing the result.
-type MessageEditFunc func(channelID ids.ChannelID, ts ids.MessageTS, newText string) Msg
+type MessageEditFunc func(roomID ids.RoomID, ts ids.MessageTS, newText string) Msg
 
 // MessageDeleteFunc performs the chat.delete API call. Returns a Msg
 // (typically MessageDeletedMsg) describing the result.
-type MessageDeleteFunc func(channelID ids.ChannelID, ts ids.MessageTS) Msg
+type MessageDeleteFunc func(roomID ids.RoomID, ts ids.MessageTS) Msg
 
 // MessageRemoveAttachmentFunc performs the chat.deleteAttachment API
 // call against workspace teamID's client. Returns a Msg (typically
 // AttachmentRemovedMsg) describing the result.
-type MessageRemoveAttachmentFunc func(teamID string, channelID ids.ChannelID, ts ids.MessageTS, attachmentID int) Msg
+type MessageRemoveAttachmentFunc func(teamID string, roomID ids.RoomID, ts ids.MessageTS, attachmentID int) Msg
 
 // MarkUnreadFunc performs the conversations.mark or
 // subscriptions.thread.mark HTTP call (with the rolled-back ts /
 // read=0 form), updates SQLite + in-memory caches if the call
 // succeeded, and returns a Msg (typically MessageMarkedUnreadMsg)
-// describing the result. ThreadTS == "" means channel-level.
-type MarkUnreadFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg
+// describing the result. ThreadTS == "" means room-level.
+type MarkUnreadFunc func(roomID ids.RoomID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg
 
 // ThreadFetchFunc is called when the user opens a thread.
-type ThreadFetchFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS) Msg
+type ThreadFetchFunc func(roomID ids.RoomID, threadTS ids.ThreadTS) Msg
 
 // ThreadCacheReadFunc is called synchronously when a thread is opened;
 // returns cached replies (or nil) so the thread panel can populate
 // without waiting for the network. Returning a non-empty slice causes
 // the thread panel to render immediately; the subsequent network
 // response overwrites with authoritative data.
-type ThreadCacheReadFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS) []MessageItem
+type ThreadCacheReadFunc func(roomID ids.RoomID, threadTS ids.ThreadTS) []MessageItem
 
 // ThreadMarkFunc is called to mark a thread as read on Matrix's servers
 // (subscriptions.thread.mark) and, on success, to advance the local
 // thread_subscriptions cursor. Returns a Cmd yielding
 // ThreadMarkedLocalMsg, or nil when no workspace is active.
-type ThreadMarkFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd
+type ThreadMarkFunc func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd
 
 // ThreadReplySendFunc is called when the user sends a thread reply.
-// broadcast is Matrix's "Also send to #channel" (reply_broadcast=true).
-type ThreadReplySendFunc func(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
+// broadcast is Matrix's "Also send to #room" (reply_broadcast=true).
+type ThreadReplySendFunc func(roomID ids.RoomID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
 
 // ThreadsListFetchFunc loads the involved-threads list for a workspace.
 // Returns the resulting Msg (typically ThreadsListLoadedMsg).
@@ -981,28 +981,28 @@ type ActivityHydrateFunc func(teamID ids.TeamID, refs map[string][]string) Msg
 // unread in teamID's feed.
 type ActivitySetReadFunc func(teamID ids.TeamID, item ActivityItem, read bool) Msg
 
-type ReactionAddFunc func(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
-type ReactionRemoveFunc func(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
+type ReactionAddFunc func(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error
+type ReactionRemoveFunc func(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error
 
 // PermalinkFetchFunc is called to fetch the Matrix permalink for a message.
 // For thread replies, pass the reply's ts; Matrix returns a thread-aware URL.
-type PermalinkFetchFunc func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
+type PermalinkFetchFunc func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
 type FrecentLoadFunc func(limit int) []EmojiEntry
 type FrecentRecordFunc func(emoji string)
 
-// JoinChannelFunc is called to join a public channel by ID. Returns a Msg
-// describing the result (typically ChannelJoinedMsg or ChannelJoinFailedMsg).
-type JoinChannelFunc func(channelID ids.ChannelID, channelName string) Msg
-type LeaveChannelFunc func(channelID ids.ChannelID, channelName string) Msg
+// JoinRoomFunc is called to join a public room by ID. Returns a Msg
+// describing the result (typically RoomJoinedMsg or RoomJoinFailedMsg).
+type JoinRoomFunc func(roomID ids.RoomID, roomName string) Msg
+type LeaveRoomFunc func(roomID ids.RoomID, roomName string) Msg
 
-// ChannelVisitRecorder is invoked from case ChannelSelectedMsg to let
+// RoomVisitRecorder is invoked from case RoomSelectedMsg to let
 // main.go persist the visit (SQLite write + in-memory map update on
 // the WorkspaceContext). Always called regardless of FromHistory.
-type ChannelVisitRecorder func(channelID ids.ChannelID)
+type RoomVisitRecorder func(roomID ids.RoomID)
 
-// ChannelLookupFunc returns metadata for a channel that the App has
+// RoomLookupFunc returns metadata for a room that the App has
 // in its navigation history. Used by navigateBack / navigateForward
-// to skip stale entries (channels the user has left, archived, or
-// kicked from). Returns ok=false when the channel is no longer
+// to skip stale entries (rooms the user has left, archived, or
+// kicked from). Returns ok=false when the room is no longer
 // available in the active workspace.
-type ChannelLookupFunc func(channelID ids.ChannelID) (name, channelType string, ok bool)
+type RoomLookupFunc func(roomID ids.RoomID) (name, roomType string, ok bool)

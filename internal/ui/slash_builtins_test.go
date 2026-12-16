@@ -87,26 +87,26 @@ func TestSlashBuiltinsAreLocal(t *testing.T) {
 }
 
 // openSlashApp is slashApp with the finder holding joined general (C1)
-// and random (C2), a server channel search that answers with unjoined
+// and random (C2), a server room search that answers with unjoined
 // design (C9), and joins and searches recorded.
 func openSlashApp(t *testing.T) (*App, *[]runCall, *[]string, *[]string) {
 	t.Helper()
 	a, runs := slashApp(t, nil)
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
-		{ID: "C1", Name: "general", Type: "channel", Joined: true},
-		{ID: "C2", Name: "random", Type: "channel", Joined: true},
+	a.roomFinder.SetItems([]core.RoomFinderItem{
+		{ID: "C1", Name: "general", Type: "room", Joined: true},
+		{ID: "C2", Name: "random", Type: "room", Joined: true},
 	})
 	joins := &[]string{}
 	searches := &[]string{}
-	a.SetChannelService(core.NewChannelService(core.ChannelServiceFuncs{
-		Join: func(id ids.ChannelID, name string) core.Msg {
+	a.SetRoomService(core.NewRoomService(core.RoomServiceFuncs{
+		Join: func(id ids.RoomID, name string) core.Msg {
 			*joins = append(*joins, string(id))
-			return ChannelJoinedMsg{ID: string(id), Name: name}
+			return RoomJoinedMsg{ID: string(id), Name: name}
 		},
-		SearchRemote: func(query string) []core.ChannelFinderItem {
+		SearchRemote: func(query string) []core.RoomFinderItem {
 			*searches = append(*searches, query)
 			if text.Fold(query) == "design" {
-				return []core.ChannelFinderItem{{ID: "C9", Name: "design", Type: "channel", Joined: false}}
+				return []core.RoomFinderItem{{ID: "C9", Name: "design", Type: "room", Joined: false}}
 			}
 			return nil
 		},
@@ -114,12 +114,12 @@ func openSlashApp(t *testing.T) (*App, *[]runCall, *[]string, *[]string) {
 	return a, runs, joins, searches
 }
 
-func TestSlashOpen_SelectsAJoinedChannelByName(t *testing.T) {
+func TestSlashOpen_SelectsAJoinedRoomByName(t *testing.T) {
 	a, runs, _, searches := openSlashApp(t)
 	a.compose.SetValue("/open #random")
-	sel := deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a))
+	sel := deliveredMsgs[RoomSelectedMsg](t, pressEnter(a))
 	if len(sel) != 1 || sel[0].ID != "C2" {
-		t.Fatalf("ChannelSelectedMsg = %+v, want C2", sel)
+		t.Fatalf("RoomSelectedMsg = %+v, want C2", sel)
 	}
 	if len(*runs) != 0 {
 		t.Errorf("chat.command ran %d times, want 0", len(*runs))
@@ -132,37 +132,37 @@ func TestSlashOpen_SelectsAJoinedChannelByName(t *testing.T) {
 func TestSlashJoin_SelectsByMentionID(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
 	a.compose.SetValue("/open <#C2|random>")
-	sel := deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a))
+	sel := deliveredMsgs[RoomSelectedMsg](t, pressEnter(a))
 	if len(sel) != 1 || sel[0].ID != "C2" {
-		t.Fatalf("ChannelSelectedMsg = %+v, want C2", sel)
+		t.Fatalf("RoomSelectedMsg = %+v, want C2", sel)
 	}
 }
 
-func TestSlashOpen_JoinsAChannelTheUserIsNotIn(t *testing.T) {
+func TestSlashOpen_JoinsARoomTheUserIsNotIn(t *testing.T) {
 	a, _, joins, searches := openSlashApp(t)
 	a.compose.SetValue("/open #Design")
-	lookups := deliveredMsgs[channelLookupMsg](t, pressEnter(a))
+	lookups := deliveredMsgs[roomLookupMsg](t, pressEnter(a))
 	if len(*searches) != 1 || (*searches)[0] != "Design" {
 		t.Fatalf("searches = %v, want [Design]", *searches)
 	}
 	_, cmd := a.Update(lookups[0])
-	_ = deliveredMsgs[ChannelJoinedMsg](t, cmd)
+	_ = deliveredMsgs[RoomJoinedMsg](t, cmd)
 	if len(*joins) != 1 || (*joins)[0] != "C9" {
 		t.Fatalf("joins = %v, want [C9]", *joins)
 	}
 }
 
-// A mention of a channel the finder does not hold resolves by its label,
+// A mention of a room the finder does not hold resolves by its label,
 // through the server search, like a typed name.
-func TestSlashOpen_MentionOfAnUnknownChannelSearchesByLabel(t *testing.T) {
+func TestSlashOpen_MentionOfAnUnknownRoomSearchesByLabel(t *testing.T) {
 	a, _, joins, searches := openSlashApp(t)
 	a.compose.SetValue("/open <#C9|design>")
-	lookups := deliveredMsgs[channelLookupMsg](t, pressEnter(a))
+	lookups := deliveredMsgs[roomLookupMsg](t, pressEnter(a))
 	if len(*searches) != 1 || (*searches)[0] != "design" {
 		t.Fatalf("searches = %v, want [design]", *searches)
 	}
 	_, cmd := a.Update(lookups[0])
-	_ = deliveredMsgs[ChannelJoinedMsg](t, cmd)
+	_ = deliveredMsgs[RoomJoinedMsg](t, cmd)
 	if len(*joins) != 1 || (*joins)[0] != "C9" {
 		t.Fatalf("joins = %v, want [C9]", *joins)
 	}
@@ -171,7 +171,7 @@ func TestSlashOpen_MentionOfAnUnknownChannelSearchesByLabel(t *testing.T) {
 func TestSlashOpen_LookupForAnotherWorkspaceIsDropped(t *testing.T) {
 	a, _, joins, _ := openSlashApp(t)
 	a.compose.SetValue("/open #Design")
-	lookups := deliveredMsgs[channelLookupMsg](t, pressEnter(a))
+	lookups := deliveredMsgs[roomLookupMsg](t, pressEnter(a))
 	a.activeTeamID = "T2"
 	cmd, handled := reduceSlashCommand(a, lookups[0])
 	if !handled || cmd != nil {
@@ -180,7 +180,7 @@ func TestSlashOpen_LookupForAnotherWorkspaceIsDropped(t *testing.T) {
 	if len(*joins) != 0 {
 		t.Errorf("joins = %v, want none", *joins)
 	}
-	if strings.Contains(statusbarText(a), "No channel named") {
+	if strings.Contains(statusbarText(a), "No room named") {
 		t.Errorf("status bar = %q, want no toast", statusbarText(a))
 	}
 }
@@ -191,7 +191,7 @@ func TestSlashOpen_LookupForAnotherWorkspaceIsDropped(t *testing.T) {
 func TestSlashOpen_LookupForAnotherWorkspaceGivesTheTextBack(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
 	a.compose.SetValue("/open #Design")
-	lookups := deliveredMsgs[channelLookupMsg](t, pressEnter(a))
+	lookups := deliveredMsgs[roomLookupMsg](t, pressEnter(a))
 	a.activeTeamID = "T2"
 	a.compose.SetDraftContext("T2", "C5", "")
 	a.Update(lookups[0])
@@ -209,9 +209,9 @@ func TestSlashOpen_ErrorsToast(t *testing.T) {
 		typed, want string
 		lookup      bool
 	}{
-		{"/open #nope", "No channel named #nope", true},
-		{"/open", "Usage: /open #channel", false},
-		{"/open <#C8|nope>", "No channel named #nope", true},
+		{"/open #nope", "No room named #nope", true},
+		{"/open", "Usage: /open #room", false},
+		{"/open <#C8|nope>", "No room named #nope", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.typed, func(t *testing.T) {
@@ -219,7 +219,7 @@ func TestSlashOpen_ErrorsToast(t *testing.T) {
 			a.compose.SetValue(tc.typed)
 			cmd := pressEnter(a)
 			if tc.lookup {
-				lookups := deliveredMsgs[channelLookupMsg](t, cmd)
+				lookups := deliveredMsgs[roomLookupMsg](t, cmd)
 				_, cmd = a.Update(lookups[0])
 			}
 			_ = cmd
@@ -230,14 +230,14 @@ func TestSlashOpen_ErrorsToast(t *testing.T) {
 	}
 }
 
-func TestMatchChannelByName(t *testing.T) {
-	items := []core.ChannelFinderItem{
+func TestMatchRoomByName(t *testing.T) {
+	items := []core.RoomFinderItem{
 		{ID: "D7", Name: "design", Type: "dm"},
-		{ID: "T0", Name: "threads", Type: "channel", Synthetic: true},
+		{ID: "T0", Name: "threads", Type: "room", Synthetic: true},
 		{ID: "D2", Name: "alice", Type: "dm"},
 		{ID: "G1", Name: "secret", Type: "private"},
-		{ID: "C9", Name: "design", Type: "channel"},
-		{ID: "C1", Name: "general", Type: "channel", Joined: true},
+		{ID: "C9", Name: "design", Type: "room"},
+		{ID: "C1", Name: "general", Type: "room", Joined: true},
 	}
 	cases := []struct {
 		name, query, wantID string
@@ -247,22 +247,22 @@ func TestMatchChannelByName(t *testing.T) {
 		{"accent-insensitive", "Désign", "C9"},
 		{"leading # ignored", "#design", "C9"},
 		{"a DM with the same name is skipped", "design", "C9"},
-		{"private channel matches", "secret", "G1"},
+		{"private room matches", "secret", "G1"},
 		{"synthetic destination is skipped", "threads", ""},
 		{"DM-only name is a miss", "alice", ""},
 		{"miss", "nope", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, ok := matchChannelByName(items, tc.query)
+			got, ok := matchRoomByName(items, tc.query)
 			if tc.wantID == "" {
 				if ok {
-					t.Errorf("matchChannelByName(%q) = %+v, want no match", tc.query, got)
+					t.Errorf("matchRoomByName(%q) = %+v, want no match", tc.query, got)
 				}
 				return
 			}
 			if !ok || got.ID != tc.wantID {
-				t.Errorf("matchChannelByName(%q) = (%+v, %v), want %s", tc.query, got, ok, tc.wantID)
+				t.Errorf("matchRoomByName(%q) = (%+v, %v), want %s", tc.query, got, ok, tc.wantID)
 			}
 		})
 	}
@@ -277,15 +277,15 @@ func msgSlashApp(t *testing.T) (*App, *[]runCall, *[][]string) {
 	wireOpenConversation(a, func(userIDs []string, reqID uint64) tea.Cmd {
 		*opens = append(*opens, userIDs)
 		return func() tea.Msg {
-			return NewMessageOpenedMsg{ChannelID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
+			return NewMessageOpenedMsg{RoomID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
 		}
 	})
 	return a, runs, opens
 }
 
-// draftIn returns compose's draft for (T1, channelID) by switching to it.
-func draftIn(a *App, channelID string) string {
-	a.compose.SetDraftContext("T1", channelID, "")
+// draftIn returns compose's draft for (T1, roomID) by switching to it.
+func draftIn(a *App, roomID string) string {
+	a.compose.SetDraftContext("T1", roomID, "")
 	return a.compose.Value()
 }
 
@@ -307,7 +307,7 @@ func TestSlashMsg_OpensTheDMAndPrefills(t *testing.T) {
 
 func TestSlashMsg_TypedMentionIsTranslated(t *testing.T) {
 	a, _, opens := msgSlashApp(t)
-	a.compose.SetUsers([]mentionpicker.User{{ID: "U9", DisplayName: "alice", Username: "alice", InChannel: true}})
+	a.compose.SetUsers([]mentionpicker.User{{ID: "U9", DisplayName: "alice", Username: "alice", InRoom: true}})
 	a.compose.SetValue("/msg @alice hi")
 	_ = deliveredMsgs[NewMessageOpenedMsg](t, pressEnter(a))
 	if len(*opens) != 1 || (*opens)[0][0] != "U9" {
@@ -419,7 +419,7 @@ func TestSlashMsg_FailedOpenDoesNotPrefillThePickersNextOpen(t *testing.T) {
 
 	wireOpenConversation(a, func(userIDs []string, reqID uint64) tea.Cmd {
 		return func() tea.Msg {
-			return NewMessageOpenedMsg{ChannelID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
+			return NewMessageOpenedMsg{RoomID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
 		}
 	})
 	opened := deliveredMsgs[NewMessageOpenedMsg](t, a.openConversation([]string{"U9"}, msgPrefill{}))
@@ -440,8 +440,8 @@ func TestSlashRefusalsGiveTheTextBack(t *testing.T) {
 		{"/msg @nobody hi", "No one called @nobody", false},
 		{"/leave", "/leave isn't supported", false},
 		{"/status :palm_tree: on holiday", "/status isn't supported in mtx yet", false},
-		{"/open", "Usage: /open #channel", false},
-		{"/open #nope", "No channel named #nope", true},
+		{"/open", "Usage: /open #room", false},
+		{"/open #nope", "No room named #nope", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.typed, func(t *testing.T) {
@@ -449,7 +449,7 @@ func TestSlashRefusalsGiveTheTextBack(t *testing.T) {
 			a.compose.SetValue(tc.typed)
 			cmd := pressEnter(a)
 			if tc.lookup {
-				lookups := deliveredMsgs[channelLookupMsg](t, cmd)
+				lookups := deliveredMsgs[roomLookupMsg](t, cmd)
 				a.Update(lookups[0])
 			}
 			if got := a.compose.Value(); got != tc.typed {
@@ -465,13 +465,13 @@ func TestSlashRefusalsGiveTheTextBack(t *testing.T) {
 func TestSlashRefusalKeepsANewerDraft(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
 	a.compose.SetValue("/open #nope")
-	lookups := deliveredMsgs[channelLookupMsg](t, pressEnter(a))
+	lookups := deliveredMsgs[roomLookupMsg](t, pressEnter(a))
 	a.compose.SetValue("typed while it looked")
 	a.Update(lookups[0])
 	if got := a.compose.Value(); got != "typed while it looked" {
 		t.Errorf("compose = %q, want the newer text kept", got)
 	}
-	if !strings.Contains(statusbarText(a), "No channel named #nope") {
+	if !strings.Contains(statusbarText(a), "No room named #nope") {
 		t.Errorf("status bar = %q, want the toast", statusbarText(a))
 	}
 }
@@ -483,7 +483,7 @@ func TestSlashMsg_OpenedConversationDoesNotEnterInsertUnderADialog(t *testing.T)
 	a, _, _ := msgSlashApp(t)
 	a.messagepane.SetMessages([]messages.MessageItem{mentionEphemeral(ephTS)})
 	a.compose.SetValue("/msg <@U9> hi")
-	_ = a.enqueueActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS})
+	_ = a.enqueueActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS})
 	if a.shownPrompt != nil {
 		t.Fatal("precondition: the dialog must wait while the user types")
 	}
@@ -499,7 +499,7 @@ func TestSlashMsg_OpenedConversationDoesNotEnterInsertUnderADialog(t *testing.T)
 
 	// The switch to the opened conversation takes the dialog's message
 	// off screen; closing the dialog then lands the user in insert mode.
-	for _, sel := range deliveredMsgs[ChannelSelectedMsg](t, cmd) {
+	for _, sel := range deliveredMsgs[RoomSelectedMsg](t, cmd) {
 		a.Update(sel)
 	}
 	if a.shownPrompt != nil {
@@ -510,13 +510,13 @@ func TestSlashMsg_OpenedConversationDoesNotEnterInsertUnderADialog(t *testing.T)
 	}
 }
 
-func TestSlashBuiltin_FromTheThreadComposerOpensTheChannel(t *testing.T) {
+func TestSlashBuiltin_FromTheThreadComposerOpensTheRoom(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
 	showThread(t, a)
 	a.threadCompose.SetValue("/open #random")
-	sel := deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a))
+	sel := deliveredMsgs[RoomSelectedMsg](t, pressEnter(a))
 	if len(sel) != 1 || sel[0].ID != "C2" {
-		t.Fatalf("ChannelSelectedMsg = %+v, want C2", sel)
+		t.Fatalf("RoomSelectedMsg = %+v, want C2", sel)
 	}
 	if got := a.threadCompose.Value(); got != "" {
 		t.Errorf("thread compose = %q, want cleared", got)
@@ -533,7 +533,7 @@ func TestSlashBuiltin_RefusalFromTheThreadComposerGivesTheTextBackThere(t *testi
 		t.Errorf("thread compose = %q, want the typed text back", got)
 	}
 	if got := a.compose.Value(); got != "" {
-		t.Errorf("channel compose = %q, want untouched", got)
+		t.Errorf("room compose = %q, want untouched", got)
 	}
 	if !strings.Contains(statusbarText(a), "/leave isn't supported") {
 		t.Errorf("status bar = %q, want the toast", statusbarText(a))
@@ -611,7 +611,7 @@ func TestOpenConversation_RequestIDsAreNeverReused(t *testing.T) {
 	wireOpenConversation(a, func(userIDs []string, reqID uint64) tea.Cmd {
 		reqs = append(reqs, reqID)
 		return func() tea.Msg {
-			return NewMessageOpenedMsg{ChannelID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
+			return NewMessageOpenedMsg{RoomID: "D9", UserIDs: userIDs, RequestID: reqID, AlreadyOpen: true}
 		}
 	})
 	_ = a.openConversation([]string{"U1"}, msgPrefill{})
@@ -627,7 +627,7 @@ func TestOpenConversation_RequestIDsAreNeverReused(t *testing.T) {
 }
 
 // With stay_in_insert_after_send on, /open from the thread composer keeps
-// insert mode, but the switch closes the thread: the channel composer must
+// insert mode, but the switch closes the thread: the room composer must
 // take over, so what is typed next lands in it.
 func TestSlashOpen_FromThreadComposerKeepsTyping(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
@@ -636,85 +636,85 @@ func TestSlashOpen_FromThreadComposerKeepsTyping(t *testing.T) {
 	showThread(t, a)
 	a.threadCompose.SetValue("/open #random")
 
-	for _, m := range deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a)) {
+	for _, m := range deliveredMsgs[RoomSelectedMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
-	if a.activeChannelID != "C2" || a.threadVisible {
-		t.Fatalf("active = %q, thread visible = %v; want #random with the thread closed", a.activeChannelID, a.threadVisible)
+	if a.activeRoomID != "C2" || a.threadVisible {
+		t.Fatalf("active = %q, thread visible = %v; want #random with the thread closed", a.activeRoomID, a.threadVisible)
 	}
 	a.Update(keyPress('x'))
 	if a.mode != ModeInsert || a.compose.Value() != "x" {
-		t.Errorf("mode = %v, compose = %q; want INSERT with the typed x in the channel composer", a.mode, a.compose.Value())
+		t.Errorf("mode = %v, compose = %q; want INSERT with the typed x in the room composer", a.mode, a.compose.Value())
 	}
 }
 
-// The same switch into a channel already known to be read-only drops
-// insert mode instead: the channel composer that would take over is
+// The same switch into a room already known to be read-only drops
+// insert mode instead: the room composer that would take over is
 // disabled.
-func TestSlashOpen_FromThreadComposerIntoReadOnlyChannelLeavesInsert(t *testing.T) {
+func TestSlashOpen_FromThreadComposerIntoReadOnlyRoomLeavesInsert(t *testing.T) {
 	a, _, _, _ := openSlashApp(t)
 	a.SetStayInInsertAfterSend(true)
-	a.readOnlyChannels = map[string]bool{"C2": true}
+	a.readOnlyRooms = map[string]bool{"C2": true}
 	a.SetMode(ModeInsert)
 	showThread(t, a)
 	a.threadCompose.SetValue("/open #random")
 
-	for _, m := range deliveredMsgs[ChannelSelectedMsg](t, pressEnter(a)) {
+	for _, m := range deliveredMsgs[RoomSelectedMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
-	if a.activeChannelID != "C2" || !a.composeDisabled {
-		t.Fatalf("active = %q, composeDisabled = %v; want read-only #random", a.activeChannelID, a.composeDisabled)
+	if a.activeRoomID != "C2" || !a.composeDisabled {
+		t.Fatalf("active = %q, composeDisabled = %v; want read-only #random", a.activeRoomID, a.composeDisabled)
 	}
 	if a.mode == ModeInsert {
-		t.Error("insert mode carried into a disabled channel composer")
+		t.Error("insert mode carried into a disabled room composer")
 	}
 }
 
-// starSlashApp is slashApp whose ChannelService records SetStarred
-// calls and answers with the ChannelStarSetMsg the caller chooses.
-func starSlashApp(t *testing.T, answer func(channelID string, starred bool) core.Msg) (*App, *[]bool) {
+// favSlashApp is slashApp whose RoomService records SetFavourite
+// calls and answers with the RoomFavouriteSetMsg the caller chooses.
+func favSlashApp(t *testing.T, answer func(roomID string, favourite bool) core.Msg) (*App, *[]bool) {
 	t.Helper()
 	a, _ := slashApp(t, nil)
 	calls := &[]bool{}
-	fns := channelFuncsForTest(a)
-	fns.SetStarred = func(teamID ids.TeamID, channelID ids.ChannelID, starred bool) core.Cmd {
-		*calls = append(*calls, starred)
-		return func() core.Msg { return answer(string(channelID), starred) }
+	fns := roomFuncsForTest(a)
+	fns.SetFavourite = func(teamID ids.TeamID, roomID ids.RoomID, favourite bool) core.Cmd {
+		*calls = append(*calls, favourite)
+		return func() core.Msg { return answer(string(roomID), favourite) }
 	}
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 	return a, calls
 }
 
-// starredC1 reports the sidebar's starred flag for C1.
-func starredC1(a *App) bool {
-	starred, ok := a.sidebar.IsItemStarred("C1")
+// favouritedC1 reports the sidebar's favourite flag for C1.
+func favouritedC1(a *App) bool {
+	favourite, ok := a.sidebar.IsItemFavourite("C1")
 	if !ok {
 		return false
 	}
-	return starred
+	return favourite
 }
 
 // TestSlashStar_MovesTheRowAndSendsIt: /fav flips the sidebar row
-// optimistically and dispatches SetStarred; the answered success leaves
-// the row starred, and /unfav reverses both.
+// optimistically and dispatches SetFavourite; the answered success leaves
+// the row favourite, and /unfav reverses both.
 func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
-	a, calls := starSlashApp(t, func(channelID string, starred bool) core.Msg {
-		return ChannelStarSetMsg{ChannelID: channelID, Starred: starred}
+	a, calls := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
+		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite}
 	})
-	if starredC1(a) {
-		t.Fatal("precondition: C1 starts unstarred")
+	if favouritedC1(a) {
+		t.Fatal("precondition: C1 starts unfavourited")
 	}
 
 	a.compose.SetValue("/fav")
-	msgs := deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
+	msgs := deliveredMsgs[RoomFavouriteSetMsg](t, pressEnter(a))
 	if len(*calls) != 1 || !(*calls)[0] {
-		t.Fatalf("SetStarred calls = %v; want one true", *calls)
+		t.Fatalf("SetFavourite calls = %v; want one true", *calls)
 	}
 	if len(msgs) != 1 || msgs[0].Err != nil {
-		t.Fatalf("ChannelStarSetMsg = %+v; want one clean answer", msgs)
+		t.Fatalf("RoomFavouriteSetMsg = %+v; want one clean answer", msgs)
 	}
-	if !starredC1(a) {
-		t.Fatal("C1 is not starred after /fav")
+	if !favouritedC1(a) {
+		t.Fatal("C1 is not favourite after /fav")
 	}
 
 	// The first Enter left insert mode (exitInsertAfterSend); put the
@@ -722,35 +722,35 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
 	a.compose.SetValue("/unfav")
-	msgs = deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
+	msgs = deliveredMsgs[RoomFavouriteSetMsg](t, pressEnter(a))
 	if len(*calls) != 2 || (*calls)[1] {
-		t.Fatalf("SetStarred calls = %v; want a second false", *calls)
+		t.Fatalf("SetFavourite calls = %v; want a second false", *calls)
 	}
 	if len(msgs) != 1 || msgs[0].Err != nil {
-		t.Fatalf("ChannelStarSetMsg = %+v; want one clean answer", msgs)
+		t.Fatalf("RoomFavouriteSetMsg = %+v; want one clean answer", msgs)
 	}
-	if starredC1(a) {
-		t.Fatal("C1 is still starred after /unfav")
+	if favouritedC1(a) {
+		t.Fatal("C1 is still favourite after /unfav")
 	}
 }
 
 // TestSlashStar_RefusalRevertsTheRow: a star Matrix refuses puts the row
 // back where it was, with a toast.
 func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
-	a, _ := starSlashApp(t, func(channelID string, starred bool) core.Msg {
-		return ChannelStarSetMsg{ChannelID: channelID, Starred: starred, Err: errors.New("star_not_allowed")}
+	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
+		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite, Err: errors.New("star_not_allowed")}
 	})
 
 	a.compose.SetValue("/fav")
-	msgs := deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a))
+	msgs := deliveredMsgs[RoomFavouriteSetMsg](t, pressEnter(a))
 	if len(msgs) != 1 || msgs[0].Err == nil {
-		t.Fatalf("ChannelStarSetMsg = %+v; want the refusal", msgs)
+		t.Fatalf("RoomFavouriteSetMsg = %+v; want the refusal", msgs)
 	}
 	for _, m := range msgs {
 		a.Update(m)
 	}
-	if starredC1(a) {
-		t.Fatal("C1 stayed starred after Matrix refused the star")
+	if favouritedC1(a) {
+		t.Fatal("C1 stayed favourite after Matrix refused the star")
 	}
 	if !strings.Contains(statusbarText(a), "star") {
 		t.Fatalf("statusbar = %q; want the refusal toast to name the star", statusbarText(a))
@@ -758,61 +758,61 @@ func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 }
 
 // A refusal restores the state from BEFORE the request, not the
-// opposite of the request: an /unstar on a starred channel that fails
-// leaves the channel starred (Matrix never changed it).
+// opposite of the request: an /unstar on a favourite room that fails
+// leaves the room favourite (Matrix never changed it).
 func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
-	a, _ := starSlashApp(t, func(channelID string, starred bool) core.Msg {
+	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
 		// Star succeeds; un-star refuses.
-		if starred {
-			return ChannelStarSetMsg{ChannelID: channelID, Starred: true}
+		if favourite {
+			return RoomFavouriteSetMsg{RoomID: roomID, Starred: true}
 		}
-		return ChannelStarSetMsg{ChannelID: channelID, Starred: false, Err: errors.New("nope")}
+		return RoomFavouriteSetMsg{RoomID: roomID, Starred: false, Err: errors.New("nope")}
 	})
 
 	a.compose.SetValue("/fav")
-	for _, m := range deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a)) {
+	for _, m := range deliveredMsgs[RoomFavouriteSetMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
-	if !starredC1(a) {
-		t.Fatal("precondition: C1 is not starred")
+	if !favouritedC1(a) {
+		t.Fatal("precondition: C1 is not favourite")
 	}
 
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
 	a.compose.SetValue("/unfav")
-	for _, m := range deliveredMsgs[ChannelStarSetMsg](t, pressEnter(a)) {
+	for _, m := range deliveredMsgs[RoomFavouriteSetMsg](t, pressEnter(a)) {
 		a.Update(m)
 	}
-	if !starredC1(a) {
-		t.Fatal("a failed /unstar left C1 unstarred; the refusal must restore the pre-request state")
+	if !favouritedC1(a) {
+		t.Fatal("a failed /unstar left C1 unfavourited; the refusal must restore the pre-request state")
 	}
 }
 
-// A reply superseded by a newer request for the same channel is
+// A reply superseded by a newer request for the same room is
 // ignored, whichever way the old one went.
 func TestSlashStar_SupersededReplyIgnored(t *testing.T) {
-	a, _ := starSlashApp(t, func(channelID string, starred bool) core.Msg {
-		return ChannelStarSetMsg{ChannelID: channelID, Starred: starred}
+	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
+		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite}
 	})
 
 	// First request (star), then a second (un-star) before the first's
 	// reply is delivered: the first's reply is stale and must not
 	// re-star the row.
-	first := a.setStarredChannel("C1", true)
-	second := a.setStarredChannel("C1", false)
+	first := a.setFavouriteRoom("C1", true)
+	second := a.setFavouriteRoom("C1", false)
 	if first == nil || second == nil {
-		t.Fatal("setStarredChannel returned nil")
+		t.Fatal("setFavouriteRoom returned nil")
 	}
-	if m, ok := first().(ChannelStarSetMsg); ok {
+	if m, ok := first().(RoomFavouriteSetMsg); ok {
 		a.Update(m) // stale: superseded by the second request
 	}
-	if starredC1(a) {
-		t.Fatal("a superseded star reply re-starred C1")
+	if favouritedC1(a) {
+		t.Fatal("a superseded star reply re-favourite C1")
 	}
-	if m, ok := second().(ChannelStarSetMsg); ok {
+	if m, ok := second().(RoomFavouriteSetMsg); ok {
 		a.Update(m)
 	}
-	if starredC1(a) {
-		t.Fatal("C1 is starred after the current un-star reply")
+	if favouritedC1(a) {
+		t.Fatal("C1 is favourite after the current un-star reply")
 	}
 }

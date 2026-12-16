@@ -13,7 +13,7 @@ import (
 // and the last-read timestamp inside the thread.
 type ThreadSubscription struct {
 	WorkspaceID string
-	ChannelID   string
+	RoomID      string
 	ThreadTS    string
 	LastRead    string
 	// LatestReply is the ts of the newest reply in the thread as
@@ -33,9 +33,9 @@ type ThreadSubscription struct {
 // row. Bumps updated_at to time.Now().Unix() on every call. Use
 // active=false to tombstone a row (the row is kept so its LastRead
 // survives later re-subscriptions).
-func (db *DB) UpsertThreadSubscription(workspaceID, channelID, threadTS, lastRead string, active bool) error {
-	if workspaceID == "" || channelID == "" || threadTS == "" {
-		return fmt.Errorf("UpsertThreadSubscription: workspace/channel/thread_ts required")
+func (db *DB) UpsertThreadSubscription(workspaceID, roomID, threadTS, lastRead string, active bool) error {
+	if workspaceID == "" || roomID == "" || threadTS == "" {
+		return fmt.Errorf("UpsertThreadSubscription: workspace/room/thread_ts required")
 	}
 	activeInt := 0
 	if active {
@@ -43,14 +43,14 @@ func (db *DB) UpsertThreadSubscription(workspaceID, channelID, threadTS, lastRea
 	}
 	const q = `
 INSERT INTO thread_subscriptions
-    (workspace_id, channel_id, thread_ts, last_read, active, updated_at)
+    (workspace_id, room_id, thread_ts, last_read, active, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
+ON CONFLICT(workspace_id, room_id, thread_ts) DO UPDATE SET
     last_read  = excluded.last_read,
     active     = excluded.active,
     updated_at = excluded.updated_at
 `
-	_, err := db.conn.Exec(q, workspaceID, channelID, threadTS, lastRead, activeInt, time.Now().Unix())
+	_, err := db.conn.Exec(q, workspaceID, roomID, threadTS, lastRead, activeInt, time.Now().Unix())
 	if err != nil {
 		return fmt.Errorf("upserting thread_subscriptions: %w", err)
 	}
@@ -60,9 +60,9 @@ ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
 // DeleteThreadSubscription removes a thread_subscriptions row outright
 // (not a tombstone). Used by tests; production callers prefer
 // UpsertThreadSubscription with active=false to preserve LastRead.
-func (db *DB) DeleteThreadSubscription(workspaceID, channelID, threadTS string) error {
-	const q = `DELETE FROM thread_subscriptions WHERE workspace_id=? AND channel_id=? AND thread_ts=?`
-	_, err := db.conn.Exec(q, workspaceID, channelID, threadTS)
+func (db *DB) DeleteThreadSubscription(workspaceID, roomID, threadTS string) error {
+	const q = `DELETE FROM thread_subscriptions WHERE workspace_id=? AND room_id=? AND thread_ts=?`
+	_, err := db.conn.Exec(q, workspaceID, roomID, threadTS)
 	if err != nil {
 		return fmt.Errorf("deleting thread_subscriptions: %w", err)
 	}
@@ -92,19 +92,19 @@ func (db *DB) DeleteThreadSubscription(workspaceID, channelID, threadTS string) 
 // Callers that CANNOT prove subscription — the local mark path, which
 // fires for any thread the user opens, and OnThreadMarked's
 // active=false branch — must use UpdateThreadLastReadIfExists instead.
-func (db *DB) UpdateThreadLastRead(workspaceID, channelID, threadTS, lastRead string) error {
-	if workspaceID == "" || channelID == "" || threadTS == "" {
-		return fmt.Errorf("UpdateThreadLastRead: workspace/channel/thread_ts required")
+func (db *DB) UpdateThreadLastRead(workspaceID, roomID, threadTS, lastRead string) error {
+	if workspaceID == "" || roomID == "" || threadTS == "" {
+		return fmt.Errorf("UpdateThreadLastRead: workspace/room/thread_ts required")
 	}
 	const q = `
 INSERT INTO thread_subscriptions
-    (workspace_id, channel_id, thread_ts, last_read, active, updated_at)
+    (workspace_id, room_id, thread_ts, last_read, active, updated_at)
 VALUES (?, ?, ?, ?, 1, ?)
-ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
+ON CONFLICT(workspace_id, room_id, thread_ts) DO UPDATE SET
     last_read  = excluded.last_read,
     updated_at = excluded.updated_at
 `
-	if _, err := db.conn.Exec(q, workspaceID, channelID, threadTS, lastRead, time.Now().Unix()); err != nil {
+	if _, err := db.conn.Exec(q, workspaceID, roomID, threadTS, lastRead, time.Now().Unix()); err != nil {
 		return fmt.Errorf("updating thread last_read: %w", err)
 	}
 	return nil
@@ -124,16 +124,16 @@ ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
 // It never touches `active` (so a tombstoned row stays tombstoned) or
 // `latest_reply` — unlike UpdateThreadLastRead, which leaves `active`
 // alone on an existing row but writes active=1 when it inserts one.
-func (db *DB) UpdateThreadLastReadIfExists(workspaceID, channelID, threadTS, lastRead string) error {
-	if workspaceID == "" || channelID == "" || threadTS == "" {
-		return fmt.Errorf("UpdateThreadLastReadIfExists: workspace/channel/thread_ts required")
+func (db *DB) UpdateThreadLastReadIfExists(workspaceID, roomID, threadTS, lastRead string) error {
+	if workspaceID == "" || roomID == "" || threadTS == "" {
+		return fmt.Errorf("UpdateThreadLastReadIfExists: workspace/room/thread_ts required")
 	}
 	const q = `
 UPDATE thread_subscriptions
 SET last_read = ?, updated_at = ?
-WHERE workspace_id=? AND channel_id=? AND thread_ts=?
+WHERE workspace_id=? AND room_id=? AND thread_ts=?
 `
-	if _, err := db.conn.Exec(q, lastRead, time.Now().Unix(), workspaceID, channelID, threadTS); err != nil {
+	if _, err := db.conn.Exec(q, lastRead, time.Now().Unix(), workspaceID, roomID, threadTS); err != nil {
 		return fmt.Errorf("updating thread last_read: %w", err)
 	}
 	return nil
@@ -142,11 +142,11 @@ WHERE workspace_id=? AND channel_id=? AND thread_ts=?
 // GetThreadLastRead returns a thread's read cursor, or "" when no row
 // exists (which the thread panel treats as "no unread boundary").
 // A missing row is not an error.
-func (db *DB) GetThreadLastRead(workspaceID, channelID, threadTS string) (string, error) {
+func (db *DB) GetThreadLastRead(workspaceID, roomID, threadTS string) (string, error) {
 	const q = `SELECT last_read FROM thread_subscriptions
-WHERE workspace_id=? AND channel_id=? AND thread_ts=?`
+WHERE workspace_id=? AND room_id=? AND thread_ts=?`
 	var lastRead string
-	err := db.conn.QueryRow(q, workspaceID, channelID, threadTS).Scan(&lastRead)
+	err := db.conn.QueryRow(q, workspaceID, roomID, threadTS).Scan(&lastRead)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -158,11 +158,11 @@ WHERE workspace_id=? AND channel_id=? AND thread_ts=?`
 
 // IsThreadSubscribed reports whether the user has an active subscription
 // to the given thread.
-func (db *DB) IsThreadSubscribed(workspaceID, channelID, threadTS string) (bool, error) {
+func (db *DB) IsThreadSubscribed(workspaceID, roomID, threadTS string) (bool, error) {
 	const q = `SELECT 1 FROM thread_subscriptions
-WHERE workspace_id=? AND channel_id=? AND thread_ts=? AND active=1`
+WHERE workspace_id=? AND room_id=? AND thread_ts=? AND active=1`
 	var one int
-	err := db.conn.QueryRow(q, workspaceID, channelID, threadTS).Scan(&one)
+	err := db.conn.QueryRow(q, workspaceID, roomID, threadTS).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -177,10 +177,10 @@ WHERE workspace_id=? AND channel_id=? AND thread_ts=? AND active=1`
 // (active=0) are filtered out.
 func (db *DB) ListActiveThreadSubscriptions(workspaceID string) ([]ThreadSubscription, error) {
 	const q = `
-SELECT workspace_id, channel_id, thread_ts, last_read, active, updated_at
+SELECT workspace_id, room_id, thread_ts, last_read, active, updated_at
 FROM thread_subscriptions
 WHERE workspace_id = ? AND active = 1
-ORDER BY channel_id, thread_ts
+ORDER BY room_id, thread_ts
 `
 	rows, err := db.conn.Query(q, workspaceID)
 	if err != nil {
@@ -191,7 +191,7 @@ ORDER BY channel_id, thread_ts
 	for rows.Next() {
 		var s ThreadSubscription
 		var activeInt int
-		if err := rows.Scan(&s.WorkspaceID, &s.ChannelID, &s.ThreadTS,
+		if err := rows.Scan(&s.WorkspaceID, &s.RoomID, &s.ThreadTS,
 			&s.LastRead, &activeInt, &s.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scanning thread_subscriptions: %w", err)
 		}
@@ -204,7 +204,7 @@ ORDER BY channel_id, thread_ts
 // ReconcileThreadSubscriptions replaces the workspace's local
 // subscription set with the given fresh list. Upserts every fresh
 // entry (active=1) and tombstones (active=0) any local active row
-// whose (channel_id, thread_ts) doesn't appear in the fresh list.
+// whose (room_id, thread_ts) doesn't appear in the fresh list.
 //
 // Used by the reconnect backfill: after fetching the full server-side
 // list, calling this reconciles any subscribes/unsubscribes that
@@ -227,7 +227,7 @@ func (db *DB) ReconcileThreadSubscriptions(workspaceID string, fresh []ThreadSub
 	type key struct{ ch, ts string }
 	freshKeys := make(map[key]struct{}, len(fresh))
 	for _, s := range fresh {
-		freshKeys[key{s.ChannelID, s.ThreadTS}] = struct{}{}
+		freshKeys[key{s.RoomID, s.ThreadTS}] = struct{}{}
 	}
 
 	// 1. Upsert each fresh entry as active=1. latest_reply comes from
@@ -235,17 +235,17 @@ func (db *DB) ReconcileThreadSubscriptions(workspaceID string, fresh []ThreadSub
 	// without needing replies cached (see ThreadSubscription docs).
 	const upsertQ = `
 INSERT INTO thread_subscriptions
-    (workspace_id, channel_id, thread_ts, last_read, latest_reply, active, updated_at)
+    (workspace_id, room_id, thread_ts, last_read, latest_reply, active, updated_at)
 VALUES (?, ?, ?, ?, ?, 1, ?)
-ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
+ON CONFLICT(workspace_id, room_id, thread_ts) DO UPDATE SET
     last_read    = excluded.last_read,
     latest_reply = excluded.latest_reply,
     active       = 1,
     updated_at   = excluded.updated_at
 `
 	for _, s := range fresh {
-		if _, err := tx.Exec(upsertQ, workspaceID, s.ChannelID, s.ThreadTS, s.LastRead, s.LatestReply, now); err != nil {
-			return fmt.Errorf("upserting fresh subscription (%s/%s): %w", s.ChannelID, s.ThreadTS, err)
+		if _, err := tx.Exec(upsertQ, workspaceID, s.RoomID, s.ThreadTS, s.LastRead, s.LatestReply, now); err != nil {
+			return fmt.Errorf("upserting fresh subscription (%s/%s): %w", s.RoomID, s.ThreadTS, err)
 		}
 	}
 
@@ -253,7 +253,7 @@ ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
 	// tombstone them. Walk the existing active rows once; tombstone in
 	// a second pass to avoid mutating during iteration.
 	rows, err := tx.Query(
-		`SELECT channel_id, thread_ts FROM thread_subscriptions WHERE workspace_id=? AND active=1`,
+		`SELECT room_id, thread_ts FROM thread_subscriptions WHERE workspace_id=? AND active=1`,
 		workspaceID,
 	)
 	if err != nil {
@@ -274,7 +274,7 @@ ON CONFLICT(workspace_id, channel_id, thread_ts) DO UPDATE SET
 
 	for _, k := range toTombstone {
 		if _, err := tx.Exec(
-			`UPDATE thread_subscriptions SET active=0, updated_at=? WHERE workspace_id=? AND channel_id=? AND thread_ts=?`,
+			`UPDATE thread_subscriptions SET active=0, updated_at=? WHERE workspace_id=? AND room_id=? AND thread_ts=?`,
 			now, workspaceID, k.ch, k.ts,
 		); err != nil {
 			return fmt.Errorf("tombstoning subscription (%s/%s): %w", k.ch, k.ts, err)

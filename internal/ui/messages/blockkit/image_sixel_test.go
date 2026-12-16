@@ -74,7 +74,7 @@ func TestImageBlockSixelReturnsPlacementNotFlush(t *testing.T) {
 	r := Render([]Block{ImageBlock{URL: "https://example.test/i.png"}}, imageCtx(imgpkg.ProtoSixel), 80)
 
 	if len(r.Flushes) != 0 {
-		t.Fatalf("sixel image block produced %d flushes; a sixel payload must ride the placement pipeline, not the side channel", len(r.Flushes))
+		t.Fatalf("sixel image block produced %d flushes; a sixel payload must ride the placement pipeline, not the side room", len(r.Flushes))
 	}
 	if len(r.SixelRows) != 1 {
 		t.Fatalf("sixel image block produced %d SixelRows entries, want 1", len(r.SixelRows))

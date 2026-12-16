@@ -12,8 +12,8 @@ import (
 
 func items() []Item {
 	return []Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0", Text: "deploy fine"},
-		{ChannelID: "C2", ChannelName: "ops", UserName: "sam", TS: "2.0", Text: "deploy bad", ThreadTS: "1.5"},
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0", Text: "deploy fine"},
+		{RoomID: "C2", RoomName: "ops", UserName: "sam", TS: "2.0", Text: "deploy bad", ThreadTS: "1.5"},
 	}
 }
 
@@ -22,11 +22,11 @@ func manyItems(n int) []Item {
 	out := make([]Item, n)
 	for i := range out {
 		out[i] = Item{
-			ChannelID:   fmt.Sprintf("C%d", i),
-			ChannelName: "general",
-			UserName:    "u",
-			TS:          fmt.Sprintf("%d.0", i),
-			Text:        fmt.Sprintf("msg %d", i),
+			RoomID:   fmt.Sprintf("C%d", i),
+			RoomName: "general",
+			UserName: "u",
+			TS:       fmt.Sprintf("%d.0", i),
+			Text:     fmt.Sprintf("msg %d", i),
 		}
 	}
 	return out
@@ -90,7 +90,7 @@ func TestResultsNavigationAndSelect(t *testing.T) {
 		t.Fatalf("enter on result = %v, want ActionSelect", act)
 	}
 	sel, ok := m.Selected()
-	if !ok || sel.ChannelID != "C2" || sel.ThreadTS != "1.5" {
+	if !ok || sel.RoomID != "C2" || sel.ThreadTS != "1.5" {
 		t.Fatalf("selected = %+v ok=%v", sel, ok)
 	}
 }
@@ -170,7 +170,7 @@ func TestViewSmoke(t *testing.T) {
 	m.SetResults(items(), 5)
 	out = m.View(80, 24)
 	if !strings.Contains(out, "general") || !strings.Contains(out, "grant") {
-		t.Fatal("results View must show channel and author")
+		t.Fatal("results View must show room and author")
 	}
 	if !strings.Contains(out, "showing 2 of 5") {
 		t.Fatal("results View must show footer when total > len(items)")
@@ -316,7 +316,7 @@ func TestSnippetSanitization(t *testing.T) {
 	m.Open()
 	submitQuery(&m, "deploy")
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "u", TS: "1.0",
+		{RoomID: "C1", RoomName: "general", UserName: "u", TS: "1.0",
 			Text: "a\tb\rc\nd\x07e"},
 	}, 1)
 
@@ -326,7 +326,7 @@ func TestSnippetSanitization(t *testing.T) {
 	}
 }
 
-// TestHeaderFieldsSanitized verifies control characters in the channel
+// TestHeaderFieldsSanitized verifies control characters in the room
 // or author name (hostile or odd server data) can't wrap the box or
 // desync the width math: header fields get the same flattenText
 // treatment as snippets.
@@ -335,7 +335,7 @@ func TestHeaderFieldsSanitized(t *testing.T) {
 	m.Open()
 	submitQuery(&m, "deploy")
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "gen\neral", UserName: "gr\tant", TS: "1.0", Text: "hi"},
+		{RoomID: "C1", RoomName: "gen\neral", UserName: "gr\tant", TS: "1.0", Text: "hi"},
 	}, 1)
 
 	box := m.renderBox(80, 24)
@@ -354,8 +354,8 @@ func TestDMRowsRenderAtSigil(t *testing.T) {
 	m.Open()
 	submitQuery(&m, "deploy")
 	m.SetResults([]Item{
-		{ChannelID: "D1", ChannelName: "ayush", UserName: "ayush", TS: "1.0", Text: "hi", IsDM: true},
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "2.0", Text: "yo"},
+		{RoomID: "D1", RoomName: "ayush", UserName: "ayush", TS: "1.0", Text: "hi", IsDM: true},
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "2.0", Text: "yo"},
 	}, 2)
 
 	plain := ansi.Strip(m.View(80, 24))
@@ -366,7 +366,7 @@ func TestDMRowsRenderAtSigil(t *testing.T) {
 		t.Errorf("DM row must not render #name; view:\n%s", plain)
 	}
 	if !strings.Contains(plain, "#general") {
-		t.Errorf("channel row must keep #name; view:\n%s", plain)
+		t.Errorf("room row must keep #name; view:\n%s", plain)
 	}
 }
 
@@ -480,13 +480,13 @@ func TestFourLineRowsWithSeparator(t *testing.T) {
 	submitQuery(&m, "deploy")
 	long := strings.Repeat("lorem ipsum ", 30) + "ENDMARK"
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0", Text: long},
-		{ChannelID: "C2", ChannelName: "ops", UserName: "sam", TS: "2.0", Text: "short"},
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0", Text: long},
+		{RoomID: "C2", RoomName: "ops", UserName: "sam", TS: "2.0", Text: "short"},
 	}, 2)
 
 	lines := resultLines(m, 8)
 
-	// Row 0 line 1: metadata only — channel, author, timestamp, and
+	// Row 0 line 1: metadata only — room, author, timestamp, and
 	// crucially no snippet text.
 	if !strings.Contains(lines[0], "#general") || !strings.Contains(lines[0], "grant") {
 		t.Errorf("line 1 of row 0 = %q, want metadata header", lines[0])
@@ -542,7 +542,7 @@ func TestContinuationNoMidRunSplitOfWideRunes(t *testing.T) {
 	submitQuery(&m, "deploy")
 	wide := strings.Repeat("日本語テキスト", 20)
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0", Text: wide},
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0", Text: wide},
 	}, 1)
 
 	lines := resultLines(m, rowLines)

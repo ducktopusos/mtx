@@ -20,7 +20,7 @@ type uiSettings struct {
 	TypingIndicators bool
 	StaleAfter       time.Duration
 	RightAlignBadges bool
-	ChannelIndent    int
+	RoomIndent       int
 	SidebarStyle     ui.SidebarStyle
 	MouseWheelLines  int
 	ColoredUsernames bool
@@ -60,7 +60,7 @@ func sidebarStyleFromConfig(s config.Sidebar) ui.SidebarStyle {
 		ActiveOnly:       s.ActiveOnly,
 		MouseResize:      s.MouseResize,
 		SortDMsByRecency: s.SortDMsByRecency,
-		SortChannels:     s.SortChannels,
+		SortRooms:        s.SortRooms,
 	}
 }
 
@@ -72,7 +72,7 @@ func uiSettingsFromConfig(cfg config.Config) uiSettings {
 		TypingIndicators:       cfg.Animations.TypingIndicators,
 		StaleAfter:             time.Duration(cfg.Sidebar.HideInactiveAfterDays) * 24 * time.Hour,
 		RightAlignBadges:       cfg.Sidebar.RightAlignBadges,
-		ChannelIndent:          cfg.Sidebar.ChannelIndent,
+		RoomIndent:             cfg.Sidebar.RoomIndent,
 		SidebarStyle:           sidebarStyleFromConfig(cfg.Sidebar),
 		StartCollapsed:         cfg.Sidebar.StartCollapsed,
 		ShowUnreadInCollapsed:  cfg.Sidebar.ShowUnreadInCollapsed,
@@ -104,7 +104,7 @@ func applyUISettings(app *ui.App, s uiSettings) {
 	})
 	app.SetTypingEnabled(s.TypingIndicators)
 	app.SetRightAlignBadges(s.RightAlignBadges)
-	app.SetChannelIndent(s.ChannelIndent)
+	app.SetRoomIndent(s.RoomIndent)
 	app.SetSidebarStyle(s.SidebarStyle)
 	app.SetSidebarStaleThreshold(s.StaleAfter)
 	app.SetMentionPills(s.MentionPills)

@@ -11,9 +11,9 @@ import (
 
 func clickRows() []Row {
 	return []Row{
-		{Letter: "a", ChannelName: "general", Excerpt: "one"},
-		{Letter: "b", ChannelName: "random", Excerpt: "two"},
-		{Letter: "c", ChannelName: "dev", Excerpt: "three"},
+		{Letter: "a", RoomName: "general", Excerpt: "one"},
+		{Letter: "b", RoomName: "random", Excerpt: "two"},
+		{Letter: "c", RoomName: "dev", Excerpt: "three"},
 	}
 }
 
@@ -108,7 +108,7 @@ func TestClickRowEmptyList(t *testing.T) {
 func TestShortTerminalKeepsSelectionOnScreen(t *testing.T) {
 	rows := make([]Row, maxVisibleRows+4)
 	for i := range rows {
-		rows[i] = Row{Letter: string(rune('a' + i)), ChannelName: "c"}
+		rows[i] = Row{Letter: string(rune('a' + i)), RoomName: "c"}
 	}
 	for _, termHeight := range []int{3, 8, 12, 16, 40} {
 		m := New()

@@ -69,8 +69,8 @@ func TestReduceFocus_ClaimsOnlyItsOwnMessages(t *testing.T) {
 			t.Errorf("reduceFocus(%T) handled = false, want true", msg)
 		}
 	}
-	if _, handled := reduceFocus(NewApp(), ChannelMarkedReadMsg{}); handled {
-		t.Error("reduceFocus claimed ChannelMarkedReadMsg, which reduceChannels owns")
+	if _, handled := reduceFocus(NewApp(), RoomMarkedReadMsg{}); handled {
+		t.Error("reduceFocus claimed RoomMarkedReadMsg, which reduceRooms owns")
 	}
 }
 
@@ -94,15 +94,15 @@ func wireMarkCapture(t *testing.T, app *App) *[]string {
 	app.inTmux = false
 	app.markFlushDebounce = time.Millisecond
 	calls := &[]string{}
-	setChannelFuncsForTest(app, core.ChannelServiceFuncs{
-		MarkRead: func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
-			*calls = append(*calls, "ch:"+string(channelID)+"/"+string(ts))
+	setRoomFuncsForTest(app, core.RoomServiceFuncs{
+		MarkRead: func(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
+			*calls = append(*calls, "ch:"+string(roomID)+"/"+string(ts))
 			return nil
 		},
 	})
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		Mark: func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
-			*calls = append(*calls, "th:"+string(channelID)+"/"+string(threadTS)+"/"+string(ts))
+		Mark: func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+			*calls = append(*calls, "th:"+string(roomID)+"/"+string(threadTS)+"/"+string(ts))
 			// A non-nil cmd, as the production adapter returns for any
 			// mark it will actually issue. Returning nil here made
 			// flushPendingMarks' `if c := …; c != nil` guard false, so
@@ -111,9 +111,9 @@ func wireMarkCapture(t *testing.T, app *App) *[]string {
 			// one. The cmd itself yields what the real one yields.
 			return func() core.Msg {
 				return ThreadMarkedLocalMsg{
-					ChannelID: string(channelID),
-					ThreadTS:  string(threadTS),
-					TS:        string(ts),
+					RoomID:   string(roomID),
+					ThreadTS: string(threadTS),
+					TS:       string(ts),
 				}
 			}
 		},
@@ -122,8 +122,8 @@ func wireMarkCapture(t *testing.T, app *App) *[]string {
 }
 
 // openThreadOnScreen marks the thread panel open and sizes app wide
-// enough to draw it beside the channel. An unsized App stacks the
-// panes with the channel in front, so its open thread is off screen
+// enough to draw it beside the room. An unsized App stacks the
+// panes with the room in front, so its open thread is off screen
 // and a reply arriving there is not marked read (contentPanesDrawn).
 func openThreadOnScreen(app *App) {
 	app.threadVisible = true
@@ -149,29 +149,29 @@ func feed(t *testing.T, app *App, cmd tea.Cmd, depth int) {
 	}
 }
 
-func TestFocusedArrival_MarksActiveChannelRead(t *testing.T) {
+func TestFocusedArrival_MarksActiveRoomRead(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
 	if len(*calls) != 1 || (*calls)[0] != "ch:C1/5.000000" {
-		t.Fatalf("calls = %v, want one channel mark at 5.000000", *calls)
+		t.Fatalf("calls = %v, want one room mark at 5.000000", *calls)
 	}
 }
 
 func TestBlurredArrival_DoesNotMarkUntilFocusReturns(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	_, _ = app.Update(tea.BlurMsg{})
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -193,11 +193,11 @@ func TestBlurredArrival_DoesNotMarkUntilFocusReturns(t *testing.T) {
 // between the two events.
 func TestBlurBeforeFlushTickFires_KeepsMarkStaged(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	_, _ = app.Update(tea.BlurMsg{}) // ...before the tick lands
 	feed(t, app, cmd, 0)
@@ -205,9 +205,9 @@ func TestBlurBeforeFlushTickFires_KeepsMarkStaged(t *testing.T) {
 	if len(*calls) != 0 {
 		t.Fatalf("a tick firing while blurred must not mark read, got %v", *calls)
 	}
-	if app.pendingChannelMark.ts != "5.000000" {
-		t.Fatalf("pendingChannelMark.ts = %q, want the slot re-parked at 5.000000",
-			app.pendingChannelMark.ts)
+	if app.pendingRoomMark.ts != "5.000000" {
+		t.Fatalf("pendingRoomMark.ts = %q, want the slot re-parked at 5.000000",
+			app.pendingRoomMark.ts)
 	}
 
 	_, cmd = app.Update(tea.FocusMsg{})
@@ -224,12 +224,12 @@ func TestBlurBeforeFlushTickFires_KeepsMarkStaged(t *testing.T) {
 // timer per debounce interval, each firing only to re-park the slot.
 func TestBlurredArrival_ArmsNoFlushTick(t *testing.T) {
 	app, _ := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	_, _ = app.Update(tea.BlurMsg{})
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 
 	for _, msg := range drainBatch(cmd) {
@@ -239,20 +239,20 @@ func TestBlurredArrival_ArmsNoFlushTick(t *testing.T) {
 	}
 	// The slot must still be staged -- otherwise the assertion above
 	// would hold for the wrong reason.
-	if app.pendingChannelMark.ts != "5.000000" {
-		t.Fatalf("pendingChannelMark.ts = %q, want the arrival staged at 5.000000",
-			app.pendingChannelMark.ts)
+	if app.pendingRoomMark.ts != "5.000000" {
+		t.Fatalf("pendingRoomMark.ts = %q, want the arrival staged at 5.000000",
+			app.pendingRoomMark.ts)
 	}
 }
 
 func TestTmuxWithoutFocusEvents_DoesNotAutoMark(t *testing.T) {
 	app, calls := markCapture(t)
 	app.inTmux = true
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -262,9 +262,9 @@ func TestTmuxWithoutFocusEvents_DoesNotAutoMark(t *testing.T) {
 	// Guard the guard: staging is not gated, so the arrival must have
 	// reached the slot. Without this a mis-shaped NewMessageMsg would
 	// satisfy the assertion above for the wrong reason.
-	if app.pendingChannelMark.ts != "5.000000" {
-		t.Fatalf("pendingChannelMark.ts = %q, want the arrival staged at 5.000000",
-			app.pendingChannelMark.ts)
+	if app.pendingRoomMark.ts != "5.000000" {
+		t.Fatalf("pendingRoomMark.ts = %q, want the arrival staged at 5.000000",
+			app.pendingRoomMark.ts)
 	}
 }
 
@@ -292,15 +292,15 @@ func TestBlurMsg_CountsAsProofOfFocusReporting(t *testing.T) {
 func TestTmuxAfterBlurEvent_ArmsAutoMarking(t *testing.T) {
 	app, calls := markCapture(t)
 	app.inTmux = true
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// A blur is as much proof that focus reporting works as a focus is.
 	_, _ = app.Update(tea.BlurMsg{})
 	_, _ = app.Update(tea.FocusMsg{})
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -312,12 +312,12 @@ func TestTmuxAfterBlurEvent_ArmsAutoMarking(t *testing.T) {
 func TestTmuxFocusCatchUpFlushesStagedMarks(t *testing.T) {
 	app, calls := markCapture(t)
 	app.inTmux = true
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// Staged before arming: no tick is scheduled, so nothing is issued.
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 0 {
@@ -325,7 +325,7 @@ func TestTmuxFocusCatchUpFlushesStagedMarks(t *testing.T) {
 	}
 
 	// Reaching the FocusMsg arm proves reporting works, and the user is
-	// now looking at the channel, so the staged mark goes out.
+	// now looking at the room, so the staged mark goes out.
 	_, cmd = app.Update(tea.FocusMsg{})
 	feed(t, app, cmd, 0)
 
@@ -337,11 +337,11 @@ func TestTmuxFocusCatchUpFlushesStagedMarks(t *testing.T) {
 func TestOutsideTmux_AutoMarksWithoutAnyFocusEvent(t *testing.T) {
 	app, calls := markCapture(t)
 	app.inTmux = false
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -353,8 +353,8 @@ func TestOutsideTmux_AutoMarksWithoutAnyFocusEvent(t *testing.T) {
 // The unread dot is the "remains unread locally" half of #159: while
 // blurred, the sidebar must repaint from the has_unread the WS handler
 // just wrote. While focused it must NOT, or the dot flashes on every
-// message in the channel the user is reading.
-func TestActiveChannelArrival_NotifiesReadStateOnlyWhenBlurred(t *testing.T) {
+// message in the room the user is reading.
+func TestActiveRoomArrival_NotifiesReadStateOnlyWhenBlurred(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		blur    bool
@@ -365,7 +365,7 @@ func TestActiveChannelArrival_NotifiesReadStateOnlyWhenBlurred(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app, _ := markCapture(t)
-			app.activeChannelID = "C1"
+			app.activeRoomID = "C1"
 			if tc.blur {
 				_, _ = app.Update(tea.BlurMsg{})
 			}
@@ -378,8 +378,8 @@ func TestActiveChannelArrival_NotifiesReadStateOnlyWhenBlurred(t *testing.T) {
 			// counts only the repaints the arrival itself triggers,
 			// not the one the eventual mark-read echo causes.
 			_, _ = app.Update(NewMessageMsg{
-				ChannelID: "C1",
-				Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+				RoomID:  "C1",
+				Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 			})
 
 			if reports < tc.wantMin {
@@ -394,7 +394,7 @@ func TestActiveChannelArrival_NotifiesReadStateOnlyWhenBlurred(t *testing.T) {
 
 func TestBurstCoalescesToNewestTS(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// Only the FIRST arrival arms a tick; markFlushScheduled makes the
 	// rest return nil. Collect every cmd and feed them after the whole
@@ -403,8 +403,8 @@ func TestBurstCoalescesToNewestTS(t *testing.T) {
 	var cmds []tea.Cmd
 	for _, ts := range []string{"1.000000", "2.000000", "3.000000"} {
 		_, cmd := app.Update(NewMessageMsg{
-			ChannelID: "C1",
-			Message:   messages.MessageItem{TS: ts, UserID: "U2"},
+			RoomID:  "C1",
+			Message: messages.MessageItem{TS: ts, UserID: "U2"},
 		})
 		cmds = append(cmds, cmd)
 	}
@@ -430,14 +430,14 @@ func TestBurstCoalescesToNewestTS(t *testing.T) {
 // PREVIOUS step, i.e. arrivals run at twice the debounce rate.
 func TestSustainedStreamMarksPerWindowNotPerMessage(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	const steps = 8
 	var dueNextStep tea.Cmd
 	for i := 0; i < steps; i++ {
 		_, cmd := app.Update(NewMessageMsg{
-			ChannelID: "C1",
-			Message:   messages.MessageItem{TS: fmt.Sprintf("%d.000000", i), UserID: "U2"},
+			RoomID:  "C1",
+			Message: messages.MessageItem{TS: fmt.Sprintf("%d.000000", i), UserID: "U2"},
 		})
 		fireNow := dueNextStep
 		dueNextStep = cmd
@@ -469,13 +469,13 @@ func TestSustainedStreamMarksPerWindowNotPerMessage(t *testing.T) {
 // keeps the newest ts it has seen, so the older arrival is dropped.
 func TestOutOfOrderArrivalDoesNotRollCursorBack(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	var cmds []tea.Cmd
 	for _, ts := range []string{"9.000000", "4.000000"} {
 		_, cmd := app.Update(NewMessageMsg{
-			ChannelID: "C1",
-			Message:   messages.MessageItem{TS: ts, UserID: "U2"},
+			RoomID:  "C1",
+			Message: messages.MessageItem{TS: ts, UserID: "U2"},
 		})
 		cmds = append(cmds, cmd)
 	}
@@ -489,19 +489,19 @@ func TestOutOfOrderArrivalDoesNotRollCursorBack(t *testing.T) {
 }
 
 // The thread slot is newest-wins on its own, independent of the
-// channel slot: a burst of replies coalesces to one mark, and a late
+// room slot: a burst of replies coalesces to one mark, and a late
 // older reply does not roll the thread cursor backward.
 func TestThreadBurstCoalescesToNewestTS(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	openThreadOnScreen(app)
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1.000000"}, nil, "C1", "1.000000")
 
 	var cmds []tea.Cmd
 	for _, ts := range []string{"2.000000", "9.000000", "4.000000"} {
 		_, cmd := app.Update(NewMessageMsg{
-			ChannelID: "C1",
-			Message:   messages.MessageItem{TS: ts, ThreadTS: "1.000000", UserID: "U2"},
+			RoomID:  "C1",
+			Message: messages.MessageItem{TS: ts, ThreadTS: "1.000000", UserID: "U2"},
 		})
 		cmds = append(cmds, cmd)
 	}
@@ -514,29 +514,29 @@ func TestThreadBurstCoalescesToNewestTS(t *testing.T) {
 	}
 }
 
-func TestPlainThreadReplyDoesNotMarkChannel(t *testing.T) {
+func TestPlainThreadReplyDoesNotMarkRoom(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
 	for _, c := range *calls {
 		if strings.HasPrefix(c, "ch:") {
-			t.Fatalf("a plain thread reply must not advance the channel cursor, got %v", *calls)
+			t.Fatalf("a plain thread reply must not advance the room cursor, got %v", *calls)
 		}
 	}
 }
 
-func TestBroadcastReplyMarksChannel(t *testing.T) {
+func TestBroadcastReplyMarksRoom(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "5.000000", ThreadTS: "1.000000", Subtype: "thread_broadcast", UserID: "U2",
 		},
@@ -550,19 +550,19 @@ func TestBroadcastReplyMarksChannel(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("a broadcast reply must advance the channel cursor, got %v", *calls)
+		t.Fatalf("a broadcast reply must advance the room cursor, got %v", *calls)
 	}
 }
 
 func TestFocusedReplyInOpenThreadMarksThread(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	openThreadOnScreen(app)
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1.000000"}, nil, "C1", "1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -576,15 +576,15 @@ func TestFocusedReplyInOpenThreadMarksThread(t *testing.T) {
 // early return on either one silently drops the other.
 func TestThreadReplyArrival_ArmsFlushAndThreadsDirty(t *testing.T) {
 	app, _ := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.activeTeamID = "T1" // scheduleThreadsDirty returns nil without one
 	app.threadsDirtyDebounce = time.Millisecond
 	openThreadOnScreen(app)
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1.000000"}, nil, "C1", "1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
 	})
 
 	var sawFlush, sawDirty bool
@@ -606,12 +606,12 @@ func TestThreadReplyArrival_ArmsFlushAndThreadsDirty(t *testing.T) {
 
 func TestReplyInClosedThreadDoesNotMark(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadVisible = false
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -622,14 +622,14 @@ func TestReplyInClosedThreadDoesNotMark(t *testing.T) {
 
 func TestBlurredReplyInOpenThreadDoesNotMarkUntilFocusReturns(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	openThreadOnScreen(app)
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1.000000"}, nil, "C1", "1.000000")
 	_, _ = app.Update(tea.BlurMsg{})
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", ThreadTS: "1.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -645,32 +645,32 @@ func TestBlurredReplyInOpenThreadDoesNotMarkUntilFocusReturns(t *testing.T) {
 	}
 }
 
-func TestInactiveChannelArrivalDoesNotMark(t *testing.T) {
+func TestInactiveRoomArrivalDoesNotMark(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C_OTHER"
+	app.activeRoomID = "C_OTHER"
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
 	if len(*calls) != 0 {
-		t.Fatalf("a message in a non-active channel must not mark, got %v", *calls)
+		t.Fatalf("a message in a non-active room must not mark, got %v", *calls)
 	}
 }
 
 func TestFocusedArrivalLeavesDividerInPlace(t *testing.T) {
 	app, _ := markCapture(t)
-	// modelsForChannel routes the focused window by activeChannelID
+	// modelsForRoom routes the focused window by activeRoomID
 	// (winmodels.go:60), and app.messagepane IS the focused window's
 	// model, so this alone puts the arrival into the pane.
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -686,20 +686,20 @@ func TestFocusedArrivalLeavesDividerInPlace(t *testing.T) {
 
 // The tests above stop at the local path. Matrix does not: every
 // conversations.mark mtx issues comes back over the WebSocket as a
-// channel_marked event, which cmd/mtx's OnChannelMarked turns
-// into a ChannelMarkedRemoteMsg. markCapture's fake MarkRead returns
+// room_marked event, which cmd/mtx's OnRoomMarked turns
+// into a RoomMarkedRemoteMsg. markCapture's fake MarkRead returns
 // nil, so that echo has to be synthesised here — its absence is why
 // TestFocusedArrivalLeavesDividerInPlace passed while the divider still
 // vanished in production.
 
 func TestSelfIssuedMarkEcho_LeavesDividerInPlace(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 1 || (*calls)[0] != "ch:C1/5.000000" {
@@ -707,7 +707,7 @@ func TestSelfIssuedMarkEcho_LeavesDividerInPlace(t *testing.T) {
 	}
 
 	version := app.sidebar.Version()
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "1.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want the divider held at 1.000000", got)
@@ -720,21 +720,21 @@ func TestSelfIssuedMarkEcho_LeavesDividerInPlace(t *testing.T) {
 	}
 }
 
-// The control. A channel_marked mtx never issued means the user read
-// the channel in another Matrix client, and mtx's divider must follow.
+// The control. A room_marked mtx never issued means the user read
+// the room in another Matrix client, and mtx's divider must follow.
 //
 // The outstanding record is deliberate: with an empty dedup this would
-// pass against a consume that matched on channelID alone and ignored
+// pass against a consume that matched on roomID alone and ignored
 // ts, which is the over-match that would swallow foreign echoes in
 // production. Mirrors TestThreadMarkedRemoteMsg_ForeignMarkStillMoves-
 // Boundary, which holds a record for R2 while echoing R1.
 func TestForeignMarkEcho_MovesDivider(t *testing.T) {
 	app, _ := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
-	app.selfMarks.record(selfMarkKey{channelID: "C1", ts: "5.000000"})
+	app.selfMarks.record(selfMarkKey{roomID: "C1", ts: "5.000000"})
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "9.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "9.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "9.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want a foreign mark to move the divider to 9.000000", got)
@@ -754,7 +754,7 @@ func TestForeignMarkEcho_MovesDivider(t *testing.T) {
 // record failed nothing in the package.
 func TestSelfIssuedThreadMarkEcho_HoldsPanelLandmark(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	openThreadOnScreen(app)
 	app.threadPanel.SetThread(
 		messages.MessageItem{TS: "P1", UserID: "U1", Text: "parent"},
@@ -765,8 +765,8 @@ func TestSelfIssuedThreadMarkEcho_HoldsPanelLandmark(t *testing.T) {
 	// A reply into the open thread: staged by reduceNewMessage, issued
 	// by the flush tick that feed drives below.
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "R2", UserID: "U2", ThreadTS: "P1"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "R2", UserID: "U2", ThreadTS: "P1"},
 	})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 1 || (*calls)[0] != "th:C1/P1/R2" {
@@ -774,36 +774,36 @@ func TestSelfIssuedThreadMarkEcho_HoldsPanelLandmark(t *testing.T) {
 	}
 
 	// Matrix's thread_marked broadcast of that same mark.
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R2"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Errorf("thread panel unreadBoundary = %q, want R1 held against mtx's own auto-mark echo", got)
 	}
 }
 
-// One issued mark suppresses exactly one echo. A second channel_marked
+// One issued mark suppresses exactly one echo. A second room_marked
 // at the same ts cannot have come from that mark, so it is foreign and
 // must move the divider.
 func TestSelfIssuedMarkEcho_SuppressionIsConsumed(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 1 {
 		t.Fatalf("calls = %v, want exactly one issued mark", *calls)
 	}
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 	if got := app.messagepane.LastReadTS(); got != "1.000000" {
 		t.Fatalf("messagepane LastReadTS = %q after the first echo, want 1.000000", got)
 	}
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 	if got := app.messagepane.LastReadTS(); got != "5.000000" {
 		t.Errorf("messagepane LastReadTS = %q after the second echo, want 5.000000 (suppression is single-use)", got)
 	}
@@ -815,13 +815,13 @@ func TestSelfIssuedMarkEcho_SuppressionIsConsumed(t *testing.T) {
 // survive it.
 func TestFocusRegainFlushEcho_LeavesDividerInPlace(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
 	_, _ = app.Update(tea.BlurMsg{})
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 
@@ -831,7 +831,7 @@ func TestFocusRegainFlushEcho_LeavesDividerInPlace(t *testing.T) {
 		t.Fatalf("calls after refocus = %v, want the staged mark to flush", *calls)
 	}
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "1.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want the divider held at 1.000000", got)
@@ -839,7 +839,7 @@ func TestFocusRegainFlushEcho_LeavesDividerInPlace(t *testing.T) {
 }
 
 // The entry mark has the same defect and predates this branch: tier 1
-// of reduceChannelSelected issues conversations.mark straight from the
+// of reduceRoomSelected issues conversations.mark straight from the
 // fresh cache, and its echo used to overwrite the pre-entry cursor
 // MessagesLoadedMsg had just installed.
 func TestEntryMarkEcho_LeavesDividerInPlace(t *testing.T) {
@@ -849,40 +849,40 @@ func TestEntryMarkEcho_LeavesDividerInPlace(t *testing.T) {
 		{TS: "5.000000", UserID: "U2"},
 	}
 	calls := &[]string{}
-	setChannelFuncsForTest(app, core.ChannelServiceFuncs{
-		ReadCache: func(ids.ChannelID) []messages.MessageItem { return cached },
+	setRoomFuncsForTest(app, core.RoomServiceFuncs{
+		ReadCache: func(ids.RoomID) []messages.MessageItem { return cached },
 		// syncedAt within cacheFreshThreshold selects tier 1, the
 		// branch that marks read without fetching.
-		SyncedAt: func(ids.ChannelID) int64 { return time.Now().Unix() },
-		MarkRead: func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
-			*calls = append(*calls, "ch:"+string(channelID)+"/"+string(ts))
+		SyncedAt: func(ids.RoomID) int64 { return time.Now().Unix() },
+		MarkRead: func(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
+			*calls = append(*calls, "ch:"+string(roomID)+"/"+string(ts))
 			return nil
 		},
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general"})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 1 || (*calls)[0] != "ch:C1/5.000000" {
 		t.Fatalf("calls = %v, want the tier-1 entry mark at 5.000000", *calls)
 	}
 	app.messagepane.SetLastReadTS("1.000000")
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "1.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want the entry divider held at 1.000000", got)
 	}
 }
 
-// The third issuer: ChannelService.Fetch marks read on the cmd
+// The third issuer: RoomService.Fetch marks read on the cmd
 // goroutine and reports the ts it used on MessagesLoadedMsg.MarkedTS,
 // so the recording happens here, on the Update goroutine.
 func TestFetchMarkEcho_LeavesDividerInPlace(t *testing.T) {
 	app, _ := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, _ = app.Update(MessagesLoadedMsg{
-		ChannelID:  "C1",
+		RoomID:     "C1",
 		Messages:   []messages.MessageItem{{TS: "1.000000"}, {TS: "5.000000"}},
 		LastReadTS: "1.000000",
 		MarkedTS:   "5.000000",
@@ -891,30 +891,30 @@ func TestFetchMarkEcho_LeavesDividerInPlace(t *testing.T) {
 		t.Fatalf("messagepane LastReadTS = %q after load, want the pre-mark cursor 1.000000", got)
 	}
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "1.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want the divider held at 1.000000", got)
 	}
 }
 
-// The reconnect refresh (rtmEventHandler.refreshChannel in
+// The reconnect refresh (rtmEventHandler.refreshRoom in
 // cmd/mtx/main.go) reuses MessagesLoadedMsg but deliberately does NOT
 // mark read, so it leaves MarkedTS empty. A
-// channel_marked at its newest message is then genuinely foreign — the
-// user read the channel elsewhere while mtx was offline — and must move
+// room_marked at its newest message is then genuinely foreign — the
+// user read the room elsewhere while mtx was offline — and must move
 // the divider.
 func TestMessagesLoadedWithoutMarkedTS_DoesNotSuppress(t *testing.T) {
 	app, _ := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	_, _ = app.Update(MessagesLoadedMsg{
-		ChannelID:  "C1",
+		RoomID:     "C1",
 		Messages:   []messages.MessageItem{{TS: "1.000000"}, {TS: "5.000000"}},
 		LastReadTS: "1.000000",
 	})
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{ChannelID: "C1", TS: "5.000000"})
+	_, _ = app.Update(RoomMarkedRemoteMsg{RoomID: "C1", TS: "5.000000"})
 
 	if got := app.messagepane.LastReadTS(); got != "5.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want 5.000000: a load that issued no mark must not suppress", got)
@@ -926,25 +926,25 @@ func TestMessagesLoadedWithoutMarkedTS_DoesNotSuppress(t *testing.T) {
 // whose echo has not landed. That collision is the ordinary case, not a
 // corner: mtx auto-marks at the newest message, and "mark this newest
 // message unread so I deal with it later" names that same message. If
-// the dedup lived in applyChannelMark — shared by both paths — the
+// the dedup lived in applyRoomMark — shared by both paths — the
 // press would silently do nothing.
 func TestMarkUnreadAtSelfMarkedTS_StillMovesDivider(t *testing.T) {
 	app, calls := markCapture(t)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetLastReadTS("1.000000")
 
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "5.000000", UserID: "U2"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "5.000000", UserID: "U2"},
 	})
 	feed(t, app, cmd, 0)
 	if len(*calls) != 1 || (*calls)[0] != "ch:C1/5.000000" {
 		t.Fatalf("calls = %v, want the auto-mark issued at 5.000000 (the collision needs it)", *calls)
 	}
 
-	// No ChannelMarkedRemoteMsg fed: the self-mark record is still
+	// No RoomMarkedRemoteMsg fed: the self-mark record is still
 	// outstanding, which is the state that makes this a collision.
-	_, _ = app.Update(MessageMarkedUnreadMsg{ChannelID: "C1", BoundaryTS: "5.000000", UnreadCount: 1})
+	_, _ = app.Update(MessageMarkedUnreadMsg{RoomID: "C1", BoundaryTS: "5.000000", UnreadCount: 1})
 
 	if got := app.messagepane.LastReadTS(); got != "5.000000" {
 		t.Errorf("messagepane LastReadTS = %q, want the explicit mark-unread applied at 5.000000", got)
@@ -960,47 +960,47 @@ func TestSelfMarkRecords_AreBounded(t *testing.T) {
 	newest := ""
 	for i := range selfMarkLimit * 3 {
 		newest = fmt.Sprintf("%d.000000", i)
-		app.selfMarks.record(selfMarkKey{channelID: "C1", ts: newest})
+		app.selfMarks.record(selfMarkKey{roomID: "C1", ts: newest})
 	}
 	if n := app.selfMarks.len(); n > selfMarkLimit {
 		t.Errorf("recorded self-marks = %d, want at most %d", n, selfMarkLimit)
 	}
-	if !app.selfMarks.consume(selfMarkKey{channelID: "C1", ts: newest}) {
+	if !app.selfMarks.consume(selfMarkKey{roomID: "C1", ts: newest}) {
 		t.Errorf("the most recent record (%s) was evicted; eviction must drop the oldest", newest)
 	}
-	if app.selfMarks.consume(selfMarkKey{channelID: "C1", ts: "0.000000"}) {
+	if app.selfMarks.consume(selfMarkKey{roomID: "C1", ts: "0.000000"}) {
 		t.Error("the very first record survived; it should have been evicted long ago")
 	}
 }
 
-// The channel and thread sets are bounded independently. Sharing one
+// The room and thread sets are bounded independently. Sharing one
 // instance between them would still pass the test above, but a burst of
 // thread marks — a run down the Threads view marks one per thread —
-// would evict outstanding channel records and let those echoes wipe the
+// would evict outstanding room records and let those echoes wipe the
 // message pane's divider.
-func TestSelfMarkRecords_ThreadBurstDoesNotEvictChannelRecords(t *testing.T) {
+func TestSelfMarkRecords_ThreadBurstDoesNotEvictRoomRecords(t *testing.T) {
 	app, _ := markCapture(t)
-	app.selfMarks.record(selfMarkKey{channelID: "C1", ts: "5.000000"})
+	app.selfMarks.record(selfMarkKey{roomID: "C1", ts: "5.000000"})
 
 	for i := range selfMarkLimit * 3 {
 		app.selfThreadMarks.record(selfMarkKey{
-			channelID: "C1", threadTS: fmt.Sprintf("P%d", i), ts: "9.000000",
+			roomID: "C1", threadTS: fmt.Sprintf("P%d", i), ts: "9.000000",
 		})
 	}
 
 	if n := app.selfThreadMarks.len(); n > selfMarkLimit {
 		t.Errorf("recorded thread self-marks = %d, want at most %d", n, selfMarkLimit)
 	}
-	if !app.selfMarks.consume(selfMarkKey{channelID: "C1", ts: "5.000000"}) {
-		t.Error("the channel record was evicted by thread marks; the two sets must be bounded independently")
+	if !app.selfMarks.consume(selfMarkKey{roomID: "C1", ts: "5.000000"}) {
+		t.Error("the room record was evicted by thread marks; the two sets must be bounded independently")
 	}
 }
 
 // The flush interval is a rate limit, not a UI delay: nothing on screen
 // changes when it fires, so the only thing the number has to respect is
 // conversations.mark's Tier 3 budget of ~50 requests/minute. At 5s a
-// continuously busy focused channel issues at most 60/5 = 12 of them a
-// minute; at the 1s this branch was first written with, a channel
+// continuously busy focused room issues at most 60/5 = 12 of them a
+// minute; at the 1s this branch was first written with, a room
 // receiving roughly a message a second produces ~60 a minute, over the
 // tier, where the mark is dropped with no retry (see flushPendingMarks)
 // and no sign to the user — exactly the cross-client divergence #159

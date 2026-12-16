@@ -49,10 +49,10 @@ func TestMatrix_EnterStartsDirectReply_AltEnterOpensThread(t *testing.T) {
 
 func TestMatrix_MatrixLinkOpensInApp(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(120, 40))
-	a.SetInitialChannel("C1", "general", nil)
-	a.SetChannels([]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}, {ID: "C2", Name: "random", Type: "channel"}})
+	a.SetInitialRoom("C1", "general", nil)
+	a.SetRooms([]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}, {ID: "C2", Name: "random", Type: "room"}})
 
-	cmd, handled := a.openInternalLink("matrix://channel?id=C2&name=random")
+	cmd, handled := a.openInternalLink("matrix://room?id=C2&name=random")
 	if !handled {
 		t.Fatal("matrix:// link was not handled")
 	}
@@ -64,9 +64,9 @@ func TestMatrix_MatrixLinkOpensInApp(t *testing.T) {
 }
 
 func TestMatrix_UnreadsSectionPresentForUnreadItems(t *testing.T) {
-	m := sidebar.New([]sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
+	m := sidebar.New([]sidebar.RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]core.ReadState {
 		return map[string]core.ReadState{
@@ -76,7 +76,7 @@ func TestMatrix_UnreadsSectionPresentForUnreadItems(t *testing.T) {
 	m.SetFilter("") // rebuild nav with read state
 	out := m.View(30, 20)
 	if !strings.Contains(out, "random") {
-		t.Fatalf("sidebar missing unread channel row:\n%s", out)
+		t.Fatalf("sidebar missing unread room row:\n%s", out)
 	}
 	// Unreads section is present in nav (code adds defaultUnreadsSection).
 	// Rendering is covered by sidebar package; this asserts unread item is surfaced.
@@ -124,7 +124,7 @@ func TestMatrix_SendEditDeleteMessageFlow(t *testing.T) {
 	if !found {
 		t.Fatalf("no SendMessageMsg in %T list", msgs)
 	}
-	if send.ChannelID != "C1" || send.Text != "hi there" {
+	if send.RoomID != "C1" || send.Text != "hi there" {
 		t.Fatalf("send=%+v", send)
 	}
 
@@ -167,7 +167,7 @@ func TestMatrix_SendEditDeleteMessageFlow(t *testing.T) {
 	found = false
 	for _, m := range msgs {
 		if dm, ok := m.(DeleteMessageMsg); ok {
-			found = dm.TS == "2.000000" && dm.ChannelID == "C1"
+			found = dm.TS == "2.000000" && dm.RoomID == "C1"
 		}
 	}
 	if !found {
@@ -230,22 +230,22 @@ func TestMatrix_ServiceExecutionPaths_SendEditDeleteReaction(t *testing.T) {
 	)
 	a.currentUserID = "U1"
 	a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{
-		Send: func(channelID ids.ChannelID, text string) core.Msg {
+		Send: func(roomID ids.RoomID, text string) core.Msg {
 			sentText = text
-			return MessageSentMsg{ChannelID: string(channelID), Message: messages.MessageItem{TS: "2.0", UserID: "U1", UserName: "alice", Text: text}}
+			return MessageSentMsg{RoomID: string(roomID), Message: messages.MessageItem{TS: "2.0", UserID: "U1", UserName: "alice", Text: text}}
 		},
-		Edit: func(channelID ids.ChannelID, ts ids.MessageTS, newText string) core.Msg {
+		Edit: func(roomID ids.RoomID, ts ids.MessageTS, newText string) core.Msg {
 			editedTS, editedText = string(ts), newText
-			return MessageEditedMsg{ChannelID: string(channelID), TS: string(ts)}
+			return MessageEditedMsg{RoomID: string(roomID), TS: string(ts)}
 		},
-		Delete: func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
+		Delete: func(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
 			deletedTS = string(ts)
-			return MessageDeletedMsg{ChannelID: string(channelID), TS: string(ts)}
+			return MessageDeletedMsg{RoomID: string(roomID), TS: string(ts)}
 		},
 	}))
 	a.SetReactionService(core.NewReactionService(
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error { reactedEmoji = emoji; return nil },
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error { reactedEmoji = emoji; return nil },
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
 			reactedEmoji = "-" + emoji
 			return nil
 		},
@@ -278,7 +278,7 @@ func TestMatrix_ServiceExecutionPaths_SendEditDeleteReaction(t *testing.T) {
 	msgs = pressKey(t, a, keyCode(tea.KeyEnter))
 	for _, m := range msgs {
 		if em, ok := m.(EditMessageMsg); ok {
-			_ = a.messageSvc.Edit(ids.ChannelID(em.ChannelID), ids.MessageTS(em.TS), em.NewText)
+			_ = a.messageSvc.Edit(ids.RoomID(em.RoomID), ids.MessageTS(em.TS), em.NewText)
 		}
 	}
 	if editedTS != "2.0" || editedText != "ship it now" {
@@ -296,7 +296,7 @@ func TestMatrix_ServiceExecutionPaths_SendEditDeleteReaction(t *testing.T) {
 	msgs = pressKey(t, a, keyPress('y'))
 	for _, m := range msgs {
 		if dm, ok := m.(DeleteMessageMsg); ok {
-			_ = a.messageSvc.Delete(ids.ChannelID(dm.ChannelID), ids.MessageTS(dm.TS))
+			_ = a.messageSvc.Delete(ids.RoomID(dm.RoomID), ids.MessageTS(dm.TS))
 		}
 	}
 	if deletedTS != "2.0" {

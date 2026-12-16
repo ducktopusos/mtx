@@ -2,7 +2,7 @@
 // start a DM (one recipient) or group DM / MPIM (2-8 recipients).
 //
 // The model is a self-contained Bubble Tea sub-model mirroring the
-// channelfinder package: a fuzzy filter over a user list with a
+// roomfinder package: a fuzzy filter over a user list with a
 // pill-bar multi-select layered on top. Submission returns a Result
 // carrying the chosen user IDs; the caller (the App's mode handler)
 // is responsible for dispatching the conversations.open call.
@@ -167,7 +167,7 @@ func (m *Model) setQuery(q string) {
 }
 
 // HandleKey processes a single key event. The string form mirrors the
-// other picker packages (channelfinder, mentionpicker): "up", "down",
+// other picker packages (roomfinder, mentionpicker): "up", "down",
 // "ctrl+n", "ctrl+p", "backspace", "esc", "enter", "tab", " ", or
 // any single printable character.
 //

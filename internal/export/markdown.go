@@ -14,18 +14,18 @@ import (
 )
 
 // ThreadToMarkdown converts a parent message and its replies into a
-// CommonMark markdown string. userNames and channelNames resolve
-// @mentions and #channel references in message bodies.
-func ThreadToMarkdown(parent messages.MessageItem, replies []messages.MessageItem, userNames, channelNames map[string]string) string {
+// CommonMark markdown string. userNames and roomNames resolve
+// @mentions and #room references in message bodies.
+func ThreadToMarkdown(parent messages.MessageItem, replies []messages.MessageItem, userNames, roomNames map[string]string) string {
 	var b strings.Builder
-	b.WriteString(formatMessage(parent, userNames, channelNames))
+	b.WriteString(formatMessage(parent, userNames, roomNames))
 	for _, r := range replies {
-		b.WriteString(formatMessage(r, userNames, channelNames))
+		b.WriteString(formatMessage(r, userNames, roomNames))
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
-func formatMessage(msg messages.MessageItem, userNames, channelNames map[string]string) string {
+func formatMessage(msg messages.MessageItem, userNames, roomNames map[string]string) string {
 	var b strings.Builder
 
 	b.WriteString("**" + msg.UserName + "**")
@@ -33,7 +33,7 @@ func formatMessage(msg messages.MessageItem, userNames, channelNames map[string]
 	b.WriteString(msg.DateStr + " " + msg.Timestamp)
 	b.WriteByte('\n')
 
-	body := messages.MatrixMrkdwnToCommonMark(messages.MessageCopyText(msg), userNames, channelNames)
+	body := messages.MatrixMrkdwnToCommonMark(messages.MessageCopyText(msg), userNames, roomNames)
 	b.WriteString(body)
 	b.WriteByte('\n')
 

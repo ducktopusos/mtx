@@ -94,36 +94,36 @@ var (
 				Padding(0, 1).
 				Align(lipgloss.Center)
 
-	// Channel sidebar
-	ChannelSelected = lipgloss.NewStyle().
+	// Room sidebar
+	RoomSelected = lipgloss.NewStyle().
 			Background(Background).
 			Foreground(TextPrimary).
 			Bold(true).
 			Padding(0, 1)
 
-	// ChannelNormal is the style for read channels in the sidebar. We use
-	// the muted sidebar text color so that unread channels (which use the
+	// RoomNormal is the style for read rooms in the sidebar. We use
+	// the muted sidebar text color so that unread rooms (which use the
 	// full SidebarText) visibly pop against the read ones — bold alone is
 	// not enough contrast on many terminals.
-	ChannelNormal = lipgloss.NewStyle().
+	RoomNormal = lipgloss.NewStyle().
 			Background(Background).
 			Foreground(TextMuted).
 			Padding(0, 1)
 
-	ChannelUnread = lipgloss.NewStyle().
+	RoomUnread = lipgloss.NewStyle().
 			Background(Background).
 			Foreground(TextPrimary).
 			Bold(true).
 			Padding(0, 1)
 
-	// ChannelMuted is the style for muted channels in the sidebar.
+	// RoomMuted is the style for muted rooms in the sidebar.
 	// Always uses the dim sidebar foreground (no bold) regardless of
-	// unread state — Matrix treats muted channels as background noise,
+	// unread state — Matrix treats muted rooms as background noise,
 	// so they should look quieter than even read-but-unmuted rows.
 	// Pairs with the unread-dot suppression in buildCache: muted
-	// channels never get the blue "•" indicator, even when their
+	// rooms never get the blue "•" indicator, even when their
 	// UnreadCount is non-zero.
-	ChannelMuted = lipgloss.NewStyle().
+	RoomMuted = lipgloss.NewStyle().
 			Background(Background).
 			Foreground(TextMuted).
 			Padding(0, 1)
@@ -193,7 +193,7 @@ var (
 				Padding(0, 1)
 
 	// StatusbarSyncing styles the small "verifying" glyph that appears
-	// adjacent to the channel name while a background cache-verify fetch
+	// adjacent to the room name while a background cache-verify fetch
 	// is in flight. Muted so it is ignorable but legible against the
 	// status bar's surface_dark background.
 	StatusbarSyncing = lipgloss.NewStyle().
@@ -531,13 +531,13 @@ func buildStyles() {
 	WorkspaceInactive = lipgloss.NewStyle().
 		Background(RailBackground).Foreground(SidebarText).
 		Padding(0, 1).Align(lipgloss.Center)
-	ChannelSelected = lipgloss.NewStyle().
+	RoomSelected = lipgloss.NewStyle().
 		Background(SidebarBackground).Foreground(SidebarText).Bold(true).Padding(0, 1)
-	ChannelNormal = lipgloss.NewStyle().
+	RoomNormal = lipgloss.NewStyle().
 		Background(SidebarBackground).Foreground(SidebarTextMuted).Padding(0, 1)
-	ChannelUnread = lipgloss.NewStyle().
+	RoomUnread = lipgloss.NewStyle().
 		Background(SidebarBackground).Foreground(SidebarText).Bold(true).Padding(0, 1)
-	ChannelMuted = lipgloss.NewStyle().
+	RoomMuted = lipgloss.NewStyle().
 		Background(SidebarBackground).Foreground(SidebarTextMuted).Padding(0, 1)
 	UnreadBadge = lipgloss.NewStyle().
 		Background(Error).Foreground(lipgloss.Color("#FFFFFF")).Padding(0, 1)
@@ -637,13 +637,13 @@ func mentionBadgeColors() (bg, fg color.Color) {
 // that it still reads as the same badge rather than a new glyph.
 const mutedMentionBadgeAlpha = 0.45
 
-// MutedMentionBadgeStyle returns the badge style for a muted channel.
+// MutedMentionBadgeStyle returns the badge style for a muted room.
 //
-// Mentions pierce mute — muting a busy channel must not hide someone
+// Mentions pierce mute — muting a busy room must not hide someone
 // naming you — but a muted mention should not shout as loudly as an
 // unmuted one. This mixes the normal badge's background toward the
 // sidebar background, keeping the same hue while dropping its
-// brightness, which is the same treatment ChannelMuted gives a row's
+// brightness, which is the same treatment RoomMuted gives a row's
 // foreground.
 //
 // The foreground is SidebarText rather than MentionBadgeStyle's
@@ -670,7 +670,7 @@ func MutedMentionBadgeStyle() lipgloss.Style {
 		Padding(0, 1)
 }
 
-// SearchHighlightStyle returns the style used to mark in-channel
+// SearchHighlightStyle returns the style used to mark in-room
 // search matches inside message text.
 func SearchHighlightStyle() lipgloss.Style {
 	return lipgloss.NewStyle().

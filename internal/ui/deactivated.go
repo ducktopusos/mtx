@@ -7,7 +7,7 @@ import (
 )
 
 // The deactivated-user set is global and immutable once published: every
-// change builds a new map and hands it to the sidebar and channel finder,
+// change builds a new map and hands it to the sidebar and room finder,
 // which keep it. That is the repo's "a map shared across goroutines is
 // never written" rule applied inside the UI: nothing here writes a map a
 // component already holds.
@@ -28,7 +28,7 @@ func (a *App) hiddenUsers() map[string]bool {
 // UserDeactivatedMsg instead. seq is the snapshot's DeactivatedSeq: a user
 // whose last live update is newer was read before that update and is
 // skipped, so an old snapshot cannot hide a reactivated user again. Call it
-// before SetChannels, the finder items and SetUserNames when applying a
+// before SetRooms, the finder items and SetUserNames when applying a
 // workspace, so those build filtered.
 func (a *App) SetDeactivatedUsers(users map[string]bool, seq uint64) {
 	merged := make(map[string]bool, len(a.deactivatedUsers)+len(users))
@@ -90,19 +90,19 @@ func (a *App) publishDeactivatedUsers(set map[string]bool) {
 	a.syncComposeDisabled("deactivated_users")
 }
 
-// peerDeactivated reports whether channelID is a DM or app DM whose peer
+// peerDeactivated reports whether roomID is a DM or app DM whose peer
 // is deactivated. The peer comes from the finder's rows, which hold the
 // conversation picked there, else from the sidebar's items (a DM just
 // opened can reach the sidebar first). Both hold hidden rows too.
-func (a *App) peerDeactivated(channelID string) bool {
-	if channelID == "" || len(a.deactivatedUsers) == 0 {
+func (a *App) peerDeactivated(roomID string) bool {
+	if roomID == "" || len(a.deactivatedUsers) == 0 {
 		return false
 	}
-	if item, ok := a.findChannelByID(channelID); ok && item.DMUserID != "" {
+	if item, ok := a.findRoomByID(roomID); ok && item.DMUserID != "" {
 		return core.IsHiddenPeerConversation(item.Type, item.DMUserID, a.deactivatedUsers)
 	}
 	for _, item := range a.sidebar.Items() {
-		if item.ID == channelID {
+		if item.ID == roomID {
 			return core.IsHiddenPeerConversation(item.Type, item.DMUserID, a.deactivatedUsers)
 		}
 	}
@@ -115,9 +115,9 @@ func (a *App) peerDeactivated(channelID string) bool {
 func (a *App) refilterDeactivated() {
 	hidden := a.hiddenUsers()
 	a.sidebar.SetDeactivatedUsers(hidden)
-	a.channelFinder.SetDeactivatedUsers(hidden)
-	a.channelFinder.SetUnsendableUsers(a.deactivatedUsers)
-	a.pushChannelPicks()
+	a.roomFinder.SetDeactivatedUsers(hidden)
+	a.roomFinder.SetUnsendableUsers(a.deactivatedUsers)
+	a.pushRoomPicks()
 	// The roster is rebuilt from the full name map, as UserResolvedMsg does.
 	if len(a.userNames) > 0 {
 		a.SetUserNames(a.userNames)

@@ -31,7 +31,7 @@ func TestFilterMatchesWordInsideName(t *testing.T) {
 	for _, tt := range tests {
 		m := New()
 		m.SetUsers([]User{
-			{ID: "usergroup:S1", DisplayName: "eng-widgets", Username: "eng-widgets", InChannel: true},
+			{ID: "usergroup:S1", DisplayName: "eng-widgets", Username: "eng-widgets", InRoom: true},
 		})
 		m.Open()
 		m.SetQuery(tt.query)
@@ -57,7 +57,7 @@ func TestFilterSeparatorVariants(t *testing.T) {
 	}
 	for _, tt := range tests {
 		m := New()
-		m.SetUsers([]User{{ID: "U1", DisplayName: tt.name, Username: "u", InChannel: true}})
+		m.SetUsers([]User{{ID: "U1", DisplayName: tt.name, Username: "u", InRoom: true}})
 		m.Open()
 		m.SetQuery(tt.query)
 		if len(m.Filtered()) != 1 {
@@ -71,8 +71,8 @@ func TestFilterSeparatorVariants(t *testing.T) {
 func TestFilterRanksWholeNamePrefixFirst(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "eng-widgets", Username: "eng-widgets", InChannel: true},
-		{ID: "U2", DisplayName: "widgets-lead", Username: "widgets-lead", InChannel: true},
+		{ID: "U1", DisplayName: "eng-widgets", Username: "eng-widgets", InRoom: true},
+		{ID: "U2", DisplayName: "widgets-lead", Username: "widgets-lead", InRoom: true},
 	})
 	m.Open()
 	m.SetQuery("widg")
@@ -89,8 +89,8 @@ func TestFilterRanksWholeNamePrefixFirst(t *testing.T) {
 func TestFilterOrdersEqualDisplayNamesByID(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U2", DisplayName: "Alex", Username: "alex-two", InChannel: true},
-		{ID: "U1", DisplayName: "Alex", Username: "alex-one", InChannel: true},
+		{ID: "U2", DisplayName: "Alex", Username: "alex-two", InRoom: true},
+		{ID: "U1", DisplayName: "Alex", Username: "alex-one", InRoom: true},
 	})
 	m.Open()
 	m.SetQuery("alex")
@@ -102,18 +102,18 @@ func TestFilterOrdersEqualDisplayNamesByID(t *testing.T) {
 }
 
 // TestFilterMembershipTierBeatsRank: rank orders candidates within a
-// tier; it must not promote a not-in-channel user above an in-channel one.
+// tier; it must not promote a not-in-room user above an in-room one.
 func TestFilterMembershipTierBeatsRank(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "eng-widgets", Username: "eng-widgets", InChannel: true},
-		{ID: "U2", DisplayName: "widgets-lead", Username: "widgets-lead", InChannel: false},
+		{ID: "U1", DisplayName: "eng-widgets", Username: "eng-widgets", InRoom: true},
+		{ID: "U2", DisplayName: "widgets-lead", Username: "widgets-lead", InRoom: false},
 	})
 	m.Open()
 	m.SetQuery("widg")
 	got := ids(m)
 	if len(got) != 2 || got[0] != "U1" {
-		t.Errorf("order = %v, want in-channel U1 first", got)
+		t.Errorf("order = %v, want in-room U1 first", got)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestFilterMembershipTierBeatsRank(t *testing.T) {
 // too, not just whole-name prefixes.
 func TestFilterAccentInsensitiveWordMatch(t *testing.T) {
 	m := New()
-	m.SetUsers([]User{{ID: "U1", DisplayName: "Team Mélanie", Username: "tm", InChannel: true}})
+	m.SetUsers([]User{{ID: "U1", DisplayName: "Team Mélanie", Username: "tm", InRoom: true}})
 	m.Open()
 	m.SetQuery("mela")
 	if len(m.Filtered()) != 1 {

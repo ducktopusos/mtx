@@ -3,9 +3,9 @@ package sidebar
 import "testing"
 
 func TestCursorIdentityAcrossSectionsProviderReorders(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "A"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "B"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "A"},
+		{ID: "C2", Name: "two", Type: "room", Section: "B"},
 	})
 	m.SetSectionsProvider(&fakeProvider{
 		ready: true,
@@ -36,9 +36,9 @@ func TestCursorIdentityAcrossSectionsProviderReorders(t *testing.T) {
 }
 
 func TestCursorIdentityAcrossUpsertInsert(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel"},
-		{ID: "C2", Name: "two", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room"},
+		{ID: "C2", Name: "two", Type: "room"},
 	})
 	m.SelectByID("C2")
 	if m.SelectedID() != "C2" {
@@ -46,8 +46,8 @@ func TestCursorIdentityAcrossUpsertInsert(t *testing.T) {
 	}
 	oldCursor := m.cursor
 
-	// A newly opened DM sorts ahead of the existing Channels section.
-	m.UpsertItem(ChannelItem{ID: "D1", Name: "alice", Type: "dm"})
+	// A newly opened DM sorts ahead of the existing Rooms section.
+	m.UpsertItem(RoomItem{ID: "D1", Name: "alice", Type: "dm"})
 	if m.items[m.filtered[0]].ID != "D1" {
 		t.Fatalf("first item = %s, want newly inserted D1", m.items[m.filtered[0]].ID)
 	}

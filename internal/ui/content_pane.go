@@ -6,7 +6,7 @@ import (
 	"mtx/internal/ui/thread"
 )
 
-// contentPane is what the App does to either message pane: the channel
+// contentPane is what the App does to either message pane: the room
 // pane (messages.Model) and the thread pane (thread.Model). The two
 // share their scroll, selection and rendering code (Phase 3), and the
 // App's mirror pairs collapse onto this interface. What only one pane
@@ -60,26 +60,26 @@ func (a *App) contentPaneFor(panel Panel) contentPane {
 	return nil
 }
 
-// focusedContentPane returns the focused message pane and the channel its
+// focusedContentPane returns the focused message pane and the room its
 // messages belong to (reactions and pickers need it). ok is false when
 // neither message pane has focus.
 func (a *App) focusedContentPane() (contentPane, string, bool) {
 	switch a.focusedPanel {
 	case PanelMessages:
-		return a.messagepane, a.activeChannelID, true
+		return a.messagepane, a.activeRoomID, true
 	case PanelThread:
-		return a.threadPanel, a.threadPanel.ChannelID(), true
+		return a.threadPanel, a.threadPanel.RoomID(), true
 	}
 	return nil, "", false
 }
 
-// channelPaneBehindList reports whether the focused messages panel shows
-// a list view (Activity, Threads, Drafts) drawn over the channel pane.
-// focusedContentPane still returns the channel pane then, and its
+// roomPaneBehindList reports whether the focused messages panel shows
+// a list view (Activity, Threads, Drafts) drawn over the room pane.
+// focusedContentPane still returns the room pane then, and its
 // selection is a message the user cannot see: keys that act on the
 // selected message (b, B) must refuse it. A focused thread pane is on
 // screen beside such a list, so it is not covered.
-func (a *App) channelPaneBehindList() bool {
+func (a *App) roomPaneBehindList() bool {
 	if a.focusedPanel != PanelMessages {
 		return false
 	}
@@ -92,8 +92,8 @@ func (a *App) channelPaneBehindList() bool {
 
 // selectedThreadTS is the thread the selected message belongs to, for a
 // permalink: the thread pane's parent when that pane has focus, else the
-// channel message's own thread_ts (set on a parent, where it equals its
-// ts, and on a reply also sent to the channel). Empty when nothing is
+// room message's own thread_ts (set on a parent, where it equals its
+// ts, and on a reply also sent to the room). Empty when nothing is
 // selected or the message is in no thread.
 func (a *App) selectedThreadTS() ids.ThreadTS {
 	p, _, ok := a.focusedContentPane()

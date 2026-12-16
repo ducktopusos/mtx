@@ -83,7 +83,7 @@ type FetchResult struct {
 
 // Fetcher downloads images, stores raw bytes in Cache, decodes, and
 // downscales. Concurrent fetches for the same Key are deduplicated;
-// across-key concurrency is bounded by a semaphore so a channel full
+// across-key concurrency is bounded by a semaphore so a room full
 // of images doesn't trigger the server's rate limiter (HTTP 429).
 //
 // For Matrix media, a Downloader set with SetDownloader fetches through
@@ -150,8 +150,8 @@ type redirectGuardKey struct{}
 // fetchConcurrencyLimit caps the number of in-flight HTTP fetches.
 // Matrix media servers can rate-limit aggressive scraping (HTTP 429).
 // 4 is the empirical sweet spot: large enough to keep the messages-pane
-// responsive on a fresh channel switch, small enough to stay under the
-// rate limit even when a busy channel has 20+ image attachments visible.
+// responsive on a fresh room switch, small enough to stay under the
+// rate limit even when a busy room has 20+ image attachments visible.
 const fetchConcurrencyLimit = 4
 
 // rateLimitMaxRetries / rateLimitInitialBackoff / rateLimitMaxBackoff
@@ -386,7 +386,7 @@ func (f *Fetcher) fetchInner(ctx context.Context, req FetchRequest) (FetchResult
 	// Populate the render-time memo so the UI thread's Cached() call
 	// becomes a pure map lookup instead of os.Open + image.Decode +
 	// downscale. Critical for keeping the bubbletea Update goroutine
-	// responsive when many images arrive in a burst (channel switch
+	// responsive when many images arrive in a burst (room switch
 	// or scroll-up into unseen history).
 	f.decoded.Store(decodedMemoKey(req.Key, req.Target), img)
 
@@ -584,11 +584,11 @@ func (f *Fetcher) Bytes(key string) ([]byte, error) {
 // and goes straight to decode + memo populate.
 //
 // This contract changed in May 2026 to fix a 3+ second freeze on the
-// first channel visit of a new session: the previous behavior would
+// first room visit of a new session: the previous behavior would
 // open + image.Decode + downscale synchronously on the bubbletea
 // Update goroutine for every memo miss with a disk hit -- ~100-200ms
 // per image at typical Matrix thumbnail sizes, summing to multi-second
-// stalls on image-heavy channels. The async Fetch path that callers
+// stalls on image-heavy rooms. The async Fetch path that callers
 // now drive achieves the same end state (decoded image memoized)
 // without blocking the UI thread.
 //

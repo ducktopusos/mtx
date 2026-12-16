@@ -17,7 +17,7 @@ func (m testMode) String() string { return string(m) }
 func TestStatusBarNormalMode(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme Corp")
 
 	view := m.View(80)
@@ -55,7 +55,7 @@ func TestStatusBarUnreadCount(t *testing.T) {
 
 func TestModel_ClearCopiedClearsToast(t *testing.T) {
 	m := New()
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetToast("Copied 42 chars")
 	out := m.View(80)
 	if !strings.Contains(out, "Copied 42 chars") {
@@ -221,7 +221,7 @@ func TestModel_SetCustomStatus_BumpsVersionOnChange(t *testing.T) {
 func TestStatusBar_LongCustomStatusTruncatesToFitWidth(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetConnectionState(StateConnected)
 	m.SetCustomStatus(strings.Repeat("a very long status indeed ", 5), "🏠")
@@ -243,12 +243,12 @@ func TestStatusBar_LongCustomStatusTruncatesToFitWidth(t *testing.T) {
 func TestStatusBar_StatusSegmentDropsWhenNoRoom(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetConnectionState(StateConnected)
 	m.SetCustomStatus("Working from home", "🏠")
 
-	const width = 44 // exactly fits mode+channel+workspace+connection with no room for any status
+	const width = 44 // exactly fits mode+room+workspace+connection with no room for any status
 	view := m.View(width)
 	if got := lipgloss.Width(view); got != width {
 		t.Fatalf("View(%d) is %d columns wide, want %d", width, got, width)
@@ -266,7 +266,7 @@ func TestStatusBar_StatusSegmentDropsWhenNoRoom(t *testing.T) {
 func TestStatusBar_TruncationMiddleCase(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetConnectionState(StateConnected)
 	m.SetCustomStatus("a moderately long status message here", "🏠")
@@ -300,7 +300,7 @@ func TestStatusBar_TruncationMiddleCase(t *testing.T) {
 func TestStatusBar_InteriorInsertionDoesNotOverSubtractBudget(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetUnreadCount(3)
 	m.SetConnectionState(StateConnected)
@@ -325,7 +325,7 @@ func TestStatusBar_InteriorInsertionDoesNotOverSubtractBudget(t *testing.T) {
 func TestStatusBar_CustomStatusDoesNotBreakExactWidth(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetCustomStatus("Working from home", "🏠")
 
@@ -347,7 +347,7 @@ func TestStatusBar_PresenceUnknown_NoSegment(t *testing.T) {
 
 func TestSetSyncing_ShowsIndicatorInView(t *testing.T) {
 	m := New()
-	m.SetChannel("random")
+	m.SetRoom("random")
 
 	if strings.Contains(stripANSI(m.View(120)), "○") {
 		t.Fatal("indicator should NOT be present before SetSyncing(true)")
@@ -390,7 +390,7 @@ func TestSetSyncing_BumpsVersionOnChange(t *testing.T) {
 func TestHelpHintRendersOnWideBar(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetWorkspace("Acme")
 	m.SetHelpHint("? for keybindings")
 
@@ -403,7 +403,7 @@ func TestHelpHintRendersOnWideBar(t *testing.T) {
 func TestHelpHintHiddenWhenNarrow(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("a-long-channel-name-that-eats-space")
+	m.SetRoom("a-long-room-name-that-eats-space")
 	m.SetWorkspace("A Workspace With A Long Name")
 	m.SetHelpHint("? for keybindings")
 
@@ -416,7 +416,7 @@ func TestHelpHintHiddenWhenNarrow(t *testing.T) {
 func TestHelpHintEmptyByDefault(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("general")
+	m.SetRoom("general")
 	view := stripANSI(m.View(120))
 	if strings.Contains(view, "for keybindings") {
 		t.Error("no hint should appear when unset")
@@ -455,22 +455,22 @@ func TestModel_SetSearchElidesLongText(t *testing.T) {
 	}
 }
 
-func TestChannelGlyphSpacing(t *testing.T) {
+func TestRoomGlyphSpacing(t *testing.T) {
 	tests := []struct {
 		chType string
 		want   string
 	}{
-		{"channel", "#general"},
+		{"room", "#general"},
 		{"private", "◆ general"},
 		{"dm", "● general"},
 		{"group_dm", "● general"},
 	}
 	for _, tt := range tests {
 		m := New()
-		m.SetChannel("general")
-		m.SetChannelType(tt.chType)
+		m.SetRoom("general")
+		m.SetRoomType(tt.chType)
 		if out := stripANSI(m.View(80)); !strings.Contains(out, tt.want) {
-			t.Errorf("channelType %q: want %q in %q", tt.chType, tt.want, out)
+			t.Errorf("roomType %q: want %q in %q", tt.chType, tt.want, out)
 		}
 	}
 }
@@ -478,8 +478,8 @@ func TestChannelGlyphSpacing(t *testing.T) {
 func TestViewIsExactlyWidthColumns(t *testing.T) {
 	m := New()
 	m.SetMode(testMode("NORMAL"))
-	m.SetChannel("Some Person")
-	m.SetChannelType("dm")
+	m.SetRoom("Some Person")
+	m.SetRoomType("dm")
 	m.SetWorkspace("acme")
 	m.SetUnreadCount(3)
 	m.SetStatus("active", false, time.Time{})

@@ -49,18 +49,18 @@ func reactedMessage(reacted bool) []messages.MessageItem {
 
 const reactionTestUserID = "UME"
 
-// reactionPickerOpts puts one reacted-to message in the active channel
+// reactionPickerOpts puts one reacted-to message in the active room
 // so updateReactionOnMessage has a real target to mutate.
 func reactionPickerOpts(reacted bool) []testOpt {
 	return []testOpt{
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withMessages(reactedMessage(reacted)...),
 	}
 }
 
 // openReactionPicker wires a recording ReactionService whose frecent
 // list is the deterministic two-entry fixture, then drives the
-// production open path (App.openReactionPicker on the channel pane).
+// production open path (App.openReactionPicker on the room pane).
 func openReactionPicker(calls *reactionCalls, frecent ...string) func(*testing.T, *App) {
 	return func(t *testing.T, a *App) {
 		*calls = reactionCalls{}
@@ -70,23 +70,23 @@ func openReactionPicker(calls *reactionCalls, frecent ...string) func(*testing.T
 		}
 		a.SetCurrentUserID(reactionTestUserID)
 		a.SetReactionService(core.NewReactionService(
-			func(_ ids.ChannelID, _ ids.MessageTS, emoji string) error {
+			func(_ ids.RoomID, _ ids.MessageTS, emoji string) error {
 				calls.added = append(calls.added, emoji)
 				return errReactionFailed
 			},
-			func(_ ids.ChannelID, _ ids.MessageTS, emoji string) error {
+			func(_ ids.RoomID, _ ids.MessageTS, emoji string) error {
 				calls.removed = append(calls.removed, emoji)
 				return errReactionFailed
 			},
 			func(int) []core.EmojiEntry { return entries },
 			func(emoji string) { calls.frecent = append(calls.frecent, emoji) },
 		))
-		a.openReactionPicker(a.messagepane, a.activeChannelID)
+		a.openReactionPicker(a.messagepane, a.activeRoomID)
 		if !a.reactionPicker.IsVisible() {
 			t.Fatal("precondition: openReactionPicker did not open the picker")
 		}
-		if got := a.reactionPicker.ChannelID(); got != "C1" {
-			t.Fatalf("precondition: picker ChannelID = %q, want %q", got, "C1")
+		if got := a.reactionPicker.RoomID(); got != "C1" {
+			t.Fatalf("precondition: picker RoomID = %q, want %q", got, "C1")
 		}
 		if got := a.reactionPicker.MessageTS(); got != "1.0" {
 			t.Fatalf("precondition: picker MessageTS = %q, want %q", got, "1.0")
@@ -201,8 +201,8 @@ func TestReactionPickerModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %#v, want ReactionSentMsg", cmd())
 				}
-				if msg.ChannelID != "C1" || msg.MessageTS != "1.0" {
-					t.Errorf("ReactionSentMsg target = %q/%q, want C1/1.0", msg.ChannelID, msg.MessageTS)
+				if msg.RoomID != "C1" || msg.MessageTS != "1.0" {
+					t.Errorf("ReactionSentMsg target = %q/%q, want C1/1.0", msg.RoomID, msg.MessageTS)
 				}
 				if msg.Emoji != "tada" || msg.Remove || msg.UserID != reactionTestUserID {
 					t.Errorf("ReactionSentMsg = %+v, want tada/add/%s", msg, reactionTestUserID)

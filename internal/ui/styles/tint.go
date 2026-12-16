@@ -70,7 +70,7 @@ func mixColors(fg, bg color.Color, alpha float64) color.Color {
 	}
 	fr, fg2, fb, _ := fg.RGBA()
 	br, bg2, bb, _ := bg.RGBA()
-	// RGBA returns 16-bit channels; collapse to 8-bit before mixing.
+	// RGBA returns 16-bit rooms; collapse to 8-bit before mixing.
 	fr8, fg8, fb8 := float64(fr>>8), float64(fg2>>8), float64(fb>>8)
 	br8, bg8, bb8 := float64(br>>8), float64(bg2>>8), float64(bb>>8)
 	r := uint8(math.Round(fr8*alpha + br8*(1-alpha)))

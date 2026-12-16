@@ -93,7 +93,7 @@ Important behaviour:
   URLs.
 - **Typing/read state:** typing notices and read receipts are sent through the
   Matrix client.
-- **Search:** channel search is local FTS over hicli's database.
+- **Search:** room search is local FTS over hicli's database.
 - **Permalinks:** generated as `https://matrix.to/#/<room>/<event>`.
 
 ## Services
@@ -102,7 +102,7 @@ Important behaviour:
 
 | Service | Matrix implementation |
 |---|---|
-| Channel | Fetch history, older pages, cache reads, mark read, join, open DM, pending-invite search |
+| Room | Fetch history, older pages, cache reads, mark read, join, open DM, pending-invite search |
 | Message | Send, reply, edit, delete, permalink, forward |
 | Thread | Fetch thread, thread cache, send reply, list threads |
 | Activity | Mentions/highlights list and hydration |
@@ -110,7 +110,7 @@ Important behaviour:
 | Presence | Typing only (no status/custom status API) |
 | Unread | Read states and unread workspaces |
 | Workspace | Switch active space |
-| Search | Channel search and workspace search (local FTS) |
+| Search | Room search and workspace search (local FTS) |
 | File | Upload and download |
 | Profile | User profile lookup |
 
@@ -126,7 +126,7 @@ Local UI state (per-space theme, marks, suppressions) is stored in
 - `App.Update` routes messages through reducers.
 - Mode-specific key handling is table-driven in `internal/ui/mode_handlers.go`
   and `mode_*.go`.
-- The channel pane and thread pane share rendering helpers in
+- The room pane and thread pane share rendering helpers in
   `internal/ui/messages` and components in `internal/bubbles`.
 
 ## Files and XDG paths

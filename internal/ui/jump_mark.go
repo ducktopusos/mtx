@@ -4,7 +4,7 @@
 // the next key names the mark to jump to, modelled on the m chord
 // (set_mark.go). Unmapped keys cancel silently. The jump hands the
 // mark's Location to the shared applyLocation applier, so it inherits
-// the permalink/history pipeline: channel open, surrounding-history
+// the permalink/history pipeline: room open, surrounding-history
 // load on a stale target, thread open with the reply selected.
 package ui
 
@@ -33,7 +33,7 @@ func (a *App) handleJumpChord(msg tea.KeyMsg) tea.Cmd {
 // jumpToMark jumps to the mark recorded under letter in the active
 // workspace, handing its Location to applyLocation with fromHistory
 // false (a jump is a new visit, and the in-place completion path is
-// what keeps a same-channel jump from reloading the channel).
+// what keeps a same-room jump from reloading the room).
 //
 // Refusals, all leaving the mark retained (marks are never deleted
 // automatically):
@@ -44,10 +44,10 @@ func (a *App) handleJumpChord(msg tea.KeyMsg) tea.Cmd {
 //     cross-workspace change: routeLink (reducer_links.go) sends
 //     other-workspace permalinks to the OS browser today, so no
 //     in-app cross-workspace navigation exists to build on;
-//   - a mark whose channel no longer resolves (applyLocation ok=false)
+//   - a mark whose room no longer resolves (applyLocation ok=false)
 //     leaves the user in place and toasts.
 //
-// A mark whose MESSAGE is gone is not a refusal: the channel opens and
+// A mark whose MESSAGE is gone is not a refusal: the room opens and
 // the existing completePendingLinkNav / MessagesAroundLoadedMsg
 // pipeline toasts "Message not found", leaving the mark intact.
 func (a *App) jumpToMark(letter string) tea.Cmd {
@@ -74,12 +74,12 @@ func (a *App) jumpToMark(letter string) tea.Cmd {
 		return a.switchWorkspace(string(m.TeamID))
 	}
 	// The departing location is captured before applyLocation because a
-	// same-channel jump completes in place and moves the selection — by
+	// same-room jump completes in place and moves the selection — by
 	// the time the slot would be read afterwards, it is gone.
 	departing := a.departurePosition()
 	cmd, ok := a.applyLocation(m.Location, false)
 	if !ok {
-		return toastWithClear(a, "Channel for mark "+letter+" is unavailable", 3*time.Second)
+		return toastWithClear(a, "Room for mark "+letter+" is unavailable", 3*time.Second)
 	}
 	// Record the departure for the '' back-jump. Only a jump that
 	// actually navigates (not a refusal) departs anything.
@@ -91,7 +91,7 @@ func (a *App) jumpToMark(letter string) tea.Cmd {
 // it navigates to the single most recently departed location — vim's
 // ' pseudo-mark, a slot overwritten on every jump rather than a
 // navigation-history entry, so it works whether or not the jump changed
-// channel. With nothing recorded it is a silent no-op. The back-jump
+// room. With nothing recorded it is a silent no-op. The back-jump
 // itself records the location it departs, so repeating it toggles
 // between two locations, as in vim.
 func (a *App) takeBackJump() tea.Cmd {
@@ -104,15 +104,15 @@ func (a *App) takeBackJump() tea.Cmd {
 	departing := a.departurePosition()
 	cmd, ok := a.applyLocation(*a.backJump, false)
 	if !ok {
-		// The slot's channel no longer resolves: nothing navigates,
+		// The slot's room no longer resolves: nothing navigates,
 		// so nothing is departed and the slot is retained.
-		return toastWithClear(a, "Back-jump channel is unavailable", 3*time.Second)
+		return toastWithClear(a, "Back-jump room is unavailable", 3*time.Second)
 	}
 	a.backJump = &departing
 	return cmd
 }
 
-// jumpToThreadParent (p) opens the open thread's channel with its parent
+// jumpToThreadParent (p) opens the open thread's room with its parent
 // message selected, closing the thread, the way a mark or permalink jump
 // does. Like those, it records the departure for the back-jump: the
 // thread, whichever pane has focus. With no thread open it is a silent
@@ -127,11 +127,11 @@ func (a *App) jumpToThreadParent() tea.Cmd {
 	departing := a.threadPanelLocation()
 	cmd, ok := a.applyLocation(Location{
 		TeamID:    ids.TeamID(a.activeTeamID),
-		ChannelID: ids.ChannelID(a.threadPanel.ChannelID()),
+		RoomID:    ids.RoomID(a.threadPanel.RoomID()),
 		MessageTS: ids.MessageTS(a.threadPanel.ThreadTS()),
 	}, false)
 	if !ok {
-		return toastWithClear(a, "Channel for this thread is unavailable", 3*time.Second)
+		return toastWithClear(a, "Room for this thread is unavailable", 3*time.Second)
 	}
 	a.backJump = &departing
 	return cmd

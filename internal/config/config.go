@@ -43,7 +43,7 @@ type General struct {
 	// other paths (absolute or relative) are used as-is.
 	DownloadDir string `toml:"download_dir"`
 	// HideDeactivatedUsers hides deactivated people from the sidebar's DM
-	// rows, the channel finder, the new-message picker and the @ and #
+	// rows, the room finder, the new-message picker and the @ and #
 	// autocompletes, as the Matrix desktop client does. A plain bool:
 	// Load decodes over Default(), which sets it to true, so an explicit
 	// false reads back correctly.
@@ -139,14 +139,14 @@ type Notifications struct {
 	//   notify_command = 'terminal-notifier -title "$MTX_TITLE" -message "$MTX_BODY"'
 	NotifyCommand string `toml:"notify_command"`
 	// StatusCommand, when set, runs on every unread-state change (a message
-	// arrives, a channel is read) so an external surface (a status bar, tmux, a
+	// arrives, a room is read) so an external surface (a status bar, tmux, a
 	// multiplexer sidebar) can mirror mtx's unread state. Executed via `sh -c`
 	// with these variables set:
-	//   $MTX_UNREAD        unread channels in the active workspace (mute-filtered)
+	//   $MTX_UNREAD        unread rooms in the active workspace (mute-filtered)
 	//   $MTX_OTHER_UNREAD  unread count across other workspaces
-	//   $MTX_MENTIONS      mentions, @here/@channel and unread DM messages
+	//   $MTX_MENTIONS      mentions, @here/@room and unread DM messages
 	//                      in the active workspace (the sidebar's mention
-	//                      badges added up, muted channels included)
+	//                      badges added up, muted rooms included)
 	//   $MTX_WORKSPACE     active workspace name
 	//   $MTX_TITLE         the window-title string, e.g. "mtx SW (3) +1"
 	StatusCommand string `toml:"status_command"`
@@ -163,37 +163,37 @@ type CacheConfig struct {
 	IdentityTTLDays int `toml:"identity_ttl_days"`
 }
 
-// Sidebar holds preferences governing what appears in the channel
+// Sidebar holds preferences governing what appears in the room
 // sidebar.
 type Sidebar struct {
 	// MentionPills floats Matrix's "Unread mentions" pills on the
-	// sidebar's top/bottom row while a channel with an unread mention
+	// sidebar's top/bottom row while a room with an unread mention
 	// is scrolled out of view. Default off.
 	MentionPills bool `toml:"mention_pills"`
-	// HideInactiveAfterDays auto-hides channels (of any type) whose
+	// HideInactiveAfterDays auto-hides rooms (of any type) whose
 	// last_read_ts is older than this many days. Set to 0 to disable.
-	// Channels with unread messages and the currently-selected channel
+	// Rooms with unread messages and the currently-selected room
 	// are never hidden regardless of this setting.
 	HideInactiveAfterDays int `toml:"hide_inactive_after_days"`
 	// SortDMsByRecency orders DMs and group DMs by recent activity
 	// (unread first) instead of by name, as Matrix does. Default on.
 	SortDMsByRecency bool `toml:"sort_dms_by_recency"`
-	// SortChannels orders channels within each section: "recent" by
+	// SortRooms orders rooms within each section: "recent" by
 	// recent activity or "alphabetical" (default) by name.
-	SortChannels string `toml:"sort_channels"`
+	SortRooms string `toml:"sort_rooms"`
 	// RightAlignBadges puts mention badges, and the Threads and Activity
 	// counts drawn as badges, at the right end of their rows, as Slack
 	// does. Default off.
 	RightAlignBadges bool `toml:"right_align_badges"`
 	Width            int  `toml:"width"`
-	// ChannelIndent indents the rows under each section header by this
+	// RoomIndent indents the rows under each section header by this
 	// many cells, as Matrix does (0-6). Default 0.
-	ChannelIndent int `toml:"channel_indent"`
+	RoomIndent int `toml:"room_indent"`
 	// MatrixStyle draws the sidebar as Matrix does: no "▾" on expanded
 	// headers, regular-weight headers, no unread dot, and names sorted
 	// ignoring punctuation. Default off.
 	MatrixStyle bool `toml:"matrix_style"`
-	// PrivateGlyph replaces "◆" before private channels (e.g. a lock).
+	// PrivateGlyph replaces "◆" before private rooms (e.g. a lock).
 	PrivateGlyph string `toml:"private_glyph"`
 	// ActiveOnly hides conversations with no activity in 30 days, in
 	// every section, like Matrix's "Active only" filter. Default off.
@@ -203,8 +203,8 @@ type Sidebar struct {
 	MouseResize bool `toml:"mouse_resize"`
 	// StartCollapsed starts every sidebar section collapsed. Default off.
 	StartCollapsed bool `toml:"start_collapsed"`
-	// ShowUnreadInCollapsed keeps a collapsed section's unread channels
-	// (and the open channel) visible under its header. Default off.
+	// ShowUnreadInCollapsed keeps a collapsed section's unread rooms
+	// (and the open room) visible under its header. Default off.
 	ShowUnreadInCollapsed bool `toml:"show_unread_in_collapsed"`
 	// EnterKeepsFocus leaves focus where it is when Enter opens a
 	// conversation, the Threads or Activity row, or (in the workspace
@@ -272,7 +272,7 @@ func Default() Config {
 		Sidebar: Sidebar{
 			HideInactiveAfterDays: 30,
 			SortDMsByRecency:      true,
-			SortChannels:          "alphabetical",
+			SortRooms:             "alphabetical",
 		},
 	}
 }
@@ -309,14 +309,14 @@ func Load(path string) (Config, error) {
 		cfg.Appearance.KittyPlacement = "auto"
 	}
 
-	// Clamp SortChannels to {"recent", "alphabetical"}, ignoring case
+	// Clamp SortRooms to {"recent", "alphabetical"}, ignoring case
 	// and spaces. Empty (unset) and any unrecognized value fall back to
 	// "alphabetical".
-	switch v := strings.ToLower(strings.TrimSpace(cfg.Sidebar.SortChannels)); v {
+	switch v := strings.ToLower(strings.TrimSpace(cfg.Sidebar.SortRooms)); v {
 	case "recent", "alphabetical":
-		cfg.Sidebar.SortChannels = v
+		cfg.Sidebar.SortRooms = v
 	default:
-		cfg.Sidebar.SortChannels = "alphabetical"
+		cfg.Sidebar.SortRooms = "alphabetical"
 	}
 
 	// Normalise ImageLoading. Unset means the default; an unknown value

@@ -10,22 +10,22 @@ package ui
 
 import "mtx/internal/ids"
 
-// Location identifies a workspace, a channel, and optionally a message
-// within that channel and a thread the message belongs to. A location
-// that names only a channel remains valid and means "the channel, at
+// Location identifies a workspace, a room, and optionally a message
+// within that room and a thread the message belongs to. A location
+// that names only a room remains valid and means "the room, at
 // its default position".
 type Location struct {
 	// TeamID is the workspace the location belongs to. Every recorded
 	// location carries it; jump paths assert it matches the active
 	// workspace and refuse otherwise.
 	TeamID ids.TeamID
-	// ChannelID is the channel the location is in.
-	ChannelID ids.ChannelID
+	// RoomID is the room the location is in.
+	RoomID ids.RoomID
 	// MessageTS is the target message timestamp; empty when the
-	// location names only a channel.
+	// location names only a room.
 	MessageTS ids.MessageTS
 	// ThreadTS is the thread parent ts when the location names a
-	// reply inside a thread; empty for channel-level locations. A
+	// reply inside a thread; empty for room-level locations. A
 	// non-empty ThreadTS means "open the thread panel instead of
 	// selecting".
 	ThreadTS ids.ThreadTS
@@ -42,7 +42,7 @@ func (a *App) currentLocation() (Location, bool) {
 		switch a.view {
 		case ViewThreads:
 			// The messages pane behind the list still holds the last
-			// channel, so reading it would name a message the user
+			// room, so reading it would name a message the user
 			// cannot see.
 			s, ok := a.threadsView.SelectedSummary()
 			if !ok {
@@ -50,17 +50,17 @@ func (a *App) currentLocation() (Location, bool) {
 			}
 			return Location{
 				TeamID:    ids.TeamID(a.activeTeamID),
-				ChannelID: ids.ChannelID(s.ChannelID),
+				RoomID:    ids.RoomID(s.RoomID),
 				MessageTS: ids.MessageTS(s.ThreadTS),
 				ThreadTS:  ids.ThreadTS(s.ThreadTS),
 			}, true
 		case ViewDrafts:
 			i, ok := a.draftsView.Selected()
-			if !ok || i >= len(a.draftListItems) || a.draftListItems[i].Key.ChannelID == "" {
+			if !ok || i >= len(a.draftListItems) || a.draftListItems[i].Key.RoomID == "" {
 				return Location{}, false
 			}
 			d := a.draftListItems[i]
-			loc := Location{TeamID: ids.TeamID(d.Key.TeamID), ChannelID: ids.ChannelID(d.Key.ChannelID)}
+			loc := Location{TeamID: ids.TeamID(d.Key.TeamID), RoomID: ids.RoomID(d.Key.RoomID)}
 			if d.Key.ThreadTS != "" {
 				loc.MessageTS = ids.MessageTS(d.Key.ThreadTS)
 				loc.ThreadTS = ids.ThreadTS(d.Key.ThreadTS)
@@ -69,7 +69,7 @@ func (a *App) currentLocation() (Location, bool) {
 		case ViewActivity:
 			return Location{}, false
 		}
-		return a.channelPaneLocation()
+		return a.roomPaneLocation()
 	}
 	if a.threadPanel.SelectedReply() == nil {
 		return Location{}, false
@@ -80,15 +80,15 @@ func (a *App) currentLocation() (Location, bool) {
 // threadPanelLocation names the open thread whatever has focus: its
 // selected reply, or the parent when no reply is selected.
 func (a *App) threadPanelLocation() Location {
-	// The thread's own channel, NOT activeChannelID. In the Threads
-	// view the panel shows a thread from any channel while
-	// activeChannelID still names whichever channel was last
-	// opened, so recording the active channel here stored a thread
-	// ts against a channel that has no such thread — the jump then
+	// The thread's own room, NOT activeRoomID. In the Threads
+	// view the panel shows a thread from any room while
+	// activeRoomID still names whichever room was last
+	// opened, so recording the active room here stored a thread
+	// ts against a room that has no such thread — the jump then
 	// opened an empty panel reading "0 replies".
-	channelID := a.threadPanel.ChannelID()
-	if channelID == "" {
-		channelID = a.activeChannelID
+	roomID := a.threadPanel.RoomID()
+	if roomID == "" {
+		roomID = a.activeRoomID
 	}
 	threadTS := a.threadPanel.ThreadTS()
 	ts := threadTS
@@ -97,29 +97,29 @@ func (a *App) threadPanelLocation() Location {
 	}
 	return Location{
 		TeamID:    ids.TeamID(a.activeTeamID),
-		ChannelID: ids.ChannelID(channelID),
+		RoomID:    ids.RoomID(roomID),
 		MessageTS: ids.MessageTS(ts),
 		ThreadTS:  ids.ThreadTS(threadTS),
 	}
 }
 
-// channelPaneLocation names the messages pane's selection in the
-// active channel.
-func (a *App) channelPaneLocation() (Location, bool) {
+// roomPaneLocation names the messages pane's selection in the
+// active room.
+func (a *App) roomPaneLocation() (Location, bool) {
 	msg, ok := a.messagepane.SelectedMessage()
 	if !ok {
 		return Location{}, false
 	}
 	return Location{
 		TeamID:    ids.TeamID(a.activeTeamID),
-		ChannelID: ids.ChannelID(a.activeChannelID),
+		RoomID:    ids.RoomID(a.activeRoomID),
 		MessageTS: ids.MessageTS(msg.TS),
 	}, true
 }
 
 // departurePosition is what a mark jump or a back-jump leaves, for the
 // back-jump slot: what the user is looking at. In the Threads view that
-// is the selected thread (currentLocation), not the hidden channel pane
+// is the selected thread (currentLocation), not the hidden room pane
 // behind the list that currentPosition reads for history. Where nothing
 // on screen is selected it falls back to currentPosition.
 func (a *App) departurePosition() Location {
@@ -130,13 +130,13 @@ func (a *App) departurePosition() Location {
 }
 
 // currentPosition returns the user's current position as a Location,
-// falling back to a channel-only location when no message is selected.
-// The fallback carries just the workspace and channel so a
+// falling back to a room-only location when no message is selected.
+// The fallback carries just the workspace and room so a
 // position-less departure still degrades cleanly instead of being
-// dropped. It is what history records for the active channel, so
+// dropped. It is what history records for the active room, so
 // outside the thread panel it reads the messages pane even from the
 // Threads and Activity views: that pane still holds the active
-// channel's position, which is where walking back should return.
+// room's position, which is where walking back should return.
 func (a *App) currentPosition() Location {
 	var (
 		loc Location
@@ -145,13 +145,13 @@ func (a *App) currentPosition() Location {
 	if a.focusedPanel == PanelThread {
 		loc, ok = a.currentLocation()
 	} else {
-		loc, ok = a.channelPaneLocation()
+		loc, ok = a.roomPaneLocation()
 	}
 	if ok {
 		return loc
 	}
 	return Location{
-		TeamID:    ids.TeamID(a.activeTeamID),
-		ChannelID: ids.ChannelID(a.activeChannelID),
+		TeamID: ids.TeamID(a.activeTeamID),
+		RoomID: ids.RoomID(a.activeRoomID),
 	}
 }

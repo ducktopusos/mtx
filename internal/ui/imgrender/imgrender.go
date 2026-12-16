@@ -49,20 +49,20 @@ type ImageContext struct {
 
 // ImageReadyMsg is dispatched by the prefetcher when an image
 // attachment has finished downloading and decoding. The host panel
-// uses Channel + TS to identify the affected message; Key clears the
+// uses Room + TS to identify the affected message; Key clears the
 // in-flight bit on the renderer that was tracking the fetch. ReqID
 // is the debuglog correlator threaded from the enqueue site.
 type ImageReadyMsg struct {
-	Channel string
-	TS      string
-	Key     string
-	ReqID   uint64
+	Room  string
+	TS    string
+	Key   string
+	ReqID uint64
 }
 
 // ImageFailedMsg is dispatched when all auth attempts for an image
 // have failed. Carries the cache key only; hosts use it to mark the
 // key as permanently failed so RenderBlock won't re-spawn a fetch
-// goroutine until the channel is switched. ReqID is the debuglog
+// goroutine until the room is switched. ReqID is the debuglog
 // correlator threaded from the enqueue site.
 type ImageFailedMsg struct {
 	Key   string
@@ -386,7 +386,7 @@ func (r *Renderer) MarkFailed(key string) bool {
 }
 
 // ResetFailed clears the failure and in-flight sets. Hosts call this
-// on channel / thread switch so the user can retry.
+// on room / thread switch so the user can retry.
 func (r *Renderer) ResetFailed() {
 	for k := range r.failed {
 		delete(r.failed, k)
@@ -397,7 +397,7 @@ func (r *Renderer) ResetFailed() {
 }
 
 // RenderBlock returns the rendered rows + per-frame flushes + sixel
-// sentinel rows + the image-hit footprint for one attachment. channel
+// sentinel rows + the image-hit footprint for one attachment. room
 // + ts identify the originating message for ImageReadyMsg routing
 // when a fetch completes. baseRow is the absolute row index where this
 // block's first row will land within the containing entry. attIdx is
@@ -410,7 +410,7 @@ func (r *Renderer) ResetFailed() {
 //     usable thumb -> single-line legacy "[Image|File] <url>" form.
 //   - Cached bytes -> render via active protocol.
 //   - Not cached -> reserved-height placeholder + async prefetch.
-func (r *Renderer) RenderBlock(att Block, channel, ts string, availWidth, baseRow, attIdx, contentColBase int) BlockResult {
+func (r *Renderer) RenderBlock(att Block, room, ts string, availWidth, baseRow, attIdx, contentColBase int) BlockResult {
 	target, reason := r.inlineTarget(att, availWidth)
 	if reason != "" {
 		switch reason {
@@ -425,7 +425,7 @@ func (r *Renderer) RenderBlock(att Block, channel, ts string, availWidth, baseRo
 		}
 		return BlockResult{Lines: []string{renderLegacyLine(att, availWidth)}, Height: 1}
 	}
-	return r.renderAt(att, channel, ts, target, baseRow, attIdx, contentColBase)
+	return r.renderAt(att, room, ts, target, baseRow, attIdx, contentColBase)
 }
 
 // Inline reports whether RenderBlock would draw att as an image at
@@ -479,7 +479,7 @@ func pickThumb(thumbs []ThumbSpec, target, cellPx image.Point) (url, suffix stri
 // renderAt draws att at an explicit cell target. The target's aspect
 // is the caller's: a gallery passes the packed size, RenderBlock passes
 // computeImageTarget's.
-func (r *Renderer) renderAt(att Block, channel, ts string, target image.Point, baseRow, attIdx, contentColBase int) BlockResult {
+func (r *Renderer) renderAt(att Block, room, ts string, target image.Point, baseRow, attIdx, contentColBase int) BlockResult {
 	url, suffix := pickThumb(att.Thumbs, target, r.ctx.CellPixels)
 	if url == "" {
 		debuglog.ImgRender("RenderBlock: file_id=%s decision=legacy_text reason=no_thumb_url", att.FileID)
@@ -509,8 +509,8 @@ func (r *Renderer) renderAt(att Block, channel, ts string, target image.Point, b
 		}
 		r.fetching[key] = struct{}{}
 		reqID := debuglog.NextReqID()
-		debuglog.ImgFetch("enqueue: key=%s url=%s panel=msgs channel=%s ts=%s req_id=%d fetching_set_size=%d",
-			key, url, channel, ts, reqID, len(r.fetching))
+		debuglog.ImgFetch("enqueue: key=%s url=%s panel=msgs room=%s ts=%s req_id=%d fetching_set_size=%d",
+			key, url, room, ts, reqID, len(r.fetching))
 		ctx := r.ctx // capture for the goroutine
 		go func() {
 			fetchStart := time.Now()
@@ -535,7 +535,7 @@ func (r *Renderer) renderAt(att Block, channel, ts string, target image.Point, b
 			}
 			debuglog.ImgFetch("dispatch: key=%s req_id=%d total_ms=%d kind=ready",
 				key, reqID, time.Since(fetchStart).Milliseconds())
-			ctx.SendMsg(ImageReadyMsg{Channel: channel, TS: ts, Key: key, ReqID: reqID})
+			ctx.SendMsg(ImageReadyMsg{Room: room, TS: ts, Key: key, ReqID: reqID})
 		}()
 		debuglog.ImgRender("RenderBlock: key=%s decision=placeholder_spawned_fetch req_id=%d", key, reqID)
 		return BlockResult{Lines: buildPlaceholder(att.Name, target), Height: target.Y, Hit: hit}
@@ -621,7 +621,7 @@ type RunSixel struct {
 // gallery. A single image is not scaled: its footprint is RenderBlock's.
 // Several images shrink so more than one can share a row, then wrap
 // when the next one does not fit availWidth.
-func (r *Renderer) RenderImageRun(atts []Block, channel, ts string, availWidth, attIdx0 int) ImageRun {
+func (r *Renderer) RenderImageRun(atts []Block, room, ts string, availWidth, attIdx0 int) ImageRun {
 	if len(atts) == 0 {
 		return ImageRun{}
 	}
@@ -640,7 +640,7 @@ func (r *Renderer) RenderImageRun(atts []Block, channel, ts string, availWidth, 
 	var sixels []RunSixel
 	hits := make([]Hit, 0, len(places))
 	for _, p := range places {
-		res := r.renderAt(atts[p.Index], channel, ts, image.Pt(p.Cols, p.Rows), 0, attIdx0+p.Index, 0)
+		res := r.renderAt(atts[p.Index], room, ts, image.Pt(p.Cols, p.Rows), 0, attIdx0+p.Index, 0)
 		linesByIndex[p.Index] = res.Lines
 		flushes = append(flushes, res.Flushes...)
 		// A text fallback (no thumb at this size) is one row and must

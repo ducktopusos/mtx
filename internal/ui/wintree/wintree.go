@@ -2,7 +2,7 @@
 // messages region (window-management design §1). Pure data + geometry:
 // no UI dependencies. Internal nodes are splits (direction + children,
 // always divided equally in Phase 2); leaves are windows identified by
-// a stable LeafID and carrying the channel they view.
+// a stable LeafID and carrying the room they view.
 package wintree
 
 import "errors"
@@ -32,9 +32,9 @@ const (
 // lifetime and never reused within a Tree.
 type LeafID int
 
-// Channel is the channel a window views. Mirrors the fields of
-// ui.ChannelSelectedMsg so focus changes can re-dispatch selection.
-type Channel struct {
+// Room is the room a window views. Mirrors the fields of
+// ui.RoomSelectedMsg so focus changes can re-dispatch selection.
+type Room struct {
 	ID   string
 	Name string
 	Type string
@@ -64,7 +64,7 @@ var (
 // (dir/children valid).
 type node struct {
 	id       LeafID
-	ch       Channel
+	ch       Room
 	dir      Dir
 	children []*node
 }
@@ -79,7 +79,7 @@ type Tree struct {
 
 // New returns a tree with a single window viewing ch, and that
 // window's id.
-func New(ch Channel) (*Tree, LeafID) {
+func New(ch Room) (*Tree, LeafID) {
 	t := &Tree{next: 2}
 	t.root = &node{id: 1, ch: ch}
 	return t, 1
@@ -127,18 +127,18 @@ func (t *Tree) findLeaf(id LeafID) (leaf, parent *node) {
 	return walk(t.root, nil)
 }
 
-// Channel returns the channel of the given window.
-func (t *Tree) Channel(id LeafID) (Channel, bool) {
+// Room returns the room of the given window.
+func (t *Tree) Room(id LeafID) (Room, bool) {
 	l, _ := t.findLeaf(id)
 	if l == nil {
-		return Channel{}, false
+		return Room{}, false
 	}
 	return l.ch, true
 }
 
-// SetChannel updates the channel of the given window. Returns false
+// SetRoom updates the room of the given window. Returns false
 // if the window does not exist.
-func (t *Tree) SetChannel(id LeafID, ch Channel) bool {
+func (t *Tree) SetRoom(id LeafID, ch Room) bool {
 	l, _ := t.findLeaf(id)
 	if l == nil {
 		return false

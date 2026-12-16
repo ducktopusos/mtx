@@ -163,7 +163,7 @@ type draftSync struct {
 	touched map[core.DraftKey]uint64
 	// deletedAt records, by draft ID, the seq at which a successful
 	// delete removed it. touched alone is not enough for an
-	// unaddressed draft (Key.ChannelID == ""): several unaddressed
+	// unaddressed draft (Key.RoomID == ""): several unaddressed
 	// drafts of one workspace share that same degenerate key, so
 	// keying freshness on the key alone could not single out which
 	// one was deleted. deletedAt protects the exact id regardless.
@@ -238,7 +238,7 @@ func newDraftSync() *draftSync {
 func (a *App) SetDraftService(s core.DraftService) { a.draftSvc = s }
 
 // composerFor is the composer holding a conversation's slot: the thread
-// composer for a thread, else the channel composer.
+// composer for a thread, else the room composer.
 func (a *App) composerFor(threadTS string) *compose.Model {
 	if threadTS != "" {
 		return &a.threadCompose
@@ -264,7 +264,7 @@ func draftText(s string) string {
 func (a *App) eachDraftSlot(fn func(key core.DraftKey, text string, visible bool)) {
 	seen := map[core.DraftKey]bool{}
 	for _, s := range append(a.compose.Slots(), a.threadCompose.Slots()...) {
-		key := core.DraftKey{TeamID: s.TeamID, ChannelID: s.ChannelID, ThreadTS: s.ThreadTS}
+		key := core.DraftKey{TeamID: s.TeamID, RoomID: s.RoomID, ThreadTS: s.ThreadTS}
 		text := s.Text
 		if s.Visible && a.editing.IsActive() && (s.ThreadTS != "") == (a.editing.Panel() == PanelThread) {
 			text = a.editing.StashedDraft()
@@ -375,7 +375,7 @@ func (a *App) draftWire(key core.DraftKey, text string) (wire string, ok bool) {
 
 // rememberDraftWire records the wire form of every unsynced slot of
 // outgoingTeamID. Call it before a workspace switch replaces the
-// composers' mention data (channels/users), while outgoingTeamID is
+// composers' mention data (rooms/users), while outgoingTeamID is
 // still the active workspace, so the next sync comparison can still
 // save or discard those slots correctly with the names they were typed
 // against, once that workspace is active again.
@@ -521,7 +521,7 @@ func (a *App) reduceDraftsLoaded(m draftsLoadedMsg) tea.Cmd {
 	// slot that was saved during the request, bring a sent or deleted
 	// draft's row back, or duplicate a row after a hands-off answer.
 	// deletedAt additionally protects a deleted draft that has no
-	// conversation key to touch (unaddressed, Key.ChannelID == "").
+	// conversation key to touch (unaddressed, Key.RoomID == "").
 	d.rows[m.teamID] = mergeDraftRows(d.rows[m.teamID], sortDrafts(m.drafts), d.touched, d.deletedAt, m.issued)
 	if m.teamID != a.activeTeamID {
 		// Restore and vanish-clear read/write the active composers,
@@ -562,11 +562,11 @@ func (a *App) reduceDraftsLoaded(m draftsLoadedMsg) tea.Cmd {
 			continue
 		}
 		c := a.composerFor(key.ThreadTS)
-		cur, visible := c.SlotText(key.TeamID, key.ChannelID, key.ThreadTS)
+		cur, visible := c.SlotText(key.TeamID, key.RoomID, key.ThreadTS)
 		if visible || draftText(cur) != synced {
 			continue
 		}
-		c.ApplyRemoteDraft(key.TeamID, key.ChannelID, key.ThreadTS, "")
+		c.ApplyRemoteDraft(key.TeamID, key.RoomID, key.ThreadTS, "")
 		delete(d.synced, key)
 		delete(d.observed, key)
 		d.touch(key)
@@ -622,14 +622,14 @@ func (a *App) restoreRemoteDraft(dr core.Draft) {
 	}
 	c := a.composerFor(key.ThreadTS)
 	text := draftText(c.MentionsForEdit(dr.Text))
-	cur, visible := c.SlotText(key.TeamID, key.ChannelID, key.ThreadTS)
+	cur, visible := c.SlotText(key.TeamID, key.RoomID, key.ThreadTS)
 	if draftText(cur) != d.synced[key] {
 		return // typed since: mtx's text wins and is saved by the tick
 	}
 	if visible && a.editing.IsActive() && (key.ThreadTS != "") == (a.editing.Panel() == PanelThread) {
 		return
 	}
-	if draftText(cur) == text || c.ApplyRemoteDraft(key.TeamID, key.ChannelID, key.ThreadTS, text) {
+	if draftText(cur) == text || c.ApplyRemoteDraft(key.TeamID, key.RoomID, key.ThreadTS, text) {
 		d.synced[key] = text
 		delete(d.observed, key)
 	}

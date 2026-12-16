@@ -9,7 +9,7 @@ import (
 )
 
 // TypingSendFunc is called to broadcast a typing indicator.
-type TypingSendFunc func(channelID string)
+type TypingSendFunc func(roomID string)
 
 // clipboardWriter creates a Bubble Tea command that copies text. The default
 // emits OSC 52; cmd/mtx can supply a host-specific writer without UI-side I/O.

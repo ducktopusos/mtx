@@ -89,8 +89,8 @@ func TestMentionPickerIncludesUsergroups(t *testing.T) {
 			if u.DisplayName != "backend" {
 				t.Errorf("group DisplayName = %q, want %q", u.DisplayName, "backend")
 			}
-			if !u.InChannel {
-				t.Error("group entry should have InChannel=true")
+			if !u.InRoom {
+				t.Error("group entry should have InRoom=true")
 			}
 		}
 	}
@@ -99,21 +99,21 @@ func TestMentionPickerIncludesUsergroups(t *testing.T) {
 	}
 }
 
-// Groups must survive channel-membership filtering: they are not
-// members of any channel, but pinging them is channel-agnostic.
+// Groups must survive room-membership filtering: they are not
+// members of any room, but pinging them is room-agnostic.
 func TestMentionPickerKeepsGroupsWithMembershipLoaded(t *testing.T) {
 	m := New("general")
 	m.SetUserGroups(map[string]string{"S0AB12CD3": "backend"})
-	m.SetActiveChannel("C1")
+	m.SetActiveRoom("C1")
 	m.SetUsers([]mentionpicker.User{
 		{ID: "U1234", DisplayName: "Alice", Username: "alice"},
 	})
-	m.SetChannelMembership("C1", []string{"U1234"})
+	m.SetRoomMembership("C1", []string{"U1234"})
 
 	for _, u := range m.MentionUsers() {
 		if u.ID == "usergroup:S0AB12CD3" {
-			if !u.InChannel {
-				t.Error("group entry should stay InChannel=true under membership filtering")
+			if !u.InRoom {
+				t.Error("group entry should stay InRoom=true under membership filtering")
 			}
 			return
 		}

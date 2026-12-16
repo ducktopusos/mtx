@@ -37,18 +37,18 @@ const (
 func (b *Backend) Services() core.Services {
 	recent := newRecentEmoji(b.RecentEmojiPath)
 	return core.Services{
-		Channel: core.NewChannelService(core.ChannelServiceFuncs{
-			Fetch:            b.fetchChannel,
+		Room: core.NewRoomService(core.RoomServiceFuncs{
+			Fetch:            b.fetchRoom,
 			FetchOlder:       b.fetchOlder,
 			ReadCache:        b.readCache,
 			MarkRead:         b.markRead,
 			Lookup:           b.lookup,
 			Join:             b.join,
-			Leave:            b.leaveChannel,
+			Leave:            b.leaveRoom,
 			RecordVisit:      b.recordVisit,
 			OpenConversation: b.openConversation,
 			SearchRemote:     b.pendingInvites,
-			SetStarred:       b.setStarred,
+			SetFavourite:     b.setStarred,
 		}),
 		Message: core.NewMessageService(core.MessageServiceFuncs{
 			Send:      b.sendMessage,
@@ -70,7 +70,7 @@ func (b *Backend) Services() core.Services {
 		Unread:    core.NewUnreadService(b.ReadStates, b.UnreadWorkspaces),
 		Workspace: core.NewWorkspaceService(b.switchWorkspace),
 		Search: core.NewSearchService(core.SearchServiceFuncs{
-			SearchChannel:   b.searchChannel,
+			SearchRoom:      b.searchRoom,
 			SearchWorkspace: b.searchWorkspace,
 		}),
 		File:    core.NewFileService(b.upload, b.download),
@@ -81,13 +81,13 @@ func (b *Backend) Services() core.Services {
 // ---------------------------------------------------------------------------
 // history
 
-// page collects up to minPageRows channel rows (thread replies excluded)
+// page collects up to minPageRows room rows (thread replies excluded)
 // older than before (0 = newest), oldest first.
-func (b *Backend) page(ctx context.Context, roomID id.RoomID, before database.TimelineRowID) ([]*database.Event, error) {
+func (b *Backend) page(ctx context.Context, mxRoomID id.RoomID, before database.TimelineRowID) ([]*database.Event, error) {
 	var collected []*database.Event
 	rows := 0
 	for try := 0; try < maxPageTry && rows < minPageRows; try++ {
-		resp, err := b.cli.Paginate(ctx, roomID, before, pageSize, false)
+		resp, err := b.cli.Paginate(ctx, mxRoomID, before, pageSize, false)
 		if err != nil {
 			return nil, err
 		}
@@ -118,22 +118,22 @@ func (b *Backend) page(ctx context.Context, roomID id.RoomID, before database.Ti
 	return out, nil
 }
 
-func (b *Backend) fetchChannel(channelID ids.ChannelID, _ string) core.Msg {
+func (b *Backend) fetchRoom(roomID ids.RoomID, _ string) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
+	mxRoomID := id.RoomID(roomID)
 	b.mu.Lock()
-	b.activeRoom = roomID
+	b.activeRoom = mxRoomID
 	b.mu.Unlock()
-	evts, err := b.page(ctx, roomID, 0)
+	evts, err := b.page(ctx, mxRoomID, 0)
 	if err != nil {
 		return ui.ToastMsg{Text: "Loading messages failed: " + err.Error()}
 	}
-	items := b.convert(ctx, roomID, evts)
+	items := b.convert(ctx, mxRoomID, evts)
 	if items == nil {
 		items = []messages.MessageItem{}
 	}
-	b.recheckUndecrypted(roomID, evts)
-	lastRead := b.lastReadTS(ctx, roomID)
+	b.recheckUndecrypted(mxRoomID, evts)
+	lastRead := b.lastReadTS(ctx, mxRoomID)
 	// Having sent a message implies having read up to it, even when the
 	// read receipt lags behind (e.g. sent from another client).
 	me := string(b.UserID())
@@ -145,34 +145,34 @@ func (b *Backend) fetchChannel(channelID ids.ChannelID, _ string) core.Msg {
 	var marked string
 	if n := len(items); n > 0 {
 		marked = items[n-1].TS
-		go b.markRead(channelID, ids.MessageTS(marked))
+		go b.markRead(roomID, ids.MessageTS(marked))
 	}
-	return ui.MessagesLoadedMsg{ChannelID: string(channelID), Messages: items, LastReadTS: lastRead, MarkedTS: marked}
+	return ui.MessagesLoadedMsg{RoomID: string(roomID), Messages: items, LastReadTS: lastRead, MarkedTS: marked}
 }
 
-func (b *Backend) fetchOlder(channelID ids.ChannelID, oldestTS ids.MessageTS) core.Msg {
+func (b *Backend) fetchOlder(roomID ids.RoomID, oldestTS ids.MessageTS) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	row, ok := b.idx.timelineRow(roomID, string(oldestTS))
+	mxRoomID := id.RoomID(roomID)
+	row, ok := b.idx.timelineRow(mxRoomID, string(oldestTS))
 	if !ok {
-		evt, err := b.eventForTS(ctx, roomID, string(oldestTS))
+		evt, err := b.eventForTS(ctx, mxRoomID, string(oldestTS))
 		if err != nil {
-			return ui.OlderMessagesLoadedMsg{ChannelID: string(channelID), AnchorTS: string(oldestTS)}
+			return ui.OlderMessagesLoadedMsg{RoomID: string(roomID), AnchorTS: string(oldestTS)}
 		}
-		err = b.cli.DB.QueryRow(ctx, `SELECT rowid FROM timeline WHERE room_id = $1 AND event_rowid = $2`, roomID, evt.RowID).Scan(&row)
+		err = b.cli.DB.QueryRow(ctx, `SELECT rowid FROM timeline WHERE room_id = $1 AND event_rowid = $2`, mxRoomID, evt.RowID).Scan(&row)
 		if err != nil {
-			return ui.OlderMessagesLoadedMsg{ChannelID: string(channelID), AnchorTS: string(oldestTS)}
+			return ui.OlderMessagesLoadedMsg{RoomID: string(roomID), AnchorTS: string(oldestTS)}
 		}
 	}
-	evts, err := b.page(ctx, roomID, row)
+	evts, err := b.page(ctx, mxRoomID, row)
 	if err != nil {
 		return ui.ToastMsg{Text: "Loading history failed: " + err.Error()}
 	}
-	b.recheckUndecrypted(roomID, evts)
+	b.recheckUndecrypted(mxRoomID, evts)
 	return ui.OlderMessagesLoadedMsg{
-		ChannelID: string(channelID),
-		AnchorTS:  string(oldestTS),
-		Messages:  b.convert(ctx, roomID, evts),
+		RoomID:   string(roomID),
+		AnchorTS: string(oldestTS),
+		Messages: b.convert(ctx, mxRoomID, evts),
 	}
 }
 
@@ -182,7 +182,7 @@ func (b *Backend) fetchOlder(channelID ids.ChannelID, oldestTS ids.MessageTS) co
 // is overwritten by the page's stale placeholder. A short while after the
 // page is handed over, re-read its undecryptable rows and push any that
 // have since been decrypted.
-func (b *Backend) recheckUndecrypted(roomID id.RoomID, evts []*database.Event) {
+func (b *Backend) recheckUndecrypted(mxRoomID id.RoomID, evts []*database.Event) {
 	var pending []database.EventRowID
 	for _, evt := range evts {
 		if effectiveType(evt) == event.EventEncrypted.Type {
@@ -210,7 +210,7 @@ func (b *Backend) recheckUndecrypted(roomID id.RoomID, evts []*database.Event) {
 				}
 			}
 			if len(decrypted) > 0 {
-				b.handleDecrypted(&jsoncmd.EventsDecrypted{RoomID: roomID, Events: decrypted})
+				b.handleDecrypted(&jsoncmd.EventsDecrypted{RoomID: mxRoomID, Events: decrypted})
 			}
 			if len(pending) == 0 {
 				return
@@ -220,11 +220,11 @@ func (b *Backend) recheckUndecrypted(roomID id.RoomID, evts []*database.Event) {
 }
 
 // readCache serves the latest page straight from the local database so a
-// channel switch paints before Fetch returns.
-func (b *Backend) readCache(channelID ids.ChannelID) []core.MessageItem {
+// room switch paints before Fetch returns.
+func (b *Backend) readCache(roomID ids.RoomID) []core.MessageItem {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	evts, err := b.cli.DB.Timeline.Get(ctx, roomID, pageSize, 0)
+	mxRoomID := id.RoomID(roomID)
+	evts, err := b.cli.DB.Timeline.Get(ctx, mxRoomID, pageSize, 0)
 	if err != nil || len(evts) == 0 {
 		return nil
 	}
@@ -235,81 +235,81 @@ func (b *Backend) readCache(channelID ids.ChannelID) []core.MessageItem {
 			rows = append(rows, evt)
 		}
 	}
-	return b.convert(ctx, roomID, rows)
+	return b.convert(ctx, mxRoomID, rows)
 }
 
 // lastReadTS is the TS of the event the user's own read receipt points at.
-func (b *Backend) lastReadTS(ctx context.Context, roomID id.RoomID) string {
+func (b *Backend) lastReadTS(ctx context.Context, mxRoomID id.RoomID) string {
 	var evtID id.EventID
 	err := b.cli.DB.QueryRow(ctx, `
 		SELECT event_id FROM receipt
 		WHERE room_id = $1 AND user_id = $2 AND receipt_type = 'm.read' AND thread_id IN ('', 'main')
-		ORDER BY timestamp DESC LIMIT 1`, roomID, b.UserID()).Scan(&evtID)
+		ORDER BY timestamp DESC LIMIT 1`, mxRoomID, b.UserID()).Scan(&evtID)
 	if err != nil || evtID == "" {
 		return ""
 	}
-	ts, _ := b.tsForEvent(ctx, roomID, evtID)
+	ts, _ := b.tsForEvent(ctx, mxRoomID, evtID)
 	return ts
 }
 
-func (b *Backend) markRead(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
+func (b *Backend) markRead(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	evt, err := b.eventForTS(ctx, roomID, string(ts))
+	mxRoomID := id.RoomID(roomID)
+	evt, err := b.eventForTS(ctx, mxRoomID, string(ts))
 	if err != nil {
 		return nil
 	}
-	if err := b.cli.MarkRead(ctx, roomID, evt.ID, event.ReceiptTypeRead); err != nil {
+	if err := b.cli.MarkRead(ctx, mxRoomID, evt.ID, event.ReceiptTypeRead); err != nil {
 		b.log.Warn().Err(err).Msg("marking room read")
 		return nil
 	}
 	b.mu.Lock()
-	if r := b.rooms[roomID]; r != nil {
+	if r := b.rooms[mxRoomID]; r != nil {
 		cp := *r
 		cp.UnreadCounts = database.UnreadCounts{}
-		b.rooms[roomID] = &cp
+		b.rooms[mxRoomID] = &cp
 	}
 	b.mu.Unlock()
-	b.emit(ui.ReadStateChangedMsg{WorkspaceID: string(b.UserID()), ChannelID: string(channelID)})
-	return ui.ChannelMarkedReadMsg{ChannelID: string(channelID)}
+	b.emit(ui.ReadStateChangedMsg{WorkspaceID: string(b.UserID()), RoomID: string(roomID)})
+	return ui.RoomMarkedReadMsg{RoomID: string(roomID)}
 }
 
-func (b *Backend) lookup(channelID ids.ChannelID) (string, string, bool) {
-	r := b.room(id.RoomID(channelID))
+func (b *Backend) lookup(roomID ids.RoomID) (string, string, bool) {
+	r := b.room(id.RoomID(roomID))
 	if r == nil {
 		return "", "", false
 	}
 	return roomName(r), roomType(r), true
 }
 
-func (b *Backend) recordVisit(channelID ids.ChannelID) {
+func (b *Backend) recordVisit(roomID ids.RoomID) {
 	b.mu.Lock()
-	b.activeRoom = id.RoomID(channelID)
+	b.activeRoom = id.RoomID(roomID)
 	b.mu.Unlock()
 }
 
 // join accepts an invite (or joins a public room by ID).
 
-func (b *Backend) leaveChannel(channelID ids.ChannelID, channelName string) core.Msg {
+func (b *Backend) leaveRoom(roomID ids.RoomID, roomName string) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	if _, err := b.cli.Client.LeaveRoom(ctx, roomID); err != nil {
-		b.log.Warn().Err(err).Str("room", string(channelID)).Msg("leave room")
-		return ui.ChannelLeaveFailedMsg{ID: string(channelID), Name: channelName, Err: err}
+	mxRoomID := id.RoomID(roomID)
+	if _, err := b.cli.Client.LeaveRoom(ctx, mxRoomID); err != nil {
+		b.log.Warn().Err(err).Str("room", string(roomID)).Msg("leave room")
+		return ui.RoomLeaveFailedMsg{ID: string(roomID), Name: roomName, Err: err}
 	}
-	return ui.ChannelLeftMsg{ID: string(channelID), Name: channelName}
+	return ui.RoomLeftMsg{ID: string(roomID), Name: roomName}
 }
-func (b *Backend) join(channelID ids.ChannelID, name string) core.Msg {
+func (b *Backend) join(roomID ids.RoomID, name string) core.Msg {
 	ctx := b.ctx()
-	inviter, direct := b.directInviter(id.RoomID(channelID))
-	_, err := b.cli.Client.JoinRoomByID(ctx, id.RoomID(channelID))
+	inviter, direct := b.directInviter(id.RoomID(roomID))
+	_, err := b.cli.Client.JoinRoomByID(ctx, id.RoomID(roomID))
 	if err != nil {
-		return ui.ChannelJoinFailedMsg{ID: string(channelID), Name: name, Err: err}
+		return ui.RoomJoinFailedMsg{ID: string(roomID), Name: name, Err: err}
 	}
 	if direct {
 		// The inviter's client records the DM in their m.direct; record
 		// it in ours too so it is listed with direct messages.
-		if err := b.cli.ConvertToDM(ctx, id.RoomID(channelID), inviter); err != nil {
+		if err := b.cli.ConvertToDM(ctx, id.RoomID(roomID), inviter); err != nil {
 			b.log.Warn().Err(err).Msg("marking joined room as DM")
 		}
 	}
@@ -319,24 +319,24 @@ func (b *Backend) join(channelID ids.ChannelID, name string) core.Msg {
 	// Wait for the joined room to arrive through sync so it is known
 	// when the TUI opens it.
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
-		if r := b.room(id.RoomID(channelID)); r != nil {
+		if r := b.room(id.RoomID(roomID)); r != nil {
 			name = roomName(r)
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return ui.ChannelJoinedMsg{ID: string(channelID), Name: name}
+	return ui.RoomJoinedMsg{ID: string(roomID), Name: name}
 }
 
 // ---------------------------------------------------------------------------
 // threads
 
-func (b *Backend) threadEvents(ctx context.Context, roomID id.RoomID, threadTS string) (*database.Event, []*database.Event, error) {
-	root, err := b.eventForTS(ctx, roomID, threadTS)
+func (b *Backend) threadEvents(ctx context.Context, mxRoomID id.RoomID, threadTS string) (*database.Event, []*database.Event, error) {
+	root, err := b.eventForTS(ctx, mxRoomID, threadTS)
 	if err != nil {
 		return nil, nil, err
 	}
-	replies, err := b.cli.DB.Event.GetRelatedEvents(ctx, roomID, root.ID, event.RelThread, "")
+	replies, err := b.cli.DB.Event.GetRelatedEvents(ctx, mxRoomID, root.ID, event.RelThread, "")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -346,26 +346,26 @@ func (b *Backend) threadEvents(ctx context.Context, roomID id.RoomID, threadTS s
 	return root, replies, nil
 }
 
-func (b *Backend) fetchThread(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+func (b *Backend) fetchThread(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 	ctx := b.ctx()
-	_, replies, err := b.threadEvents(ctx, id.RoomID(channelID), string(threadTS))
+	_, replies, err := b.threadEvents(ctx, id.RoomID(roomID), string(threadTS))
 	if err != nil {
 		return ui.ThreadRepliesLoadedMsg{ThreadTS: string(threadTS)}
 	}
-	items := b.convert(ctx, id.RoomID(channelID), replies)
+	items := b.convert(ctx, id.RoomID(roomID), replies)
 	if items == nil {
 		items = []messages.MessageItem{}
 	}
 	return ui.ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: items}
 }
 
-func (b *Backend) threadCache(channelID ids.ChannelID, threadTS ids.ThreadTS) []core.MessageItem {
+func (b *Backend) threadCache(roomID ids.RoomID, threadTS ids.ThreadTS) []core.MessageItem {
 	ctx := b.ctx()
-	root, replies, err := b.threadEvents(ctx, id.RoomID(channelID), string(threadTS))
+	root, replies, err := b.threadEvents(ctx, id.RoomID(roomID), string(threadTS))
 	if err != nil {
 		return nil
 	}
-	return b.convert(ctx, id.RoomID(channelID), append([]*database.Event{root}, replies...))
+	return b.convert(ctx, id.RoomID(roomID), append([]*database.Event{root}, replies...))
 }
 
 // ---------------------------------------------------------------------------
@@ -384,7 +384,7 @@ func (b *Backend) prepareText(text string) (string, *event.Mentions) {
 		mentions.Add(userID)
 		return fmt.Sprintf("[%s](%s)", b.displayName(userID), userID.URI().MatrixToURL())
 	})
-	for _, special := range []string{"<!here>", "<!channel>", "<!everyone>"} {
+	for _, special := range []string{"<!here>", "<!room>", "<!everyone>"} {
 		if strings.Contains(text, special) {
 			mentions.Room = true
 			text = strings.ReplaceAll(text, special, "@room")
@@ -398,56 +398,56 @@ func (b *Backend) prepareText(text string) (string, *event.Mentions) {
 	return text, mentions
 }
 
-func (b *Backend) sendText(ctx context.Context, roomID id.RoomID, text string, rel *event.RelatesTo) (messages.MessageItem, error) {
+func (b *Backend) sendText(ctx context.Context, mxRoomID id.RoomID, text string, rel *event.RelatesTo) (messages.MessageItem, error) {
 	body, mentions := b.prepareText(text)
 	evt, err := b.sendAndWait(func() (*database.Event, error) {
-		return b.cli.SendMessage(ctx, roomID, nil, nil, body, rel, mentions, nil)
+		return b.cli.SendMessage(ctx, mxRoomID, nil, nil, body, rel, mentions, nil)
 	})
 	if err != nil {
 		return messages.MessageItem{}, err
 	}
-	items := b.convert(ctx, roomID, []*database.Event{evt})
+	items := b.convert(ctx, mxRoomID, []*database.Event{evt})
 	if len(items) == 0 {
 		return messages.MessageItem{}, fmt.Errorf("sent event is not displayable")
 	}
 	return items[0], nil
 }
 
-func (b *Backend) sendMessage(channelID ids.ChannelID, text string) core.Msg {
-	item, err := b.sendText(b.ctx(), id.RoomID(channelID), text, nil)
+func (b *Backend) sendMessage(roomID ids.RoomID, text string) core.Msg {
+	item, err := b.sendText(b.ctx(), id.RoomID(roomID), text, nil)
 	if err != nil {
-		return ui.MessageSendFailedMsg{ChannelID: string(channelID), Reason: err.Error()}
+		return ui.MessageSendFailedMsg{RoomID: string(roomID), Reason: err.Error()}
 	}
 	// Sending implies having read the room up to the sent message (the
 	// server counts it so); move the TUI's read cursor there too, the way
-	// Matrix's channel_marked echo did, so the "new" divider doesn't sit
+	// Matrix's room_marked echo did, so the "new" divider doesn't sit
 	// above your own message.
-	b.emit(ui.ChannelMarkedRemoteMsg{ChannelID: string(channelID), TS: item.TS})
-	return ui.MessageSentMsg{ChannelID: string(channelID), Message: item}
+	b.emit(ui.RoomMarkedRemoteMsg{RoomID: string(roomID), TS: item.TS})
+	return ui.MessageSentMsg{RoomID: string(roomID), Message: item}
 }
 
-func (b *Backend) replyMessage(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) core.Msg {
+func (b *Backend) replyMessage(roomID ids.RoomID, replyToTS ids.MessageTS, text string) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	target, err := b.eventForTS(ctx, roomID, string(replyToTS))
+	mxRoomID := id.RoomID(roomID)
+	target, err := b.eventForTS(ctx, mxRoomID, string(replyToTS))
 	if err != nil {
-		return ui.MessageSendFailedMsg{ChannelID: string(channelID), Reason: err.Error()}
+		return ui.MessageSendFailedMsg{RoomID: string(roomID), Reason: err.Error()}
 	}
 	rel := &event.RelatesTo{InReplyTo: &event.InReplyTo{EventID: target.ID}}
-	item, err := b.sendText(ctx, roomID, text, rel)
+	item, err := b.sendText(ctx, mxRoomID, text, rel)
 	if err != nil {
-		return ui.MessageSendFailedMsg{ChannelID: string(channelID), Reason: err.Error()}
+		return ui.MessageSendFailedMsg{RoomID: string(roomID), Reason: err.Error()}
 	}
-	b.emit(ui.ChannelMarkedRemoteMsg{ChannelID: string(channelID), TS: item.TS})
-	return ui.MessageSentMsg{ChannelID: string(channelID), Message: item}
+	b.emit(ui.RoomMarkedRemoteMsg{RoomID: string(roomID), TS: item.TS})
+	return ui.MessageSentMsg{RoomID: string(roomID), Message: item}
 }
 
-func (b *Backend) sendReply(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, _ bool) core.Msg {
+func (b *Backend) sendReply(roomID ids.RoomID, threadTS ids.ThreadTS, text string, _ bool) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	root, replies, err := b.threadEvents(ctx, roomID, string(threadTS))
+	mxRoomID := id.RoomID(roomID)
+	root, replies, err := b.threadEvents(ctx, mxRoomID, string(threadTS))
 	if err != nil {
-		return ui.ThreadReplySendFailedMsg{ChannelID: string(channelID), ThreadTS: string(threadTS), Reason: err.Error()}
+		return ui.ThreadReplySendFailedMsg{RoomID: string(roomID), ThreadTS: string(threadTS), Reason: err.Error()}
 	}
 	// Thread replies carry a fallback reply to the latest event in the
 	// thread for clients without thread support.
@@ -456,27 +456,27 @@ func (b *Backend) sendReply(channelID ids.ChannelID, threadTS ids.ThreadTS, text
 		latest = replies[n-1].ID
 	}
 	rel := (&event.RelatesTo{}).SetThread(root.ID, latest)
-	item, err := b.sendText(ctx, roomID, text, rel)
+	item, err := b.sendText(ctx, mxRoomID, text, rel)
 	if err != nil {
-		return ui.ThreadReplySendFailedMsg{ChannelID: string(channelID), ThreadTS: string(threadTS), Reason: err.Error()}
+		return ui.ThreadReplySendFailedMsg{RoomID: string(roomID), ThreadTS: string(threadTS), Reason: err.Error()}
 	}
-	return ui.ThreadReplySentMsg{ChannelID: string(channelID), ThreadTS: string(threadTS), Message: item}
+	return ui.ThreadReplySentMsg{RoomID: string(roomID), ThreadTS: string(threadTS), Message: item}
 }
 
-func (b *Backend) editMessage(channelID ids.ChannelID, ts ids.MessageTS, text string) core.Msg {
+func (b *Backend) editMessage(roomID ids.RoomID, ts ids.MessageTS, text string) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	target, err := b.eventForTS(ctx, roomID, string(ts))
+	mxRoomID := id.RoomID(roomID)
+	target, err := b.eventForTS(ctx, mxRoomID, string(ts))
 	if err == nil {
 		body, mentions := b.prepareText(text)
-		_, err = b.cli.SendMessage(ctx, roomID, nil, nil, body, (&event.RelatesTo{}).SetReplace(target.ID), mentions, nil)
+		_, err = b.cli.SendMessage(ctx, mxRoomID, nil, nil, body, (&event.RelatesTo{}).SetReplace(target.ID), mentions, nil)
 	}
-	return ui.MessageEditedMsg{ChannelID: string(channelID), TS: string(ts), Err: err}
+	return ui.MessageEditedMsg{RoomID: string(roomID), TS: string(ts), Err: err}
 }
 
-func (b *Backend) permalink(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
-	roomID := id.RoomID(string(channelID))
-	if roomID == "" || ts == "" {
+func (b *Backend) permalink(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
+	mxRoomID := id.RoomID(string(roomID))
+	if mxRoomID == "" || ts == "" {
 		return "", nil
 	}
 	targetTS := string(ts)
@@ -485,45 +485,45 @@ func (b *Backend) permalink(ctx context.Context, channelID ids.ChannelID, ts ids
 		// carried for callers that need thread context. Keep target as ts.
 		targetTS = string(ts)
 	}
-	evt, err := b.eventForTS(ctx, roomID, targetTS)
+	evt, err := b.eventForTS(ctx, mxRoomID, targetTS)
 	if err != nil {
 		return "", err
 	}
 	if evt == nil || evt.ID == "" {
 		return "", nil
 	}
-	return "https://matrix.to/#/" + url.PathEscape(roomID.String()) + "/" + url.PathEscape(evt.ID.String()), nil
+	return "https://matrix.to/#/" + url.PathEscape(mxRoomID.String()) + "/" + url.PathEscape(evt.ID.String()), nil
 }
 
-func (b *Backend) forwardMessage(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (core.ForwardResult, error) {
-	link, err := b.permalink(ctx, sourceChannelID, ts, threadTS)
+func (b *Backend) forwardMessage(ctx context.Context, teamID string, sourceRoomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationRoomID ids.RoomID) (core.ForwardResult, error) {
+	link, err := b.permalink(ctx, sourceRoomID, ts, threadTS)
 	if err != nil {
 		return core.ForwardResult{}, err
 	}
 	if link == "" {
 		return core.ForwardResult{}, fmt.Errorf("could not resolve message link")
 	}
-	item, err := b.sendText(ctx, id.RoomID(destinationChannelID), link, nil)
+	item, err := b.sendText(ctx, id.RoomID(destinationRoomID), link, nil)
 	if err != nil {
 		return core.ForwardResult{}, err
 	}
 	return core.ForwardResult{TS: ids.MessageTS(item.TS), Text: link}, nil
 }
 
-func (b *Backend) deleteMessage(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
+func (b *Backend) deleteMessage(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	target, err := b.eventForTS(ctx, roomID, string(ts))
+	mxRoomID := id.RoomID(roomID)
+	target, err := b.eventForTS(ctx, mxRoomID, string(ts))
 	if err == nil {
-		_, err = b.cli.Client.RedactEvent(ctx, roomID, target.ID)
+		_, err = b.cli.Client.RedactEvent(ctx, mxRoomID, target.ID)
 	}
-	return ui.MessageDeletedMsg{ChannelID: string(channelID), TS: string(ts), Err: err}
+	return ui.MessageDeletedMsg{RoomID: string(roomID), TS: string(ts), Err: err}
 }
 
-func (b *Backend) addReaction(channelID ids.ChannelID, ts ids.MessageTS, emojiName string) error {
+func (b *Backend) addReaction(roomID ids.RoomID, ts ids.MessageTS, emojiName string) error {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	target, err := b.eventForTS(ctx, roomID, string(ts))
+	mxRoomID := id.RoomID(roomID)
+	target, err := b.eventForTS(ctx, mxRoomID, string(ts))
 	if err != nil {
 		return err
 	}
@@ -532,25 +532,25 @@ func (b *Backend) addReaction(channelID ids.ChannelID, ts ids.MessageTS, emojiNa
 		EventID: target.ID,
 		Key:     reactionKey(emojiName),
 	}}
-	_, err = b.cli.Send(ctx, roomID, event.EventReaction, content, false, true)
+	_, err = b.cli.Send(ctx, mxRoomID, event.EventReaction, content, false, true)
 	return err
 }
 
-func (b *Backend) removeReaction(channelID ids.ChannelID, ts ids.MessageTS, emojiName string) error {
+func (b *Backend) removeReaction(roomID ids.RoomID, ts ids.MessageTS, emojiName string) error {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
-	target, err := b.eventForTS(ctx, roomID, string(ts))
+	mxRoomID := id.RoomID(roomID)
+	target, err := b.eventForTS(ctx, mxRoomID, string(ts))
 	if err != nil {
 		return err
 	}
-	res, err := b.cli.DB.Event.GetReactions(ctx, roomID, target.ID)
+	res, err := b.cli.DB.Event.GetReactions(ctx, mxRoomID, target.ID)
 	if err != nil {
 		return err
 	}
 	me := b.UserID()
 	for _, evt := range res[target.ID].Events {
 		if evt.Sender == me && evt.RedactedBy == "" && reactionName(reactionKeyOf(evt)) == emojiName {
-			_, err = b.cli.Client.RedactEvent(ctx, roomID, evt.ID)
+			_, err = b.cli.Client.RedactEvent(ctx, mxRoomID, evt.ID)
 			return err
 		}
 	}
@@ -558,20 +558,20 @@ func (b *Backend) removeReaction(channelID ids.ChannelID, ts ids.MessageTS, emoj
 }
 
 // typingSent throttles typing notifications to one per few seconds per room.
-func (b *Backend) sendTyping(channelID string) {
+func (b *Backend) sendTyping(roomID string) {
 	b.mu.Lock()
 	if b.typingSent == nil {
 		b.typingSent = map[id.RoomID]time.Time{}
 	}
-	roomID := id.RoomID(channelID)
-	if time.Since(b.typingSent[roomID]) < 4*time.Second {
+	mxRoomID := id.RoomID(roomID)
+	if time.Since(b.typingSent[mxRoomID]) < 4*time.Second {
 		b.mu.Unlock()
 		return
 	}
-	b.typingSent[roomID] = time.Now()
+	b.typingSent[mxRoomID] = time.Now()
 	b.mu.Unlock()
 	go func() {
-		_ = b.cli.SetTyping(b.ctx(), roomID, 6*time.Second)
+		_ = b.cli.SetTyping(b.ctx(), mxRoomID, 6*time.Second)
 	}()
 }
 
@@ -598,7 +598,7 @@ func (b *Backend) openConversation(userIDs []string, requestID uint64) core.Cmd 
 			}
 			b.mu.Unlock()
 			if existing != "" {
-				return ui.NewMessageOpenedMsg{ChannelID: string(existing), AlreadyOpen: true, UserIDs: userIDs, RequestID: requestID}
+				return ui.NewMessageOpenedMsg{RoomID: string(existing), AlreadyOpen: true, UserIDs: userIDs, RequestID: requestID}
 			}
 		}
 		resp, err := b.cli.Client.CreateRoom(ctx, &mautrix.ReqCreateRoom{
@@ -626,7 +626,7 @@ func (b *Backend) openConversation(userIDs []string, requestID uint64) core.Cmd 
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
-		return ui.NewMessageOpenedMsg{ChannelID: string(resp.RoomID), UserIDs: userIDs, RequestID: requestID}
+		return ui.NewMessageOpenedMsg{RoomID: string(resp.RoomID), UserIDs: userIDs, RequestID: requestID}
 	}
 }
 
@@ -651,12 +651,12 @@ func (b *Backend) profile(_ context.Context, teamID, userID string) (core.UserPr
 	return p, nil
 }
 
-func (b *Backend) setStarred(teamID ids.TeamID, channelID ids.ChannelID, starred bool) core.Cmd {
-	roomID := id.RoomID(string(channelID))
+func (b *Backend) setStarred(teamID ids.TeamID, roomID ids.RoomID, favourite bool) core.Cmd {
+	mxRoomID := id.RoomID(string(roomID))
 	tid := string(teamID)
-	cid := string(channelID)
+	cid := string(roomID)
 	return func() core.Msg {
-		err := b.setStarredRoom(b.ctx(), roomID, starred)
-		return ui.ChannelStarSetMsg{TeamID: tid, ChannelID: cid, Starred: starred, Err: err}
+		err := b.setFavouriteRoom(b.ctx(), mxRoomID, favourite)
+		return ui.RoomFavouriteSetMsg{TeamID: tid, RoomID: cid, Starred: favourite, Err: err}
 	}
 }

@@ -14,10 +14,10 @@
 // focus (and, at the FocusMsg catch-up, of whether its pane is still
 // drawn: dropMarksForHiddenPanes).
 //
-// Why the App tracks this at all: a channel being *selected* does not
+// Why the App tracks this at all: a room being *selected* does not
 // mean the user can see it. mtx may be sitting in a background
 // terminal, an inactive tmux window, or an unfocused tmux pane with
-// the same channel still selected. Read-marking that follows selection
+// the same room still selected. Read-marking that follows selection
 // alone would diverge from Matrix's own read state and suppress mobile
 // notifications for messages the user never saw.
 package ui
@@ -37,10 +37,10 @@ var reduceFocus reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		a.focusEverReported = true
 		// Not gated on autoMarkArmed: reaching this arm is itself the
 		// proof that arming waits for, and the user is by now looking
-		// at the channel. Catch-up — marks staged while blurred, or
+		// at the room. Catch-up — marks staged while blurred, or
 		// staged inside tmux before arming, go out now. Without this,
 		// a user who alt-tabs back, reads everything, and never
-		// switches channels leaves the channel unread on Matrix.
+		// switches rooms leaves the room unread on Matrix.
 		a.dropMarksForHiddenPanes()
 		return a.flushPendingMarks(), true
 
@@ -72,10 +72,10 @@ var reduceFocus reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 // marks were staged for arrivals the user saw, and hiding the pane
 // within the debounce must not make a read message unread.
 func (a *App) dropMarksForHiddenPanes() {
-	channelDrawn, threadDrawn := a.contentPanesDrawn()
+	roomDrawn, threadDrawn := a.contentPanesDrawn()
 	dropped := false
-	if !channelDrawn && a.pendingChannelMark.ts != "" {
-		a.pendingChannelMark = pendingChannelMarkState{}
+	if !roomDrawn && a.pendingRoomMark.ts != "" {
+		a.pendingRoomMark = pendingRoomMarkState{}
 		dropped = true
 	}
 	if !threadDrawn && a.pendingThreadMark.ts != "" {

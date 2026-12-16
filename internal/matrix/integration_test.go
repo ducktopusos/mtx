@@ -152,13 +152,13 @@ func TestIntegration(t *testing.T) {
 		t.Fatalf("create room: %v", err)
 	}
 	room := resp.RoomID
-	ch := ids.ChannelID(room)
+	ch := ids.RoomID(room)
 
-	// bob sees the invite and accepts it through the channel service.
+	// bob sees the invite and accepts it through the room service.
 	bob.await("invite", func(m tea.Msg) bool { return bob.b.hasInvite(room) })
 	if msg := bob.b.join(ch, "test"); msg == nil {
 		t.Fatal("join returned nil")
-	} else if f, ok := msg.(ui.ChannelJoinFailedMsg); ok {
+	} else if f, ok := msg.(ui.RoomJoinFailedMsg); ok {
 		t.Fatalf("join: %v", f.Err)
 	}
 	alice.await("bob joined room list", func(m tea.Msg) bool { return alice.b.room(room) != nil })
@@ -184,7 +184,7 @@ func TestIntegration(t *testing.T) {
 	}
 	got := bob.await("hello message", func(m tea.Msg) bool {
 		n, ok := m.(ui.NewMessageMsg)
-		return ok && n.ChannelID == string(room) && n.Message.UserID == string(u1) && !n.Message.IsEdited
+		return ok && n.RoomID == string(room) && n.Message.UserID == string(u1) && !n.Message.IsEdited
 	}).(ui.NewMessageMsg)
 	rootTS := got.Message.TS // bob's ID for the root
 	if got.Message.Text == "" || strings.Contains(got.Message.Text, "Unable to decrypt") {
@@ -231,15 +231,15 @@ func TestIntegration(t *testing.T) {
 	})
 
 	// --- history: root shows the edit, reply count and reaction ---
-	loaded, ok := bob.b.fetchChannel(ch, "").(ui.MessagesLoadedMsg)
+	loaded, ok := bob.b.fetchRoom(ch, "").(ui.MessagesLoadedMsg)
 	if !ok {
-		t.Fatal("fetchChannel did not return MessagesLoadedMsg")
+		t.Fatal("fetchRoom did not return MessagesLoadedMsg")
 	}
 	var root *struct{}
 	for _, item := range loaded.Messages {
 		if item.TS != rootTS {
 			if item.ThreadTS != "" && item.ThreadTS != item.TS {
-				t.Errorf("thread reply leaked into channel history: %+v", item)
+				t.Errorf("thread reply leaked into room history: %+v", item)
 			}
 			continue
 		}
@@ -272,7 +272,7 @@ func TestIntegration(t *testing.T) {
 	})
 
 	// --- local search over decrypted text ---
-	res := bob.b.searchChannel(ch, "hello").(ui.ChannelSearchResultsMsg)
+	res := bob.b.searchRoom(ch, "hello").(ui.RoomSearchResultsMsg)
 	if res.Err != nil || len(res.TSes) == 0 {
 		t.Errorf("search: err=%v tses=%v", res.Err, res.TSes)
 	}
@@ -297,7 +297,7 @@ func TestIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := false
-	for _, c := range ws.Channels {
+	for _, c := range ws.Rooms {
 		if c.ID == string(room) {
 			found = true
 			if c.Type != "private" {
@@ -306,7 +306,7 @@ func TestIntegration(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("room missing from workspace channels")
+		t.Errorf("room missing from workspace rooms")
 	}
 	if ws.UserNames[string(u1)] == "" {
 		t.Errorf("alice's name missing from user names")
@@ -324,10 +324,10 @@ func TestIntegration(t *testing.T) {
 
 	// --- direct messages ---
 	opened := alice.b.openConversation([]string{string(u2)}, 7)().(ui.NewMessageOpenedMsg)
-	if opened.AlreadyOpen || opened.ChannelID == "" {
+	if opened.AlreadyOpen || opened.RoomID == "" {
 		t.Fatalf("open DM: %+v", opened)
 	}
-	dm := id.RoomID(opened.ChannelID)
+	dm := id.RoomID(opened.RoomID)
 	alice.await("alice's DM marked direct", func(tea.Msg) bool {
 		r := alice.b.room(dm)
 		return r != nil && roomType(r) == "dm"
@@ -336,7 +336,7 @@ func TestIntegration(t *testing.T) {
 	if inv := bob.b.pendingInvites(""); len(inv) != 1 || inv[0].ID != string(dm) {
 		t.Errorf("pending invites = %+v", inv)
 	}
-	if j, ok := bob.b.join(ids.ChannelID(dm), "").(ui.ChannelJoinedMsg); !ok {
+	if j, ok := bob.b.join(ids.RoomID(dm), "").(ui.RoomJoinedMsg); !ok {
 		t.Fatalf("join DM failed")
 	} else if j.Name == "" {
 		t.Errorf("joined DM has no name")
@@ -346,7 +346,7 @@ func TestIntegration(t *testing.T) {
 		return r != nil && roomType(r) == "dm"
 	})
 	again := alice.b.openConversation([]string{string(u2)}, 8)().(ui.NewMessageOpenedMsg)
-	if !again.AlreadyOpen || again.ChannelID != string(dm) {
+	if !again.AlreadyOpen || again.RoomID != string(dm) {
 		t.Errorf("reopening DM created a new room: %+v", again)
 	}
 }

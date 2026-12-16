@@ -12,7 +12,7 @@
 //
 // The rail and sidebar still render normally above the preview
 // so the user can see context (which workspace is active, which
-// channel the preview was opened from).
+// room the preview was opened from).
 //
 // Caller is responsible for the visibility gate; this helper
 // assumes preview is active.

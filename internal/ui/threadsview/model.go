@@ -32,7 +32,7 @@ const (
 // for one generation of the name maps and one theme version. Wrapping
 // is cardlist's.
 type previewID struct {
-	channel, ts string
+	room, ts string
 }
 
 type measuredPreview struct {
@@ -53,11 +53,11 @@ func unreadDotStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(styles.Primary).Bold(true)
 }
 
-// channelNameStyle themes the channel name in a thread card so it remains
+// roomNameStyle themes the room name in a thread card so it remains
 // readable on light themes (where the default foreground is dark on a dark
 // Background panel). Uses the theme's primary/link color, mirroring the
-// sidebar's "channel link" convention.
-func channelNameStyle() lipgloss.Style {
+// sidebar's "room link" convention.
+func roomNameStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(styles.Primary).Bold(true)
 }
 
@@ -72,11 +72,11 @@ func borderInvisStyle() lipgloss.Style {
 
 // Model holds the threads-list state.
 type Model struct {
-	summaries    []core.ThreadSummary
-	userNames    map[string]string
-	channelNames map[string]string
-	userGroups   map[string]string
-	selfUserID   string
+	summaries  []core.ThreadSummary
+	userNames  map[string]string
+	roomNames  map[string]string
+	userGroups map[string]string
+	selfUserID string
 
 	selected int
 	focused  bool
@@ -111,7 +111,7 @@ func New(userNames map[string]string, selfUserID string) Model {
 	return Model{
 		userNames:              userNames,
 		selfUserID:             selfUserID,
-		channelNames:           map[string]string{},
+		roomNames:              map[string]string{},
 		subscriptionsAvailable: true,
 	}
 }
@@ -185,7 +185,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 }
 
 // stringMapsEqual reports whether two map[string]string have identical
-// contents. Used by SetUserNames and SetChannelNames to short-circuit Set*
+// contents. Used by SetUserNames and SetRoomNames to short-circuit Set*
 // calls with unchanged input so the App-level panel cache can hit on idle
 // re-renders.
 //
@@ -204,16 +204,16 @@ func stringMapsEqual(a, b map[string]string) bool {
 	return true
 }
 
-// SetChannelNames sets the channel ID -> name map used to resolve bare
+// SetRoomNames sets the room ID -> name map used to resolve bare
 // <#CHANNELID> mentions. No-op when the new map matches the current one.
-func (m *Model) SetChannelNames(names map[string]string) {
+func (m *Model) SetRoomNames(names map[string]string) {
 	if names == nil {
 		names = map[string]string{}
 	}
-	if stringMapsEqual(m.channelNames, names) {
+	if stringMapsEqual(m.roomNames, names) {
 		return
 	}
-	m.channelNames = names
+	m.roomNames = names
 	m.invalidateLayout()
 	m.dirty()
 }
@@ -266,7 +266,7 @@ func (m *Model) SetSubscriptionsAvailable(available bool) {
 }
 
 // SetSummaries replaces the list of thread summaries. If the previously-
-// selected (channelID, threadTS) pair is still present in the new list, the
+// selected (roomID, threadTS) pair is still present in the new list, the
 // selection follows it to its new position; otherwise the selection resets
 // to the top.
 //
@@ -283,7 +283,7 @@ func (m *Model) SetSummaries(s []core.ThreadSummary) {
 	newSel := 0
 	if hadSel {
 		for i, t := range s {
-			if t.ChannelID == prevCh && t.ThreadTS == prevTS {
+			if t.RoomID == prevCh && t.ThreadTS == prevTS {
 				newSel = i
 				break
 			}
@@ -306,14 +306,14 @@ func (m *Model) Summaries() []core.ThreadSummary { return m.summaries }
 // is empty.
 func (m *Model) SelectedIndex() int { return m.selected }
 
-// Selected returns the (channelID, threadTS) of the currently selected row,
+// Selected returns the (roomID, threadTS) of the currently selected row,
 // with ok=false if the list is empty.
-func (m *Model) Selected() (channelID, threadTS string, ok bool) {
+func (m *Model) Selected() (roomID, threadTS string, ok bool) {
 	s, ok := m.SelectedSummary()
 	if !ok {
 		return "", "", false
 	}
-	return s.ChannelID, s.ThreadTS, true
+	return s.RoomID, s.ThreadTS, true
 }
 
 // SelectedSummary returns the currently selected ThreadSummary.
@@ -324,7 +324,7 @@ func (m *Model) SelectedSummary() (core.ThreadSummary, bool) {
 	return m.summaries[m.selected], true
 }
 
-// selectedKey returns the (channelID, threadTS) pair currently selected,
+// selectedKey returns the (roomID, threadTS) pair currently selected,
 // with ok=false when the list is empty. Used by SetSummaries to re-anchor
 // selection across re-rankings.
 func (m *Model) selectedKey() (string, string, bool) {
@@ -332,7 +332,7 @@ func (m *Model) selectedKey() (string, string, bool) {
 	if !ok {
 		return "", "", false
 	}
-	return s.ChannelID, s.ThreadTS, true
+	return s.RoomID, s.ThreadTS, true
 }
 
 // MoveDown advances the cursor by one row, clamping at the bottom.
@@ -458,7 +458,7 @@ func (m *Model) MarkSelectedRead() bool {
 }
 
 // MarkByThreadTSUnread sets the local Unread flag on the summary matching
-// (channelID, threadTS) to true. Returns true when a flag was actually
+// (roomID, threadTS) to true. Returns true when a flag was actually
 // flipped (i.e., the row existed and was previously read). Like
 // MarkByThreadTSReadAt this is presentation-only: it does not touch Matrix
 // server state. Used by the U-key mark-unread flow and by the inbound
@@ -469,12 +469,12 @@ func (m *Model) MarkSelectedRead() bool {
 // that value is still ahead of LastReplyTS (e.g. because a stale
 // thread_marked persisted it), the flag may flip back to read on
 // refresh.
-func (m *Model) MarkByThreadTSUnread(channelID, threadTS string) bool {
-	if channelID == "" || threadTS == "" {
+func (m *Model) MarkByThreadTSUnread(roomID, threadTS string) bool {
+	if roomID == "" || threadTS == "" {
 		return false
 	}
 	for i := range m.summaries {
-		if m.summaries[i].ChannelID == channelID && m.summaries[i].ThreadTS == threadTS {
+		if m.summaries[i].RoomID == roomID && m.summaries[i].ThreadTS == threadTS {
 			if m.summaries[i].Unread {
 				return false
 			}
@@ -487,7 +487,7 @@ func (m *Model) MarkByThreadTSUnread(channelID, threadTS string) bool {
 }
 
 // MarkByThreadTSReadAt sets the Unread flag on the summary matching
-// (channelID, threadTS) by comparing the thread's read cursor against
+// (roomID, threadTS) by comparing the thread's read cursor against
 // its newest known reply: unread iff LastReplyTS > lastRead. Returns
 // true only when the flag actually changed, so callers can skip the
 // sidebar badge refresh.
@@ -497,12 +497,12 @@ func (m *Model) MarkByThreadTSUnread(channelID, threadTS string) bool {
 // "subscribed", not "unread", and must never be used for this decision.
 // Presentation-only: the next cache.ListSubscribedThreads refresh
 // recomputes Unread from the same rule against durable state.
-func (m *Model) MarkByThreadTSReadAt(channelID, threadTS, lastRead string) bool {
-	if channelID == "" || threadTS == "" {
+func (m *Model) MarkByThreadTSReadAt(roomID, threadTS, lastRead string) bool {
+	if roomID == "" || threadTS == "" {
 		return false
 	}
 	for i := range m.summaries {
-		if m.summaries[i].ChannelID != channelID || m.summaries[i].ThreadTS != threadTS {
+		if m.summaries[i].RoomID != roomID || m.summaries[i].ThreadTS != threadTS {
 			continue
 		}
 		want := m.summaries[i].LastReplyTS > lastRead
@@ -608,7 +608,7 @@ func (m *Model) bind() {
 func (m *Model) item(i int) cardlist.Item {
 	s := m.summaries[i]
 	return cardlist.Item{
-		Key:       s.ChannelID + "\x00" + s.ThreadTS,
+		Key:       s.RoomID + "\x00" + s.ThreadTS,
 		Body:      m.styledBody(s),
 		HasFooter: true,
 	}
@@ -616,10 +616,10 @@ func (m *Model) item(i int) cardlist.Item {
 
 func (m *Model) headerLine(i, _ int, selected bool) string {
 	s := m.summaries[i]
-	glyph := channelGlyph(s.ChannelType)
+	glyph := roomGlyph(s.RoomType)
 	author := m.resolveUser(s.ParentUserID)
 	relTime := formatRelTime(s.ParentTS)
-	header := glyph + channelNameStyle().Render(s.ChannelName) + "  " + mutedStyle().Render("·") + "  " + author + "  " + mutedStyle().Render("· "+relTime)
+	header := glyph + roomNameStyle().Render(s.RoomName) + "  " + mutedStyle().Render("·") + "  " + author + "  " + mutedStyle().Render("· "+relTime)
 	if s.Unread {
 		header += "  " + unreadDotStyle().Render("●")
 	}
@@ -642,7 +642,7 @@ func (m *Model) styledBody(s core.ThreadSummary) string {
 	if m.measured == nil {
 		m.measured = make(map[previewID]measuredPreview)
 	}
-	id := previewID{s.ChannelID, s.ThreadTS}
+	id := previewID{s.RoomID, s.ThreadTS}
 	theme := styles.Version()
 	if e, ok := m.measured[id]; ok && e.text == s.ParentText && e.names == m.layoutGen && e.theme == theme {
 		return e.body
@@ -652,9 +652,9 @@ func (m *Model) styledBody(s core.ThreadSummary) string {
 		body = mutedStyle().Render("(parent not loaded)")
 	} else {
 		body = messages.RenderMatrixMarkdownWith(s.ParentText, messages.RenderMatrixMarkdownOpts{
-			UserNames:    m.userNames,
-			ChannelNames: m.channelNames,
-			UserGroups:   m.userGroups,
+			UserNames:  m.userNames,
+			RoomNames:  m.roomNames,
+			UserGroups: m.userGroups,
 		})
 	}
 	m.measured[id] = measuredPreview{text: s.ParentText, names: m.layoutGen, theme: theme, body: body}
@@ -664,7 +664,7 @@ func (m *Model) styledBody(s core.ThreadSummary) string {
 // renderCard draws one thread card through the shared painter.
 func (m *Model) renderCard(s core.ThreadSummary, width int, selected bool) []string {
 	// Find the summary so header/footer closures are not required.
-	header := channelGlyph(s.ChannelType) + channelNameStyle().Render(s.ChannelName) + "  " + mutedStyle().Render("·") + "  " + m.resolveUser(s.ParentUserID) + "  " + mutedStyle().Render("· "+formatRelTime(s.ParentTS))
+	header := roomGlyph(s.RoomType) + roomNameStyle().Render(s.RoomName) + "  " + mutedStyle().Render("·") + "  " + m.resolveUser(s.ParentUserID) + "  " + mutedStyle().Render("· "+formatRelTime(s.ParentTS))
 	if s.Unread {
 		header += "  " + unreadDotStyle().Render("●")
 	}
@@ -676,11 +676,11 @@ func (m *Model) renderCard(s core.ThreadSummary, width int, selected bool) []str
 	return cardlist.Paint(header, m.styledBody(s), footer, width, selected, m.focused)
 }
 
-// channelGlyph returns the leading glyph for a channel row, matching the
-// sidebar's conventions: "#" for public channels, "◆ " for private channels,
+// roomGlyph returns the leading glyph for a room row, matching the
+// sidebar's conventions: "#" for public rooms, "◆ " for private rooms,
 // "● " for DMs and group DMs.
-func channelGlyph(channelType string) string {
-	switch channelType {
+func roomGlyph(roomType string) string {
+	switch roomType {
 	case "private":
 		return lipgloss.NewStyle().Foreground(styles.Warning).Render("◆ ")
 	case "dm", "group_dm":

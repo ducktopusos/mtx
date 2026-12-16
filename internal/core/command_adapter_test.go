@@ -17,7 +17,7 @@ func TestCommandServiceNilFuncIsUnsupported(t *testing.T) {
 func TestCommandServicePassesArguments(t *testing.T) {
 	var got []any
 	svc := NewCommandService(CommandServiceFuncs{
-		Run: func(team string, ch ids.ChannelID, th ids.ThreadTS, cmd, args string) error {
+		Run: func(team string, ch ids.RoomID, th ids.ThreadTS, cmd, args string) error {
 			got = []any{team, ch, th, cmd, args}
 			return nil
 		},
@@ -25,7 +25,7 @@ func TestCommandServicePassesArguments(t *testing.T) {
 	if err := svc.Run("T1", "C1", "10.0", "/giphy", "cats"); err != nil {
 		t.Fatal(err)
 	}
-	want := []any{"T1", ids.ChannelID("C1"), ids.ThreadTS("10.0"), "/giphy", "cats"}
+	want := []any{"T1", ids.RoomID("C1"), ids.ThreadTS("10.0"), "/giphy", "cats"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("arg %d = %v, want %v", i, got[i], want[i])

@@ -10,8 +10,8 @@ import (
 func TestHandleKey_LetterJumpsImmediately(t *testing.T) {
 	m := New()
 	m.SetRows([]Row{
-		{Letter: "a", ChannelName: "general", AuthorName: "alice", Excerpt: "hello"},
-		{Letter: "b", ChannelName: "random", AuthorName: "bob", Excerpt: "world"},
+		{Letter: "a", RoomName: "general", AuthorName: "alice", Excerpt: "hello"},
+		{Letter: "b", RoomName: "random", AuthorName: "bob", Excerpt: "world"},
 	})
 	if got := m.HandleKey("a"); got == nil || got.Select != "a" || got.Delete != "" {
 		t.Fatalf("letter 'a' produced %+v, want Select=a", got)
@@ -21,8 +21,8 @@ func TestHandleKey_LetterJumpsImmediately(t *testing.T) {
 func TestHandleKey_EnterSelectsHighlightedRow(t *testing.T) {
 	m := New()
 	m.SetRows([]Row{
-		{Letter: "a", ChannelName: "general", Excerpt: "x"},
-		{Letter: "b", ChannelName: "random", Excerpt: "y"},
+		{Letter: "a", RoomName: "general", Excerpt: "x"},
+		{Letter: "b", RoomName: "random", Excerpt: "y"},
 	})
 	m.HandleKey("down")
 	if got := m.HandleKey("enter"); got == nil || got.Select != "b" {
@@ -33,8 +33,8 @@ func TestHandleKey_EnterSelectsHighlightedRow(t *testing.T) {
 func TestHandleKey_DeleteRemovesHighlightedRow(t *testing.T) {
 	m := New()
 	m.SetRows([]Row{
-		{Letter: "a", ChannelName: "general", Excerpt: "x"},
-		{Letter: "b", ChannelName: "random", Excerpt: "y"},
+		{Letter: "a", RoomName: "general", Excerpt: "x"},
+		{Letter: "b", RoomName: "random", Excerpt: "y"},
 	})
 	for _, key := range []string{"backspace", "delete"} {
 		if got := m.HandleKey(key); got == nil || got.Delete != "a" || got.Select != "" {
@@ -62,7 +62,7 @@ func TestHandleKey_EmptyListEnterIsNoop(t *testing.T) {
 func TestView_RendersSnapshot(t *testing.T) {
 	m := New()
 	m.SetRows([]Row{
-		{Letter: "a", ChannelName: "general", AuthorName: "alice", Excerpt: "hello world"},
+		{Letter: "a", RoomName: "general", AuthorName: "alice", Excerpt: "hello world"},
 	})
 	m.Open()
 	view := m.View(80, 24)
@@ -89,10 +89,10 @@ func TestView_TruncatesWideExcerptsToWidth(t *testing.T) {
 	var rows []Row
 	for i := 0; i < 12; i++ {
 		rows = append(rows, Row{
-			Letter:      string(rune('a' + i)),
-			ChannelName: "general",
-			AuthorName:  "alice",
-			Excerpt:     strings.Repeat("hello 😀 ", 10),
+			Letter:     string(rune('a' + i)),
+			RoomName:   "general",
+			AuthorName: "alice",
+			Excerpt:    strings.Repeat("hello 😀 ", 10),
 		})
 	}
 	m.SetRows(rows)
@@ -109,12 +109,12 @@ func TestView_TruncatesWideExcerptsToWidth(t *testing.T) {
 	}
 }
 
-func TestView_ChannelMarkRows(t *testing.T) {
+func TestView_RoomMarkRows(t *testing.T) {
 	m := New()
 	m.SetRows([]Row{
-		{Letter: "a", ChannelName: "alice", ChannelType: "dm"},
-		{Letter: "b", ChannelName: "team", ChannelType: "channel"},
-		{Letter: "c", ChannelName: "old"},
+		{Letter: "a", RoomName: "alice", RoomType: "dm"},
+		{Letter: "b", RoomName: "team", RoomType: "room"},
+		{Letter: "c", RoomName: "old"},
 	})
 	m.Open()
 	view := m.View(80, 24)

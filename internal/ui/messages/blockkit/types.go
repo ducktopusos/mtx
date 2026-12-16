@@ -61,7 +61,7 @@ type (
 	RichTextSectionTextElement      = blocks.RichTextSectionTextElement
 	RichTextSectionLinkElement      = blocks.RichTextSectionLinkElement
 	RichTextSectionUserElement      = blocks.RichTextSectionUserElement
-	RichTextSectionChannelElement   = blocks.RichTextSectionChannelElement
+	RichTextSectionRoomElement      = blocks.RichTextSectionRoomElement
 	RichTextSectionUserGroupElement = blocks.RichTextSectionUserGroupElement
 	RichTextSectionBroadcastElement = blocks.RichTextSectionBroadcastElement
 	RichTextSectionEmojiElement     = blocks.RichTextSectionEmojiElement
@@ -186,11 +186,11 @@ type Context struct {
 	// blocks render as a placeholder indefinitely until the next
 	// render-cache invalidation.
 	SendMsg func(any)
-	// MessageTS / Channel are echoed back on async image-ready
+	// MessageTS / Room are echoed back on async image-ready
 	// messages so the host can target the right entry for cache
 	// invalidation.
 	MessageTS string
-	Channel   string
+	Room      string
 	// RenderText converts Matrix-flavored mrkdwn (with mentions/links/
 	// emoji shortcodes) to ANSI-styled text. The host wires this to
 	// internal/ui/messages.RenderMatrixMarkdown. May be nil; when nil,

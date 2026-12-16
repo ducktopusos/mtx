@@ -15,8 +15,8 @@ import (
 )
 
 type blockPress struct {
-	team, channel, ts, serviceID, blockID string
-	action                                blocks.ActionElement
+	team, room, ts, serviceID, blockID string
+	action                             blocks.ActionElement
 }
 
 // cardRow is a card's section and its row of buttons, the second asking
@@ -46,10 +46,10 @@ func botCard(botID string, texts ...string) messages.MessageItem {
 // recording Block Kit presses.
 func blockButtonApp(t *testing.T, msg messages.MessageItem) (*App, *[]blockPress) {
 	t.Helper()
-	a := newTestApp(t, withSize(120, 40), withActiveChannel("C1"), withMessages(msg))
+	a := newTestApp(t, withSize(120, 40), withActiveRoom("C1"), withMessages(msg))
 	presses := &[]blockPress{}
 	a.SetInteractionService(core.NewInteractionService(core.InteractionServiceFuncs{
-		PressBlockAction: func(team string, ch ids.ChannelID, ts ids.MessageTS, svc, blockID string, act blocks.ActionElement) error {
+		PressBlockAction: func(team string, ch ids.RoomID, ts ids.MessageTS, svc, blockID string, act blocks.ActionElement) error {
 			*presses = append(*presses, blockPress{team, string(ch), string(ts), svc, blockID, act})
 			return nil
 		},
@@ -72,7 +72,7 @@ func TestBPressesBlockKitButtonOnMessage(t *testing.T) {
 		t.Fatalf("presses = %d, want 1", len(*presses))
 	}
 	p := (*presses)[0]
-	if p.channel != "C1" || p.ts != "2.000000" || p.serviceID != "B01" || p.blockID != "card1" ||
+	if p.room != "C1" || p.ts != "2.000000" || p.serviceID != "B01" || p.blockID != "card1" ||
 		p.action.ActionID != "verify" || p.action.Value != "card1" {
 		t.Errorf("press = %+v", p)
 	}
@@ -114,7 +114,7 @@ func TestBlockKitButtonConfirmsFirst(t *testing.T) {
 func TestPressButtonAt(t *testing.T) {
 	msg := botCard("B01", "a", "b")
 	a, presses := blockButtonApp(t, msg)
-	ref := actionPromptRef{channelID: "C1", ts: msg.TS}
+	ref := actionPromptRef{roomID: "C1", ts: msg.TS}
 	idx := messages.ButtonIndex(msg, "card2", "verify")
 	if idx != 2 {
 		t.Fatalf("ButtonIndex = %d, want 2", idx)
@@ -214,7 +214,7 @@ func TestClickPressesBlockKitButton(t *testing.T) {
 	if len(*presses) != 1 {
 		t.Fatalf("presses = %+v, want one", *presses)
 	}
-	if p := (*presses)[0]; p.channel != "C1" || p.ts != "2.000000" || p.blockID != "card2" || p.action.ActionID != "verify" {
+	if p := (*presses)[0]; p.room != "C1" || p.ts != "2.000000" || p.blockID != "card2" || p.action.ActionID != "verify" {
 		t.Errorf("press = %+v, want card2's Verify", p)
 	}
 	if a.mode == ModeConfirm {
@@ -238,7 +238,7 @@ func TestClickOnButtonWithoutBotIDDoesNotPress(t *testing.T) {
 }
 
 // The thread pane: a reply's button and the parent's (whose rows the
-// pane assembles itself) both press, in the thread's channel.
+// pane assembles itself) both press, in the thread's room.
 func TestClickPressesBlockKitButtonInThread(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -270,7 +270,7 @@ func TestClickPressesBlockKitButtonInThread(t *testing.T) {
 			if len(*presses) != 1 {
 				t.Fatalf("presses = %+v, want one", *presses)
 			}
-			if p := (*presses)[0]; p.channel != "C9" || p.ts != tc.wantTS || p.blockID != "card2" || p.action.ActionID != "verify" {
+			if p := (*presses)[0]; p.room != "C9" || p.ts != tc.wantTS || p.blockID != "card2" || p.action.ActionID != "verify" {
 				t.Errorf("press = %+v, want card2's Verify on %s in C9", p, tc.wantTS)
 			}
 		})
@@ -283,7 +283,7 @@ func TestBlockKitPressKeepsChosenWorkspace(t *testing.T) {
 	msg := botCard("B01", "card")
 	a, presses := blockButtonApp(t, msg)
 	a.activeTeamID = "T1"
-	cmd := a.pressButtonAt(actionPromptRef{channelID: "C1", ts: msg.TS}, msg, messages.ButtonIndex(msg, "card1", "verify"))
+	cmd := a.pressButtonAt(actionPromptRef{roomID: "C1", ts: msg.TS}, msg, messages.ButtonIndex(msg, "card1", "verify"))
 	a.activeTeamID = "T2"
 	cmd()
 	if len(*presses) != 1 || (*presses)[0].team != "T1" {
@@ -297,7 +297,7 @@ func TestLinkButtonConfirmsBeforeOpening(t *testing.T) {
 	a, presses := blockButtonApp(t, botCard("B01", "card"))
 	ba := messages.ButtonAction{BlockID: "x", Block: &blocks.ActionElement{Kind: "button", Label: "Docs",
 		URL: "https://example.com/docs", Confirm: &blocks.ActionConfirm{Title: "Leave?"}}}
-	action, then := a.buttonPress(actionPromptRef{channelID: "C1", ts: "2.000000"}, ba, "B01", nil)
+	action, then := a.buttonPress(actionPromptRef{roomID: "C1", ts: "2.000000"}, ba, "B01", nil)
 	if action != nil || then == nil || then.Title != "Leave?" {
 		t.Fatalf("want the confirmation first, got action=%v then=%+v", action != nil, then)
 	}
@@ -315,7 +315,7 @@ func TestClickConfirmKeepsTyping(t *testing.T) {
 	msg := botCard("B01", "card")
 	a, _ := blockButtonApp(t, msg)
 	a.beginInsertMode(false)
-	a.pressButtonAt(actionPromptRef{channelID: "C1", ts: msg.TS}, msg, messages.ButtonIndex(msg, "card1", "close"))
+	a.pressButtonAt(actionPromptRef{roomID: "C1", ts: msg.TS}, msg, messages.ButtonIndex(msg, "card1", "close"))
 	if a.mode != ModeConfirm {
 		t.Fatalf("mode = %v, want the confirmation", a.mode)
 	}
@@ -335,7 +335,7 @@ func TestEditClosesDialogWhenButtonsChange(t *testing.T) {
 
 	same := botCard("B01", "card")
 	same.Text = "open cards (unfurled)"
-	a.Update(NewMessageMsg{ChannelID: "C1", Message: same, Changed: true})
+	a.Update(NewMessageMsg{RoomID: "C1", Message: same, Changed: true})
 	if a.mode != ModeConfirm {
 		t.Fatal("an edit that keeps the buttons should keep the dialog")
 	}
@@ -343,7 +343,7 @@ func TestEditClosesDialogWhenButtonsChange(t *testing.T) {
 	changed := botCard("B01", "card")
 	changed.Blocks[1] = blocks.ActionsBlock{BlockID: "card1", Elements: []blocks.ActionElement{
 		{Kind: "button", Label: "Reopen", ActionID: "reopen"}}}
-	_, cmd := a.Update(NewMessageMsg{ChannelID: "C1", Message: changed, Changed: true})
+	_, cmd := a.Update(NewMessageMsg{RoomID: "C1", Message: changed, Changed: true})
 	if a.mode == ModeConfirm {
 		t.Fatal("an edit that changes the buttons should close the dialog")
 	}

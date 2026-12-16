@@ -10,11 +10,11 @@ import (
 // C1 is read. NextUnread walks m.filtered (visible section order):
 // C4 (four), C3 (muted), C1 (one), C2 (two).
 func unreadNavModel() Model {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "Eng"},
-		{ID: "C3", Name: "muted", Type: "channel", Section: "Eng", IsMuted: true},
-		{ID: "C4", Name: "four", Type: "channel", Section: "Eng"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "two", Type: "room", Section: "Eng"},
+		{ID: "C3", Name: "muted", Type: "room", Section: "Eng", IsMuted: true},
+		{ID: "C4", Name: "four", Type: "room", Section: "Eng"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -59,12 +59,12 @@ func TestPrevUnread_Backward(t *testing.T) {
 func TestNextUnread_ReturnsNameAndType(t *testing.T) {
 	m := unreadNavModel()
 	id, name, chType, ok := m.NextUnread("C1", 1)
-	if !ok || id != "C2" || name != "two" || chType != "channel" {
-		t.Fatalf("want C2/two/channel, got %q/%q/%q ok=%v", id, name, chType, ok)
+	if !ok || id != "C2" || name != "two" || chType != "room" {
+		t.Fatalf("want C2/two/room, got %q/%q/%q ok=%v", id, name, chType, ok)
 	}
 }
 
-// The currently-open channel is always skipped even when it is itself
+// The currently-open room is always skipped even when it is itself
 // unread (e.g. just marked unread), so a press always advances.
 func TestNextUnread_SkipsCurrentEvenIfUnread(t *testing.T) {
 	m := unreadNavModel()
@@ -73,11 +73,11 @@ func TestNextUnread_SkipsCurrentEvenIfUnread(t *testing.T) {
 	}
 }
 
-// Only the current channel is unread -> nothing else to jump to.
+// Only the current room is unread -> nothing else to jump to.
 func TestNextUnread_NoOtherUnread(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel"},
-		{ID: "C2", Name: "two", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room"},
+		{ID: "C2", Name: "two", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true}}
@@ -97,22 +97,22 @@ func TestNextUnread_UnknownAfterID(t *testing.T) {
 
 // No reader installed -> safe no-op.
 func TestNextUnread_NoReader(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "one", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: "one", Type: "room"}})
 	if _, _, _, ok := m.NextUnread("", 1); ok {
 		t.Fatalf("no reader: want ok=false")
 	}
 }
 
 // Regression for the anchor off-by-one: with an anchor that isn't in the
-// visible set (fresh start before opening anything, or activeChannelID
+// visible set (fresh start before opening anything, or activeRoomID
 // dropped out of m.filtered after a rebuild), the first press must land on
 // the TOP unread row forward / BOTTOM unread row backward -- not the far
 // end after a full wrap. C1 and C3 unread, C2 read, afterID unknown.
 func TestNextUnread_UnknownAnchor_LandsOnNearestEnd(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "Eng"},
-		{ID: "C3", Name: "three", Type: "channel", Section: "Eng"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "two", Type: "room", Section: "Eng"},
+		{ID: "C3", Name: "three", Type: "room", Section: "Eng"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -128,52 +128,52 @@ func TestNextUnread_UnknownAnchor_LandsOnNearestEnd(t *testing.T) {
 	}
 }
 
-// The walk intentionally includes unread channels inside collapsed
+// The walk intentionally includes unread rooms inside collapsed
 // sections (m.filtered ignores collapse), and selecting the target
 // shows it under the still-collapsed header -- the documented "catch up on all unreads"
-// behavior. C1 has no Section, so it lands in the default "Channels"
+// behavior. C1 has no Section, so it lands in the default "Rooms"
 // section, which New() collapses.
 func TestNextUnread_ReachesCollapsedSection(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "hidden", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "hidden", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true}}
 	})
-	if !m.IsCollapsed(defaultChannelsSection) {
-		t.Fatalf("precondition: Channels section should start collapsed")
+	if !m.IsCollapsed(defaultRoomsSection) {
+		t.Fatalf("precondition: Rooms section should start collapsed")
 	}
 	id, _, _, ok := m.NextUnread("", 1)
 	if !ok || id != "C1" {
 		t.Fatalf("unread inside a collapsed section must be reachable; got id=%q ok=%v", id, ok)
 	}
 	m.SelectByID(id)
-	if m.SelectedID() != "C1" || !m.IsCollapsed(defaultChannelsSection) {
+	if m.SelectedID() != "C1" || !m.IsCollapsed(defaultRoomsSection) {
 		t.Fatalf("SelectByID should select C1 under the collapsed header; selected=%q collapsed=%v",
-			m.SelectedID(), m.IsCollapsed(defaultChannelsSection))
+			m.SelectedID(), m.IsCollapsed(defaultRoomsSection))
 	}
 }
 
 // Nothing unread anywhere (distinct from the only-unread-is-current case):
 // both an anchored and an unknown-anchor call report ok=false.
 func TestNextUnread_NoUnreadAtAll(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "Eng"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "two", Type: "room", Section: "Eng"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return map[string]cache.ReadState{} })
 	if _, _, _, ok := m.NextUnread("C1", 1); ok {
-		t.Fatalf("no unread channels: want ok=false from an anchored call")
+		t.Fatalf("no unread rooms: want ok=false from an anchored call")
 	}
 	if _, _, _, ok := m.NextUnread("", 1); ok {
-		t.Fatalf("no unread channels: want ok=false from an unknown anchor")
+		t.Fatalf("no unread rooms: want ok=false from an unknown anchor")
 	}
 }
 
-// Type is forwarded verbatim (it drives messagepane.SetChannelType via
-// ChannelSelectedMsg), including DM / group_dm.
-func TestNextUnread_ForwardsChannelType(t *testing.T) {
-	m := New([]ChannelItem{
+// Type is forwarded verbatim (it drives messagepane.SetRoomType via
+// RoomSelectedMsg), including DM / group_dm.
+func TestNextUnread_ForwardsRoomType(t *testing.T) {
+	m := New([]RoomItem{
 		{ID: "D1", Name: "dm-peer", Type: "dm", Section: "Eng"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
@@ -203,10 +203,10 @@ func TestNextUnread_RespectsActiveFilter(t *testing.T) {
 // is a DM with a mention count but already read (stale count). Walk
 // order is C4 (four), C3 (muted), C1 (one), C2 (two).
 func mentionNavModel() Model {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "two", Type: "channel", Section: "Eng"},
-		{ID: "C3", Name: "muted", Type: "channel", Section: "Eng", IsMuted: true},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "two", Type: "room", Section: "Eng"},
+		{ID: "C3", Name: "muted", Type: "room", Section: "Eng", IsMuted: true},
 		{ID: "C4", Name: "four", Type: "dm", Section: "Eng"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
@@ -237,9 +237,9 @@ func TestNextMention_SkipsPlainUnreadAndStaleCounts(t *testing.T) {
 }
 
 func TestNextMention_NoOtherMention(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "one", Type: "channel"},
-		{ID: "C2", Name: "two", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "one", Type: "room"},
+		{ID: "C2", Name: "two", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -248,6 +248,6 @@ func TestNextMention_NoOtherMention(t *testing.T) {
 		}
 	})
 	if _, _, _, ok := m.NextMention("C1", 1); ok {
-		t.Fatalf("only the current channel has a mention: want ok=false")
+		t.Fatalf("only the current room has a mention: want ok=false")
 	}
 }

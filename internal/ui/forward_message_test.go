@@ -16,9 +16,9 @@ import (
 )
 
 func TestForwardMessageSelected(t *testing.T) {
-	for _, pane := range []string{"channel", "thread"} {
+	for _, pane := range []string{"room", "thread"} {
 		t.Run(pane, func(t *testing.T) {
-			a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"),
+			a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"),
 				withMessages(messages.MessageItem{TS: "1.0", Text: "original", UserID: "OTHER"}))
 			focusMessages(t, a)
 			wantTS := ids.MessageTS("1.0")
@@ -26,19 +26,19 @@ func TestForwardMessageSelected(t *testing.T) {
 			if pane == "thread" {
 				focusThreadPanel(t, a)
 				wantTS, wantThread = "12.0", "10.0"
-				// The thread's channel must win over the active channel.
-				a.activeChannelID = "COTHER"
+				// The thread's room must win over the active room.
+				a.activeRoomID = "COTHER"
 			}
 			a.compose.SetValue("unsent draft")
 			a.threadCompose.SetValue("unsent reply")
-			a.SetChannelFinderItems([]core.ChannelFinderItem{
-				{ID: "C2", Name: "destination", Type: "channel", Joined: true},
+			a.SetRoomFinderItems([]core.RoomFinderItem{
+				{ID: "C2", Name: "destination", Type: "room", Joined: true},
 				{ID: "D2", Name: "alice", Type: "dm", Joined: true},
-				{ID: "C3", Name: "browse only", Type: "channel"},
+				{ID: "C3", Name: "browse only", Type: "room"},
 			})
 			calls := 0
 			a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{
-				Forward: func(ctx context.Context, team string, source ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, dest ids.ChannelID) (core.ForwardResult, error) {
+				Forward: func(ctx context.Context, team string, source ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, dest ids.RoomID) (core.ForwardResult, error) {
 					calls++
 					if team != "T1" || source != "C1" || ts != wantTS || threadTS != wantThread || dest != "C2" {
 						t.Errorf("forward arguments = %q %q %q %q %q", team, source, ts, threadTS, dest)
@@ -49,31 +49,31 @@ func TestForwardMessageSelected(t *testing.T) {
 					return core.ForwardResult{TS: "20.0", Text: "https://example.matrix.com/archives/C1/p1000000"}, nil
 				},
 			}))
-			channel, panel, selection := a.activeChannelID, a.focusedPanel, a.messagepane.SelectedIndex()
+			room, panel, selection := a.activeRoomID, a.focusedPanel, a.messagepane.SelectedIndex()
 			if cmd := dispatchModeKey(a, keyPress('F')); cmd != nil {
 				t.Fatal("opening picker should not perform I/O")
 			}
-			if a.mode != ModeChannelFinder || !a.channelFinder.IsVisible() {
-				t.Fatal("f did not open channel finder")
+			if a.mode != ModeRoomFinder || !a.roomFinder.IsVisible() {
+				t.Fatal("f did not open room finder")
 			}
-			if !strings.Contains(a.channelFinder.View(120), "Forward message to") {
+			if !strings.Contains(a.roomFinder.View(120), "Forward message to") {
 				t.Fatal("picker missing forwarding title")
 			}
-			if got := a.channelFinder.FilteredItems(); len(got) != 2 {
+			if got := a.roomFinder.FilteredItems(); len(got) != 2 {
 				t.Fatalf("forwarding destinations = %+v, want joined conversations only", got)
 			}
-			// Typing uses the local matcher, without searching for unjoined channels.
+			// Typing uses the local matcher, without searching for unjoined rooms.
 			if cmd := dispatchModeKey(a, keyPress('d')); cmd != nil {
-				t.Fatal("forward picker scheduled a remote channel search")
+				t.Fatal("forward picker scheduled a remote room search")
 			}
 			cmd := dispatchModeKey(a, keyCode(tea.KeyEnter))
 			if cmd == nil || calls != 0 {
 				t.Fatal("forward must be deferred to a command")
 			}
-			if a.mode != ModeNormal || a.channelFinder.IsVisible() {
+			if a.mode != ModeNormal || a.roomFinder.IsVisible() {
 				t.Fatal("picker not closed after selection")
 			}
-			if a.activeChannelID != channel || a.focusedPanel != panel || a.messagepane.SelectedIndex() != selection ||
+			if a.activeRoomID != room || a.focusedPanel != panel || a.messagepane.SelectedIndex() != selection ||
 				a.compose.Value() != "unsent draft" || a.threadCompose.Value() != "unsent reply" {
 				t.Fatal("forward changed navigation, selection, focus or drafts")
 			}
@@ -81,7 +81,7 @@ func TestForwardMessageSelected(t *testing.T) {
 			a.activeTeamID = "T2"
 			result := cmd()
 			forwarded, ok := result.(messageForwardedMsg)
-			if !ok || forwarded.teamID != "T1" || forwarded.channelID != "C2" || forwarded.message.TS != "20.0" || calls != 1 {
+			if !ok || forwarded.teamID != "T1" || forwarded.roomID != "C2" || forwarded.message.TS != "20.0" || calls != 1 {
 				t.Fatalf("forward result = %#v, calls = %d", result, calls)
 			}
 			if links := messages.ExtractLinks(forwarded.message.Text); len(links) != 1 || links[0].URL != "https://example.matrix.com/archives/C1/p1000000" {
@@ -99,11 +99,11 @@ func TestForwardMessageSelected(t *testing.T) {
 func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 	for _, cancel := range []string{"escape", "outside click", "mode change"} {
 		t.Run(cancel, func(t *testing.T) {
-			a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withMessages(testMessageItems(1)...))
+			a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"), withMessages(testMessageItems(1)...))
 			focusMessages(t, a)
-			a.SetChannelFinderItems(channelFinderItems())
+			a.SetRoomFinderItems(roomFinderItems())
 			dispatchModeKey(a, keyPress('F'))
-			if a.mode != ModeChannelFinder {
+			if a.mode != ModeRoomFinder {
 				t.Fatal("forward picker did not open")
 			}
 			var cmd tea.Cmd
@@ -116,11 +116,11 @@ func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 				a.SetMode(ModeConfirm)
 				a.SetMode(ModeNormal)
 			}
-			if cmd != nil || a.channelFinder.IsVisible() || a.mode != ModeNormal {
+			if cmd != nil || a.roomFinder.IsVisible() || a.mode != ModeNormal {
 				t.Fatal("cancel did not close picker without sending")
 			}
 			dispatchModeKey(a, keyMod('t', tea.ModCtrl))
-			if got := a.channelFinder.FilteredItems(); len(got) != 4 || !got[0].Synthetic || got[0].Type != "threads" {
+			if got := a.roomFinder.FilteredItems(); len(got) != 4 || !got[0].Synthetic || got[0].Type != "threads" {
 				t.Fatalf("normal switcher destinations not restored: %+v", got)
 			}
 			cmd = dispatchModeKey(a, keyCode(tea.KeyEnter))
@@ -137,13 +137,13 @@ func TestForwardMessageCancelRestoresSwitcher(t *testing.T) {
 func TestForwardMessageCompletionReconcilesSuppressedEcho(t *testing.T) {
 	for _, order := range []string{"suppressed echo first", "echo first", "response first", "different workspace"} {
 		t.Run(order, func(t *testing.T) {
-			a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+			a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 			a.SetCurrentUserID("SELF")
 			a.compose.SetValue("keep draft")
 			a.threadCompose.SetValue("keep reply")
 			item := messages.MessageItem{TS: "20.0", Text: "https://example.matrix.com/archives/C2/p1000000", UserID: "SELF"}
-			echo := NewMessageMsg{ChannelID: "C1", Message: item}
-			completion := messageForwardedMsg{teamID: "T1", channelID: "C1", destination: "#general", message: item}
+			echo := NewMessageMsg{RoomID: "C1", Message: item}
+			completion := messageForwardedMsg{teamID: "T1", roomID: "C1", destination: "#general", message: item}
 			if order == "suppressed echo first" {
 				a.selfSend.MarkInFlight("C1")
 			}
@@ -176,10 +176,10 @@ func TestForwardMessageCompletionReconcilesSuppressedEcho(t *testing.T) {
 func TestForwardMessageEchoReplacesStandIn(t *testing.T) {
 	for _, order := range []string{"plain", "compose send in flight"} {
 		t.Run(order, func(t *testing.T) {
-			a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+			a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 			a.SetCurrentUserID("SELF")
 			standIn := messages.MessageItem{TS: "20.0", Text: "<https://example.matrix.com/archives/C2/p1000000>", UserID: "SELF"}
-			a.Update(messageForwardedMsg{teamID: "T1", channelID: "C1", destination: "#general", message: standIn})
+			a.Update(messageForwardedMsg{teamID: "T1", roomID: "C1", destination: "#general", message: standIn})
 			if order == "compose send in flight" {
 				a.selfSend.MarkInFlight("C1")
 			}
@@ -187,7 +187,7 @@ func TestForwardMessageEchoReplacesStandIn(t *testing.T) {
 				TS: "20.0", UserID: "SELF",
 				LegacyAttachments: []blocks.LegacyAttachment{{}},
 			}
-			a.Update(NewMessageMsg{ChannelID: "C1", Message: echo})
+			a.Update(NewMessageMsg{RoomID: "C1", Message: echo})
 			got := a.messagepane.Messages()
 			if len(got) != 1 || len(got[0].LegacyAttachments) != 1 {
 				t.Fatalf("pane = %+v, want the echo with its attachment replacing the stand-in", got)
@@ -210,11 +210,11 @@ func TestForwardStandInsAreBounded(t *testing.T) {
 }
 
 func TestForwardMessageWithoutPermalinkSaysForwarded(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withMessages(testMessageItems(1)...))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"), withMessages(testMessageItems(1)...))
 	focusMessages(t, a)
-	a.SetChannelFinderItems([]core.ChannelFinderItem{{ID: "D2", Name: "alice", Type: "dm", Joined: true}})
+	a.SetRoomFinderItems([]core.RoomFinderItem{{ID: "D2", Name: "alice", Type: "dm", Joined: true}})
 	a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{
-		Forward: func(context.Context, string, ids.ChannelID, ids.MessageTS, ids.ThreadTS, ids.ChannelID) (core.ForwardResult, error) {
+		Forward: func(context.Context, string, ids.RoomID, ids.MessageTS, ids.ThreadTS, ids.RoomID) (core.ForwardResult, error) {
 			return core.ForwardResult{TS: "20.0"}, nil
 		},
 	}))
@@ -230,22 +230,22 @@ func TestForwardMessageWithoutPermalinkSaysForwarded(t *testing.T) {
 }
 
 func TestForwardMessageNoSelection(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 	for _, panel := range []Panel{PanelMessages, PanelThread, PanelSidebar} {
 		a.focusedPanel = panel
-		if cmd := dispatchModeKey(a, keyPress('F')); cmd != nil || a.mode != ModeNormal || a.channelFinder.IsVisible() {
+		if cmd := dispatchModeKey(a, keyPress('F')); cmd != nil || a.mode != ModeNormal || a.roomFinder.IsVisible() {
 			t.Errorf("panel %v opened forwarding without a selected message", panel)
 		}
 	}
 }
 
 func TestForwardMessageClickAndFailure(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withMessages(testMessageItems(1)...))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"), withMessages(testMessageItems(1)...))
 	focusMessages(t, a)
-	a.SetChannelFinderItems([]core.ChannelFinderItem{{ID: "D2", Name: "alice", Type: "dm", Joined: true}})
+	a.SetRoomFinderItems([]core.RoomFinderItem{{ID: "D2", Name: "alice", Type: "dm", Joined: true}})
 	calls := 0
 	a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{
-		Forward: func(_ context.Context, _ string, _ ids.ChannelID, _ ids.MessageTS, _ ids.ThreadTS, dest ids.ChannelID) (core.ForwardResult, error) {
+		Forward: func(_ context.Context, _ string, _ ids.RoomID, _ ids.MessageTS, _ ids.ThreadTS, dest ids.RoomID) (core.ForwardResult, error) {
 			calls++
 			if dest != "D2" {
 				t.Errorf("destination = %s, want D2", dest)
@@ -254,10 +254,10 @@ func TestForwardMessageClickAndFailure(t *testing.T) {
 		},
 	}))
 	dispatchModeKey(a, keyPress('F'))
-	if a.mode != ModeChannelFinder {
+	if a.mode != ModeRoomFinder {
 		t.Fatal("forward picker did not open")
 	}
-	w, h := a.channelFinder.BoxSize(a.width, a.height)
+	w, h := a.roomFinder.BoxSize(a.width, a.height)
 	cmd := reduceModalClick(a, tea.MouseClickMsg{X: (a.width-w)/2 + 3, Y: (a.height-h)/2 + 5, Button: tea.MouseLeft})
 	if cmd == nil {
 		t.Fatal("row click did not forward")
@@ -270,16 +270,16 @@ func TestForwardMessageClickAndFailure(t *testing.T) {
 }
 
 func TestForwardMessageWorkspaceChangeBeforeSelection(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withMessages(testMessageItems(1)...))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"), withMessages(testMessageItems(1)...))
 	focusMessages(t, a)
-	a.SetChannelFinderItems(channelFinderItems())
+	a.SetRoomFinderItems(roomFinderItems())
 	dispatchModeKey(a, keyPress('F'))
-	if a.mode != ModeChannelFinder {
+	if a.mode != ModeRoomFinder {
 		t.Fatal("forward picker did not open")
 	}
 	a.activeTeamID = "T2"
 	cmd := dispatchModeKey(a, keyCode(tea.KeyEnter))
-	if a.mode != ModeNormal || a.channelFinder.IsVisible() || cmd == nil {
+	if a.mode != ModeNormal || a.roomFinder.IsVisible() || cmd == nil {
 		t.Fatal("workspace mismatch should cancel forwarding with feedback")
 	}
 	if result, ok := cmd().(ToastMsg); !ok || !strings.Contains(result.Text, "workspace changed") {

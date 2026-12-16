@@ -2,10 +2,10 @@
 //
 // App-side window management (window-management design §1, §4).
 // Thin bridge between the wintree package and App state: tree ops,
-// focus movement, status-bar toasts, and the focused-window channel
+// focus movement, status-bar toasts, and the focused-window room
 // contract. Phase 3: every window owns a live messages model (see
 // internal/ui/winmodels.go); focus changes are a pointer swap plus
-// an active-channel context retarget — no channel re-dispatch.
+// an active-room context retarget — no room re-dispatch.
 package ui
 
 import (
@@ -45,11 +45,11 @@ func (a *App) handleWindowChord(msg tea.KeyMsg) tea.Cmd {
 }
 
 // windowBounds returns the messages-region rectangle the window tree
-// subdivides. Windows are only drawn when the channel is in front, so
-// the rectangle is always the channel-in-front layout, even while a
+// subdivides. Windows are only drawn when the room is in front, so
+// the rectangle is always the room-in-front layout, even while a
 // stacked thread is in front. A scratch layout keeps the bands View
 // stored for mouse hit-testing intact. In full screen the windows fill
-// the whole terminal whenever the channel is the pane shown.
+// the whole terminal whenever the room is the pane shown.
 func (a *App) windowBounds() wintree.Rect {
 	var scratch panelLayout
 	if a.fullscreen {
@@ -62,7 +62,7 @@ func (a *App) windowBounds() wintree.Rect {
 }
 
 // splitWindow creates a new window (cloning the focused window's
-// channel) and focuses it. The new window gets its own model, seeded
+// room) and focuses it. The new window gets its own model, seeded
 // from the source so the clone shows the same history immediately.
 // Toasts "Not enough room" on refusal.
 func (a *App) splitWindow(dir wintree.Dir) tea.Cmd {
@@ -70,14 +70,14 @@ func (a *App) splitWindow(dir wintree.Dir) tea.Cmd {
 		return toastWithClear(a, "Upload in progress", 2*time.Second)
 	}
 	src := a.messagepane
-	srcCh, _ := a.wins.Channel(a.focusedWin)
+	srcCh, _ := a.wins.Room(a.focusedWin)
 	id, err := a.wins.Split(a.focusedWin, dir, a.windowBounds())
 	if err != nil {
 		return toastWithClear(a, "Not enough room", 2*time.Second)
 	}
 	m := a.newWindowModel(srcCh.Name)
-	a.presence.setChannelHeader(a, m, srcCh.Name, srcCh.ID)
-	m.SetChannelType(srcCh.Type)
+	a.presence.setRoomHeader(a, m, srcCh.Name, srcCh.ID)
+	m.SetRoomType(srcCh.Type)
 	if src != nil {
 		// Messages() exposes the source's internal slice; the seed
 		// must be a deep copy (see cloneMessageItems in winmodels.go
@@ -131,8 +131,8 @@ func (a *App) navigateWindow(nd wintree.NavDir) tea.Cmd {
 }
 
 // focusWindow moves window focus to id: a pointer swap plus an
-// active-channel context retarget (compose, statusbar, typing,
-// activeChannelID). Per-window models mean no channel re-dispatch.
+// active-room context retarget (compose, statusbar, typing,
+// activeRoomID). Per-window models mean no room re-dispatch.
 func (a *App) focusWindow(id wintree.LeafID) tea.Cmd {
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
 		return toastWithClear(a, "Upload in progress", 2*time.Second)
@@ -144,11 +144,11 @@ func (a *App) focusWindow(id wintree.LeafID) tea.Cmd {
 	if m == nil {
 		return nil // unknown window; invariant breach, ignore
 	}
-	// Cancel any in-flight edit before the channel context switches:
+	// Cancel any in-flight edit before the room context switches:
 	// otherwise the restored edit text could be stored as a normal
 	// draft for the outgoing conversation.
 	a.cancelEdit()
-	// In-channel search is focused-pane state (App-level match list +
+	// In-room search is focused-pane state (App-level match list +
 	// model-level highlights). Clear it BEFORE the pointer swap so the
 	// outgoing model's highlights are removed; n/N against a different
 	// pane's match list would misnavigate.
@@ -159,33 +159,33 @@ func (a *App) focusWindow(id wintree.LeafID) tea.Cmd {
 	if a.threadVisible {
 		a.CloseThread() // spec §7: thread follows focused window
 	}
-	ch, ok := a.wins.Channel(id)
+	ch, ok := a.wins.Room(id)
 	if !ok || ch.ID == "" {
 		return nil
 	}
-	if ch.ID == a.activeChannelID {
+	if ch.ID == a.activeRoomID {
 		return nil
 	}
 
-	// The cursor follows focus only when it was pointing at the channel
+	// The cursor follows focus only when it was pointing at the room
 	// being left; anywhere else, the user put it there on purpose.
-	cursorFollows := a.activeChannelID != "" && a.sidebar.SelectedID() == a.activeChannelID
-	cmd := a.retargetActiveChannel(ch.ID, ch.Name, ch.Type)
+	cursorFollows := a.activeRoomID != "" && a.sidebar.SelectedID() == a.activeRoomID
+	cmd := a.retargetActiveRoom(ch.ID, ch.Name, ch.Type)
 	if cursorFollows {
 		a.sidebar.SelectByID(ch.ID)
 	}
 	return cmd
 }
 
-// setFocusedWindowChannel records the applied channel selection on
-// the focused window. Called from the ChannelSelectedMsg apply path.
+// setFocusedWindowRoom records the applied room selection on
+// the focused window. Called from the RoomSelectedMsg apply path.
 //
 // The selection applies to whichever window is focused at APPLY time,
-// not dispatch time: a queued ChannelSelectedMsg that lands after an
+// not dispatch time: a queued RoomSelectedMsg that lands after an
 // interleaved ctrl+w focus change records on the newly-focused window.
 // Narrow and self-correcting — the next selection on either window
 // overwrites it — and the per-window models keep their own content
-// regardless; only the tree's channel label can be briefly stale.
-func (a *App) setFocusedWindowChannel(id, name, chType string) {
-	a.wins.SetChannel(a.focusedWin, wintree.Channel{ID: id, Name: name, Type: chType})
+// regardless; only the tree's room label can be briefly stale.
+func (a *App) setFocusedWindowRoom(id, name, chType string) {
+	a.wins.SetRoom(a.focusedWin, wintree.Room{ID: id, Name: name, Type: chType})
 }

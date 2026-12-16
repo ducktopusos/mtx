@@ -18,7 +18,7 @@ func TestInText(t *testing.T) {
 		{"longer id with self as prefix", "hey <@U123ABC> hi", self, false},
 		{"bare id in prose is not a mention", "hey U123 look", self, false},
 		{"here broadcast", "<!here> deploying now", self, true},
-		{"channel broadcast", "<!channel> all hands", self, true},
+		{"room broadcast", "<!room> all hands", self, true},
 		{"everyone broadcast", "<!everyone> notice", self, true},
 		// Pipe-labeled forms are a KNOWN GAP, not desired behavior:
 		// these pin what InText does today, inherited verbatim from

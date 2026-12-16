@@ -16,40 +16,40 @@ func openEdgeSyncTestDB(t *testing.T) *DB {
 	return db
 }
 
-// seedChannelFull writes a channel with every column non-zero, so any
+// seedRoomFull writes a room with every column non-zero, so any
 // column a later partial update wrongly clears is visible.
-func seedChannelFull(t *testing.T, db *DB, workspaceID, id string) {
+func seedRoomFull(t *testing.T, db *DB, workspaceID, id string) {
 	t.Helper()
-	seedChannelMembership(t, db, workspaceID, id, true)
+	seedRoomMembership(t, db, workspaceID, id, true)
 }
 
-// seedChannelMembership is seedChannelFull with is_member chosen by the
+// seedRoomMembership is seedRoomFull with is_member chosen by the
 // caller. "Preserved" is only distinguishable from "set to true" or
 // "set to false" if the fixture holds rows of both kinds, so every
-// preservation assertion needs this rather than seedChannelFull.
-func seedChannelMembership(t *testing.T, db *DB, workspaceID, id string, isMember bool) {
+// preservation assertion needs this rather than seedRoomFull.
+func seedRoomMembership(t *testing.T, db *DB, workspaceID, id string, isMember bool) {
 	t.Helper()
-	if err := db.UpsertChannel(Channel{
+	if err := db.UpsertRoom(Room{
 		ID: id, WorkspaceID: workspaceID, Name: "original-name",
-		Type: "channel", Topic: "original topic",
-		IsMember: isMember, IsStarred: true, UpdatedAt: 111,
+		Type: "room", Topic: "original topic",
+		IsMember: isMember, IsFavourite: true, UpdatedAt: 111,
 	}); err != nil {
-		t.Fatalf("UpsertChannel: %v", err)
+		t.Fatalf("UpsertRoom: %v", err)
 	}
 }
 
 func assertMembership(t *testing.T, db *DB, id string, want bool, why string) {
 	t.Helper()
-	if got := getChannelRow(t, db, id).IsMember; got != want {
+	if got := getRoomRow(t, db, id).IsMember; got != want {
 		t.Errorf("%s is_member = %v; want %v — %s", id, got, want, why)
 	}
 }
 
-func getChannelRow(t *testing.T, db *DB, id string) Channel {
+func getRoomRow(t *testing.T, db *DB, id string) Room {
 	t.Helper()
-	ch, err := db.GetChannel(id)
+	ch, err := db.GetRoom(id)
 	if err != nil {
-		t.Fatalf("GetChannel(%s): %v", id, err)
+		t.Fatalf("GetRoom(%s): %v", id, err)
 	}
 	return ch
 }
@@ -63,39 +63,39 @@ func getUserRow(t *testing.T, db *DB, id string) User {
 	return u
 }
 
-func TestUpdateChannelFromEdge_PreservesColumnsEdgeCannotSupply(t *testing.T) {
+func TestUpdateRoomFromEdge_PreservesColumnsEdgeCannotSupply(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannelFull(t, db, "T1", "C1")
+	seedRoomFull(t, db, "T1", "C1")
 
-	// What channels/info actually returns: name, type, topic, version.
+	// What rooms/info actually returns: name, type, topic, version.
 	// NOT is_member (0 of 36 observed results carry it) and NOT
-	// is_starred (no edge endpoint returns it).
-	if err := db.UpdateChannelFromEdge(EdgeChannelUpdate{
+	// is_favourite (no edge endpoint returns it).
+	if err := db.UpdateRoomFromEdge(EdgeRoomUpdate{
 		ID: "C1", Name: "new-name", Type: "private", Topic: "new topic",
-		Version: sampleChannelVersion,
+		Version: sampleRoomVersion,
 	}); err != nil {
-		t.Fatalf("UpdateChannelFromEdge: %v", err)
+		t.Fatalf("UpdateRoomFromEdge: %v", err)
 	}
 
-	got := getChannelRow(t, db, "C1")
+	got := getRoomRow(t, db, "C1")
 	if got.Name != "new-name" || got.Topic != "new topic" || got.Type != "private" {
 		t.Errorf("edge-owned columns not written: %+v", got)
 	}
 	// The whole point of this method existing.
 	if !got.IsMember {
-		t.Error("is_member was cleared; channels/info does not carry it, so it must be preserved — clearing it drops the user out of their own channels")
+		t.Error("is_member was cleared; rooms/info does not carry it, so it must be preserved — clearing it drops the user out of their own rooms")
 	}
-	if !got.IsStarred {
-		t.Error("is_starred was cleared; no edge endpoint returns it, so it must be preserved")
+	if !got.IsFavourite {
+		t.Error("is_favourite was cleared; no edge endpoint returns it, so it must be preserved")
 	}
 
-	vers, err := db.ChannelVersions("T1")
+	vers, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
-	if vers["C1"] != sampleChannelVersion {
-		t.Errorf("version = %d; want %d", vers["C1"], sampleChannelVersion)
+	if vers["C1"] != sampleRoomVersion {
+		t.Errorf("version = %d; want %d", vers["C1"], sampleRoomVersion)
 	}
 }
 
@@ -103,10 +103,10 @@ func TestApplyMembership_SetsAndClearsOnlyTheIDsQueried(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
 	for _, id := range []string{"C1", "C2", "C3"} {
-		seedChannelFull(t, db, "T1", id)
+		seedRoomFull(t, db, "T1", id)
 	}
 
-	// A reported member_channels is a snapshot over the ids SENT, not a
+	// A reported member_rooms is a snapshot over the ids SENT, not a
 	// delta: an id that was sent, reported on and absent is a
 	// non-membership; an id never sent says nothing. C3 was not queried
 	// and must be untouched.
@@ -114,16 +114,16 @@ func TestApplyMembership_SetsAndClearsOnlyTheIDsQueried(t *testing.T) {
 		t.Fatalf("ApplyMembership: %v", err)
 	}
 
-	if !getChannelRow(t, db, "C1").IsMember {
-		t.Error("C1 was in member_channels and must stay a member")
+	if !getRoomRow(t, db, "C1").IsMember {
+		t.Error("C1 was in member_rooms and must stay a member")
 	}
-	if getChannelRow(t, db, "C2").IsMember {
-		t.Error("C2 was queried and absent from member_channels, so it is a non-membership and must be cleared")
+	if getRoomRow(t, db, "C2").IsMember {
+		t.Error("C2 was queried and absent from member_rooms, so it is a non-membership and must be cleared")
 	}
-	if !getChannelRow(t, db, "C3").IsMember {
-		t.Error("C3 was never queried; ApplyMembership must not touch it — treating unqueried as non-member drops every channel not in the batch")
+	if !getRoomRow(t, db, "C3").IsMember {
+		t.Error("C3 was never queried; ApplyMembership must not touch it — treating unqueried as non-member drops every room not in the batch")
 	}
-	if !getChannelRow(t, db, "C2").IsStarred {
+	if !getRoomRow(t, db, "C2").IsFavourite {
 		t.Error("ApplyMembership must only write is_member")
 	}
 }
@@ -301,18 +301,18 @@ func TestUpdateFromEdge_UnknownRowIsANoOpNotAnInsert(t *testing.T) {
 	// These are revalidation writers. A row we have never seen is
 	// hydrated through the normal Upsert path, which knows every
 	// column; inserting a half-populated row here would create a user
-	// with no avatar and a channel with is_member=false.
+	// with no avatar and a room with is_member=false.
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
 
-	if err := db.UpdateChannelFromEdge(EdgeChannelUpdate{ID: "CNOPE", Name: "x"}); err != nil {
-		t.Fatalf("UpdateChannelFromEdge on a missing row: %v", err)
+	if err := db.UpdateRoomFromEdge(EdgeRoomUpdate{ID: "CNOPE", Name: "x"}); err != nil {
+		t.Fatalf("UpdateRoomFromEdge on a missing row: %v", err)
 	}
 	if err := db.UpdateUserFromEdge(EdgeUserUpdate{ID: "UNOPE", Name: "x"}); err != nil {
 		t.Fatalf("UpdateUserFromEdge on a missing row: %v", err)
 	}
-	if _, err := db.GetChannel("CNOPE"); !errors.Is(err, sql.ErrNoRows) {
-		t.Errorf("GetChannel(CNOPE) err = %v; want sql.ErrNoRows — UpdateChannelFromEdge inserted a row, it must only update", err)
+	if _, err := db.GetRoom("CNOPE"); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("GetRoom(CNOPE) err = %v; want sql.ErrNoRows — UpdateRoomFromEdge inserted a row, it must only update", err)
 	}
 	if _, err := db.GetUser("UNOPE"); !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("GetUser(UNOPE) err = %v; want sql.ErrNoRows — UpdateUserFromEdge inserted a row, it must only update", err)
@@ -320,32 +320,32 @@ func TestUpdateFromEdge_UnknownRowIsANoOpNotAnInsert(t *testing.T) {
 }
 
 // A revalidation pass calls these once per changed id. An UPDATE that
-// lost its WHERE clause would rewrite every channel in the cache with
-// one channel's name, type, topic and version — and because the values
+// lost its WHERE clause would rewrite every room in the cache with
+// one room's name, type, topic and version — and because the values
 // written are all valid, nothing downstream would notice.
-func TestUpdateChannelFromEdge_TouchesOnlyTheTargetRow(t *testing.T) {
+func TestUpdateRoomFromEdge_TouchesOnlyTheTargetRow(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannelFull(t, db, "T1", "C1")
-	seedChannelFull(t, db, "T1", "C2")
-	if err := db.SetChannelVersion("C2", 42); err != nil {
-		t.Fatalf("SetChannelVersion: %v", err)
+	seedRoomFull(t, db, "T1", "C1")
+	seedRoomFull(t, db, "T1", "C2")
+	if err := db.SetRoomVersion("C2", 42); err != nil {
+		t.Fatalf("SetRoomVersion: %v", err)
 	}
 
-	if err := db.UpdateChannelFromEdge(EdgeChannelUpdate{
+	if err := db.UpdateRoomFromEdge(EdgeRoomUpdate{
 		ID: "C1", Name: "new-name", Type: "private", Topic: "new topic",
-		Version: sampleChannelVersion,
+		Version: sampleRoomVersion,
 	}); err != nil {
-		t.Fatalf("UpdateChannelFromEdge: %v", err)
+		t.Fatalf("UpdateRoomFromEdge: %v", err)
 	}
 
-	other := getChannelRow(t, db, "C2")
-	if other.Name != "original-name" || other.Type != "channel" || other.Topic != "original topic" {
+	other := getRoomRow(t, db, "C2")
+	if other.Name != "original-name" || other.Type != "room" || other.Topic != "original topic" {
 		t.Errorf("C2 was rewritten by an update aimed at C1: %+v", other)
 	}
-	vers, err := db.ChannelVersions("T1")
+	vers, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
 	if vers["C2"] != 42 {
 		t.Errorf("C2 version = %d; want 42 — an update aimed at C1 restamped it", vers["C2"])
@@ -399,86 +399,86 @@ func TestApplyMembership_ScopedToWorkspace(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
 	seedWorkspace(t, db, "T2")
-	seedChannelFull(t, db, "T1", "C1")
-	seedChannelFull(t, db, "T2", "C2")
+	seedRoomFull(t, db, "T1", "C1")
+	seedRoomFull(t, db, "T2", "C2")
 
 	// C2 belongs to T2. Naming it in a T1 batch must not clear it.
 	if err := db.ApplyMembership("T1", []string{"C1", "C2"}, MembershipReported(nil, nil)); err != nil {
 		t.Fatalf("ApplyMembership: %v", err)
 	}
 
-	if getChannelRow(t, db, "C1").IsMember {
-		t.Error("C1 is in T1, was queried and absent from member_channels; it must be cleared")
+	if getRoomRow(t, db, "C1").IsMember {
+		t.Error("C1 is in T1, was queried and absent from member_rooms; it must be cleared")
 	}
-	if !getChannelRow(t, db, "C2").IsMember {
+	if !getRoomRow(t, db, "C2").IsMember {
 		t.Error("C2 is in T2; a T1 membership snapshot must not reach across workspaces")
 	}
 }
 
-// An ABSENT member_channels is not an answer. It is absent from 13 of
-// 18 observed channels/info responses, every one of which sent
+// An ABSENT member_rooms is not an answer. It is absent from 13 of
+// 18 observed rooms/info responses, every one of which sent
 // check_membership:true — including one that asked about 11 ids and one
 // that asked about 20. Reading absence as "none of these are joined"
-// would mark the user a non-member of all 20 on an ordinary channel
+// would mark the user a non-member of all 20 on an ordinary room
 // switch, silently.
-func TestApplyMembership_AbsentMemberChannelsPreservesEveryQueriedID(t *testing.T) {
+func TestApplyMembership_AbsentMemberRoomsPreservesEveryQueriedID(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
 	// Both prior states are present so that "preserved" cannot be
 	// confused with "set all true" or "set all false".
-	seedChannelMembership(t, db, "T1", "C1", true)
-	seedChannelMembership(t, db, "T1", "C2", false)
-	seedChannelMembership(t, db, "T1", "C3", true)
+	seedRoomMembership(t, db, "T1", "C1", true)
+	seedRoomMembership(t, db, "T1", "C2", false)
+	seedRoomMembership(t, db, "T1", "C3", true)
 
 	if err := db.ApplyMembership("T1", []string{"C1", "C2"}, MembershipUnreported()); err != nil {
 		t.Fatalf("ApplyMembership: %v", err)
 	}
 
 	assertMembership(t, db, "C1", true,
-		"member_channels was absent, so the response carries no membership information and every queried id keeps what it had")
+		"member_rooms was absent, so the response carries no membership information and every queried id keeps what it had")
 	assertMembership(t, db, "C2", false,
-		"member_channels was absent; preserving must not mean setting every queried id to true either")
+		"member_rooms was absent; preserving must not mean setting every queried id to true either")
 	assertMembership(t, db, "C3", true,
 		"C3 was never queried and must be untouched")
 }
 
-// An EXPLICITLY empty member_channels — the server reported, and named
+// An EXPLICITLY empty member_rooms — the server reported, and named
 // nobody — is a real answer: none of the ids asked about are joined.
-// Collapsing it into the absent case leaves every channel the user left
+// Collapsing it into the absent case leaves every room the user left
 // still marked as joined.
-func TestApplyMembership_ExplicitlyEmptyMemberChannelsClearsEveryQueriedID(t *testing.T) {
+func TestApplyMembership_ExplicitlyEmptyMemberRoomsClearsEveryQueriedID(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannelFull(t, db, "T1", "C1")
-	seedChannelFull(t, db, "T1", "C2")
-	seedChannelFull(t, db, "T1", "C3")
+	seedRoomFull(t, db, "T1", "C1")
+	seedRoomFull(t, db, "T1", "C2")
+	seedRoomFull(t, db, "T1", "C3")
 
 	if err := db.ApplyMembership("T1", []string{"C1", "C2"}, MembershipReported(nil, nil)); err != nil {
 		t.Fatalf("ApplyMembership: %v", err)
 	}
 
 	assertMembership(t, db, "C1", false,
-		"member_channels was reported and empty, so C1 is a genuine non-membership and must be cleared")
+		"member_rooms was reported and empty, so C1 is a genuine non-membership and must be cleared")
 	assertMembership(t, db, "C2", false,
-		"member_channels was reported and empty, so C2 is a genuine non-membership and must be cleared")
+		"member_rooms was reported and empty, so C2 is a genuine non-membership and must be cleared")
 	assertMembership(t, db, "C3", true,
 		"C3 was never queried and must be untouched")
 }
 
 // A failed id is not an answer about membership: the server could not
 // resolve the id at all. In 4 of the 5 observed responses that carried
-// member_channels, member + failed exactly accounted for every id sent
+// member_rooms, member + failed exactly accounted for every id sent
 // (52+11=63, 29+2=31, 20+0=20, 1+0=1), so folding failures into the
 // clear set would clear the majority of a batch on the strength of a
 // lookup error.
 func TestApplyMembership_FailedIDsAreNeverNonMembers(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannelMembership(t, db, "T1", "C1", false) // reported as a member
-	seedChannelMembership(t, db, "T1", "C2", true)  // failed, was a member
-	seedChannelMembership(t, db, "T1", "C3", false) // failed, was not
-	seedChannelMembership(t, db, "T1", "C4", true)  // reported on, named by neither
-	seedChannelMembership(t, db, "T1", "C5", true)  // never queried
+	seedRoomMembership(t, db, "T1", "C1", false) // reported as a member
+	seedRoomMembership(t, db, "T1", "C2", true)  // failed, was a member
+	seedRoomMembership(t, db, "T1", "C3", false) // failed, was not
+	seedRoomMembership(t, db, "T1", "C4", true)  // reported on, named by neither
+	seedRoomMembership(t, db, "T1", "C5", true)  // never queried
 
 	if err := db.ApplyMembership("T1",
 		[]string{"C1", "C2", "C3", "C4"},
@@ -488,13 +488,13 @@ func TestApplyMembership_FailedIDsAreNeverNonMembers(t *testing.T) {
 	}
 
 	assertMembership(t, db, "C1", true,
-		"C1 was named in member_channels")
+		"C1 was named in member_rooms")
 	assertMembership(t, db, "C2", true,
 		"C2 is in failed_ids; the server never resolved it, so its membership is unknown and must be preserved, not cleared")
 	assertMembership(t, db, "C3", false,
 		"C3 is in failed_ids; unknown must be preserved, so a failure must not set is_member either")
 	assertMembership(t, db, "C4", false,
-		"C4 was queried, the server reported, and named it in neither member_channels nor failed_ids — that is a genuine non-membership")
+		"C4 was queried, the server reported, and named it in neither member_rooms nor failed_ids — that is a genuine non-membership")
 	assertMembership(t, db, "C5", true,
 		"C5 was never queried and must be untouched")
 }
@@ -505,13 +505,13 @@ func TestApplyMembership_FailedIDsAreNeverNonMembers(t *testing.T) {
 func TestEdgeWriters_PropagateDatabaseErrors(t *testing.T) {
 	db := openEdgeSyncTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannelFull(t, db, "T1", "C1")
+	seedRoomFull(t, db, "T1", "C1")
 	if err := db.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
-	if err := db.UpdateChannelFromEdge(EdgeChannelUpdate{ID: "C1", Name: "x"}); err == nil {
-		t.Error("UpdateChannelFromEdge on a closed database returned nil")
+	if err := db.UpdateRoomFromEdge(EdgeRoomUpdate{ID: "C1", Name: "x"}); err == nil {
+		t.Error("UpdateRoomFromEdge on a closed database returned nil")
 	}
 	if err := db.UpdateUserFromEdge(EdgeUserUpdate{ID: "U1", Name: "x"}); err == nil {
 		t.Error("UpdateUserFromEdge on a closed database returned nil")

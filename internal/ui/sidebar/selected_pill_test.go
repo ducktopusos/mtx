@@ -20,11 +20,11 @@ func TestSelectedPill_ThemedCursorRowIsAFilledPill(t *testing.T) {
 	})
 	styles.Apply("pilltest", config.Theme{})
 
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
-	m.ToggleCollapse(defaultChannelsSection) // expand, so both rows draw
+	m.ToggleCollapse(defaultRoomsSection) // expand, so both rows draw
 	m.SelectByID("C1")
 	view := m.View(10, 30)
 
@@ -51,7 +51,7 @@ func TestSelectedPill_UnthemedKeepsMarker(t *testing.T) {
 	defer saved.restore()
 	styles.Apply("dark", config.Theme{})
 
-	m := New([]ChannelItem{{ID: "C1", Name: "deploys", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: "deploys", Type: "room"}})
 	m.SelectByID("C1")
 	if row := rowFor(t, m.View(10, 30), "deploys"); !strings.Contains(row, "▌") {
 		t.Errorf("theme without sidebar_selected_bg lost the ▌ marker:\n%q", row)
@@ -59,14 +59,14 @@ func TestSelectedPill_UnthemedKeepsMarker(t *testing.T) {
 }
 
 func TestRightAlignBadges_BadgeEndsTheRow(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 3}}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	plain := func(row string) string { return ansiRe.ReplaceAllString(row, "") }
 
 	if got := plain(rowFor(t, m.View(10, 30), "deploys")); !strings.Contains(got, "# deploys  3 ") {

@@ -10,18 +10,18 @@ import (
 	"mtx/internal/core"
 )
 
-// IsStale reports whether a channel should be auto-hidden from the
+// IsStale reports whether a room should be auto-hidden from the
 // sidebar because it has been inactive longer than threshold.
 //
 // hasUnread and lastReadTS are read state for the item, supplied by
 // the caller (the sidebar Model passes them through from its
 // readStateReader callback). Keeping these as parameters rather than
-// fields on ChannelItem lets the staleness predicate remain pure and
+// fields on RoomItem lets the staleness predicate remain pure and
 // trivially testable without touching the DB.
 //
 // "Inactive" means: now - parseMatrixTS(lastReadTS) > threshold.
 //
-// A channel is NEVER stale (returns false) when:
+// A room is NEVER stale (returns false) when:
 //   - threshold <= 0 (feature disabled)
 //   - hasUnread (active conversation)
 //   - item.Section != "" (matches a user-curated [sections.*] glob)
@@ -34,15 +34,15 @@ import (
 //     empty lastReadTS) is Matrix's canonical "this conversation is
 //     closed" signal. Roughly half of the user's DMs and 98% of
 //     mpdms in real workspaces fall into this bucket.
-//   - For "channel" and "private", empty is unexpected (the API
-//     always provides last_read for joined channels) and is most
+//   - For "room" and "private", empty is unexpected (the API
+//     always provides last_read for joined rooms) and is most
 //     likely a transient brand-new-join; show rather than hide.
 //
 // Selection-based exceptions ("don't hide the currently active
-// channel") are NOT handled here. The sidebar Model layer applies
+// room") are NOT handled here. The sidebar Model layer applies
 // that on top of this predicate so this function stays pure and
 // trivially testable.
-func IsStale(item ChannelItem, hasUnread bool, lastReadTS string, threshold time.Duration, now time.Time) bool {
+func IsStale(item RoomItem, hasUnread bool, lastReadTS string, threshold time.Duration, now time.Time) bool {
 	if threshold <= 0 {
 		return false
 	}
@@ -75,7 +75,7 @@ const activeOnlyWindow = 30 * 24 * time.Hour
 // sectioned or not. Matrix goes by the newest message; with no unread,
 // that is at or before the last read, the closest signal mtx keeps, so
 // this hides a subset of what Matrix hides, never more.
-func isInactive(item ChannelItem, state core.ReadState, now time.Time) bool {
+func isInactive(item RoomItem, state core.ReadState, now time.Time) bool {
 	item.Section = ""
 	return IsStale(item, state.HasUnread, state.LastReadTS, activeOnlyWindow, now)
 }
@@ -95,7 +95,7 @@ func matrixSortKey(name string) string {
 // to a time.Time. Returns ok=false on empty or malformed input.
 //
 // Matrix uses the sentinel "0000000000.000000" (or bare "0") for the
-// last_read field of channels/mpims the user has never opened. We
+// last_read field of rooms/mpims the user has never opened. We
 // preserve that as time.Unix(0,0) (the Unix epoch) so callers can
 // treat "never read" as maximally stale rather than as missing data.
 // Negative seconds remain invalid.

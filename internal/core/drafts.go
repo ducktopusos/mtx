@@ -5,18 +5,18 @@ import (
 	"time"
 )
 
-// DraftKey names a conversation's composer: a channel or DM, or a thread
+// DraftKey names a conversation's composer: a room or DM, or a thread
 // in one when ThreadTS is set. compose.Model keys its slots the same way.
 type DraftKey struct {
-	TeamID    string
-	ChannelID string
-	ThreadTS  string
+	TeamID   string
+	RoomID   string
+	ThreadTS string
 }
 
 // Draft is one of the user's active Matrix drafts.
 type Draft struct {
 	ID string
-	// Key is the draft's conversation; ChannelID is "" when the draft
+	// Key is the draft's conversation; RoomID is "" when the draft
 	// has no single recipient (a "New message" draft).
 	Key DraftKey
 	// Text is the composer markdown, mentions in wire form (<@U…>).
@@ -33,7 +33,7 @@ type Draft struct {
 // Writable reports a draft mtx restores into a composer and overwrites:
 // a conversation's composer text, unscheduled, without files.
 func (d Draft) Writable() bool {
-	return !d.Saved && d.Key.ChannelID != "" && d.Scheduled.IsZero() && d.FileCount == 0
+	return !d.Saved && d.Key.RoomID != "" && d.Scheduled.IsZero() && d.FileCount == 0
 }
 
 // DraftSaveResult is a save's answer. Replaced reports that a newer

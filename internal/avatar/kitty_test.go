@@ -15,14 +15,14 @@ import (
 
 // TestRender_KittyAvatarUploadsAndPlaceholders asserts that, when the
 // cache is configured for kitty rendering, PreloadSync writes a kitty
-// graphics upload escape (\x1b_G ... \x1b\\) to the side-channel
+// graphics upload escape (\x1b_G ... \x1b\\) to the side-room
 // writer and stores a render string composed of unicode-placeholder
 // cells (U+10EEEE) at the avatar's 4x2 cell footprint.
 //
 // We don't assert on byte-exact contents — kitty rendering depends on
 // the registry's auto-assigned image ID, which varies between test
 // runs — but we do verify the structural shape:
-//   - the upload escape appears on the kitty side channel,
+//   - the upload escape appears on the kitty side room,
 //   - the rendered string contains the placeholder rune,
 //   - the rendered string spans exactly AvatarRows lines.
 func TestRender_KittyAvatarUploadsAndPlaceholders(t *testing.T) {
@@ -49,7 +49,7 @@ func TestRender_KittyAvatarUploadsAndPlaceholders(t *testing.T) {
 	}
 	fetcher := imgpkg.NewFetcher(cache, http.DefaultClient)
 
-	// Capture the kitty side channel for assertions. The renderer
+	// Capture the kitty side room for assertions. The renderer
 	// writes the upload escape directly to imgpkg.KittyOutput
 	// because lipgloss/bubbletea strip APC sequences embedded in
 	// rendered strings.
@@ -74,9 +74,9 @@ func TestRender_KittyAvatarUploadsAndPlaceholders(t *testing.T) {
 	if nl := strings.Count(got, "\n"); nl != AvatarRows-1 {
 		t.Errorf("expected %d newlines, got %d (render: %q)", AvatarRows-1, nl, got)
 	}
-	// Upload escape on side channel.
+	// Upload escape on side room.
 	if !strings.HasPrefix(sideCh.String(), "\x1b_G") {
-		t.Errorf("expected kitty graphics upload (\\e_G) on side channel, got %d bytes starting with %q",
+		t.Errorf("expected kitty graphics upload (\\e_G) on side room, got %d bytes starting with %q",
 			sideCh.Len(), sideCh.String()[:min(20, sideCh.Len())])
 	}
 	if !strings.Contains(sideCh.String(), "U=1") {

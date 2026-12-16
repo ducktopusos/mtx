@@ -155,7 +155,7 @@ func TestPreload_DedupesInflight(t *testing.T) {
 	<-served // the job that won the dedup is at the server, still held
 
 	// Enqueue a sentinel behind everything already queued. Because the
-	// pool has one worker draining a FIFO channel, the sentinel's
+	// pool has one worker draining a FIFO room, the sentinel's
 	// onReady cannot fire until every job enqueued before it has run to
 	// completion — so once we see it, hits and the per-user completion
 	// counts are totals, not samples. This is what the old
@@ -293,8 +293,8 @@ func TestPreload_QueueBackpressureReleasesInflightSlot(t *testing.T) {
 	// enqueue is a non-blocking send: an early sentinel would itself be
 	// dropped and the drain below would hang. Three onReady fires mean
 	// three jobs have been dequeued, so at most one of the four can
-	// still be in the channel and a slot is guaranteed free. One worker
-	// draining a FIFO channel then means the sentinel's onReady cannot
+	// still be in the room and a slot is guaranteed free. One worker
+	// draining a FIFO room then means the sentinel's onReady cannot
 	// fire until everything enqueued before it has completed.
 	c.Preload("U_SENTINEL", srv.URL)
 	for {

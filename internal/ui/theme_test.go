@@ -224,7 +224,7 @@ func TestThemeCycleKeys(t *testing.T) {
 			// With text and focus, a compose keeps the textarea styles
 			// RefreshStyles last set, so a missing restyle leaves the
 			// old theme's SurfaceDark behind the text.
-			name: "a cycle restyles the channel and thread composes",
+			name: "a cycle restyles the room and thread composes",
 			opts: onT1,
 			setup: func(t *testing.T, a *App) {
 				startOn("Dark", themeSwitcherItems())(t, a)
@@ -579,7 +579,7 @@ func TestThemeCycleSave(t *testing.T) {
 		a.Update(WorkspaceReadyMsg{
 			TeamID:        "T1",
 			TeamName:      "alpha",
-			Channels:      []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+			Rooms:         []sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 			InitialActive: true,
 			Theme:         "Light",
 		})

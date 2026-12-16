@@ -19,14 +19,14 @@ func manyItems(n int) ([]core.ActivityItem, map[string]core.ActivityMessage) {
 		ch := fmt.Sprintf("C%04d", i%7)
 		ts := fmt.Sprintf("%d.000000", 1700000000+i)
 		items[i] = core.ActivityItem{
-			Key:       fmt.Sprintf("k%04d", i),
-			Type:      types[i%len(types)],
-			IsUnread:  i%3 == 0,
-			FeedTS:    ts,
-			ChannelID: ch,
-			TS:        ts,
-			AuthorID:  "U1",
-			Reaction:  "tada",
+			Key:      fmt.Sprintf("k%04d", i),
+			Type:     types[i%len(types)],
+			IsUnread: i%3 == 0,
+			FeedTS:   ts,
+			RoomID:   ch,
+			TS:       ts,
+			AuthorID: "U1",
+			Reaction: "tada",
 		}
 		bodies[core.ActivityMsgKey(ch, ts)] = core.ActivityMessage{
 			Text:   fmt.Sprintf("body %d with *bold* and `code` and <@U2> mention", i),
@@ -38,8 +38,8 @@ func manyItems(n int) ([]core.ActivityItem, map[string]core.ActivityMessage) {
 
 func newBenchModel(n int) Model {
 	m := New(map[string]string{"U1": "alice", "U2": "bob"}, "USELF")
-	m.SetChannelNames(map[string]string{"C0000": "general", "C0001": "design"})
-	m.SetChannelTypes(map[string]string{"C0001": "private", "C0003": "dm"})
+	m.SetRoomNames(map[string]string{"C0000": "general", "C0001": "design"})
+	m.SetRoomTypes(map[string]string{"C0001": "private", "C0003": "dm"})
 	items, bodies := manyItems(n)
 	m.SetItems(items)
 	m.SetBodies(bodies)

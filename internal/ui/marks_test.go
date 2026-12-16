@@ -28,13 +28,13 @@ func marksPersistForTest(t *testing.T) MarksPersistStore {
 	return NewMarksPersistStore(MarksPersistStoreFuncs{
 		Upsert: func(teamID, letter string, m Mark) error {
 			return db.UpsertMark(teamID, letter, cache.Mark{
-				ChannelID:   string(m.ChannelID),
-				MessageTS:   string(m.MessageTS),
-				ThreadTS:    string(m.ThreadTS),
-				ChannelName: m.ChannelName,
-				ChannelType: m.ChannelType,
-				AuthorName:  m.AuthorName,
-				Excerpt:     m.Excerpt,
+				RoomID:     string(m.RoomID),
+				MessageTS:  string(m.MessageTS),
+				ThreadTS:   string(m.ThreadTS),
+				RoomName:   m.RoomName,
+				RoomType:   m.RoomType,
+				AuthorName: m.AuthorName,
+				Excerpt:    m.Excerpt,
 			})
 		},
 		List: func(teamID string) ([]Mark, error) {
@@ -47,15 +47,15 @@ func marksPersistForTest(t *testing.T) MarksPersistStore {
 				out = append(out, Mark{
 					Location: Location{
 						TeamID:    ids.TeamID(r.WorkspaceID),
-						ChannelID: ids.ChannelID(r.ChannelID),
+						RoomID:    ids.RoomID(r.RoomID),
 						MessageTS: ids.MessageTS(r.MessageTS),
 						ThreadTS:  ids.ThreadTS(r.ThreadTS),
 					},
-					Letter:      r.Letter,
-					ChannelName: r.ChannelName,
-					ChannelType: r.ChannelType,
-					AuthorName:  r.AuthorName,
-					Excerpt:     r.Excerpt,
+					Letter:     r.Letter,
+					RoomName:   r.RoomName,
+					RoomType:   r.RoomType,
+					AuthorName: r.AuthorName,
+					Excerpt:    r.Excerpt,
 				})
 			}
 			return out, nil
@@ -66,17 +66,17 @@ func marksPersistForTest(t *testing.T) MarksPersistStore {
 	})
 }
 
-func testMark(letter, channelID, ts string) Mark {
+func testMark(letter, roomID, ts string) Mark {
 	return Mark{
 		Location: Location{
 			TeamID:    ids.TeamID("T1"),
-			ChannelID: ids.ChannelID(channelID),
+			RoomID:    ids.RoomID(roomID),
 			MessageTS: ids.MessageTS(ts),
 		},
-		Letter:      letter,
-		ChannelName: "general",
-		AuthorName:  "alice",
-		Excerpt:     "hello world",
+		Letter:     letter,
+		RoomName:   "general",
+		AuthorName: "alice",
+		Excerpt:    "hello world",
 	}
 }
 
@@ -95,7 +95,7 @@ func TestMarksStore_UppercasePersistsLowercaseDoesNot(t *testing.T) {
 	s2 := newMarksStore()
 	s2.persist = persist
 
-	if m, ok, _ := s2.Load("T1", "A"); !ok || m.ChannelID != "C1" {
+	if m, ok, _ := s2.Load("T1", "A"); !ok || m.RoomID != "C1" {
 		t.Fatalf("uppercase mark after restart = %+v ok=%v, want the persisted location", m, ok)
 	}
 	if _, ok, _ := s2.Load("T1", "a"); ok {
@@ -157,14 +157,14 @@ func TestMarksStore_PerWorkspaceIsolation(t *testing.T) {
 	s.Set("T1", "a", testMark("a", "C1", "1.0"))
 	s.Set("T2", "a", testMark("a", "C9", "9.0"))
 
-	if m, ok, _ := s.Load("T1", "a"); !ok || m.ChannelID != "C1" {
+	if m, ok, _ := s.Load("T1", "a"); !ok || m.RoomID != "C1" {
 		t.Fatalf("T1 mark a = %+v ok=%v, want C1", m, ok)
 	}
-	if m, ok, _ := s.Load("T2", "a"); !ok || m.ChannelID != "C9" {
+	if m, ok, _ := s.Load("T2", "a"); !ok || m.RoomID != "C9" {
 		t.Fatalf("T2 mark a = %+v ok=%v, want C9", m, ok)
 	}
 	t1 := mustListMarks(t, s, "T1")
-	if len(t1) != 1 || t1[0].ChannelID != "C1" {
+	if len(t1) != 1 || t1[0].RoomID != "C1" {
 		t.Fatalf("T1 list = %+v, want only the T1 mark", t1)
 	}
 }
@@ -177,7 +177,7 @@ func TestMarksStore_OverwriteReplaces(t *testing.T) {
 	s.Set("T1", "a", testMark("a", "C1", "1.0"))
 	s.Set("T1", "a", testMark("a", "C2", "2.0"))
 
-	if m, ok, _ := s.Load("T1", "a"); !ok || m.ChannelID != "C2" || m.MessageTS != "2.0" {
+	if m, ok, _ := s.Load("T1", "a"); !ok || m.RoomID != "C2" || m.MessageTS != "2.0" {
 		t.Fatalf("mark after overwrite = %+v ok=%v, want the new location", m, ok)
 	}
 	if marks := mustListMarks(t, s, "T1"); len(marks) != 1 {
@@ -238,7 +238,7 @@ func TestMarksStore_Set_UppercaseWithoutPersistFallsBackToSession(t *testing.T) 
 		t.Fatalf("Set A: %v", err)
 	}
 	got, ok, err := s.Load("T1", "A")
-	if err != nil || !ok || got.ChannelID != "C1" {
+	if err != nil || !ok || got.RoomID != "C1" {
 		t.Fatalf("Load A = (%+v, %v, %v), want C1", got, ok, err)
 	}
 	// A lowercase mark still works session-only.

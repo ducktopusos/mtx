@@ -30,9 +30,9 @@ func TestQuitPromptClosesEveryModal(t *testing.T) {
 		open    func(a *App)
 		visible func(a *App) bool // nil: the mode itself draws it
 	}{
-		ModeChannelFinder: {
-			func(a *App) { a.channelFinder.Open() },
-			func(a *App) bool { return a.channelFinder.IsVisible() },
+		ModeRoomFinder: {
+			func(a *App) { a.roomFinder.Open() },
+			func(a *App) bool { return a.roomFinder.IsVisible() },
 		},
 		ModeReactionPicker: {
 			func(a *App) { a.reactionPicker.Open("C1", "1.0", nil) },
@@ -139,12 +139,12 @@ func TestQuitPromptClosesEveryModal(t *testing.T) {
 }
 
 // Ctrl+C closes the picker, so it must cancel its in-flight open as Esc does.
-// A late result would otherwise switch channel and enter insert mode with the
+// A late result would otherwise switch room and enter insert mode with the
 // quit prompt still up.
 func TestQuitPromptCancelsNewMessageInFlight(t *testing.T) {
 	for name, late := range map[string]func(id uint64) tea.Msg{
 		"opened": func(id uint64) tea.Msg {
-			return NewMessageOpenedMsg{ChannelID: "D1", UserIDs: []string{"U2"}, RequestID: id}
+			return NewMessageOpenedMsg{RoomID: "D1", UserIDs: []string{"U2"}, RequestID: id}
 		},
 		"failed": func(id uint64) tea.Msg { return NewMessageFailedMsg{RequestID: id, Err: errors.New("boom")} },
 	} {
@@ -177,7 +177,7 @@ func TestNewMessageOpenedDoesNotCancelItself(t *testing.T) {
 	a.SetMode(ModeNewMessage)
 	a.newMessageInFlightID = 7
 
-	a.Update(NewMessageOpenedMsg{ChannelID: "D1", UserIDs: []string{"U2"}, RequestID: 7})
+	a.Update(NewMessageOpenedMsg{RoomID: "D1", UserIDs: []string{"U2"}, RequestID: 7})
 	if a.mode != ModeInsert || a.newMessageCancelled || a.newMessagePicker.IsVisible() {
 		t.Errorf("mode=%v cancelled=%v picker visible=%v, want insert, false, false",
 			a.mode, a.newMessageCancelled, a.newMessagePicker.IsVisible())

@@ -14,7 +14,7 @@ import (
 const deactivatedNotice = "You can't send messages to a deactivated account"
 
 func selectDM(a *App, id string) {
-	a.Update(ChannelSelectedMsg{ID: id, Name: id, Type: "dm"})
+	a.Update(RoomSelectedMsg{ID: id, Name: id, Type: "dm"})
 }
 
 func TestDeactivatedDMDisablesComposer(t *testing.T) {
@@ -89,7 +89,7 @@ func TestDeactivatedDMRefusesThreadReply(t *testing.T) {
 	a := deactivatedApp(t)
 	a.SetDeactivatedUsers(map[string]bool{"U2": true}, 0)
 	selectDM(a, "D1")
-	// The thread is in D2 while the channel pane shows D1.
+	// The thread is in D2 while the room pane shows D1.
 	a.threadPanel.SetThread(
 		messages.MessageItem{TS: "10.0", UserID: "U2", Text: "parent", ThreadTS: "10.0"},
 		nil, "D2", "10.0")
@@ -119,8 +119,8 @@ func TestDeactivationBeforeTheConversationRow(t *testing.T) {
 	}
 	a.Update(ConversationOpenedMsg{
 		TeamID:     "T1",
-		Item:       sidebar.ChannelItem{ID: "D9", Name: "Left", Type: "dm", DMUserID: "U9"},
-		FinderItem: core.ChannelFinderItem{ID: "D9", Name: "Left", Type: "dm", DMUserID: "U9", Joined: true},
+		Item:       sidebar.RoomItem{ID: "D9", Name: "Left", Type: "dm", DMUserID: "U9"},
+		FinderItem: core.RoomFinderItem{ID: "D9", Name: "Left", Type: "dm", DMUserID: "U9", Joined: true},
 	})
 	if !a.composeDisabled {
 		t.Error("composer enabled after the row named a deactivated peer")
@@ -131,8 +131,8 @@ func TestDeactivatedAppDMOutranksAWritableProbe(t *testing.T) {
 	// A1 is only in the sidebar, so its peer comes from there.
 	a := deactivatedApp(t)
 	a.SetDeactivatedUsers(map[string]bool{"U3": true}, 0)
-	a.Update(ChannelSelectedMsg{ID: "A1", Name: "A1", Type: "app"})
-	a.Update(ChannelMessagingCapabilityMsg{ChannelID: "A1", CanSend: true})
+	a.Update(RoomSelectedMsg{ID: "A1", Name: "A1", Type: "app"})
+	a.Update(RoomMessagingCapabilityMsg{RoomID: "A1", CanSend: true})
 	if !a.composeDisabled {
 		t.Fatal("a CanSend:true probe re-enabled a DM with a deactivated app")
 	}

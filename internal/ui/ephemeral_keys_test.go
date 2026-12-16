@@ -98,7 +98,7 @@ func TestGuardLeavesNormalMessagesAlone(t *testing.T) {
 
 func TestBDoesNotReopenAfterClose(t *testing.T) {
 	a, _ := selectedEphemeralApp(t, mentionEphemeral(ephTS))
-	a.actionQueue = []actionPromptRef{{channelID: "C1", ts: ephTS}} // queued earlier, while typing
+	a.actionQueue = []actionPromptRef{{roomID: "C1", ts: ephTS}} // queued earlier, while typing
 	pressKey(t, a, keyPress('b'))
 	pressKey(t, a, keyCode(tea.KeyEscape))
 	if a.confirmPrompt.IsVisible() {
@@ -116,8 +116,8 @@ func TestHelpListsB(t *testing.T) {
 }
 
 // In the activity and threads views the messages-pane slot shows a list, not
-// the channel's messages: the stale channel selection must not be guarded.
-func TestGuardIgnoresHiddenChannelPane(t *testing.T) {
+// the room's messages: the stale room selection must not be guarded.
+func TestGuardIgnoresHiddenRoomPane(t *testing.T) {
 	for name, view := range map[string]View{"activity": ViewActivity, "threads": ViewThreads} {
 		t.Run(name, func(t *testing.T) {
 			a, _ := selectedEphemeralApp(t, mentionEphemeral(ephTS))
@@ -167,7 +167,7 @@ func TestClickOnEphemeralDoesNotOpenThread(t *testing.T) {
 	a, _ := selectedEphemeralApp(t, mentionEphemeral(ephTS))
 	a.focusedPanel = PanelSidebar // a click does not need the pane focused first
 	fetched := 0
-	a.setThreadFetcherForTest(func(ids.ChannelID, ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(ids.RoomID, ids.ThreadTS) core.Msg {
 		fetched++
 		return nil
 	})

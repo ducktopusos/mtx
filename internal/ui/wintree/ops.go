@@ -1,7 +1,7 @@
 package wintree
 
 // Split divides window id in the given direction within bounds. The
-// new window clones the source's channel, is placed after (below /
+// new window clones the source's room, is placed after (below /
 // right of) the source, and its id is returned. Returns ErrNoRoom
 // when ANY resulting window rect would violate MinWidth/MinHeight at
 // the current bounds (including leaves nested in shrunk sibling
@@ -35,7 +35,7 @@ func (t *Tree) Split(id LeafID, dir Dir, bounds Rect) (LeafID, error) {
 		// child pointer stays valid: the old window moves into child 0.
 		old := &node{id: leaf.id, ch: leaf.ch}
 		leaf.id = 0
-		leaf.ch = Channel{}
+		leaf.ch = Room{}
 		leaf.dir = dir
 		leaf.children = []*node{old, newLeaf}
 		undo = func() {

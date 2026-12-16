@@ -54,7 +54,7 @@ func TestSetHighlightTermsIgnoredWhenNotLoading(t *testing.T) {
 	// After results land, a late install is also ignored.
 	submitQuery(&m, "deploy")
 	m.SetHighlightTerms([]string{"deploy"})
-	m.SetResults([]Item{{ChannelID: "C1", ChannelName: "general",
+	m.SetResults([]Item{{RoomID: "C1", RoomName: "general",
 		UserName: "grant", TS: "1.0", Text: "deploy"}}, 1)
 	m.SetHighlightTerms([]string{"late"})
 	if len(m.highlightTerms) != 1 || m.highlightTerms[0] != "deploy" {
@@ -64,7 +64,7 @@ func TestSetHighlightTermsIgnoredWhenNotLoading(t *testing.T) {
 
 // TestSnippetHighlightsTerms verifies matched terms in the snippet
 // lines are wrapped in the search-highlight SGR, while the metadata
-// line (channel/author/timestamp) is never highlighted even when a
+// line (room/author/timestamp) is never highlighted even when a
 // term occurs there.
 func TestSnippetHighlightsTerms(t *testing.T) {
 	applyTheme(t)
@@ -75,9 +75,9 @@ func TestSnippetHighlightsTerms(t *testing.T) {
 	submitQuery(&m, "deploy")
 	m.SetHighlightTerms([]string{"deploy"})
 	m.SetResults([]Item{
-		// Channel and author both contain the term: metadata must not
+		// Room and author both contain the term: metadata must not
 		// light up.
-		{ChannelID: "C1", ChannelName: "deploys", UserName: "deployer", TS: "1.0",
+		{RoomID: "C1", RoomName: "deploys", UserName: "deployer", TS: "1.0",
 			Text: "the deploy went fine"},
 	}, 1)
 
@@ -105,9 +105,9 @@ func TestSelectedRowSnippetStillHighlights(t *testing.T) {
 	submitQuery(&m, "deploy")
 	m.SetHighlightTerms([]string{"deploy"})
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0",
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0",
 			Text: "deploy went fine"},
-		{ChannelID: "C2", ChannelName: "ops", UserName: "sam", TS: "2.0",
+		{RoomID: "C2", RoomName: "ops", UserName: "sam", TS: "2.0",
 			Text: "deploy bad"},
 	}, 2)
 	m.HandleKey("down") // select row 1
@@ -134,7 +134,7 @@ func TestNoHighlightWithoutTerms(t *testing.T) {
 	// No SetHighlightTerms call (or an empty result from a
 	// modifiers-only query): nothing lights up.
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0",
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0",
 			Text: "deploy went fine"},
 	}, 1)
 
@@ -156,8 +156,8 @@ func TestHighlightDoesNotAffectGeometry(t *testing.T) {
 	m.SetHighlightTerms([]string{"deploy", "lorem"})
 	long := strings.Repeat("deploy lorem ipsum ", 20)
 	m.SetResults([]Item{
-		{ChannelID: "C1", ChannelName: "general", UserName: "grant", TS: "1.0", Text: long},
-		{ChannelID: "C2", ChannelName: "ops", UserName: "sam", TS: "2.0", Text: "deploy"},
+		{RoomID: "C1", RoomName: "general", UserName: "grant", TS: "1.0", Text: long},
+		{RoomID: "C2", RoomName: "ops", UserName: "sam", TS: "2.0", Text: "deploy"},
 	}, 2)
 
 	box := m.renderBox(80, 30)

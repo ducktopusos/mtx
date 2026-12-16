@@ -7,12 +7,12 @@ import (
 
 func TestSuppressionHides(t *testing.T) {
 	s := NewSuppression([]SuppressRule{
-		{AuthorID: "B1"},                  // everywhere
-		{AuthorID: "U2", ChannelID: "C1"}, // one channel
+		{AuthorID: "B1"},               // everywhere
+		{AuthorID: "U2", RoomID: "C1"}, // one room
 	})
 	cases := []struct {
-		channel, author string
-		want            bool
+		room, author string
+		want         bool
 	}{
 		{"C1", "B1", true},
 		{"C9", "B1", true},
@@ -24,8 +24,8 @@ func TestSuppressionHides(t *testing.T) {
 		{"C1", "", false},
 	}
 	for _, c := range cases {
-		if got := s.Hides(c.channel, c.author); got != c.want {
-			t.Errorf("Hides(%q, %q) = %v, want %v", c.channel, c.author, got, c.want)
+		if got := s.Hides(c.room, c.author); got != c.want {
+			t.Errorf("Hides(%q, %q) = %v, want %v", c.room, c.author, got, c.want)
 		}
 	}
 }
@@ -57,7 +57,7 @@ func TestSuppressionWithWithoutAreCopies(t *testing.T) {
 	if a.Len() != 1 {
 		t.Fatalf("duplicates and author-less rules should be dropped, got %d", a.Len())
 	}
-	b := a.With(SuppressRule{AuthorID: "U2", ChannelID: "C1", Note: "x"})
+	b := a.With(SuppressRule{AuthorID: "U2", RoomID: "C1", Note: "x"})
 	if a.Len() != 1 || b.Len() != 2 {
 		t.Fatalf("With must not change the receiver: a=%d b=%d", a.Len(), b.Len())
 	}
@@ -68,7 +68,7 @@ func TestSuppressionWithWithoutAreCopies(t *testing.T) {
 	if b.Len() != 2 || c.Len() != 1 || c.Hides("C5", "U1") {
 		t.Fatalf("Without: b=%d c=%d", b.Len(), c.Len())
 	}
-	want := []SuppressRule{{AuthorID: "U2", ChannelID: "C1", Note: "x"}}
+	want := []SuppressRule{{AuthorID: "U2", RoomID: "C1", Note: "x"}}
 	if !slices.Equal(c.Rules(), want) {
 		t.Errorf("Rules = %v, want %v", c.Rules(), want)
 	}
@@ -87,7 +87,7 @@ func TestSuppressionHidesWebhookSenders(t *testing.T) {
 		t.Error("a B1 rule hides B2/Alice")
 	}
 
-	sender := NewSuppression([]SuppressRule{{AuthorID: "B1/Alice", ChannelID: "C1"}})
+	sender := NewSuppression([]SuppressRule{{AuthorID: "B1/Alice", RoomID: "C1"}})
 	if !sender.Hides("C1", "B1/Alice") {
 		t.Error("a B1/Alice rule does not hide B1/Alice")
 	}

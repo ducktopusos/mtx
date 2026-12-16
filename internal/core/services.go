@@ -13,7 +13,7 @@ package core
 // cmd/mtx installs a bundle with installServices, which a test keeps in
 // step with this struct.
 type Services struct {
-	Channel     ChannelService
+	Room        RoomService
 	Message     MessageService
 	Thread      ThreadService
 	Activity    ActivityService

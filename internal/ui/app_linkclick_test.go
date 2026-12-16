@@ -30,7 +30,7 @@ func clickAtContent(app *App, col, row int) tea.Cmd {
 // span lands in the hit cache, and a click inside it produces the same
 // OpenLinkMsg `o` issues.
 func TestMouseClick_OnLinkDispatchesOpenLink(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice",
 		Text: "see <https://example.com/docs|the docs> please",
 	}))
@@ -67,7 +67,7 @@ func TestMouseClick_OnLinkDispatchesOpenLink(t *testing.T) {
 // label, and one on the border well left of it, fall through to the
 // selection path and dispatch no link open.
 func TestMouseClick_BesideLinkDoesNothing(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice",
 		Text: "see <https://example.com/docs|the docs> please",
 	}))
@@ -106,7 +106,7 @@ func TestMouseClick_OnWrappedFileLineTargetsRightFile(t *testing.T) {
 		Kind: "file", Name: "second.pdf",
 		URL: "https://example.com/second", DownloadURL: "https://example.com/second-dl",
 	}
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "two files",
 		Attachments: []core.Attachment{first, second},
 	}))

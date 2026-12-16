@@ -7,14 +7,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"mtx/internal/ids"
-	"mtx/internal/ui/channelfinder"
 	"mtx/internal/ui/messages"
+	"mtx/internal/ui/roomfinder"
 )
 
 type forwardSource struct {
-	teamID    string
-	channelID ids.ChannelID
-	ts        ids.MessageTS
+	teamID string
+	roomID ids.RoomID
+	ts     ids.MessageTS
 	// threadTS is the source's thread when it is a reply, so a permalink
 	// built without chat.getPermalink (Enterprise Grid) opens the thread.
 	threadTS ids.ThreadTS
@@ -22,28 +22,28 @@ type forwardSource struct {
 
 type messageForwardedMsg struct {
 	teamID      string
-	channelID   string
+	roomID      string
 	destination string
 	message     messages.MessageItem
 }
 
 func (a *App) beginForwardOfSelected() tea.Cmd {
 	if (a.view == ViewThreads || a.view == ViewDrafts) && a.focusedPanel == PanelMessages {
-		return nil // The Threads list is not the hidden channel message pane.
+		return nil // The Threads list is not the hidden room message pane.
 	}
-	channelID, ts, _, _, _, ok := a.selectedMessageContext()
-	if !ok || channelID == "" || ts == "" || a.activeTeamID == "" {
+	roomID, ts, _, _, _, ok := a.selectedMessageContext()
+	if !ok || roomID == "" || ts == "" || a.activeTeamID == "" {
 		return nil
 	}
 	a.pendingForward = &forwardSource{
-		teamID: a.activeTeamID, channelID: ids.ChannelID(channelID), ts: ids.MessageTS(ts),
+		teamID: a.activeTeamID, roomID: ids.RoomID(roomID), ts: ids.MessageTS(ts),
 		threadTS: a.selectedThreadTS(),
 	}
-	// Invalidate any search queued by a previous channel-switching session.
+	// Invalidate any search queued by a previous room-switching session.
 	// Forwarding only offers joined conversations, all available locally.
-	a.pendingChannelSearchGen++
-	a.channelFinder.OpenForForwarding()
-	a.SetMode(ModeChannelFinder)
+	a.pendingRoomSearchGen++
+	a.roomFinder.OpenForForwarding()
+	a.SetMode(ModeRoomFinder)
 	return nil
 }
 
@@ -75,7 +75,7 @@ func (a *App) takeForwardStandIn(ts string) bool {
 	return false
 }
 
-func (a *App) forwardToChannel(destination channelfinder.ChannelResult) tea.Cmd {
+func (a *App) forwardToRoom(destination roomfinder.RoomResult) tea.Cmd {
 	source := *a.pendingForward
 	a.SetMode(ModeNormal)
 	if source.teamID != a.activeTeamID {
@@ -86,13 +86,13 @@ func (a *App) forwardToChannel(destination channelfinder.ChannelResult) tea.Cmd 
 		UserID: a.currentUserID, UserName: a.userNameFor(a.currentUserID), Timestamp: a.nowFormatted(),
 	}
 	name := destination.Name
-	if destination.Type == "channel" || destination.Type == "private" {
+	if destination.Type == "room" || destination.Type == "channel" || destination.Type == "private" {
 		name = "#" + name
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		result, err := service.Forward(ctx, source.teamID, source.channelID, source.ts, source.threadTS, ids.ChannelID(destination.ID))
+		result, err := service.Forward(ctx, source.teamID, source.roomID, source.ts, source.threadTS, ids.RoomID(destination.ID))
 		if err != nil {
 			return ToastMsg{Text: "Failed to forward message: " + err.Error()}
 		}
@@ -104,7 +104,7 @@ func (a *App) forwardToChannel(destination channelfinder.ChannelResult) tea.Cmd 
 			item.Text = "<" + result.Text + ">"
 		}
 		return messageForwardedMsg{
-			teamID: source.teamID, channelID: destination.ID, destination: name, message: item,
+			teamID: source.teamID, roomID: destination.ID, destination: name, message: item,
 		}
 	}
 }

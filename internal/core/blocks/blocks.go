@@ -175,12 +175,12 @@ type RichTextSectionUserElement struct {
 
 func (*RichTextSectionUserElement) richTextSectionElement() {}
 
-type RichTextSectionChannelElement struct {
-	ChannelID string
-	Style     *RichTextSectionTextStyle
+type RichTextSectionRoomElement struct {
+	RoomID string
+	Style  *RichTextSectionTextStyle
 }
 
-func (*RichTextSectionChannelElement) richTextSectionElement() {}
+func (*RichTextSectionRoomElement) richTextSectionElement() {}
 
 type RichTextSectionUserGroupElement struct {
 	UsergroupID string

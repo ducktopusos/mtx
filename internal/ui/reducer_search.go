@@ -1,16 +1,16 @@
 // internal/ui/reducer_search.go
 //
-// Reducer for the in-channel `/` search results plus the App-level
+// Reducer for the in-room `/` search results plus the App-level
 // helpers that drive match navigation (n/N with wrap) and the
 // status-line `/query  i/N` segment.
 //
 // Message family:
 //
-//	ChannelSearchResultsMsg   - FTS match list for the active channel
+//	RoomSearchResultsMsg   - FTS match list for the active room
 //	WorkspaceSearchResultsMsg - server-side search.messages results
 //	                            for the ctrl+f modal
 //
-// Stale results (the user switched channels while the query ran) are
+// Stale results (the user switched rooms while the query ran) are
 // dropped. An error clears search state and toasts; an empty result
 // clears state and shows "no matches" in the status line. Otherwise
 // the match list becomes the active search, highlights are pushed to
@@ -30,7 +30,7 @@ import (
 	"mtx/internal/text"
 )
 
-// activeSearch is the in-channel `/` search state: the query, its
+// activeSearch is the in-room `/` search state: the query, its
 // folded terms (for highlighting), the match ts list newest-first,
 // and the index of the currently-selected match.
 type activeSearch struct {
@@ -42,8 +42,8 @@ type activeSearch struct {
 
 var reduceSearch reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	switch m := msg.(type) {
-	case ChannelSearchResultsMsg:
-		return reduceChannelSearchResults(a, m), true
+	case RoomSearchResultsMsg:
+		return reduceRoomSearchResults(a, m), true
 	case WorkspaceSearchResultsMsg:
 		if !a.searchResults.IsVisible() || a.searchResults.Query() != m.Query {
 			return nil, true // stale: modal closed or query changed
@@ -82,12 +82,12 @@ func workspaceHighlightTerms(query string) []string {
 	return terms
 }
 
-// reduceChannelSearchResults applies an in-channel `/` FTS result:
+// reduceRoomSearchResults applies an in-room `/` FTS result:
 // stale/superseded drop, error toast, no-match status, or install the
 // match list and jump to the nearest match.
-func reduceChannelSearchResults(a *App, m ChannelSearchResultsMsg) tea.Cmd {
-	if m.ChannelID != a.activeChannelID {
-		return nil // stale: channel changed since query
+func reduceRoomSearchResults(a *App, m RoomSearchResultsMsg) tea.Cmd {
+	if m.RoomID != a.activeRoomID {
+		return nil // stale: room changed since query
 	}
 	if m.Gen != a.searchGen {
 		// Superseded: the user cleared the search or dispatched a
@@ -95,8 +95,8 @@ func reduceChannelSearchResults(a *App, m ChannelSearchResultsMsg) tea.Cmd {
 		return nil
 	}
 	if m.Err != nil {
-		debuglog.General("ChannelSearchResultsMsg: channel=%s query=%q err=%v",
-			m.ChannelID, m.Query, m.Err)
+		debuglog.General("RoomSearchResultsMsg: room=%s query=%q err=%v",
+			m.RoomID, m.Query, m.Err)
 		a.clearActiveSearch()
 		return func() tea.Msg { return ToastMsg{Text: "Search failed"} }
 	}
@@ -138,10 +138,10 @@ func (a *App) jumpToCurrentMatch() tea.Cmd {
 	if a.messagepane.SelectByTS(ts) {
 		return nil
 	}
-	channels := a.channels
-	chID := a.activeChannelID
+	rooms := a.rooms
+	chID := a.activeRoomID
 	return func() tea.Msg {
-		return channels.FetchAround(ids.ChannelID(chID), ids.MessageTS(ts))
+		return rooms.FetchAround(ids.RoomID(chID), ids.MessageTS(ts))
 	}
 }
 

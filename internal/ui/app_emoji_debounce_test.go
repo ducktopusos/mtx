@@ -5,7 +5,7 @@ import (
 )
 
 // TestEmojiImageReady_Debounces guards the coalescing behavior of the
-// EmojiImageReadyMsg reducer arm. On a busy channel with many cold-cache
+// EmojiImageReadyMsg reducer arm. On a busy room with many cold-cache
 // emoji, fetch completions arrive in a burst (one EmojiImageReadyMsg per
 // unique emoji). The naive handling — invalidate every emoji-rendering
 // surface's cache on every arrival — produces a cascade of full cache

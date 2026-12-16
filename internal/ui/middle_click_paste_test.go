@@ -11,11 +11,11 @@ import (
 	"mtx/internal/ui/wintree"
 )
 
-// clipboardApp is an App whose channel composer is on screen and whose
+// clipboardApp is an App whose room composer is on screen and whose
 // clipboard holds text, for the middle-click paste tests.
 func clipboardApp(t *testing.T, text string, opts ...testOpt) *App {
 	t.Helper()
-	base := []testOpt{withSize(120, 60), withActiveChannel("C1"), withMessages(messages.MessageItem{
+	base := []testOpt{withSize(120, 60), withActiveRoom("C1"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "hello",
 	})}
 	a := newTestApp(t, append(base, opts...)...)
@@ -35,7 +35,7 @@ func clipboardApp(t *testing.T, text string, opts ...testOpt) *App {
 // composer on screen.
 func threadClipboardApp(t *testing.T, text string) *App {
 	t.Helper()
-	a := newTestApp(t, withWindowSize(200, 60), withActiveChannel("C1"), withMessages(messages.MessageItem{
+	a := newTestApp(t, withWindowSize(200, 60), withActiveRoom("C1"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "parent",
 	}))
 	a.clipboardAvailable = true
@@ -60,7 +60,7 @@ func threadMiddleClickPoint(t *testing.T, a *App) (x, y int) {
 	return a.layout.msgEnd + 5, 1 + a.threadPanel.ChromeHeight() + a.layout.threadComposeTop + 1
 }
 
-// middleClickPoint returns a frame point inside the channel compose box.
+// middleClickPoint returns a frame point inside the room compose box.
 func middleClickPoint(t *testing.T, a *App) (x, y int) {
 	t.Helper()
 	top := a.layout.msgComposeTop
@@ -79,7 +79,7 @@ func TestMiddleClickOnComposePastes(t *testing.T) {
 
 	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseMiddle})
 	if a.mode != ModeInsert || a.focusedPanel != PanelMessages {
-		t.Fatalf("mode = %v panel = %v, want insert on the channel composer", a.mode, a.focusedPanel)
+		t.Fatalf("mode = %v panel = %v, want insert on the room composer", a.mode, a.focusedPanel)
 	}
 	if got := a.compose.Value(); !strings.Contains(got, "from the clipboard") {
 		t.Errorf("compose = %q, want the pasted text", got)
@@ -170,13 +170,13 @@ func TestMiddleClickOnThreadComposePastes(t *testing.T) {
 		t.Errorf("thread compose = %q, want the pasted text", got)
 	}
 	if a.compose.Value() != "" {
-		t.Errorf("channel compose = %q, want it untouched", a.compose.Value())
+		t.Errorf("room compose = %q, want it untouched", a.compose.Value())
 	}
 }
 
-// A disabled channel composer must not let the click fall through into
+// A disabled room composer must not let the click fall through into
 // the thread draft the user is already in.
-func TestMiddleClickRefusedChannelLeavesThreadDraftAlone(t *testing.T) {
+func TestMiddleClickRefusedRoomLeavesThreadDraftAlone(t *testing.T) {
 	a := threadClipboardApp(t, "from the clipboard")
 	_ = a.beginInsertMode(true)
 	a.composeDisabled = true

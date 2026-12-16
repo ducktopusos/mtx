@@ -26,7 +26,7 @@ func TestStacked_WindowSplitWithThreadInFront(t *testing.T) {
 		t.Fatalf("ctrl+w v with the thread in front: %d windows, want 2", a.wins.Len())
 	}
 	if a.focusedPanel != PanelMessages || !a.threadVisible {
-		t.Fatalf("after split: focus=%v threadVisible=%v, want channel focused, thread open", a.focusedPanel, a.threadVisible)
+		t.Fatalf("after split: focus=%v threadVisible=%v, want room focused, thread open", a.focusedPanel, a.threadVisible)
 	}
 	_ = a.View()
 	assertFront(t, a, true, false)
@@ -46,7 +46,7 @@ func TestStacked_MouseRoutesToThePaneInFront(t *testing.T) {
 	msgVer := a.messagepane.Version()
 	updateAndRender(t, a, tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp})
 	if a.messagepane.Version() != msgVer {
-		t.Error("a wheel over the thread scrolled the hidden channel pane")
+		t.Error("a wheel over the thread scrolled the hidden room pane")
 	}
 
 	updateAndRender(t, a, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
@@ -54,10 +54,10 @@ func TestStacked_MouseRoutesToThePaneInFront(t *testing.T) {
 		t.Fatalf("click over the thread focused %v, want PanelThread", a.focusedPanel)
 	}
 
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → channel
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → room
 	assertFront(t, a, true, false)
 	updateAndRender(t, a, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	if a.focusedPanel != PanelMessages || !a.threadVisible {
-		t.Fatalf("click over the channel: focus=%v threadVisible=%v, want channel focused, thread open", a.focusedPanel, a.threadVisible)
+		t.Fatalf("click over the room: focus=%v threadVisible=%v, want room focused, thread open", a.focusedPanel, a.threadVisible)
 	}
 }

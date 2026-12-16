@@ -76,50 +76,50 @@ func (db *DB) migrateSearch() error {
 	return tx.Commit()
 }
 
-// SearchChannelMessages returns the ts values of non-deleted messages
-// in (channelID, workspaceID) whose text matches the query, newest
+// SearchRoomMessages returns the ts values of non-deleted messages
+// in (roomID, workspaceID) whose text matches the query, newest
 // first. Matching is word-prefix, case- and accent-insensitive (FTS5
 // unicode61 remove_diacritics 2). When FTS is unavailable it degrades
 // to a substring LIKE scan (ASCII case-insensitive only).
-func (db *DB) SearchChannelMessages(channelID, workspaceID, query string) ([]string, error) {
+func (db *DB) SearchRoomMessages(roomID, workspaceID, query string) ([]string, error) {
 	if db.ftsDisabled {
-		return db.searchChannelMessagesLike(channelID, workspaceID, query)
+		return db.searchRoomMessagesLike(roomID, workspaceID, query)
 	}
 	match := buildFTSQuery(query)
 	if match == "" {
 		return nil, nil
 	}
-	// Mirror GetMessages' channel-feed predicate: plain thread replies
+	// Mirror GetMessages' room-feed predicate: plain thread replies
 	// (cached when threads are viewed) can't be displayed in the
-	// channel pane, so jumping to one would fail. Searching replies is
+	// room pane, so jumping to one would fail. Searching replies is
 	// a v2 follow-up.
 	rows, err := db.conn.Query(`
 		SELECT m.ts
 		FROM messages_fts f
 		JOIN messages m ON m.rowid = f.rowid
 		WHERE messages_fts MATCH ?
-		  AND m.channel_id = ? AND m.workspace_id = ? AND m.is_deleted = 0
+		  AND m.room_id = ? AND m.workspace_id = ? AND m.is_deleted = 0
 		  AND (m.thread_ts = '' OR m.thread_ts = m.ts OR m.subtype = 'thread_broadcast')
-		ORDER BY m.ts DESC`, match, channelID, workspaceID)
+		ORDER BY m.ts DESC`, match, roomID, workspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("searching messages: %w", err)
 	}
 	return scanTSColumn(rows)
 }
 
-// searchChannelMessagesLike is the degraded path: every term must
+// searchRoomMessagesLike is the degraded path: every term must
 // appear as a substring (LIKE is case-insensitive for ASCII).
-func (db *DB) searchChannelMessagesLike(channelID, workspaceID, query string) ([]string, error) {
+func (db *DB) searchRoomMessagesLike(roomID, workspaceID, query string) ([]string, error) {
 	terms := strings.Fields(query)
 	if len(terms) == 0 {
 		return nil, nil
 	}
-	// Same channel-feed predicate as the FTS path: thread replies
-	// can't be displayed in the channel pane (reply search is a v2
+	// Same room-feed predicate as the FTS path: thread replies
+	// can't be displayed in the room pane (reply search is a v2
 	// follow-up).
-	q := `SELECT ts FROM messages WHERE channel_id = ? AND workspace_id = ? AND is_deleted = 0
+	q := `SELECT ts FROM messages WHERE room_id = ? AND workspace_id = ? AND is_deleted = 0
 		AND (thread_ts = '' OR thread_ts = ts OR subtype = 'thread_broadcast')`
-	args := []any{channelID, workspaceID}
+	args := []any{roomID, workspaceID}
 	for _, term := range terms {
 		q += ` AND text LIKE ? ESCAPE '\'`
 		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)

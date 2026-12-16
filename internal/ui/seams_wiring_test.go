@@ -19,7 +19,7 @@ func wireStatusSetter(a *App, fn func(action core.PresenceAction, mins int)) {
 	a.SetPresenceService(core.NewPresenceService(fn, nil, nil, nil))
 }
 
-func wireTypingSender(a *App, fn func(channelID string)) {
+func wireTypingSender(a *App, fn func(roomID string)) {
 	a.SetPresenceService(core.NewPresenceService(nil, fn, nil, nil))
 }
 
@@ -31,9 +31,9 @@ func wireWidthSaver(a *App, fn func(width int)) {
 	a.SetSettingsService(core.NewSettingsService(nil, fn))
 }
 
-func wireUploader(a *App, fn func(channelID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd) {
-	a.SetFileService(core.NewFileService(func(channelID, threadTS, caption string, atts []core.PendingAttachment) core.Cmd {
-		return coreCmd(fn(channelID, threadTS, caption, atts))
+func wireUploader(a *App, fn func(roomID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd) {
+	a.SetFileService(core.NewFileService(func(roomID, threadTS, caption string, atts []core.PendingAttachment) core.Cmd {
+		return coreCmd(fn(roomID, threadTS, caption, atts))
 	}, nil))
 }
 
@@ -41,8 +41,8 @@ func wireWorkspaceSwitcher(a *App, fn func(teamID string) tea.Msg) {
 	a.SetWorkspaceService(core.NewWorkspaceService(func(teamID string) core.Msg { return fn(teamID) }))
 }
 
-func wireUnreadReaders(a *App, channels func() map[string]cache.ReadState, workspaces func() []string) {
-	a.SetUnreadService(core.NewUnreadService(channels, workspaces))
+func wireUnreadReaders(a *App, rooms func() map[string]cache.ReadState, workspaces func() []string) {
+	a.SetUnreadService(core.NewUnreadService(rooms, workspaces))
 }
 
 func wireStatusReporter(a *App, fn func(unread, otherUnread, mentions int, workspace, title string)) {
@@ -83,27 +83,27 @@ func wireEditor(a *App, argv []string) {
 	a.setEditorForTest()
 }
 
-func wireChannelFetch(a *App, fn func(channelID ids.ChannelID, channelName string) tea.Msg) {
-	a.SetChannelService(core.NewChannelService(core.ChannelServiceFuncs{
-		Fetch: func(ch ids.ChannelID, name string) core.Msg { return fn(ch, name) },
+func wireRoomFetch(a *App, fn func(roomID ids.RoomID, roomName string) tea.Msg) {
+	a.SetRoomService(core.NewRoomService(core.RoomServiceFuncs{
+		Fetch: func(ch ids.RoomID, name string) core.Msg { return fn(ch, name) },
 	}))
 }
 
 func wireOpenConversation(a *App, fn func(userIDs []string, requestID uint64) tea.Cmd) {
-	a.SetChannelService(core.NewChannelService(core.ChannelServiceFuncs{
+	a.SetRoomService(core.NewRoomService(core.RoomServiceFuncs{
 		OpenConversation: func(userIDs []string, requestID uint64) core.Cmd { return coreCmd(fn(userIDs, requestID)) },
 	}))
 }
 
-func wireMessageSend(a *App, fn func(channelID ids.ChannelID, text string) tea.Msg) {
+func wireMessageSend(a *App, fn func(roomID ids.RoomID, text string) tea.Msg) {
 	a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{
-		Send: func(ch ids.ChannelID, text string) core.Msg { return fn(ch, text) },
+		Send: func(ch ids.RoomID, text string) core.Msg { return fn(ch, text) },
 	}))
 }
 
-func wireThreadMark(a *App, fn func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) tea.Cmd) {
+func wireThreadMark(a *App, fn func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) tea.Cmd) {
 	a.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		Mark: func(ch ids.ChannelID, thread ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+		Mark: func(ch ids.RoomID, thread ids.ThreadTS, ts ids.MessageTS) core.Cmd {
 			return coreCmd(fn(ch, thread, ts))
 		},
 	}))

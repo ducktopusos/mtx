@@ -11,10 +11,10 @@ import (
 	"mtx/internal/ui/messages"
 )
 
-func TestCurrentLocation_ChannelTimeline(t *testing.T) {
+func TestCurrentLocation_RoomTimeline(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1700000001.000000", Text: "a"},
@@ -26,21 +26,21 @@ func TestCurrentLocation_ChannelTimeline(t *testing.T) {
 	if !ok {
 		t.Fatal("expected a location with a message selected")
 	}
-	if loc.TeamID != ids.TeamID("T1") || loc.ChannelID != ids.ChannelID("C1") {
-		t.Errorf("location workspace/channel = %+v", loc)
+	if loc.TeamID != ids.TeamID("T1") || loc.RoomID != ids.RoomID("C1") {
+		t.Errorf("location workspace/room = %+v", loc)
 	}
 	if loc.MessageTS != ids.MessageTS("1700000002.000000") {
 		t.Errorf("MessageTS = %q, want 1700000002.000000", loc.MessageTS)
 	}
 	if loc.ThreadTS != "" {
-		t.Errorf("ThreadTS = %q, want empty for a channel message", loc.ThreadTS)
+		t.Errorf("ThreadTS = %q, want empty for a room message", loc.ThreadTS)
 	}
 }
 
 func TestCurrentLocation_ThreadReply(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelThread
 	app.threadPanel.SetThread(
 		messages.MessageItem{TS: "1700000100.000000", ThreadTS: "1700000100.000000", Text: "parent"},
@@ -55,8 +55,8 @@ func TestCurrentLocation_ThreadReply(t *testing.T) {
 	if !ok {
 		t.Fatal("expected a location with a reply selected")
 	}
-	if loc.TeamID != ids.TeamID("T1") || loc.ChannelID != ids.ChannelID("C1") {
-		t.Errorf("location workspace/channel = %+v", loc)
+	if loc.TeamID != ids.TeamID("T1") || loc.RoomID != ids.RoomID("C1") {
+		t.Errorf("location workspace/room = %+v", loc)
 	}
 	if loc.MessageTS != ids.MessageTS("1700000101.000000") {
 		t.Errorf("MessageTS = %q, want the selected reply", loc.MessageTS)
@@ -69,7 +69,7 @@ func TestCurrentLocation_ThreadReply(t *testing.T) {
 func TestCurrentLocation_ThreadParentSelected(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelThread
 	app.threadPanel.SetThread(
 		messages.MessageItem{TS: "1700000100.000000", ThreadTS: "1700000100.000000", Text: "parent"},
@@ -89,7 +89,7 @@ func TestCurrentLocation_ThreadParentSelected(t *testing.T) {
 func TestCurrentLocation_NoSelection(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 
 	if _, ok := app.currentLocation(); ok {
@@ -100,7 +100,7 @@ func TestCurrentLocation_NoSelection(t *testing.T) {
 func TestCurrentLocation_EmptyThread(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelThread
 
 	if _, ok := app.currentLocation(); ok {

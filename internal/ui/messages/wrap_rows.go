@@ -39,7 +39,7 @@ type WrapStyles struct {
 	compact     bool
 	focused     bool
 
-	// stats, when non-nil, collects per-sub-step durations (channel
+	// stats, when non-nil, collects per-sub-step durations (room
 	// pane perf instrumentation).
 	stats *entryPerfStats
 }
@@ -90,7 +90,7 @@ func (s WrapStyles) SelectedVariant(content string, width int) []string {
 
 // WrappedRows are the rows of one message, bordered and filled, ready
 // for an entrylist.Entry. A pane adds what is its own: ID, Ref, hits, and
-// the channel pane's trailing spacer rows.
+// the room pane's trailing spacer rows.
 type WrappedRows struct {
 	// Lines is the unselected row, with the invisible left border.
 	Lines []string

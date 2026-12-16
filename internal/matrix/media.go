@@ -28,12 +28,12 @@ import (
 	"mtx/internal/ui/searchresults"
 )
 
-// searchChannel runs a local full-text search over the room's (decrypted)
+// searchRoom runs a local full-text search over the room's (decrypted)
 // messages. Encrypted rooms can't be searched server-side, so local is
 // the only option that covers them.
-func (b *Backend) searchChannel(channelID ids.ChannelID, query string) core.Msg {
+func (b *Backend) searchRoom(roomID ids.RoomID, query string) core.Msg {
 	ctx := b.ctx()
-	roomID := id.RoomID(channelID)
+	mxRoomID := id.RoomID(roomID)
 	terms := strings.Fields(query)
 	folded := make([]string, 0, len(terms))
 	quoted := make([]string, 0, len(terms))
@@ -44,11 +44,11 @@ func (b *Backend) searchChannel(channelID ids.ChannelID, query string) core.Msg 
 	}
 	resp, err := b.cli.SearchLocal(ctx, &jsoncmd.SearchParams{
 		SearchTerm: strings.Join(quoted, " "),
-		RoomIDs:    []id.RoomID{roomID},
+		RoomIDs:    []id.RoomID{mxRoomID},
 		Limit:      200,
 		SortByTime: true,
 	})
-	msg := ui.ChannelSearchResultsMsg{ChannelID: string(channelID), Query: query, Terms: folded, Err: err}
+	msg := ui.RoomSearchResultsMsg{RoomID: string(roomID), Query: query, Terms: folded, Err: err}
 	if err != nil {
 		return msg
 	}
@@ -71,22 +71,22 @@ func (b *Backend) searchWorkspace(query string) core.Msg {
 	}
 	b.mu.Lock()
 	ws := b.activeWS
-	roomIDs := make([]id.RoomID, 0, len(b.rooms))
+	mxRoomIDs := make([]id.RoomID, 0, len(b.rooms))
 	roomNameByID := make(map[id.RoomID]string, len(b.rooms))
 	roomTypeByID := make(map[id.RoomID]string, len(b.rooms))
-	for roomID, r := range b.rooms {
-		if ws != "" && !b.inWorkspaceLocked(roomID, ws) {
+	for mxRoomID, r := range b.rooms {
+		if ws != "" && !b.inWorkspaceLocked(mxRoomID, ws) {
 			continue
 		}
-		roomIDs = append(roomIDs, roomID)
-		roomNameByID[roomID] = roomName(r)
-		roomTypeByID[roomID] = roomType(r)
+		mxRoomIDs = append(mxRoomIDs, mxRoomID)
+		roomNameByID[mxRoomID] = roomName(r)
+		roomTypeByID[mxRoomID] = roomType(r)
 	}
 	b.mu.Unlock()
 
 	resp, err := b.cli.SearchLocal(ctx, &jsoncmd.SearchParams{
 		SearchTerm: strings.Join(quoted, " "),
-		RoomIDs:    roomIDs,
+		RoomIDs:    mxRoomIDs,
 		Limit:      200,
 		SortByTime: true,
 	})
@@ -106,14 +106,14 @@ func (b *Backend) searchWorkspace(query string) core.Msg {
 			}
 		}
 		item := searchresults.Item{
-			ChannelID:   string(evt.RoomID),
-			ChannelName: roomNameByID[evt.RoomID],
-			UserName:    b.displayName(evt.Sender),
-			TS:          ts,
-			ThreadTS:    threadTS,
-			Text:        searchPreview(evt),
-			Timestamp:   evt.Timestamp.Time.Local().Format("Jan 2 15:04"),
-			IsDM:        roomTypeByID[evt.RoomID] == "dm" || roomTypeByID[evt.RoomID] == "group_dm",
+			RoomID:    string(evt.RoomID),
+			RoomName:  roomNameByID[evt.RoomID],
+			UserName:  b.displayName(evt.Sender),
+			TS:        ts,
+			ThreadTS:  threadTS,
+			Text:      searchPreview(evt),
+			Timestamp: evt.Timestamp.Time.Local().Format("Jan 2 15:04"),
+			IsDM:      roomTypeByID[evt.RoomID] == "dm" || roomTypeByID[evt.RoomID] == "group_dm",
 		}
 		msg.Items = append(msg.Items, item)
 	}
@@ -141,17 +141,17 @@ func searchPreview(evt *database.Event) string {
 
 // upload sends each attachment as its own file message, encrypting it
 // first when the room is encrypted. A caption follows as a text message.
-func (b *Backend) upload(channelID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd {
+func (b *Backend) upload(roomID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd {
 	return func() core.Msg {
 		ctx := b.ctx()
-		roomID := id.RoomID(channelID)
-		room := b.room(roomID)
+		mxRoomID := id.RoomID(roomID)
+		room := b.room(mxRoomID)
 		if room == nil {
 			return ui.UploadResultMsg{Err: errors.New("unknown room")}
 		}
 		var rel *event.RelatesTo
 		if threadTS != "" {
-			root, replies, err := b.threadEvents(ctx, roomID, threadTS)
+			root, replies, err := b.threadEvents(ctx, mxRoomID, threadTS)
 			if err != nil {
 				return ui.UploadResultMsg{Err: err}
 			}
@@ -177,7 +177,7 @@ func (b *Backend) upload(channelID, threadTS, caption string, attachments []core
 		}
 		if strings.TrimSpace(caption) != "" {
 			body, mentions := b.prepareText(caption)
-			if _, err := b.cli.SendMessage(ctx, roomID, nil, nil, body, rel, mentions, nil); err != nil {
+			if _, err := b.cli.SendMessage(ctx, mxRoomID, nil, nil, body, rel, mentions, nil); err != nil {
 				return ui.UploadResultMsg{Err: err}
 			}
 		}
@@ -234,11 +234,11 @@ func (b *Backend) sendFile(ctx context.Context, room *database.Room, name, mimeT
 // download fetches (and decrypts) the media of the event ref points at
 // into the download directory, returning the saved path.
 func (b *Backend) download(ctx context.Context, ref, name string) (string, error) {
-	roomID, evtID, ok := parseEventRef(ref)
+	mxRoomID, evtID, ok := parseEventRef(ref)
 	if !ok {
 		return "", fmt.Errorf("not a Matrix attachment: %s", ref)
 	}
-	evt, err := b.cli.DB.Event.GetByID(ctx, roomID, evtID)
+	evt, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, evtID)
 	if err != nil || evt == nil {
 		return "", fmt.Errorf("attachment event not found")
 	}
@@ -284,11 +284,11 @@ func (b *Backend) FetchImage(ctx context.Context, ref string) ([]byte, string, e
 	if strings.HasPrefix(ref, "mxc://") {
 		return b.downloadThumbnail(ctx, id.ContentURIString(ref))
 	}
-	roomID, evtID, thumb, ok := parseMediaRef(ref)
+	mxRoomID, evtID, thumb, ok := parseMediaRef(ref)
 	if !ok {
 		return nil, "", fmt.Errorf("not a Matrix image: %s", ref)
 	}
-	evt, err := b.cli.DB.Event.GetByID(ctx, roomID, evtID)
+	evt, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, evtID)
 	if err != nil || evt == nil {
 		return nil, "", fmt.Errorf("image event not found")
 	}

@@ -2,7 +2,7 @@
 //
 // Sidebar renderer for App.View (Phase 6f).
 //
-// Renders the channel-list sidebar with its rounded border and
+// Renders the room-list sidebar with its rounded border and
 // SidebarBackground panel color. Background matters: themes with
 // a distinct dark sidebar (e.g. Matrix Default) need both the
 // rounded border's own background AND the right-padding fill to
@@ -82,12 +82,12 @@ func (a *App) renderSidebar(sidebarWidth, sidebarBorder, contentHeight int, them
 }
 
 // sidebarFilterLine is the `/` filter's input line, drawn under the
-// channel list on the sidebar's background. A query wider than the
+// room list on the sidebar's background. A query wider than the
 // line shows its end, where the user is typing.
 func sidebarFilterLine(query string, width int) string {
 	s := messages.ChromeStyles()
 	s.Input = s.Input.Background(styles.SidebarBackground).BorderBackground(styles.SidebarBackground)
 	s.Placeholder = s.Placeholder.Background(styles.SidebarBackground)
 	// The ▌ border, its padding and the cursor take three columns.
-	return chrome.FilterInput(s, bubblesansi.TruncateLeft(query, width-3), "Filter channels")
+	return chrome.FilterInput(s, bubblesansi.TruncateLeft(query, width-3), "Filter rooms")
 }

@@ -7,7 +7,7 @@
 // search.messages query via the SearchService, Select closes the
 // modal and navigates to the chosen message via the pendingLinkNav
 // mechanism (FetchAround completes off-buffer targets). Hits in
-// channels the user isn't a member of toast instead of navigating.
+// rooms the user isn't a member of toast instead of navigating.
 package ui
 
 import (
@@ -36,49 +36,49 @@ func handleWorkspaceSearchMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		item, _ := a.searchResults.Selected()
 		a.searchResults.Close()
 		a.SetMode(ModeNormal)
-		if item.ChannelID == a.activeChannelID {
+		if item.RoomID == a.activeRoomID {
 			a.pendingLinkNav = &pendingLinkNav{Location: Location{
 				TeamID:    ids.TeamID(a.activeTeamID),
-				ChannelID: ids.ChannelID(item.ChannelID),
+				RoomID:    ids.RoomID(item.RoomID),
 				MessageTS: ids.MessageTS(item.TS),
 				ThreadTS:  ids.ThreadTS(item.ThreadTS),
 			}}
-			return a.completePendingLinkNav(a.activeChannelID, true)
+			return a.completePendingLinkNav(a.activeRoomID, true)
 		}
-		// Matrix search also returns hits in public channels the user
+		// Matrix search also returns hits in public rooms the user
 		// hasn't joined. A Lookup miss is the not-a-member signal at
-		// this layer: navigating there would fail with not_in_channel
+		// this layer: navigating there would fail with not_in_room
 		// and strand the user in an empty pane, so don't navigate —
 		// tell them how to join instead.
-		name, chType, ok := a.channels.Lookup(ids.ChannelID(item.ChannelID))
+		name, chType, ok := a.rooms.Lookup(ids.RoomID(item.RoomID))
 		if !ok {
-			chName := item.ChannelName
+			chName := item.RoomName
 			return func() tea.Msg {
 				return ToastMsg{Text: "Not a member of #" + chName + " — join via ctrl+t to view"}
 			}
 		}
 		a.pendingLinkNav = &pendingLinkNav{Location: Location{
 			TeamID:    ids.TeamID(a.activeTeamID),
-			ChannelID: ids.ChannelID(item.ChannelID),
+			RoomID:    ids.RoomID(item.RoomID),
 			MessageTS: ids.MessageTS(item.TS),
 			ThreadTS:  ids.ThreadTS(item.ThreadTS),
 		}}
 		return func() tea.Msg {
-			return ChannelSelectedMsg{ID: item.ChannelID, Name: name, Type: chType}
+			return RoomSelectedMsg{ID: item.RoomID, Name: name, Type: chType}
 		}
 	}
 	return nil
 }
 
 // searchCompletions lists what the modal offers while a modifier is
-// typed: the channels the sidebar holds for in:, and for from:, to: and
+// typed: the rooms the sidebar holds for in:, and for from:, to: and
 // with: everyone with a handle except hidden (deactivated) users. DMs
 // are left out of in:, which wants a #name.
 func (a *App) searchCompletions() ([]string, []searchresults.Person) {
-	var channels []string
-	for _, ch := range a.channelPickItems {
-		if ch.Name != "" && (ch.Type == "channel" || ch.Type == "private") {
-			channels = append(channels, ch.Name)
+	var rooms []string
+	for _, ch := range a.roomPickItems {
+		if ch.Name != "" && (ch.Type == "room" || ch.Type == "channel" || ch.Type == "private") {
+			rooms = append(rooms, ch.Name)
 		}
 	}
 	hidden := a.hiddenUsers()
@@ -88,5 +88,5 @@ func (a *App) searchCompletions() ([]string, []searchresults.Person) {
 			people = append(people, searchresults.Person{Handle: handle, Name: a.userNames[id]})
 		}
 	}
-	return channels, people
+	return rooms, people
 }

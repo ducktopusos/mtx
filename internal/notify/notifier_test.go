@@ -17,11 +17,11 @@ func TestNew_SetsAppName(t *testing.T) {
 
 func TestShouldNotify_SelfMessage(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnMention:       true,
-		OnDM:            true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnMention:     true,
+		OnDM:          true,
 	}
 	if ShouldNotify(ctx, "C1", "U1", "hello", "dm") {
 		t.Error("should not notify for self-messages")
@@ -30,10 +30,10 @@ func TestShouldNotify_SelfMessage(t *testing.T) {
 
 func TestShouldNotify_DM(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnDM:            true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnDM:          true,
 	}
 	if !ShouldNotify(ctx, "C1", "U2", "hello", "dm") {
 		t.Error("should notify for DM")
@@ -45,10 +45,10 @@ func TestShouldNotify_DM(t *testing.T) {
 
 func TestShouldNotify_DM_Disabled(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnDM:            false,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnDM:          false,
 	}
 	if ShouldNotify(ctx, "C1", "U2", "hello", "dm") {
 		t.Error("should not notify for DM when OnDM is false")
@@ -57,106 +57,106 @@ func TestShouldNotify_DM_Disabled(t *testing.T) {
 
 func TestShouldNotify_Mention(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnMention:       true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnMention:     true,
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "hey <@U1> check this", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "hey <@U1> check this", "room") {
 		t.Error("should notify for mention")
 	}
-	if ShouldNotify(ctx, "C1", "U2", "hey <@U3> check this", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "hey <@U3> check this", "room") {
 		t.Error("should not notify for mention of another user")
 	}
 }
 
 func TestShouldNotify_Mention_Disabled(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnMention:       false,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnMention:     false,
 	}
-	if ShouldNotify(ctx, "C1", "U2", "hey <@U1> check this", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "hey <@U1> check this", "room") {
 		t.Error("should not notify for mention when OnMention is false")
 	}
 }
 
 func TestShouldNotify_SpecialMentions(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnMention:       true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnMention:     true,
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "hey <!here> check this", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "hey <!here> check this", "room") {
 		t.Error("should notify for @here mention")
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "hey <!channel> check this", "channel") {
-		t.Error("should notify for @channel mention")
+	if !ShouldNotify(ctx, "C1", "U2", "hey <!room> check this", "room") {
+		t.Error("should notify for @room mention")
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "hey <!everyone> check this", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "hey <!everyone> check this", "room") {
 		t.Error("should notify for @everyone mention")
 	}
 
 	ctxNoMention := ctx
 	ctxNoMention.OnMention = false
-	if ShouldNotify(ctxNoMention, "C1", "U2", "hey <!here> check this", "channel") {
+	if ShouldNotify(ctxNoMention, "C1", "U2", "hey <!here> check this", "room") {
 		t.Error("should not notify for @here when OnMention is false")
 	}
 }
 
 func TestShouldNotify_Keyword(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      true,
-		OnKeyword:       []string{"deploy", "incident"},
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    true,
+		OnKeyword:     []string{"deploy", "incident"},
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "starting deploy now", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "starting deploy now", "room") {
 		t.Error("should notify for keyword match")
 	}
-	if !ShouldNotify(ctx, "C1", "U2", "DEPLOY is done", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "DEPLOY is done", "room") {
 		t.Error("should notify for case-insensitive keyword match")
 	}
-	if ShouldNotify(ctx, "C1", "U2", "nothing relevant", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "nothing relevant", "room") {
 		t.Error("should not notify when no keyword matches")
 	}
 }
 
-func TestShouldNotify_ActiveChannel_Suppressed(t *testing.T) {
+func TestShouldNotify_ActiveRoom_Suppressed(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C1",
-		IsActiveWS:      true,
-		OnDM:            true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C1",
+		IsActiveWS:    true,
+		OnDM:          true,
 	}
 	if ShouldNotify(ctx, "C1", "U2", "hello", "dm") {
-		t.Error("should suppress notification for active channel")
+		t.Error("should suppress notification for active room")
 	}
 }
 
 func TestShouldNotify_InactiveWorkspace_NotSuppressed(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C1",
-		IsActiveWS:      false,
-		OnDM:            true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C1",
+		IsActiveWS:    false,
+		OnDM:          true,
 	}
 	if !ShouldNotify(ctx, "C1", "U2", "hello", "dm") {
-		t.Error("should notify when workspace is inactive even if channel ID matches")
+		t.Error("should notify when workspace is inactive even if room ID matches")
 	}
 }
 
 func TestShouldNotify_SuppressedByDND(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      false, // would otherwise notify
-		OnDM:            true,
-		OnMention:       true,
-		OnKeyword:       []string{"deploy"},
-		IsDND:           true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    false, // would otherwise notify
+		OnDM:          true,
+		OnMention:     true,
+		OnKeyword:     []string{"deploy"},
+		IsDND:         true,
 	}
 	if ShouldNotify(ctx, "C1", "U2", "hey <@U1> deploy", "dm") {
 		t.Error("DND should suppress notifications regardless of triggers")
@@ -165,13 +165,13 @@ func TestShouldNotify_SuppressedByDND(t *testing.T) {
 
 func TestShouldNotify_SuppressedByMute(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C_OTHER",
-		IsActiveWS:      false, // would otherwise notify
-		OnDM:            true,
-		OnMention:       true,
-		OnKeyword:       []string{"deploy"},
-		IsMuted:         true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C_OTHER",
+		IsActiveWS:    false, // would otherwise notify
+		OnDM:          true,
+		OnMention:     true,
+		OnKeyword:     []string{"deploy"},
+		IsMuted:       true,
 	}
 	if ShouldNotify(ctx, "C1", "U2", "hey <@U1> deploy", "dm") {
 		t.Error("a muted conversation should suppress notifications regardless of triggers")
@@ -192,13 +192,13 @@ func TestStripMarkup(t *testing.T) {
 		{"known user mention", "hey <@U123>", "hey @Alice"},
 		{"unknown user mention falls back to ID", "hey <@U999>", "hey @U999"},
 		{"multiple user mentions", "<@U123> and <@U456>", "@Alice and @Bob"},
-		{"channel mention", "see <#C123|general>", "see #general"},
+		{"room mention", "see <#C123|general>", "see #general"},
 		{"link with label", "visit <https://example.com|Example>", "visit Example"},
 		{"bare link", "visit <https://example.com>", "visit https://example.com"},
 		{"labeled mailto link", "ping <mailto:foo@bar.com|foo@bar.com>", "ping foo@bar.com"},
 		{"bare mailto link", "email <mailto:foo@bar.com>", "email foo@bar.com"},
 		{"broadcast here", "<!here> heads up", "@here heads up"},
-		{"broadcast channel", "<!channel> heads up", "@channel heads up"},
+		{"broadcast room", "<!room> heads up", "@room heads up"},
 		{"broadcast everyone", "<!everyone> heads up", "@everyone heads up"},
 		{"subteam mention", "ping <!subteam^S123|@platform> please", "ping @platform please"},
 		{"markup chars stripped", "*bold* and _italic_ and ~strike~", "bold and italic and strike"},
@@ -285,65 +285,65 @@ func TestNotify_CommandBodyIsNotInjected(t *testing.T) {
 	}
 }
 
-func TestShouldNotify_ActiveChannel(t *testing.T) {
+func TestShouldNotify_ActiveRoom(t *testing.T) {
 	ctx := NotifyContext{
-		CurrentUserID:   "U1",
-		ActiveChannelID: "C1",
-		IsActiveWS:      true,
-		OnMention:       true,
+		CurrentUserID: "U1",
+		ActiveRoomID:  "C1",
+		IsActiveWS:    true,
+		OnMention:     true,
 	}
-	if ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "channel") {
-		t.Error("the active channel should be suppressed by default")
+	if ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "room") {
+		t.Error("the active room should be suppressed by default")
 	}
 
-	ctx.OnActiveChannel = true
-	if !ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "channel") {
-		t.Error("OnActiveChannel should notify in the active channel")
+	ctx.OnActiveRoom = true
+	if !ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "room") {
+		t.Error("OnActiveRoom should notify in the active room")
 	}
-	if ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
-		t.Error("OnActiveChannel should not notify without a trigger")
+	if ShouldNotify(ctx, "C1", "U2", "hello", "room") {
+		t.Error("OnActiveRoom should not notify without a trigger")
 	}
 
 	ctx.IsMuted = true
-	if ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "channel") {
-		t.Error("mute should win over OnActiveChannel")
+	if ShouldNotify(ctx, "C1", "U2", "hey <@U1>", "room") {
+		t.Error("mute should win over OnActiveRoom")
 	}
 }
 
 func TestShouldNotify_ThreadReply(t *testing.T) {
 	ctx := NotifyContext{
 		CurrentUserID:      "U1",
-		ActiveChannelID:    "C_OTHER",
+		ActiveRoomID:       "C_OTHER",
 		IsActiveWS:         true,
 		InSubscribedThread: true,
 	}
-	if ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "hello", "room") {
 		t.Error("a subscribed thread reply should not notify when OnThreadReply is off")
 	}
 
 	ctx.OnThreadReply = true
-	if !ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
+	if !ShouldNotify(ctx, "C1", "U2", "hello", "room") {
 		t.Error("OnThreadReply should notify for a subscribed thread reply")
 	}
 
 	ctx.InSubscribedThread = false
-	if ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "hello", "room") {
 		t.Error("OnThreadReply should not notify outside subscribed threads")
 	}
 
 	ctx.InSubscribedThread = true
 	ctx.IsDND = true
-	if ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
+	if ShouldNotify(ctx, "C1", "U2", "hello", "room") {
 		t.Error("DND should win over OnThreadReply")
 	}
 
 	ctx.IsDND = false
-	if ShouldNotify(ctx, "C1", "U1", "hello", "channel") {
+	if ShouldNotify(ctx, "C1", "U1", "hello", "room") {
 		t.Error("own replies should never notify")
 	}
 
-	ctx.ActiveChannelID = "C1"
-	if ShouldNotify(ctx, "C1", "U2", "hello", "channel") {
-		t.Error("the active channel should still be suppressed without OnActiveChannel")
+	ctx.ActiveRoomID = "C1"
+	if ShouldNotify(ctx, "C1", "U2", "hello", "room") {
+		t.Error("the active room should still be suppressed without OnActiveRoom")
 	}
 }

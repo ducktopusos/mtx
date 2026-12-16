@@ -80,7 +80,7 @@ type EntryPayload struct {
 // timestamp variant built once from ShortSrc by build. focused is part
 // of the memo, so a focus change repaints the cursor row in the new
 // colour without rebuilding the rest of the pane. Rows past the
-// message (the channel pane's spacer) are the unselected row's own
+// message (the room pane's spacer) are the unselected row's own
 // tail, shared by every variant.
 func (p *EntryPayload) SelectedLines(e *entrylist.Entry, hasSelection, focused bool, build func(src string) []string) []string {
 	short := hasSelection && p.ShortSrc != ""
@@ -110,7 +110,7 @@ func (p *EntryPayload) SelectedLines(e *entrylist.Entry, hasSelection, focused b
 	return p.selected
 }
 
-// withTrail appends the entry's trailing spacer rows (the channel
+// withTrail appends the entry's trailing spacer rows (the room
 // pane's blank line) so the selected variant stays the same height as
 // Lines. The spacer is not restyled.
 func withTrail(rows []string, e *entrylist.Entry) []string {
@@ -146,9 +146,9 @@ type SixelImage struct {
 // handler fetches the largest available thumb and constructs an
 // image.Preview to render over the messages+thread region.
 type OpenImagePreviewMsg struct {
-	Channel string
-	TS      string
-	AttIdx  int
+	Room   string
+	TS     string
+	AttIdx int
 }
 
 type Model struct {
@@ -165,15 +165,15 @@ type Model struct {
 	// by the App's out-of-band painter. See imgpkg.SixelPaint.
 	sixelPaints []imgpkg.SixelPaint
 
-	messages     []MessageItem
-	selected     int
-	channelName  string
-	channelTopic string
-	// dmTopic is the DM peer status channelTopic was built from
+	messages  []MessageItem
+	selected  int
+	roomName  string
+	roomTopic string
+	// dmTopic is the DM peer status roomTopic was built from
 	// (SetDMTopic), so the header can draw its emoji as images. Its
-	// zero value means channelTopic is plain text.
+	// zero value means roomTopic is plain text.
 	dmTopic       dmTopic
-	channelType   string // "channel", "private", "dm", "group_dm" -- drives header glyph
+	roomType      string // "room", "private", "dm", "group_dm" -- drives header glyph
 	loading       bool
 	spinnerFrame  int                          // braille-spinner frame index for "Loading messages..." animation
 	avatarFn      AvatarFunc                   // optional: returns half-block avatar for a userID
@@ -181,10 +181,10 @@ type Model struct {
 	replyAvatarFn AvatarFunc                   // optional: small avatar for the reply row
 	userNames     map[string]string            // user ID -> display name for mention resolution
 	userStatuses  map[string]peerstatus.Status // user ID -> custom status shown after author names
-	channelNames  map[string]string            // channel ID -> name for bare <#CID> resolution
+	roomNames     map[string]string            // room ID -> name for bare <#CID> resolution
 	userGroups    map[string]string            // usergroup ID -> handle for bare subteam resolution
 
-	// searchTerms are folded word-prefix terms of the active in-channel
+	// searchTerms are folded word-prefix terms of the active in-room
 	// search; non-empty enables highlight rendering. nil = no search.
 	searchTerms []string
 
@@ -202,24 +202,24 @@ type Model struct {
 
 	// list is the shared substrate: entries, offsets, scroll, the
 	// visible window, text selection, hit translation and the scrollbar.
-	// Configured for the channel pane's behaviour in New.
+	// Configured for the room pane's behaviour in New.
 	list *entrylist.Model
 
-	// Chrome cache: header line(s). Depends on width, channelName, and
-	// channelTopic only -- never on selection or scroll position.
-	chromeCache       string
-	chromeHeight      int
-	chromeWidth       int
-	chromeChannel     string
-	chromeTopic       string
-	chromeDMTopic     dmTopic
-	chromeChannelType string
-	chromeCacheValid  bool
-	// channelStarred is the active channel's star state, drawn as the
+	// Chrome cache: header line(s). Depends on width, roomName, and
+	// roomTopic only -- never on selection or scroll position.
+	chromeCache      string
+	chromeHeight     int
+	chromeWidth      int
+	chromeRoom       string
+	chromeTopic      string
+	chromeDMTopic    dmTopic
+	chromeRoomType   string
+	chromeCacheValid bool
+	// roomFavourited is the active room's favourite state, drawn as the
 	// glyph at the header line's right end and clickable to toggle
 	// (star-conversations design §Mouse). Pushed by the App whenever
-	// the active channel or its star changes.
-	channelStarred bool
+	// the active room or its favourite changes.
+	roomFavourited bool
 
 	nav ReactionNav
 
@@ -262,7 +262,7 @@ type Model struct {
 	// must be rebuilt before the next View() commit, while sibling
 	// slots are reused verbatim. Populated by HandleImageReady when an
 	// inline image's bytes arrive: instead of nilling the entire cache
-	// (which forces buildCache to walk every message in the channel),
+	// (which forces buildCache to walk every message in the room),
 	// we mark the affected TS and let the View()-time guard dispatch a
 	// targeted partial rebuild via partialRebuild. Cleared at the end
 	// of partialRebuild and by full buildCache invocations. nil is
@@ -320,7 +320,7 @@ type Model struct {
 // from O(N) per-message rendering work to O(1).
 //
 // If there is no current selection (m.selected out of range -- e.g. an
-// empty channel), there is nothing to invalidate -- the next render will
+// empty room), there is nothing to invalidate -- the next render will
 // pick up the new m.focused value naturally because no entry draws its
 // Selected rows.
 func (m *Model) SetFocused(focused bool) {
@@ -362,7 +362,7 @@ func (m *Model) TakeScrollDirty() bool {
 // HandleEmojiImageReady is invoked by the host (App.Update) when an
 // emoji image fetch lands. Only messages that draw that URL are
 // rebuilt; an emoji that belongs to another surface (the sidebar, the
-// picker, a different channel) must not drop this pane's cache. An
+// picker, a different room) must not drop this pane's cache. An
 // empty URL is the legacy "something arrived, we don't know what"
 // signal and still rebuilds the whole pane. A DM header may show the
 // emoji as its topic, so that chrome is always dropped.
@@ -385,32 +385,32 @@ func (m *Model) HandleEmojiImageReady(url string) {
 // HandleImageReady is invoked by the host (App.Update) when an
 // ImageReadyMsg lands. It marks the affected message's render-cache
 // entry as stale (so the next View() rebuilds only that slot, not the
-// whole channel) and clears ONLY the specified key from the in-flight
+// whole room) and clears ONLY the specified key from the in-flight
 // fetch set so other in-flight images keep their dedup bit (avoids
 // fetch stampedes — see ImageReadyMsg's doc comment).
 //
 // This per-entry invalidation is the perf invariant for image bursts:
-// when a channel switch or scroll-up surfaces N attachments
+// when a room switch or scroll-up surfaces N attachments
 // back-to-back, the prior whole-cache nil forced N full walks across
 // every message in the loaded history on the bubbletea Update
 // goroutine. Now N arrivals trigger N pointed rebuilds of one entry
 // each, with siblings reused verbatim.
 //
-// Messages for a non-active channel are ignored (the cache is
-// per-channel; switching channels rebuilds it).
+// Messages for a non-active room are ignored (the cache is
+// per-room; switching rooms rebuilds it).
 //
 // key may be empty for legacy callers; in that case the entire cache
 // is invalidated (old behavior) for safety, since we don't know which
 // entry to mark stale.
-func (m *Model) HandleImageReady(channel, ts, key string) {
-	if channel != m.channelName {
-		debuglog.ImgFetch("messages.HandleImageReady: channel=%q active_channel=%q key=%s SKIP (not active)",
-			channel, m.channelName, key)
+func (m *Model) HandleImageReady(room, ts, key string) {
+	if room != m.roomName {
+		debuglog.ImgFetch("messages.HandleImageReady: room=%q active_room=%q key=%s SKIP (not active)",
+			room, m.roomName, key)
 		return
 	}
 	if key == "" {
-		debuglog.ImgFetch("messages.HandleImageReady: channel=%q ts=%s key=<empty> legacy_path",
-			channel, ts)
+		debuglog.ImgFetch("messages.HandleImageReady: room=%q ts=%s key=<empty> legacy_path",
+			room, ts)
 		// Legacy path: no per-key bookkeeping available, so we fall
 		// back to the wholesale invalidation that the new fast path
 		// is meant to avoid. Used by tests that drive transitions
@@ -424,8 +424,8 @@ func (m *Model) HandleImageReady(channel, ts, key string) {
 	}
 	if m.imgRenderer != nil {
 		cleared := m.imgRenderer.ClearFetching(key)
-		debuglog.ImgFetch("messages.HandleImageReady: channel=%q key=%s cleared=%v",
-			channel, key, cleared)
+		debuglog.ImgFetch("messages.HandleImageReady: room=%q key=%s cleared=%v",
+			room, key, cleared)
 	}
 	if ts != "" && m.cache != nil {
 		if m.staleEntries == nil {
@@ -453,8 +453,8 @@ type AvatarReadyMsg struct {
 // HandleAvatarReady marks every cached entry authored by userID as
 // stale so the next View() rebuilds ONLY those slots via
 // partialRebuild. Mirrors HandleImageReady's per-entry invalidation
-// fast path -- a busy channel that surfaces N unique authors at once
-// (channel switch, scroll up into unseen history) triggers a burst of
+// fast path -- a busy room that surfaces N unique authors at once
+// (room switch, scroll up into unseen history) triggers a burst of
 // AvatarReadyMsg events as the lazy avatar.Cache fetches complete,
 // and the prior whole-cache nil paid an O(messages) full rebuild per
 // event on the bubbletea Update goroutine.
@@ -462,8 +462,8 @@ type AvatarReadyMsg struct {
 // No-op when:
 //   - userID is empty (defensive against malformed host events).
 //   - No cached entry is authored by userID (the user has messages in
-//     other channels but not the active one; AvatarReadyMsg is
-//     workspace-scoped, the cache is channel-scoped).
+//     other rooms but not the active one; AvatarReadyMsg is
+//     workspace-scoped, the cache is room-scoped).
 //   - The cache has been invalidated already (m.cache == nil) -- a
 //     pending full rebuild will pick up the avatar naturally.
 func (m *Model) HandleAvatarReady(userID string) {
@@ -490,9 +490,9 @@ func (m *Model) HandleAvatarReady(userID string) {
 // records the key as permanently failed via the embedded
 // imgrender.Renderer. RenderBlock checks the renderer's failed-set
 // before spawning a fetch, so a permanently-failed image (e.g. all
-// auths exhausted on a Matrix Connect channel the user isn't actually
+// auths exhausted on a Matrix Connect room the user isn't actually
 // a member of) won't be re-fetched on every cache invalidation. The
-// failure record is cleared on channel switch so the user can retry
+// failure record is cleared on room switch so the user can retry
 // by switching away and back.
 //
 // Does NOT invalidate the render cache: the placeholder is already on
@@ -505,8 +505,8 @@ func (m *Model) HandleImageFailed(key string) {
 		m.imgRenderer = imgrender.NewRenderer()
 	}
 	tracked := m.imgRenderer.MarkFailed(key)
-	debuglog.ImgFetch("messages.HandleImageFailed: channel=%q key=%s was_in_flight=%v",
-		m.channelName, key, tracked)
+	debuglog.ImgFetch("messages.HandleImageFailed: room=%q key=%s was_in_flight=%v",
+		m.roomName, key, tracked)
 }
 
 // Version returns a counter that increments every time the View() output
@@ -710,13 +710,13 @@ func (m *Model) markStale(ts string) {
 	m.staleEntries[ts] = struct{}{}
 }
 
-// newChannelList configures the substrate for the channel pane (spec
+// newRoomList configures the substrate for the room pane (spec
 // §5): the cursor follows the scroll (U1), a bottom-anchored pane stays
 // pinned when it shrinks (U2), a press on a divider snaps to a message
 // (8c), and the bottom test on resize uses the new height (U5). The
 // offset clamps lazily (U6) and a drag bumps Version once (U4): the
 // defaults.
-func newChannelList() *entrylist.Model {
+func newRoomList() *entrylist.Model {
 	return entrylist.New(
 		entrylist.WithStyles(themeListStyles()),
 		entrylist.WithCursorFollowsScroll(),
@@ -726,7 +726,7 @@ func newChannelList() *entrylist.Model {
 	)
 }
 
-func New(msgs []MessageItem, channelName string) *Model {
+func New(msgs []MessageItem, roomName string) *Model {
 	selected := 0
 	if len(msgs) > 0 {
 		selected = len(msgs) - 1
@@ -734,9 +734,9 @@ func New(msgs []MessageItem, channelName string) *Model {
 	return &Model{
 		messages:    msgs,
 		selected:    selected,
-		channelName: channelName,
+		roomName:    roomName,
 		imgRenderer: imgrender.NewRenderer(),
-		list:        newChannelList(),
+		list:        newRoomList(),
 	}
 }
 
@@ -748,14 +748,14 @@ func (m *Model) InvalidateCache() {
 	m.dirty()
 }
 
-func (m *Model) SetChannel(name, topic string) {
-	if m.channelName != name || m.channelTopic != topic {
+func (m *Model) SetRoom(name, topic string) {
+	if m.roomName != name || m.roomTopic != topic {
 		m.chromeCacheValid = false
 		m.dirty()
-		// Different channel = different attachment set; clear the
+		// Different room = different attachment set; clear the
 		// permanently-failed-image record so the user can retry by
-		// re-entering this channel later.
-		if m.channelName != name && m.imgRenderer != nil {
+		// re-entering this room later.
+		if m.roomName != name && m.imgRenderer != nil {
 			m.imgRenderer.ResetFailed()
 		}
 	}
@@ -764,18 +764,18 @@ func (m *Model) SetChannel(name, topic string) {
 		m.chromeCacheValid = false
 		m.dirty()
 	}
-	m.channelName = name
-	m.channelTopic = topic
+	m.roomName = name
+	m.roomTopic = topic
 }
 
-// SetChannelStarred records the active channel's star state for the
-// header glyph (filled when starred, hollow when not) and redraws the
+// SetRoomFavourite records the active room's favourite state for the
+// header glyph (filled when favourite, hollow when not) and redraws the
 // chrome when it flips.
-func (m *Model) SetChannelStarred(starred bool) {
-	if m.channelStarred == starred {
+func (m *Model) SetRoomFavourite(favourite bool) {
+	if m.roomFavourited == favourite {
 		return
 	}
-	m.channelStarred = starred
+	m.roomFavourited = favourite
 	m.chromeCacheValid = false
 	m.dirty()
 }
@@ -791,13 +791,13 @@ func (m *Model) HitTestHeaderStar(px, py int) bool {
 	return py == 0 && m.chromeWidth >= 2 && px >= m.chromeWidth-2 && px < m.chromeWidth
 }
 
-// SetChannelTopic replaces the header's second line without changing
-// the channel. A DM uses it for the peer's status and DND.
-func (m *Model) SetChannelTopic(topic string) {
-	if m.channelTopic == topic && m.dmTopic == (dmTopic{}) {
+// SetRoomTopic replaces the header's second line without changing
+// the room. A DM uses it for the peer's status and DND.
+func (m *Model) SetRoomTopic(topic string) {
+	if m.roomTopic == topic && m.dmTopic == (dmTopic{}) {
 		return
 	}
-	m.channelTopic = topic
+	m.roomTopic = topic
 	m.dmTopic = dmTopic{}
 	m.chromeCacheValid = false
 	m.dirty()
@@ -812,17 +812,17 @@ type dmTopic struct {
 }
 
 // SetDMTopic sets the header's second line to the DM peer's status,
-// st.Summary(now, layout), as SetChannelTopic would. It also keeps st,
+// st.Summary(now, layout), as SetRoomTopic would. It also keeps st,
 // so in image mode the header draws its status emoji as
-// images (custom emoji included). SetChannel and SetChannelTopic drop
+// images (custom emoji included). SetRoom and SetRoomTopic drop
 // it.
 func (m *Model) SetDMTopic(st peerstatus.Status, now time.Time, layout string) {
 	topic := st.Summary(now, layout)
 	dt := dmTopic{status: st, now: now, layout: layout}
-	if m.channelTopic == topic && m.dmTopic == dt {
+	if m.roomTopic == topic && m.dmTopic == dt {
 		return
 	}
-	m.channelTopic = topic
+	m.roomTopic = topic
 	m.dmTopic = dt
 	m.chromeCacheValid = false
 	m.dirty()
@@ -831,7 +831,7 @@ func (m *Model) SetDMTopic(st peerstatus.Status, now time.Time, layout string) {
 // topicWithImages is the DM header topic with its status
 // emoji drawn as images, and the uploads they need. ok is false when
 // there is no DM status or none of its emoji could be placed: the
-// caller then draws channelTopic.
+// caller then draws roomTopic.
 //
 // The topic holds a stand-in for each image (see imageSlot), and
 // images holds what replaces them, in order, once the topic is wrapped.
@@ -840,7 +840,7 @@ func (m *Model) SetDMTopic(st peerstatus.Status, now time.Time, layout string) {
 // the status text after it is drawn in the topic's styles.Timestamp,
 // so its foreground is re-asserted after every placement.
 func (m *Model) topicWithImages() (topic string, images []string, flushes []func(io.Writer) error, ok bool) {
-	if m.dmTopic == (dmTopic{}) || m.channelTopic == "" {
+	if m.dmTopic == (dmTopic{}) || m.roomTopic == "" {
 		return "", nil, nil, false
 	}
 	restore := bubblesansi.ForegroundSGR(styles.Timestamp.GetForeground())
@@ -881,21 +881,21 @@ func fillImageSlots(s string, cells int, images []string) string {
 	return s
 }
 
-// SetChannelType sets the channel type used to pick the header glyph
+// SetRoomType sets the room type used to pick the header glyph
 // (# for public, \u25c6 for private, \u25cf for dm/group_dm).
-// Pass an empty string or "channel" for the default `#` prefix.
-func (m *Model) SetChannelType(chType string) {
-	if m.channelType != chType {
+// Pass an empty string or "room" for the default `#` prefix.
+func (m *Model) SetRoomType(chType string) {
+	if m.roomType != chType {
 		m.chromeCacheValid = false
 		m.dirty()
 	}
-	m.channelType = chType
+	m.roomType = chType
 }
 
-// ChannelGlyph returns the prefix glyph for a channel type: "◆" for
+// RoomGlyph returns the prefix glyph for a room type: "◆" for
 // "private", "●" for "dm" and "group_dm", "#" otherwise. Used by the
 // messages-pane header and the thread breadcrumb.
-func ChannelGlyph(chType string) string {
+func RoomGlyph(chType string) string {
 	switch chType {
 	case "private":
 		return "\u25c6" // ◆
@@ -924,16 +924,16 @@ func (m *Model) SetMessages(msgs []MessageItem) {
 	if debuglog.Enabled() {
 		oldSummary := summarizeMessageItems(m.messages)
 		newSummary := summarizeMessageItems(msgs)
-		debuglog.Cache("messages.Model.SetMessages: channel=%q before=[%s] after=[%s]",
-			m.channelName, oldSummary, newSummary)
+		debuglog.Cache("messages.Model.SetMessages: room=%q before=[%s] after=[%s]",
+			m.roomName, oldSummary, newSummary)
 	}
 	msgs, m.hiddenOldest, m.hiddenNewest = Visible(m.hide, msgs)
 	m.messages = msgs
 	m.ClearSelection()
 	m.dropCache("SetMessages")
 	// Force the next View() to re-snap yOffset to the new selection -- without
-	// this, switching to a channel that happens to have the same selected
-	// index as the previous channel would leave yOffset at its old value.
+	// this, switching to a room that happens to have the same selected
+	// index as the previous room would leave yOffset at its old value.
 	m.list.ResetSnap()
 	m.dirty()
 
@@ -986,7 +986,7 @@ func (m *Model) AppendMessage(msg MessageItem) {
 // Returns true if a row matching localTS was found and swapped, false
 // otherwise. Callers that get false should typically fall back to
 // UpsertSelfSent so the message still lands (e.g. the user navigated
-// away from the channel between Enter and the HTTP response, so the
+// away from the room between Enter and the HTTP response, so the
 // placeholder isn't in the current model).
 func (m *Model) SwapLocalSent(localTS string, msg MessageItem) bool {
 	if localTS == "" {
@@ -1118,7 +1118,7 @@ func (m *Model) SelectByTS(ts string) bool {
 }
 
 // ChromeHeight returns the number of rows at the top of the messages
-// pane consumed by the channel header / separator chrome. Set during
+// pane consumed by the room header / separator chrome. Set during
 // View() (so callers must invoke View at least once for a meaningful
 // value). The app-level mouse handler subtracts this from a pane-local
 // y coordinate before calling HitTest, mirroring the convention used
@@ -1135,9 +1135,9 @@ func (m *Model) ChromeWidth() int {
 	return m.chromeWidth
 }
 
-// HeaderStarred reports the star state the header glyph last drew.
-func (m *Model) HeaderStarred() bool {
-	return m.channelStarred
+// HeaderFavourited reports the favourite state the header glyph last drew.
+func (m *Model) HeaderFavourited() bool {
+	return m.roomFavourited
 }
 
 // HitRect is a public, immutable snapshot of one inline-image hit
@@ -1262,7 +1262,7 @@ func (m *Model) PrependMessages(msgs []MessageItem) {
 	if len(msgs) == 0 {
 		return
 	}
-	// Boundary guard: a backfill that raced a channel re-select (the
+	// Boundary guard: a backfill that raced a room re-select (the
 	// re-select replaced the buffer while the backfill was in flight)
 	// can deliver items the buffer already contains. Keep only items
 	// strictly older than the current head. TS comparison is
@@ -1292,8 +1292,8 @@ func (m *Model) PrependMessages(msgs []MessageItem) {
 	}
 	count := len(msgs)
 	if debuglog.Enabled() {
-		debuglog.Cache("messages.Model.PrependMessages: channel=%q count_before=%d count_added=%d added=[%s]",
-			m.channelName, len(m.messages), count, summarizeMessageItems(msgs))
+		debuglog.Cache("messages.Model.PrependMessages: room=%q count_before=%d count_added=%d added=[%s]",
+			m.roomName, len(m.messages), count, summarizeMessageItems(msgs))
 	}
 	m.messages = append(msgs, m.messages...)
 	m.selected += count
@@ -1527,7 +1527,7 @@ func (m *Model) SetUserNames(names map[string]string) {
 	changed := changedStringKeys(m.userNames, names)
 	m.userNames = names
 	// Always bump Version. The draft preview reads this map and is not a
-	// message row, so a name nobody in the channel has posted still has
+	// message row, so a name nobody in the room has posted still has
 	// to redraw. The message cache itself is only rebuilt for rows that
 	// show one of the changed ids.
 	m.dirty()
@@ -1609,7 +1609,7 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	// Rows store the name as it rendered. Rebuild the ones that show
 	// this user — the author line or an <@id>
 	// mention — and leave every other row alone. A resolution for
-	// someone this channel does not display must not drop the cache.
+	// someone this room does not display must not drop the cache.
 	// The draft preview reads this map and caches its body on Version,
 	// so the version still bumps when no row shows the user.
 	for i := range m.messages {
@@ -1742,25 +1742,25 @@ func authorStatusEmoji(statuses map[string]peerstatus.Status, userID string, now
 	return g, false
 }
 
-// SetChannelNames sets the channel ID -> name map used to resolve bare
+// SetRoomNames sets the room ID -> name map used to resolve bare
 // <#CHANNELID> mentions (Matrix-side messages from clients that emit
-// channel mentions without the embedded |name).
-func (m *Model) SetChannelNames(names map[string]string) {
-	if maps.Equal(m.channelNames, names) {
+// room mentions without the embedded |name).
+func (m *Model) SetRoomNames(names map[string]string) {
+	if maps.Equal(m.roomNames, names) {
 		return
 	}
-	changed := changedStringKeys(m.channelNames, names)
-	m.channelNames = names
-	// Same as SetUserNames: the draft preview resolves channel mentions
+	changed := changedStringKeys(m.roomNames, names)
+	m.roomNames = names
+	// Same as SetUserNames: the draft preview resolves room mentions
 	// from this map, so the version bumps even when no row shows the id.
 	m.dirty()
 	if m.cache == nil || len(changed) > partialNameLimit {
-		m.dropCache("SetChannelNames")
+		m.dropCache("SetRoomNames")
 		return
 	}
-	m.markWhere("SetChannelNames", func(msg MessageItem) bool {
+	m.markWhere("SetRoomNames", func(msg MessageItem) bool {
 		for _, id := range changed {
-			if messageMentionsChannel(msg, id) {
+			if messageMentionsRoom(msg, id) {
 				return true
 			}
 		}
@@ -1876,8 +1876,8 @@ func (m *Model) SetLastReadTS(ts string) {
 	m.lastReadTS = ts
 	// The only thing lastRead changes on screen is where the "── new ──"
 	// row sits. A mark that stays in the same gap (or still draws no
-	// row) must not rebuild every message. That is the channel_marked
-	// echo of a channel the user is already caught up on.
+	// row) must not rebuild every message. That is the room_marked
+	// echo of a room the user is already caught up on.
 	if m.cache != nil && unreadLandmarkAt(m.messages, prev) == unreadLandmarkAt(m.messages, ts) {
 		return
 	}
@@ -2010,7 +2010,7 @@ type entryPerfStats struct {
 	plainLinesTotal time.Duration // ANSI-stripping for the plain-text mirror
 }
 
-// renderContext is what RenderMessage reads from the channel pane.
+// renderContext is what RenderMessage reads from the room pane.
 func (m *Model) renderContext() *RenderContext {
 	if m.imgRenderer == nil {
 		m.imgRenderer = imgrender.NewRenderer()
@@ -2020,12 +2020,12 @@ func (m *Model) renderContext() *RenderContext {
 		Compact:          m.compact,
 		UserStatuses:     m.userStatuses,
 		UserNames:        m.userNames,
-		ChannelNames:     m.channelNames,
+		RoomNames:        m.roomNames,
 		UserGroups:       m.userGroups,
 		Self:             SelfMentions{UserID: m.currentUserID, Groups: m.selfGroups},
 		Emoji:            m.emojiCtx,
 		Images:           m.imgRenderer,
-		ImageChannel:     m.channelName,
+		ImageRoom:        m.roomName,
 		SearchTerms:      m.searchTerms,
 		Nav:              m.nav,
 		ReplyAvatar:      m.replyAvatarFn,
@@ -2068,7 +2068,7 @@ func (m *Model) DraftRenderOptions(userID string) RenderOptions {
 //
 // Pulled out of buildCache so partialRebuild can re-render a single
 // stale slot (when an image lands for one message) without walking
-// every other message in the channel. Runs zero string-scanning over
+// every other message in the room. Runs zero string-scanning over
 // sibling messages' content -- the perf win this method exists for.
 //
 // stats may be nil. When non-nil, per-sub-step durations are added to
@@ -2091,7 +2091,7 @@ func (m *Model) renderMessageEntry(i int, width int, cs cacheStyles, stats *entr
 		opt.AvatarSixelKey, opt.AvatarSixel = SixelAvatar(m.sixelAvatarFn, msg.UserID)
 	}
 	r := RenderMessage(msg, width, m.renderContext(), opt)
-	// The channel pane's kitty upload order: blocks, attachments, then
+	// The room pane's kitty upload order: blocks, attachments, then
 	// body and reaction emoji.
 	flushes := slices.Concat(r.BlockFlushes, r.AttachmentFlushes, r.BodyFlushes, r.ReactionFlushes)
 	cs.wrap.stats = stats
@@ -2337,7 +2337,7 @@ func convertSixelMap(in map[int]imgrender.SixelEntry) []SixelImage {
 
 // ClickAt handles a mouse click at the given y-coordinate (the pane-local
 // y returned by App.panelAt, which is measured from the panel's top border —
-// so y=0..chromeHeight-1 is the channel header / separator chrome and
+// so y=0..chromeHeight-1 is the room header / separator chrome and
 // y=chromeHeight onward is message content). Selects the message at that
 // position; clicks in the chrome are ignored. Returns true when the click
 // landed on a real message row (selection was either updated or already
@@ -2372,7 +2372,7 @@ func (m *Model) ClickAt(y int) bool {
 // content area, or ok=false when no image footprint covers that cell.
 //
 // Coordinate frame: row=0 is the FIRST row of message content (i.e.,
-// just below the channel-header chrome); col=0 is the leftmost column
+// just below the room-header chrome); col=0 is the leftmost column
 // of the messages pane. The app-level mouse handler subtracts the
 // chrome height before calling. Hits come from the most recent View().
 func (m *Model) HitTest(row, col int) (msgIdx, attIdx int, fileID string, ok bool) {
@@ -2441,7 +2441,7 @@ var thickLeftBorder = lipgloss.Border{Left: "▌"}
 
 // BeginSelectionAt anchors a new selection at the given pane-local
 // coordinates. Clicks on the chrome are ignored; a press on a date
-// separator snaps to the nearest message (the channel pane's
+// separator snaps to the nearest message (the room pane's
 // WithSnapDecorationAnchors).
 func (m *Model) BeginSelectionAt(viewportY, x int) {
 	if viewportY < m.chromeHeight {
@@ -2524,22 +2524,22 @@ func composeFallbackRow(placeholder, fb string, col int) string {
 // bordered output and run ApplySelectionToBordered as a cheap post-pass.
 func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	m.list.SetStyles(themeListStyles())
-	// Chrome (header + separator) is cached; only rebuilt on width / channel
+	// Chrome (header + separator) is cached; only rebuilt on width / room
 	// name / topic change. This avoids per-keypress strings.Repeat + lipgloss
 	// renders that don't depend on the selection.
-	if !m.chromeCacheValid || m.chromeWidth != width || m.chromeChannel != m.channelName || m.chromeTopic != m.channelTopic || m.chromeDMTopic != m.dmTopic || m.chromeChannelType != m.channelType {
-		// Channel title sits in the message pane, immediately inside the
+	if !m.chromeCacheValid || m.chromeWidth != width || m.chromeRoom != m.roomName || m.chromeTopic != m.roomTopic || m.chromeDMTopic != m.dmTopic || m.chromeRoomType != m.roomType {
+		// Room title sits in the message pane, immediately inside the
 		// panel's top border. Bold + TextPrimary on Background matches
 		// the surrounding messages. The panel border itself provides
 		// visual separation from the sidebar -- we deliberately do NOT
 		// emit a horizontal separator below the title here, because that
-		// produced a "border above the channel name and another border-
+		// produced a "border above the room name and another border-
 		// looking line below it" effect that visually separated the
 		// header from the messages and made the title look like it sat
 		// outside the panel.
 		// The title renders to width-2 cells per line (Width pads every
 		// wrapped line), so the star glyph plus one cell of padding
-		// fills the FIRST line's right end: the active channel's star
+		// fills the FIRST line's right end: the active room's star
 		// state, clickable to toggle it (see HitTestHeaderStar for the
 		// column range - the first line, always). A long name wraps to
 		// further lines, which get plain padding so every chrome line
@@ -2551,9 +2551,9 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 			Foreground(styles.TextPrimary).
 			Bold(true).
 			Padding(0, 1)
-		title := headerStyle.Render(fmt.Sprintf("%s %s", ChannelGlyph(m.channelType), m.channelName))
+		title := headerStyle.Render(fmt.Sprintf("%s %s", RoomGlyph(m.roomType), m.roomName))
 		starGlyph := "☆"
-		if m.channelStarred {
+		if m.roomFavourited {
 			starGlyph = "★"
 		}
 		starCell := lipgloss.NewStyle().
@@ -2566,14 +2566,14 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 			titleLines[i] += "  "
 		}
 		header := strings.Join(titleLines, "\n")
-		if m.channelTopic != "" {
+		if m.roomTopic != "" {
 			// Width(width) pads every wrapped topic line to the full pane
 			// width. This keeps the invariant that EVERY chrome line is
 			// exactly `width` display cells, which lets the app layer
 			// assemble the pane border by concatenation (no per-frame
 			// grapheme re-measurement). See ui.borderedTopPane.
 			topicStyle := styles.Timestamp.Width(width).Background(styles.Background)
-			topic := m.channelTopic
+			topic := m.roomTopic
 			// A DM's emoji as images; their uploads fire with this
 			// build, which a fetch landing or custom emoji arriving
 			// redoes (HandleEmojiImageReady, SetEmojiCustoms). The
@@ -2594,10 +2594,10 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 		m.chromeCache = header
 		m.chromeHeight = lipgloss.Height(m.chromeCache)
 		m.chromeWidth = width
-		m.chromeChannel = m.channelName
-		m.chromeTopic = m.channelTopic
+		m.chromeRoom = m.roomName
+		m.chromeTopic = m.roomTopic
 		m.chromeDMTopic = m.dmTopic
-		m.chromeChannelType = m.channelType
+		m.chromeRoomType = m.roomType
 		m.chromeCacheValid = true
 	}
 	chrome := m.chromeCache
@@ -2773,7 +2773,7 @@ func (m *Model) ApplySelectionToBordered(bordered string, topBorderRows, leftBor
 // DateFromTS returns the local-day date string ("2006-01-02") for a
 // Matrix timestamp (e.g. "1700000000.000100"), or "" if the TS can't be
 // parsed. Exported so the thread pane can reuse the same day-boundary
-// computation that drives the channel pane's date separators.
+// computation that drives the room pane's date separators.
 func DateFromTS(ts string) string {
 	t, ok := timeFromTS(ts)
 	if !ok {
@@ -2789,7 +2789,7 @@ func DateFromTS(ts string) string {
 // Mirrors the injectable clock sidebar.Model already carries
 // (internal/ui/sidebar/model.go:500), but is package-level rather than a
 // struct field because FormatDateSeparator is a free function shared by
-// the channel and thread panes.
+// the room and thread panes.
 //
 // Not guarded by a mutex. The invariant that makes that safe is not
 // "this package's tests are serial" — SetNowFunc is exported and is
@@ -2854,7 +2854,7 @@ func noticeRestoreSGR() string {
 // FormatDateSeparator turns a "2006-01-02" date string into the
 // human-readable label used in day-divider rows ("Today", "Yesterday",
 // a weekday name within the last week, or a fully-qualified date).
-// Exported so the thread pane renders identical labels to the channel
+// Exported so the thread pane renders identical labels to the room
 // pane.
 func FormatDateSeparator(dateStr string) string {
 	d, err := time.Parse("2006-01-02", dateStr)

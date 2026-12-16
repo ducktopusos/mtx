@@ -3,10 +3,10 @@
 // Message-lifecycle reducer for App.Update (Phase 4i).
 //
 // Owns the eleven Update arms that cover the inbound and outbound
-// message lifecycle for channel messages (thread-reply lifecycle
+// message lifecycle for room messages (thread-reply lifecycle
 // lives in reducer_threads.go):
 //
-//	NewMessageMsg            - inbound WS event for any channel:
+//	NewMessageMsg            - inbound WS event for any room:
 //	                           change-echo update, self-send dedup
 //	                           (recorded + early-arrival in-flight
 //	                           guards), append-to-pane, staging a
@@ -41,8 +41,8 @@
 // read-state, and the message service. No single existing
 // controller owns all of that cross-section.
 //
-// Helpers (applyChannelMark, applyThreadMarkUnread, scheduleThreadsDirty,
-// recordChannelMark, recordThreadMark, scheduleMarkFlush,
+// Helpers (applyRoomMark, applyThreadMarkUnread, scheduleThreadsDirty,
+// recordRoomMark, recordThreadMark, scheduleMarkFlush,
 // notifyReadStateChanged, userNameFor, nowFormatted, cancelEdit,
 // CloseThread) stay on App; the reducer calls them via `a`.
 package ui
@@ -72,7 +72,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// WS echo. Reconcile the HTTP result without touching drafts or
 		// placeholders. AppendMessage deduplicates echoes that arrived first.
 		a.noteForwardStandIn(m.message.TS)
-		for _, mm := range a.modelsForChannel(m.channelID) {
+		for _, mm := range a.modelsForRoom(m.roomID) {
 			mm.AppendMessage(cloneMessageItem(m.message))
 		}
 		return func() tea.Msg { return ToastMsg{Text: "Message forwarded to " + m.destination} }, true
@@ -93,12 +93,12 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// UpsertSelfSent replaces it with our converted-mrkdwn
 		// text. See internal/ui/messages/model.go for both
 		// methods' contracts.
-		a.selfSend.EndSend(m.ChannelID)
+		a.selfSend.EndSend(m.RoomID)
 		if m.Message.TS == "" {
 			return nil, true
 		}
 		a.selfSend.RecordSent(m.Message.TS)
-		for _, mm := range a.modelsForChannel(m.ChannelID) {
+		for _, mm := range a.modelsForRoom(m.RoomID) {
 			// Per-model clone: fresh post responses carry no
 			// reactions today, but a shared Reactions array across
 			// sibling models would corrupt on the first in-place
@@ -114,13 +114,13 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// The chat.postMessage HTTP call failed; roll back the
 		// optimistic placeholder so the user can see the send
 		// didn't go through. A toast surfaces the reason.
-		a.selfSend.EndSend(m.ChannelID)
+		a.selfSend.EndSend(m.RoomID)
 		if m.LocalTS != "" {
-			for _, mm := range a.modelsForChannel(m.ChannelID) {
+			for _, mm := range a.modelsForRoom(m.RoomID) {
 				mm.RemoveLocalSent(m.LocalTS)
 			}
 		}
-		if cmd := a.sendFailedCmd(m.ChannelID, m.Reason); cmd != nil {
+		if cmd := a.sendFailedCmd(m.RoomID, m.Reason); cmd != nil {
 			return cmd, true
 		}
 		reason := m.Reason
@@ -129,9 +129,9 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		}, true
 
 	case EditMessageMsg:
-		a.selfSend.MarkInFlight(m.ChannelID)
+		a.selfSend.MarkInFlight(m.RoomID)
 		messageSvc := a.messageSvc
-		chID, ts, text := ids.ChannelID(m.ChannelID), ids.MessageTS(m.TS), m.NewText
+		chID, ts, text := ids.RoomID(m.RoomID), ids.MessageTS(m.TS), m.NewText
 		return func() tea.Msg {
 			return messageSvc.Edit(chID, ts, text)
 		}, true
@@ -141,7 +141,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// that's currently in flight. A stale result from a
 		// previously cancelled or replaced edit must not clobber
 		// the current one.
-		if a.editing.Matches(m.ChannelID, m.TS) {
+		if a.editing.Matches(m.RoomID, m.TS) {
 			a.cancelEdit()
 		}
 		if m.Err == nil {
@@ -154,14 +154,14 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 
 	case DeleteMessageMsg:
 		messageSvc := a.messageSvc
-		chID, ts := ids.ChannelID(m.ChannelID), ids.MessageTS(m.TS)
+		chID, ts := ids.RoomID(m.RoomID), ids.MessageTS(m.TS)
 		return func() tea.Msg {
 			return messageSvc.Delete(chID, ts)
 		}, true
 
 	case MarkUnreadMsg:
 		messageSvc := a.messageSvc
-		chID := ids.ChannelID(m.ChannelID)
+		chID := ids.RoomID(m.RoomID)
 		threadTS := ids.ThreadTS(m.ThreadTS)
 		boundaryTS := ids.MessageTS(m.BoundaryTS)
 		n := m.UnreadCount
@@ -186,27 +186,27 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			}, true
 		}
 		if m.ThreadTS == "" {
-			a.applyChannelMark(m.ChannelID, m.BoundaryTS, m.UnreadCount)
+			a.applyRoomMark(m.RoomID, m.BoundaryTS, m.UnreadCount)
 		} else {
-			a.applyThreadMarkUnread(m.ChannelID, m.ThreadTS, m.BoundaryTS)
+			a.applyThreadMarkUnread(m.RoomID, m.ThreadTS, m.BoundaryTS)
 		}
 		return func() tea.Msg {
 			return statusbar.MarkedUnreadMsg{}
 		}, true
 
 	case WSMessageDeletedMsg:
-		debuglog.Cache("WSMessageDeletedMsg: channel=%s ts=%s active=%s",
-			m.ChannelID, m.TS, a.activeChannelID)
-		for _, mm := range a.modelsForChannel(m.ChannelID) {
+		debuglog.Cache("WSMessageDeletedMsg: room=%s ts=%s active=%s",
+			m.RoomID, m.TS, a.activeRoomID)
+		for _, mm := range a.modelsForRoom(m.RoomID) {
 			mm.RemoveMessageByTS(m.TS)
 		}
-		if m.ChannelID == a.threadPanel.ChannelID() {
+		if m.RoomID == a.threadPanel.RoomID() {
 			a.threadPanel.RemoveMessageByTS(m.TS)
 		}
 		// If the deleted message is the one currently being
 		// edited, cancel the edit (the message is gone --
 		// submitting would fail).
-		if a.editing.Matches(m.ChannelID, m.TS) {
+		if a.editing.Matches(m.RoomID, m.TS) {
 			a.cancelEdit()
 		}
 		// If the deleted message was the open thread's parent,
@@ -214,7 +214,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// thread when the parent is deleted. Cancel any in-flight
 		// edit first so we don't leave the user in insert mode
 		// with a hidden compose.
-		if a.threadVisible && a.threadPanel.ThreadTS() == m.TS && m.ChannelID == a.threadPanel.ChannelID() {
+		if a.threadVisible && a.threadPanel.ThreadTS() == m.TS && m.RoomID == a.threadPanel.RoomID() {
 			a.cancelEdit()
 			if a.compose.Uploading() || a.threadCompose.Uploading() {
 				a.threadCloseAfterUpload = true
@@ -222,7 +222,7 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 				a.CloseThread()
 			}
 		}
-		return a.dropActionPrompt(m.ChannelID, m.TS), true
+		return a.dropActionPrompt(m.RoomID, m.TS), true
 	}
 	return nil, false
 }
@@ -230,31 +230,31 @@ var reduceSend reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 // reduceNewMessage handles NewMessageMsg. Extracted because the
 // arm is ~100 lines covering six decision branches (change echo,
 // self-send dedup, early-arrival in-flight guard, the ephemeral
-// display-only return, the read-state decision for the channel and
+// display-only return, the read-state decision for the room and
 // thread cursors, threads-list dirty bump). The ephemeral branch
 // returns after the message is displayed, before any read-state work.
 func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
-	debuglog.Cache("NewMessageMsg: channel=%s ts=%s thread_ts=%s active=%s",
-		m.ChannelID, m.Message.TS, m.Message.ThreadTS, a.activeChannelID)
+	debuglog.Cache("NewMessageMsg: room=%s ts=%s thread_ts=%s active=%s",
+		m.RoomID, m.Message.TS, m.Message.ThreadTS, a.activeRoomID)
 	if m.Changed {
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=applied_change_echo",
-			m.ChannelID, m.Message.TS)
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=applied_change_echo",
+			m.RoomID, m.Message.TS)
 		// Change echo (message_changed: an edit, an unfurl, a removed
 		// preview): update the existing message in place rather than
-		// appending. Fan out to every window viewing the channel;
-		// gate on the thread panel's channel for the thread cache
-		// -- avoids touching panes showing a different channel.
+		// appending. Fan out to every window viewing the room;
+		// gate on the thread panel's room for the thread cache
+		// -- avoids touching panes showing a different room.
 		// This branch must run BEFORE the isSelfSent dedup below,
 		// since changes to messages we recently sent would otherwise
 		// be silently dropped (the TS is still in selfSentTSes).
 		// An echo that no longer shows the preview being removed ends
 		// that removal.
-		a.previewRemovalEchoed(m.ChannelID, m.Message)
-		closed := a.closeChangedActionPrompt(m.ChannelID, m.Message)
-		for _, mm := range a.modelsForChannel(m.ChannelID) {
+		a.previewRemovalEchoed(m.RoomID, m.Message)
+		closed := a.closeChangedActionPrompt(m.RoomID, m.Message)
+		for _, mm := range a.modelsForRoom(m.RoomID) {
 			mm.UpdateMessageInPlace(m.Message)
 		}
-		if m.ChannelID == a.threadPanel.ChannelID() {
+		if m.RoomID == a.threadPanel.RoomID() {
 			a.threadPanel.UpdateMessageInPlace(m.Message)
 			a.threadPanel.UpdateParentInPlace(m.Message)
 		}
@@ -265,8 +265,8 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	// and scheduled side effects; redoing them here would
 	// double-render.
 	if a.selfSend.IsSelfSent(m.Message.TS) {
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=skipped_self_send",
-			m.ChannelID, m.Message.TS)
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=skipped_self_send",
+			m.RoomID, m.Message.TS)
 		return nil
 	}
 	// Early-arrival suppression: if the WS echo for an
@@ -280,25 +280,25 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	//
 	// Cross-session messages from this user (sent via the official
 	// Matrix client while mtx is open) do NOT update
-	// lastSelfSendByChannel, so they pass through this guard.
+	// lastSelfSendByRoom, so they pass through this guard.
 	// An ephemeral is never an echo of chat.postMessage, so it is exempt.
 	// A forward's echo is never an echo of a compose send, so it is exempt
 	// from the in-flight guard; it must reach the stand-in swap below.
 	standIn := a.takeForwardStandIn(m.Message.TS)
-	if !standIn && !m.Message.Ephemeral && m.Message.UserID != "" && m.Message.UserID == a.currentUserID && a.selfSend.InFlight(m.ChannelID) {
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=skipped_self_send_in_flight",
-			m.ChannelID, m.Message.TS)
+	if !standIn && !m.Message.Ephemeral && m.Message.UserID != "" && m.Message.UserID == a.currentUserID && a.selfSend.InFlight(m.RoomID) {
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=skipped_self_send_in_flight",
+			m.RoomID, m.Message.TS)
 		return nil
 	}
-	// An app's message ends its "working" status in this channel even
+	// An app's message ends its "working" status in this room even
 	// when the clearing ai_assistant_status never arrives.
 	if m.Message.UserID != "" {
-		a.typing.ClearBot(m.ChannelID, m.Message.UserID)
+		a.typing.ClearBot(m.RoomID, m.Message.UserID)
 	}
-	// Model writes fan out to EVERY window viewing the channel,
+	// Model writes fan out to EVERY window viewing the room,
 	// focused or not (Phase 3): visible-but-unfocused windows show
 	// realtime traffic too.
-	for _, mm := range a.modelsForChannel(m.ChannelID) {
+	for _, mm := range a.modelsForRoom(m.RoomID) {
 		// Always add to the pane if it's a top-level message (no
 		// ThreadTS or is the parent) or a thread_broadcast reply;
 		// update the parent's reply count when a thread reply
@@ -319,12 +319,12 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 		}
 	}
 	// Route thread replies to the open thread panel keyed on the
-	// PANEL's identity (its channel + thread ts), not the active
-	// channel. The panel can be showing a thread from a non-active
-	// channel — opened from the Threads view, or from a permalink
-	// pointing into another channel; neither path touches
-	// activeChannelID — and live replies must still land.
-	// (Previously this lived inside the active-channel branch below,
+	// PANEL's identity (its room + thread ts), not the active
+	// room. The panel can be showing a thread from a non-active
+	// room — opened from the Threads view, or from a permalink
+	// pointing into another room; neither path touches
+	// activeRoomID — and live replies must still land.
+	// (Previously this lived inside the active-room branch below,
 	// so those panels went stale until a reopen forced a refetch.)
 	//
 	// Shared with the thread read-cursor gate below, which must not
@@ -334,15 +334,15 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	// advance is actually issued is decided later, at flush time, by
 	// terminal focus.
 	inOpenThreadPanel := a.threadVisible &&
-		m.ChannelID == a.threadPanel.ChannelID() &&
+		m.RoomID == a.threadPanel.RoomID() &&
 		m.Message.ThreadTS == a.threadPanel.ThreadTS()
 	if inOpenThreadPanel {
 		a.threadPanel.AddReply(m.Message)
 	}
-	// Full screen or the stacked layout can leave the channel or the
+	// Full screen or the stacked layout can leave the room or the
 	// open thread off screen; an arrival there is unseen and stays
 	// unread.
-	channelDrawn, threadDrawn := a.contentPanesDrawn()
+	roomDrawn, threadDrawn := a.contentPanesDrawn()
 	threadReplySeen := inOpenThreadPanel && threadDrawn
 	if m.Message.Ephemeral {
 		// Only the current user can see it, and Matrix does not know it
@@ -350,13 +350,13 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 		// its ts (Matrix never returns it, so the cursor would sit
 		// behind a ghost), it changes no read state, and it does not
 		// make the threads list dirty. Display only.
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=ephemeral_display_only",
-			m.ChannelID, m.Message.TS)
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=ephemeral_display_only",
+			m.RoomID, m.Message.TS)
 		onScreen := inOpenThreadPanel ||
-			(a.view == ViewChannels && m.ChannelID == a.activeChannelID && (m.Message.ThreadTS == "" || m.Message.ThreadTS == m.Message.TS))
+			(a.view == ViewRooms && m.RoomID == a.activeRoomID && (m.Message.ThreadTS == "" || m.Message.ThreadTS == m.Message.TS))
 		if onScreen && messages.HasButtonActions(m.Message) {
 			return a.enqueueActionPrompt(actionPromptRef{
-				channelID: m.ChannelID, ts: m.Message.TS, threadTS: m.Message.ThreadTS,
+				roomID: m.RoomID, ts: m.Message.TS, threadTS: m.Message.ThreadTS,
 			})
 		}
 		return nil
@@ -365,35 +365,35 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	isBroadcast := m.Message.Subtype == "thread_broadcast"
 
 	// Thread-eligible: a reply the user has on screen in the open
-	// thread panel. The visibility gate mirrors the channel rule --
+	// thread panel. The visibility gate mirrors the room rule --
 	// "the panel is open on this thread", not "the thread pane holds
 	// mtx-internal focus". Terminal focus is NOT checked here; it
 	// gates the flush (scheduleMarkFlush), so a blurred reply stays
 	// staged until the FocusMsg catch-up.
 	if isThreadReply && threadReplySeen {
-		a.recordThreadMark(m.ChannelID, m.Message.ThreadTS, m.Message.TS)
+		a.recordThreadMark(m.RoomID, m.Message.ThreadTS, m.Message.TS)
 	}
 
-	// Channel-eligible: top-level messages and thread_broadcasts. Plain
-	// thread replies never advance the parent channel cursor on Matrix.
+	// Room-eligible: top-level messages and thread_broadcasts. Plain
+	// thread replies never advance the parent room cursor on Matrix.
 	if !isThreadReply || isBroadcast {
 		switch {
-		case m.ChannelID != a.activeChannelID:
-			// Not the channel on screen. The has_unread=true DB write
+		case m.RoomID != a.activeRoomID:
+			// Not the room on screen. The has_unread=true DB write
 			// already happened in the WS handler; force the sidebar and
 			// workspace rail to re-read it.
-			debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=mark_unread",
-				m.ChannelID, m.Message.TS)
+			debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=mark_unread",
+				m.RoomID, m.Message.TS)
 			a.notifyReadStateChanged()
-		case !channelDrawn:
+		case !roomDrawn:
 			// Selected, but full screen or the stacked layout has
 			// another pane on screen. Unseen: stage nothing, so no
 			// later flush marks it read, and show the dot from the
 			// has_unread the WS handler just wrote. It is cleared by the
-			// next channel entry, or by a later arrival the user sees
-			// (a channel mark covers everything before it).
-			debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=active_hidden_stay_unread",
-				m.ChannelID, m.Message.TS)
+			// next room entry, or by a later arrival the user sees
+			// (a room mark covers everything before it).
+			debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=active_hidden_stay_unread",
+				m.RoomID, m.Message.TS)
 			a.notifyReadStateChanged()
 		case a.terminalFocused:
 			// On screen AND the user can actually see it: stage a read-
@@ -405,9 +405,9 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 			// is armed (see autoMarkArmed), so there has_unread
 			// survives and the dot appears at the next repaint --
 			// which is what this arm did before it marked anything.
-			debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=active_focused_mark_read",
-				m.ChannelID, m.Message.TS)
-			a.recordChannelMark(m.ChannelID, m.Message.TS)
+			debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=active_focused_mark_read",
+				m.RoomID, m.Message.TS)
+			a.recordRoomMark(m.RoomID, m.Message.TS)
 		default:
 			// Selected, but mtx is in a background terminal / inactive
 			// tmux window or pane. The user has NOT seen this, so show
@@ -415,27 +415,27 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 			// The advance is still staged, but scheduleMarkFlush arms
 			// no tick while blurred, so it sits until the FocusMsg
 			// catch-up in reducer_focus.go issues it.
-			debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=active_blurred_stay_unread",
-				m.ChannelID, m.Message.TS)
-			a.recordChannelMark(m.ChannelID, m.Message.TS)
+			debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=active_blurred_stay_unread",
+				m.RoomID, m.Message.TS)
+			a.recordRoomMark(m.RoomID, m.Message.TS)
 			a.notifyReadStateChanged()
 		}
 	} else if threadReplySeen && a.terminalFocused {
 		// On screen and visible: the thread mark staged above clears
 		// it before anything would repaint the dot, the same reason
-		// the channel arm skips the notification.
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=thread_reply_on_screen_mark_read",
-			m.ChannelID, m.Message.TS)
+		// the room arm skips the notification.
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=thread_reply_on_screen_mark_read",
+			m.RoomID, m.Message.TS)
 	} else {
-		// The reply never touches the channel's has_unread, but the WS
+		// The reply never touches the room's has_unread, but the WS
 		// handler cached it before sending this message, and the rail's
 		// thread half (railThreadsUnread in cmd/mtx) reads that cache:
 		// a subscribed thread with a newer reply is unread. Re-read now,
-		// as the channel arm does, rather than waiting for the threads
+		// as the room arm does, rather than waiting for the threads
 		// list refresh scheduled below -- that fetch is dropped if the
 		// user switches workspaces inside its debounce window.
-		debuglog.Cache("NewMessageMsg: channel=%s ts=%s decision=thread_reply_refresh_rail",
-			m.ChannelID, m.Message.TS)
+		debuglog.Cache("NewMessageMsg: room=%s ts=%s decision=thread_reply_refresh_rail",
+			m.RoomID, m.Message.TS)
 		a.notifyReadStateChanged()
 	}
 
@@ -443,7 +443,7 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 	if c := a.scheduleMarkFlush(); c != nil {
 		cmds = append(cmds, c)
 	}
-	// A thread reply (regardless of channel) may have changed the
+	// A thread reply (regardless of room) may have changed the
 	// involved-threads list -- ask for a re-query. A burst of replies
 	// sends one dirty message each; the receiving arm in reduceThreads
 	// is what collapses them into a single fetch.
@@ -464,18 +464,18 @@ func reduceNewMessage(a *App, m NewMessageMsg) tea.Cmd {
 func reduceSendMessage(a *App, m SendMessageMsg) tea.Cmd {
 	// Mark in-flight regardless of whether a sender is wired --
 	// the user's send intent is what controls WS-echo suppression
-	// for self-user messages on this channel. BeginSend keeps that
+	// for self-user messages on this room. BeginSend keeps that
 	// going until the answer lands, however long the send takes.
-	a.selfSend.BeginSend(m.ChannelID)
+	a.selfSend.BeginSend(m.RoomID)
 	a.recordEmojiInText(m.Text)
 	// Instant-display: append an optimistic placeholder for the
-	// active channel immediately, before the chat.postMessage HTTP
+	// active room immediately, before the chat.postMessage HTTP
 	// round-trip. The placeholder carries a "local:<n>" TS so the
 	// MessageSentMsg / MessageSendFailedMsg handler can find and
 	// swap (or remove) it once the HTTP result lands.
 	//
 	// We only render the placeholder in windows viewing the send's
-	// channel (the focused window plus any same-channel siblings —
+	// room (the focused window plus any same-room siblings —
 	// they must show the optimistic message too). For background
 	// sends (rare -- would require sending while in a different
 	// view) no window matches and we skip the placeholder; the HTTP
@@ -485,7 +485,7 @@ func reduceSendMessage(a *App, m SendMessageMsg) tea.Cmd {
 	localTS := a.selfSend.NextLocalTS()
 	optimisticText := m.Text
 
-	for _, mm := range a.modelsForChannel(m.ChannelID) {
+	for _, mm := range a.modelsForRoom(m.RoomID) {
 		mm.AppendMessage(messages.MessageItem{
 			TS:        localTS,
 			UserID:    a.currentUserID,
@@ -495,7 +495,7 @@ func reduceSendMessage(a *App, m SendMessageMsg) tea.Cmd {
 		})
 	}
 	messageSvc := a.messageSvc
-	chID, text, replyToTS := ids.ChannelID(m.ChannelID), m.Text, ids.MessageTS(m.ReplyToTS)
+	chID, text, replyToTS := ids.RoomID(m.RoomID), m.Text, ids.MessageTS(m.ReplyToTS)
 	return func() tea.Msg {
 		var result tea.Msg
 		if replyToTS != "" {

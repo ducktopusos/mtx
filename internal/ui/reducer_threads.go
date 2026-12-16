@@ -47,7 +47,7 @@
 //
 // Free reducer (not controller-absorbed): these arms cooperate on
 // the thread panel, the threads-list view, the sidebar's threads
-// badge, the active channel's messages pane, the self-send dedup,
+// badge, the active room's messages pane, the self-send dedup,
 // and the threads service. No single existing controller owns all
 // of that cross-section, and creating one would be a rename rather
 // than an extraction (see Phase 3's WorkspaceService skip rationale).
@@ -75,8 +75,8 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if a.pendingLinkNav != p {
 			return nil, true
 		}
-		if string(p.TeamID) != a.activeTeamID || string(p.ChannelID) != a.activeChannelID ||
-			!a.threadVisible || string(p.ChannelID) != a.threadPanel.ChannelID() || string(p.ThreadTS) != a.threadPanel.ThreadTS() {
+		if string(p.TeamID) != a.activeTeamID || string(p.RoomID) != a.activeRoomID ||
+			!a.threadVisible || string(p.RoomID) != a.threadPanel.RoomID() || string(p.ThreadTS) != a.threadPanel.ThreadTS() {
 			a.pendingLinkNav = nil
 			return nil, true
 		}
@@ -102,13 +102,13 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	case ThreadMarkedRemoteMsg:
 		// Via the echo helper: this event is also how mtx's own thread
 		// marks come back. See applyThreadMarkEcho.
-		a.applyThreadMarkEcho(m.ChannelID, m.ThreadTS, m.LastRead)
+		a.applyThreadMarkEcho(m.RoomID, m.ThreadTS, m.LastRead)
 		return nil, true
 
 	case ThreadMarkedLocalMsg:
 		if m.Err != nil {
-			debuglog.Cache("ThreadMarkedLocalMsg: channel=%s thread_ts=%s failed: %v",
-				m.ChannelID, m.ThreadTS, m.Err)
+			debuglog.Cache("ThreadMarkedLocalMsg: room=%s thread_ts=%s failed: %v",
+				m.RoomID, m.ThreadTS, m.Err)
 			return nil, true
 		}
 		// No self-mark recording here: both issue sites record before
@@ -119,7 +119,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// List state only: this is mtx's own mark completing, so the
 		// open panel's landmark stays where opening the thread put it.
 		// See applyThreadMarkListState.
-		a.applyThreadMarkListState(m.ChannelID, m.ThreadTS, m.TS)
+		a.applyThreadMarkListState(m.RoomID, m.ThreadTS, m.TS)
 		return nil, true
 
 	case threadFetchDebounceMsg:
@@ -131,11 +131,11 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// Also drop if the user has navigated away (e.g. switched
 		// to a different thread or closed the threads view) since
 		// scheduling.
-		if m.channelID != a.lastOpenedChannelID || m.threadTS != a.lastOpenedThreadTS {
+		if m.roomID != a.lastOpenedRoomID || m.threadTS != a.lastOpenedThreadTS {
 			return nil, true
 		}
 		threads := a.threads
-		chID := ids.ChannelID(m.channelID)
+		chID := ids.RoomID(m.roomID)
 		threadTS := ids.ThreadTS(m.threadTS)
 		var batch []tea.Cmd
 		if cmd := cachedThreadRepliesCmd(threads, chID, threadTS); cmd != nil {
@@ -148,7 +148,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if !(a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS()) {
 			return nil, true
 		}
-		channelID := a.threadPanel.ChannelID()
+		roomID := a.threadPanel.RoomID()
 		// nil Replies signals network failure (the fetcher logs the
 		// error and returns nil); empty []MessageItem{} signals
 		// "no replies yet". Skip the panel update on failure so a
@@ -159,7 +159,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// nothing they have seen to mark.
 		if m.Replies == nil {
 			if replies := a.threadPanel.Replies(); newestMarkableReplyTS(replies) != "" {
-				return a.markOpenThreadRead(channelID, m.ThreadTS, replies), true
+				return a.markOpenThreadRead(roomID, m.ThreadTS, replies), true
 			}
 			return nil, true
 		}
@@ -171,7 +171,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// Threads-view opens build the parent from the list summary,
 		// which has text but no formatted time — take just that field.
 		if parentMsg.Text == "" || parentMsg.Timestamp == "" || parentMsg.TS != m.ThreadTS {
-			if cached := a.threads.CacheRead(ids.ChannelID(channelID), ids.ThreadTS(m.ThreadTS)); len(cached) > 0 && (cached[0].Text != "" || cached[0].Subtype != "" || len(cached[0].Blocks) > 0) {
+			if cached := a.threads.CacheRead(ids.RoomID(roomID), ids.ThreadTS(m.ThreadTS)); len(cached) > 0 && (cached[0].Text != "" || cached[0].Subtype != "" || len(cached[0].Blocks) > 0) {
 				if parentMsg.Text == "" || parentMsg.TS != m.ThreadTS {
 					count := parentMsg.ReplyCount
 					parentMsg = cached[0]
@@ -197,7 +197,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// Ephemeral replies already on screen are carried over: the
 		// fetch never contains them, and opening a thread clears the
 		// panel first, so any still shown belong to this thread.
-		a.threadPanel.SetThread(parentMsg, keepEphemerals(m.Replies, a.threadPanel.Replies()), channelID, m.ThreadTS)
+		a.threadPanel.SetThread(parentMsg, keepEphemerals(m.Replies, a.threadPanel.Replies()), roomID, m.ThreadTS)
 		if linkNav != nil {
 			if string(linkNav.MessageTS) == m.ThreadTS {
 				a.threadPanel.GoToTop()
@@ -219,7 +219,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if m.FromCache {
 			return nil, true
 		}
-		return a.markOpenThreadRead(channelID, m.ThreadTS, m.Replies), true
+		return a.markOpenThreadRead(roomID, m.ThreadTS, m.Replies), true
 
 	case ThreadsViewActivatedMsg:
 		a.view = ViewThreads
@@ -259,7 +259,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			// away since the fetch was issued. It is still the tail
 			// of a thread change dispatched while that workspace was
 			// active, the switch did not recompute the rail
-			// (reduceWorkspaceSwitched only swaps the channel list),
+			// (reduceWorkspaceSwitched only swaps the room list),
 			// and the rail's thread half reads the rows this list was
 			// read from -- so refresh the dot, or the change never
 			// reaches it.
@@ -331,13 +331,13 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		return func() tea.Msg { return threads.ListFetch(team) }, true
 
 	case SendThreadReplyMsg:
-		a.selfSend.BeginSend(m.ChannelID)
+		a.selfSend.BeginSend(m.RoomID)
 		a.recordEmojiInText(m.Text)
 		// Instant-display: append an optimistic placeholder to the
 		// thread panel immediately, before the HTTP round-trip.
 		localTS := a.selfSend.NextLocalTS()
 		optimisticText := m.Text
-		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.ChannelID == a.threadPanel.ChannelID() {
+		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.RoomID == a.threadPanel.RoomID() {
 			a.threadPanel.AddReply(messages.MessageItem{
 				TS:        localTS,
 				UserID:    a.currentUserID,
@@ -347,14 +347,14 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 				ThreadTS:  m.ThreadTS,
 			})
 		}
-		// Broadcast ("Also send to #channel"): the reply will also
-		// land in the parent channel feed as a thread_broadcast row.
+		// Broadcast ("Also send to #room"): the reply will also
+		// land in the parent room feed as a thread_broadcast row.
 		// The self-send dedup (selfSend.RecordSent in
 		// ThreadReplySentMsg) suppresses the WS echo, so the only
 		// way the feed shows the row promptly is this optimistic
 		// add + the swap in ThreadReplySentMsg below.
 		if m.Broadcast {
-			for _, mm := range a.modelsForChannel(m.ChannelID) {
+			for _, mm := range a.modelsForRoom(m.RoomID) {
 				mm.AppendMessage(messages.MessageItem{
 					TS:        localTS,
 					UserID:    a.currentUserID,
@@ -367,7 +367,7 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			}
 		}
 		threads := a.threads
-		chID := ids.ChannelID(m.ChannelID)
+		chID := ids.RoomID(m.RoomID)
 		ts := ids.ThreadTS(m.ThreadTS)
 		text := m.Text
 		broadcast := m.Broadcast
@@ -397,36 +397,36 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// so we cannot rely on the WS echo alone -- the HTTP response
 		// must apply all the side effects (parent reply count, threads
 		// dirty) here.
-		a.selfSend.EndSend(m.ChannelID)
+		a.selfSend.EndSend(m.RoomID)
 		if m.Message.TS == "" {
 			return nil, true
 		}
 		a.selfSend.RecordSent(m.Message.TS)
 		// Update the thread panel whenever the visible thread
-		// matches, regardless of activeChannelID. When a thread is
-		// opened from the threads view, activeChannelID is not
-		// switched to the thread's channel, so gating on it here
+		// matches, regardless of activeRoomID. When a thread is
+		// opened from the threads view, activeRoomID is not
+		// switched to the thread's room, so gating on it here
 		// meant the user's own reply was sent to Matrix but never
 		// appended locally -- they had to leave and re-enter the
 		// thread to see it.
-		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.ChannelID == a.threadPanel.ChannelID() {
+		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.RoomID == a.threadPanel.RoomID() {
 			if !a.threadPanel.SwapLocalSentReply(m.LocalTS, m.Message) {
 				a.threadPanel.UpsertSelfSentReply(m.Message)
 			}
 		}
 		// Broadcast: also land the authoritative message in the
-		// channel feed, swapping the optimistic thread_broadcast
+		// room feed, swapping the optimistic thread_broadcast
 		// placeholder added in SendThreadReplyMsg. Mirrors
 		// MessageSentMsg's swap-or-upsert contract.
 		if m.Broadcast {
-			for _, mm := range a.modelsForChannel(m.ChannelID) {
+			for _, mm := range a.modelsForRoom(m.RoomID) {
 				item := cloneMessageItem(m.Message)
 				if !mm.SwapLocalSent(m.LocalTS, item) {
 					mm.UpsertSelfSent(item)
 				}
 			}
 		}
-		for _, mm := range a.modelsForChannel(m.ChannelID) {
+		for _, mm := range a.modelsForRoom(m.RoomID) {
 			mm.IncrementReplyCount(m.ThreadTS, m.Message.TS, m.Message.UserID)
 		}
 		if c := a.scheduleThreadsDirty(); c != nil {
@@ -438,17 +438,17 @@ var reduceThreads reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// chat.postMessage for the thread reply failed; roll back
 		// the optimistic placeholder. Mirrors MessageSendFailedMsg.
 		// For broadcasts, also roll back the thread_broadcast row
-		// optimistically added to the channel feed.
-		a.selfSend.EndSend(m.ChannelID)
-		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.ChannelID == a.threadPanel.ChannelID() && m.LocalTS != "" {
+		// optimistically added to the room feed.
+		a.selfSend.EndSend(m.RoomID)
+		if a.threadVisible && m.ThreadTS == a.threadPanel.ThreadTS() && m.RoomID == a.threadPanel.RoomID() && m.LocalTS != "" {
 			a.threadPanel.RemoveLocalSentReply(m.LocalTS)
 		}
 		if m.Broadcast && m.LocalTS != "" {
-			for _, mm := range a.modelsForChannel(m.ChannelID) {
+			for _, mm := range a.modelsForRoom(m.RoomID) {
 				mm.RemoveLocalSent(m.LocalTS)
 			}
 		}
-		if cmd := a.sendFailedCmd(m.ChannelID, m.Reason); cmd != nil {
+		if cmd := a.sendFailedCmd(m.RoomID, m.Reason); cmd != nil {
 			return cmd, true
 		}
 		reason := m.Reason
@@ -480,15 +480,15 @@ func newestMarkableReplyTS(replies []messages.MessageItem) string {
 // flag in the threads-list view and refresh the sidebar's threads-row
 // badge so the UI reflects the change immediately, regardless of which
 // path (messages pane or threads view) opened the thread.
-func (a *App) markOpenThreadRead(channelID, threadTS string, replies []messages.MessageItem) tea.Cmd {
+func (a *App) markOpenThreadRead(roomID, threadTS string, replies []messages.MessageItem) tea.Cmd {
 	latestTS := threadTS
 	if t := newestMarkableReplyTS(replies); t != "" {
 		latestTS = t
 	}
 	var cmd tea.Cmd
-	if channelID != "" && threadTS != "" {
+	if roomID != "" && threadTS != "" {
 		cmd = teaCmd(a.threads.Mark(
-			ids.ChannelID(channelID),
+			ids.RoomID(roomID),
 			ids.ThreadTS(threadTS),
 			ids.MessageTS(latestTS),
 		))
@@ -503,7 +503,7 @@ func (a *App) markOpenThreadRead(channelID, threadTS string, replies []messages.
 			// issued (no active workspace), hence no echo to
 			// suppress. See selfMarkDedup.
 			a.selfThreadMarks.record(selfMarkKey{
-				channelID: channelID, threadTS: threadTS, ts: latestTS,
+				roomID: roomID, threadTS: threadTS, ts: latestTS,
 			})
 		}
 	}
@@ -517,7 +517,7 @@ func (a *App) markOpenThreadRead(channelID, threadTS string, replies []messages.
 	// flagged. ThreadMarkedLocalMsg reconciles this against the
 	// cursor Matrix accepted on success; a rejected mark leaves
 	// state untouched and heals on the next list refresh.
-	if a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, latestTS) {
+	if a.threadsView.MarkByThreadTSReadAt(roomID, threadTS, latestTS) {
 		a.sidebar.SetThreadsUnreadCount(a.threadsView.UnreadCount())
 	}
 	return cmd

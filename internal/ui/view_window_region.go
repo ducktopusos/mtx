@@ -96,8 +96,8 @@ func (a *App) renderWindowNode(n wintree.LayoutNode, frame panelLayoutFrame, the
 }
 
 // renderUnfocusedWindow renders a live, read-only pane for an
-// unfocused window: dimmed border, channel content via ViewBare
-// (whose chrome includes the channel-name header), and under it the
+// unfocused window: dimmed border, room content via ViewBare
+// (whose chrome includes the room-name header), and under it the
 // window's own draft in a composer nobody types in
 // (windowBottomView). The gutter is the one the focused window would
 // get in the same rect (windowGutter) and the bottom region has the
@@ -113,7 +113,7 @@ func (a *App) renderUnfocusedWindow(n wintree.LayoutNode, gutter int, themeVer i
 		return a.renderBlankWindow(n)
 	}
 
-	ch, _ := a.wins.Channel(n.ID)
+	ch, _ := a.wins.Room(n.ID)
 	bottom := a.windowBottomView(ch, msgWidth)
 	contentH := n.Rect.H - 2
 	msgRows := min(max(contentH-lipgloss.Height(bottom), 3), contentH)

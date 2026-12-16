@@ -27,7 +27,7 @@ import (
 //
 // Those are not the same condition, and the rows below pin the
 // difference: an edit hosted in the thread panel routes to threadCompose
-// even while the channel pane holds focus, and a thread-focused App with
+// even while the room pane holds focus, and a thread-focused App with
 // the panel hidden routes to the CHANNEL compose.
 //
 // Rows come in compose/threadCompose pairs wherever the handler does.
@@ -48,16 +48,16 @@ import (
 // during review, the explicit form is the cheaper one to check.
 // ---------------------------------------------------------------------
 
-// insertOpts is the shared bundle. An active channel is required by the
+// insertOpts is the shared bundle. An active room is required by the
 // send path (SendMessageMsg carries it) and by typingOut.
 func insertOpts() []testOpt {
 	return []testOpt{
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"},
 		),
 		withMessages(testMessageItems(3)...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	}
 }
 
@@ -102,12 +102,12 @@ func openMentionPicker(t *testing.T, c *compose.Model) {
 	}
 }
 
-// openChannelPicker types "#", the channel picker's trigger.
-func openChannelPicker(t *testing.T, c *compose.Model) {
+// openRoomPicker types "#", the room picker's trigger.
+func openRoomPicker(t *testing.T, c *compose.Model) {
 	t.Helper()
 	typeInto(t, c, "#")
-	if !c.IsChannelActive() {
-		t.Fatal("precondition: channel picker did not open")
+	if !c.IsRoomActive() {
+		t.Fatal("precondition: room picker did not open")
 	}
 }
 
@@ -128,8 +128,8 @@ func mustMention(t *testing.T, c *compose.Model) {
 func noPickerActive(t *testing.T, name string, c *compose.Model) {
 	t.Helper()
 	if c.PickerActive() {
-		t.Fatalf("precondition: %s has a picker open (emoji=%v mention=%v channel=%v command=%v)",
-			name, c.IsEmojiActive(), c.IsMentionActive(), c.IsChannelActive(), c.IsCommandActive())
+		t.Fatalf("precondition: %s has a picker open (emoji=%v mention=%v room=%v command=%v)",
+			name, c.IsEmojiActive(), c.IsMentionActive(), c.IsRoomActive(), c.IsCommandActive())
 	}
 }
 
@@ -146,9 +146,9 @@ func showThread(t *testing.T, a *App) {
 	a.threadVisible = true
 	a.focusedPanel = PanelThread
 	_ = a.threadCompose.Focus()
-	if a.threadPanel.ChannelID() != "C1" || a.threadPanel.ThreadTS() != "10.0" {
+	if a.threadPanel.RoomID() != "C1" || a.threadPanel.ThreadTS() != "10.0" {
 		t.Fatalf("precondition: thread panel = (%q, %q), want (C1, 10.0)",
-			a.threadPanel.ChannelID(), a.threadPanel.ThreadTS())
+			a.threadPanel.RoomID(), a.threadPanel.ThreadTS())
 	}
 }
 
@@ -189,7 +189,7 @@ func TestInsertModeKeys(t *testing.T) {
 			// short-circuits ahead of every other Esc branch --
 			// including the plain exit. Staying in ModeInsert is the
 			// observable that separates it from all of them.
-			name:  "esc while the channel compose is uploading toasts and stays in insert mode",
+			name:  "esc while the room compose is uploading toasts and stays in insert mode",
 			opts:  insertOpts(),
 			setup: func(t *testing.T, a *App) { a.compose.SetUploading(true) },
 			key:   keyCode(tea.KeyEscape),
@@ -211,16 +211,16 @@ func TestInsertModeKeys(t *testing.T) {
 		},
 		{
 			// The guard is an OR across BOTH composes, so a thread
-			// upload blocks Esc even while the channel pane has focus
+			// upload blocks Esc even while the room pane has focus
 			// and the thread panel is hidden. Without the second
 			// disjunct this row would exit to ModeNormal.
-			name: "esc while the THREAD compose is uploading toasts even with the channel pane focused",
+			name: "esc while the THREAD compose is uploading toasts even with the room pane focused",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.threadCompose.SetUploading(true)
 				a.focusedPanel = PanelMessages
 				if a.compose.Uploading() {
-					t.Fatal("precondition: the channel compose should not be uploading")
+					t.Fatal("precondition: the room compose should not be uploading")
 				}
 			},
 			key:      keyCode(tea.KeyEscape),
@@ -284,17 +284,17 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "esc with a channel picker open closes the picker, not the edit",
+			name: "esc with a room picker open closes the picker, not the edit",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				beginEdit(a, PanelMessages, "stashed draft")(t, a)
-				openChannelPicker(t, &a.compose)
+				openRoomPicker(t, &a.compose)
 			},
 			key:      keyCode(tea.KeyEscape),
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if a.compose.IsChannelActive() {
-					t.Error("channel picker still active after esc")
+				if a.compose.IsRoomActive() {
+					t.Error("room picker still active after esc")
 				}
 				if !a.editing.IsActive() {
 					t.Error("esc cancelled the edit; the first esc should only close the picker")
@@ -303,11 +303,11 @@ func TestInsertModeKeys(t *testing.T) {
 		},
 		{
 			// The thread mirror, and the row that pins WHICH predicate
-			// this branch uses: focus is on the channel pane and the
+			// this branch uses: focus is on the room pane and the
 			// thread panel is hidden, yet the edit is hosted in the
 			// thread, so the THREAD compose's picker is the one that
 			// closes. A handler keyed on focusedPanel would close the
-			// channel compose's picker instead -- which is why one is
+			// room compose's picker instead -- which is why one is
 			// open there too.
 			name: "esc closes the THREAD compose's emoji picker when the edit is hosted there, regardless of focus",
 			opts: insertOpts(),
@@ -352,18 +352,18 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "esc closes the THREAD compose's channel picker when the edit is hosted there",
+			name: "esc closes the THREAD compose's room picker when the edit is hosted there",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				beginEdit(a, PanelThread, "stashed draft")(t, a)
-				openChannelPicker(t, &a.threadCompose)
+				openRoomPicker(t, &a.threadCompose)
 				a.focusedPanel = PanelMessages
 			},
 			key:      keyCode(tea.KeyEscape),
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if a.threadCompose.IsChannelActive() {
-					t.Error("thread channel picker still active after esc")
+				if a.threadCompose.IsRoomActive() {
+					t.Error("thread room picker still active after esc")
 				}
 				if !a.editing.IsActive() {
 					t.Error("esc cancelled the edit")
@@ -371,7 +371,7 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "esc with no picker open cancels a channel-pane edit and restores the stashed draft",
+			name: "esc with no picker open cancels a room-pane edit and restores the stashed draft",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				beginEdit(a, PanelMessages, "stashed draft")(t, a)
@@ -401,7 +401,7 @@ func TestInsertModeKeys(t *testing.T) {
 			setup: func(t *testing.T, a *App) {
 				beginEdit(a, PanelThread, "stashed reply")(t, a)
 				typeInto(t, &a.threadCompose, "edited reply")
-				typeInto(t, &a.compose, "channel draft")
+				typeInto(t, &a.compose, "room draft")
 				noPickerActive(t, "threadCompose", &a.threadCompose)
 			},
 			key:      keyCode(tea.KeyEscape),
@@ -413,8 +413,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if got := a.threadCompose.Value(); got != "stashed reply" {
 					t.Errorf("thread compose value = %q, want the stashed draft restored", got)
 				}
-				if got := a.compose.Value(); got != "channel draft" {
-					t.Errorf("channel compose value = %q, want it untouched by a thread-pane edit cancel", got)
+				if got := a.compose.Value(); got != "room draft" {
+					t.Errorf("room compose value = %q, want it untouched by a thread-pane edit cancel", got)
 				}
 			},
 		},
@@ -450,20 +450,20 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name:     "esc with a channel picker open closes the picker and stays in insert mode",
+			name:     "esc with a room picker open closes the picker and stays in insert mode",
 			opts:     insertOpts(),
-			setup:    func(t *testing.T, a *App) { openChannelPicker(t, &a.compose) },
+			setup:    func(t *testing.T, a *App) { openRoomPicker(t, &a.compose) },
 			key:      keyCode(tea.KeyEscape),
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if a.compose.IsChannelActive() {
-					t.Error("channel picker still active after esc")
+				if a.compose.IsRoomActive() {
+					t.Error("room picker still active after esc")
 				}
 			},
 		},
 		{
 			// Thread mirror. Both composes hold a picker so a handler
-			// that always took the channel side fails here.
+			// that always took the room side fails here.
 			name: "esc with the thread panel focused closes the THREAD compose's emoji picker",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
@@ -478,7 +478,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Error("thread emoji picker still active after esc")
 				}
 				if !a.compose.IsMentionActive() {
-					t.Error("the channel compose's picker was closed while the thread panel was focused")
+					t.Error("the room compose's picker was closed while the thread panel was focused")
 				}
 			},
 		},
@@ -498,17 +498,17 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "esc with the thread panel focused closes the THREAD compose's channel picker",
+			name: "esc with the thread panel focused closes the THREAD compose's room picker",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				showThread(t, a)
-				openChannelPicker(t, &a.threadCompose)
+				openRoomPicker(t, &a.threadCompose)
 			},
 			key:      keyCode(tea.KeyEscape),
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if a.threadCompose.IsChannelActive() {
-					t.Error("thread channel picker still active after esc")
+				if a.threadCompose.IsRoomActive() {
+					t.Error("thread room picker still active after esc")
 				}
 			},
 		},
@@ -516,7 +516,7 @@ func TestInsertModeKeys(t *testing.T) {
 			// Pins the `&& a.threadVisible` conjunct. Focus says thread,
 			// visibility says no, so the CHANNEL compose owns the key.
 			// Dropping the conjunct closes the thread picker instead and
-			// leaves the channel one open.
+			// leaves the room one open.
 			name: "esc with the thread panel focused but hidden closes the CHANNEL compose's picker",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
@@ -529,7 +529,7 @@ func TestInsertModeKeys(t *testing.T) {
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
 				if a.compose.IsEmojiActive() {
-					t.Error("channel emoji picker still active: the threadVisible conjunct was ignored")
+					t.Error("room emoji picker still active: the threadVisible conjunct was ignored")
 				}
 				if !a.threadCompose.IsMentionActive() {
 					t.Error("the hidden thread compose's picker was closed")
@@ -570,7 +570,7 @@ func TestInsertModeKeys(t *testing.T) {
 		// Ctrl+V -> smartPaste (mode_insert.go:114-117)
 		// =============================================================
 		{
-			name: "ctrl+v pastes clipboard text into the channel compose",
+			name: "ctrl+v pastes clipboard text into the room compose",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				typeInto(t, &a.compose, "draft ")
@@ -615,7 +615,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Errorf("thread compose value = %q, want %q", got, "reply pasted")
 				}
 				if got := a.compose.Value(); got != "draft " {
-					t.Errorf("channel compose value = %q, want %q untouched", got, "draft ")
+					t.Errorf("room compose value = %q, want %q untouched", got, "draft ")
 				}
 			},
 		},
@@ -648,7 +648,7 @@ func TestInsertModeKeys(t *testing.T) {
 		// Ctrl+U -> clear the active compose (mode_insert.go:127-130)
 		// =============================================================
 		{
-			name: "ctrl+u clears the channel compose",
+			name: "ctrl+u clears the room compose",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				typeInto(t, &a.compose, "draft")
@@ -683,7 +683,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Errorf("thread compose value = %q, want empty", got)
 				}
 				if got := a.compose.Value(); got != "draft" {
-					t.Errorf("channel compose value = %q, want %q untouched", got, "draft")
+					t.Errorf("room compose value = %q, want %q untouched", got, "draft")
 				}
 			},
 		},
@@ -810,7 +810,7 @@ func TestInsertModeKeys(t *testing.T) {
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.compose.SetUsers([]mentionpicker.User{
-					{ID: "U9", DisplayName: "alice", Username: "alice", InChannel: true},
+					{ID: "U9", DisplayName: "alice", Username: "alice", InRoom: true},
 				})
 				typeInto(t, &a.compose, "@al")
 				mustMention(t, &a.compose)
@@ -838,7 +838,7 @@ func TestInsertModeKeys(t *testing.T) {
 			setup: func(t *testing.T, a *App) {
 				showThread(t, a)
 				a.threadCompose.SetUsers([]mentionpicker.User{
-					{ID: "U9", DisplayName: "alice", Username: "alice", InChannel: true},
+					{ID: "U9", DisplayName: "alice", Username: "alice", InRoom: true},
 				})
 				typeInto(t, &a.threadCompose, "@al")
 				mustMention(t, &a.threadCompose)
@@ -872,7 +872,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Errorf("thread compose value = %q, want %q", got, "@ali")
 				}
 				if got := a.compose.Value(); got != "draft" {
-					t.Errorf("channel compose value = %q, want %q untouched", got, "draft")
+					t.Errorf("room compose value = %q, want %q untouched", got, "draft")
 				}
 			},
 		},
@@ -884,7 +884,7 @@ func TestInsertModeKeys(t *testing.T) {
 			// Ctrl+J is the fallback for terminals that do not report
 			// shift on Enter. It is rewritten to a bare Enter before
 			// reaching the textarea, so the compose sees a newline.
-			name:     "ctrl+j inserts a newline in the channel compose",
+			name:     "ctrl+j inserts a newline in the room compose",
 			opts:     insertOpts(),
 			setup:    func(t *testing.T, a *App) { typeInto(t, &a.compose, "line1") },
 			key:      keyMod('j', tea.ModCtrl),
@@ -946,7 +946,7 @@ func TestInsertModeKeys(t *testing.T) {
 			// becomes "hello\n". Do not delete it; re-pin it.
 			//
 			// Asserted as it behaves today. Nothing was changed.
-			name: "alt+enter SENDS the channel message instead of inserting a newline",
+			name: "alt+enter SENDS the room message instead of inserting a newline",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				typeInto(t, &a.compose, "hello")
@@ -965,8 +965,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want SendMessageMsg", cmd())
 				}
-				if sent.ChannelID != "C1" || sent.Text != "hello" {
-					t.Errorf("SendMessageMsg = %+v, want {ChannelID:C1 Text:hello}", sent)
+				if sent.RoomID != "C1" || sent.Text != "hello" {
+					t.Errorf("SendMessageMsg = %+v, want {RoomID:C1 Text:hello}", sent)
 				}
 				// No "\n" anywhere: the compose was Reset by the send
 				// path, not extended by a newline.
@@ -1000,8 +1000,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want SendThreadReplyMsg", cmd())
 				}
-				if reply.ChannelID != "C1" || reply.ThreadTS != "10.0" || reply.Text != "reply" {
-					t.Errorf("SendThreadReplyMsg = %+v, want {ChannelID:C1 ThreadTS:10.0 Text:reply}", reply)
+				if reply.RoomID != "C1" || reply.ThreadTS != "10.0" || reply.Text != "reply" {
+					t.Errorf("SendThreadReplyMsg = %+v, want {RoomID:C1 ThreadTS:10.0 Text:reply}", reply)
 				}
 				if got := a.threadCompose.Value(); got != "" {
 					t.Errorf("thread compose value = %q, want empty (sent and reset, not a newline)", got)
@@ -1009,13 +1009,13 @@ func TestInsertModeKeys(t *testing.T) {
 			},
 		},
 		{
-			// With [compose].stay_in_insert_after_send on, a channel
+			// With [compose].stay_in_insert_after_send on, a room
 			// send leaves the user in insert mode with the composer
 			// focused and emptied, so the next message needs no `i`.
 			// This is the whole point of the option and fails on the
 			// old code, which always ran exitInsertAfterSend's
 			// ModeNormal + Blur.
-			name: "enter sends and stays in insert mode in the channel compose when stay_in_insert_after_send is on",
+			name: "enter sends and stays in insert mode in the room compose when stay_in_insert_after_send is on",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.SetStayInInsertAfterSend(true)
@@ -1032,8 +1032,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want SendMessageMsg", cmd())
 				}
-				if sent.ChannelID != "C1" || sent.Text != "hello" {
-					t.Errorf("SendMessageMsg = %+v, want {ChannelID:C1 Text:hello}", sent)
+				if sent.RoomID != "C1" || sent.Text != "hello" {
+					t.Errorf("SendMessageMsg = %+v, want {RoomID:C1 Text:hello}", sent)
 				}
 				if got := a.compose.Value(); got != "" {
 					t.Errorf("compose value = %q, want empty (the send reset it)", got)
@@ -1050,7 +1050,7 @@ func TestInsertModeKeys(t *testing.T) {
 		{
 			// Thread-compose mirror: the thread reply send must honour
 			// the option too, and must leave the THREAD compose
-			// focused (the channel one was never focused here).
+			// focused (the room one was never focused here).
 			name: "enter sends and stays in insert mode in the THREAD compose when stay_in_insert_after_send is on",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
@@ -1069,8 +1069,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want SendThreadReplyMsg", cmd())
 				}
-				if reply.ChannelID != "C1" || reply.ThreadTS != "10.0" || reply.Text != "reply" {
-					t.Errorf("SendThreadReplyMsg = %+v, want {ChannelID:C1 ThreadTS:10.0 Text:reply}", reply)
+				if reply.RoomID != "C1" || reply.ThreadTS != "10.0" || reply.Text != "reply" {
+					t.Errorf("SendThreadReplyMsg = %+v, want {RoomID:C1 ThreadTS:10.0 Text:reply}", reply)
 				}
 				if got := a.threadCompose.Value(); got != "" {
 					t.Errorf("thread compose value = %q, want empty (the send reset it)", got)
@@ -1085,7 +1085,7 @@ func TestInsertModeKeys(t *testing.T) {
 			// in-flight upload owns the composer until its result
 			// lands, so Enter leaves insert mode even with
 			// stay_in_insert_after_send on.
-			name: "enter on a channel attachment leaves insert mode even when stay_in_insert_after_send is on",
+			name: "enter on a room attachment leaves insert mode even when stay_in_insert_after_send is on",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.SetStayInInsertAfterSend(true)
@@ -1160,8 +1160,8 @@ func TestInsertModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %T, want EditMessageMsg", cmd())
 				}
-				if edit.ChannelID != "C1" || edit.TS != "2.0" || edit.NewText != "edited reply" {
-					t.Errorf("EditMessageMsg = %+v, want {ChannelID:C1 TS:2.0 NewText:\"edited reply\"}", edit)
+				if edit.RoomID != "C1" || edit.TS != "2.0" || edit.NewText != "edited reply" {
+					t.Errorf("EditMessageMsg = %+v, want {RoomID:C1 TS:2.0 NewText:\"edited reply\"}", edit)
 				}
 				// The compose keeps its text: edits exit insert mode on
 				// MessageEditedMsg, not on submit (app.go:1670-1673).
@@ -1184,7 +1184,7 @@ func TestInsertModeKeys(t *testing.T) {
 		// otherwise.
 		// =============================================================
 		{
-			name:     "backspace deletes the last character of the channel compose",
+			name:     "backspace deletes the last character of the room compose",
 			opts:     insertOpts(),
 			setup:    func(t *testing.T, a *App) { typeInto(t, &a.compose, "abc") },
 			key:      keyCode(tea.KeyBackspace),
@@ -1197,7 +1197,7 @@ func TestInsertModeKeys(t *testing.T) {
 		},
 		{
 			// The mirror. Seeding both composes keeps a wrong target
-			// visible: a handler that always edited the channel side
+			// visible: a handler that always edited the room side
 			// would leave "draf" here.
 			name: "backspace with the thread panel focused edits the THREAD compose",
 			opts: insertOpts(),
@@ -1213,7 +1213,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Errorf("thread compose value = %q, want %q", got, "repl")
 				}
 				if got := a.compose.Value(); got != "draft" {
-					t.Errorf("channel compose value = %q, want %q untouched", got, "draft")
+					t.Errorf("room compose value = %q, want %q untouched", got, "draft")
 				}
 			},
 		},
@@ -1252,7 +1252,7 @@ func TestInsertModeKeys(t *testing.T) {
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.compose.SetUsers([]mentionpicker.User{
-					{ID: "U9", DisplayName: "alice", Username: "alice", InChannel: true},
+					{ID: "U9", DisplayName: "alice", Username: "alice", InRoom: true},
 				})
 				typeInto(t, &a.compose, "@al")
 				mustMention(t, &a.compose)
@@ -1316,7 +1316,7 @@ func TestInsertModeKeys(t *testing.T) {
 					t.Errorf("thread compose value = %q, want %q", got, "x")
 				}
 				if got := a.compose.Value(); got != "draft" {
-					t.Errorf("channel compose value = %q, want %q untouched", got, "draft")
+					t.Errorf("room compose value = %q, want %q untouched", got, "draft")
 				}
 			},
 		},
@@ -1335,7 +1335,7 @@ func TestInsertModeKeys(t *testing.T) {
 			wantMode: ModeInsert,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
 				if got := a.compose.Value(); got != "x" {
-					t.Errorf("channel compose value = %q, want %q", got, "x")
+					t.Errorf("room compose value = %q, want %q", got, "x")
 				}
 				if got := a.threadCompose.Value(); got != "" {
 					t.Errorf("thread compose value = %q, want empty", got)
@@ -1358,24 +1358,24 @@ func TestInsertModeHotkeysOnEmptyComposer(t *testing.T) {
 	stay := func(a *App) { a.SetStayInInsertAfterSend(true) }
 	runKeyCases(t, ModeInsert, []keyCase{
 		{
-			name: "ctrl+p on an empty channel composer opens the channel finder",
+			name: "ctrl+p on an empty room composer opens the room finder",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				stay(a)
 				_ = a.compose.Focus()
 			},
 			key:      ctrl('p'),
-			wantMode: ModeChannelFinder,
+			wantMode: ModeRoomFinder,
 		},
 		{
-			name: "ctrl+p on an empty THREAD composer opens the channel finder",
+			name: "ctrl+p on an empty THREAD composer opens the room finder",
 			opts: insertOpts(),
 			setup: func(t *testing.T, a *App) {
 				stay(a)
 				showThread(t, a)
 			},
 			key:      ctrl('p'),
-			wantMode: ModeChannelFinder,
+			wantMode: ModeRoomFinder,
 		},
 		{
 			name: "ctrl+n on an empty composer leaves insert and starts a new message",

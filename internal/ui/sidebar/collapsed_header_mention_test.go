@@ -10,7 +10,7 @@ import (
 )
 
 // A collapsed section header carries two independent figures: the
-// existing "•N" count of channels-with-unreads, and a mention badge
+// existing "•N" count of rooms-with-unreads, and a mention badge
 // summing MentionBadge across the section. They answer different
 // questions and are never merged.
 //
@@ -26,7 +26,7 @@ import (
 // Note the two-space gap in the expected strings, e.g. "•2  3". The
 // mention badge is styles.MentionBadgeStyle().Render(...), whose
 // Padding(0, 1) supplies one space of its own, and the header adds an
-// explicit separator space before it exactly as the channel rows do
+// explicit separator space before it exactly as the room rows do
 // (model.go: `name + " " + unreadDot`). Under the unthemed test palette
 // the style emits no ANSI, so the padding is all that survives.
 func headerFor(t *testing.T, view, section string) string {
@@ -34,13 +34,13 @@ func headerFor(t *testing.T, view, section string) string {
 	return strings.TrimSpace(ansiRe.ReplaceAllString(rowFor(t, view, section), ""))
 }
 
-// The headline case: a collapsed section holding a channel with
+// The headline case: a collapsed section holding a room with
 // mentions shows both figures.
 
 func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -48,27 +48,27 @@ func TestCollapsedHeader_ExpandedShowsNeitherAggregate(t *testing.T) {
 			"C2": {HasUnread: true},
 		}
 	})
-	m.ToggleCollapse("Channels") // collapsed by default, so this expands
+	m.ToggleCollapse("Rooms") // collapsed by default, so this expands
 
-	got := headerFor(t, m.View(15, 30), "Channels")
-	if want := "▾ Channels"; got != want {
+	got := headerFor(t, m.View(15, 30), "Rooms")
+	if want := "▾ Rooms"; got != want {
 		t.Errorf("expanded header = %q, want %q (neither aggregate belongs"+
 			" on an expanded header)", got, want)
 	}
 }
 
-// The mention figure sums counts; it does not count mentioned channels.
+// The mention figure sums counts; it does not count mentioned rooms.
 // At row level the badge answers "how many times was I named here", and
 // a header answering a different question with the same glyph would
 // teach the user the wrong thing.
 //
 // The fixture distinguishes the two readings: 2 + 3 mentions across
-// three unread channels is 5 summed, but only 2 channels-with-mentions.
+// three unread rooms is 5 summed, but only 2 rooms-with-mentions.
 
 func TestCollapsedHeader_SelectedVariantCarriesBothFigures(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -77,17 +77,17 @@ func TestCollapsedHeader_SelectedVariantCarriesBothFigures(t *testing.T) {
 		}
 	})
 
-	// Nav is [Threads, Drafts, Activity, Channels header].
+	// Nav is [Threads, Drafts, Activity, Rooms header].
 	m.MoveDown() // Drafts
 	m.MoveDown() // Activity
-	m.MoveDown() // Channels header
-	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Channels" {
-		t.Fatalf("precondition: expected the Channels header selected, got name=%q ok=%v", name, ok)
+	m.MoveDown() // Rooms header
+	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Rooms" {
+		t.Fatalf("precondition: expected the Rooms header selected, got name=%q ok=%v", name, ok)
 	}
 
-	got := headerFor(t, m.View(15, 30), "Channels")
+	got := headerFor(t, m.View(15, 30), "Rooms")
 	// The cursor glyph ▌ replaces the leading space of the normal variant.
-	if want := "▌▸ Channels •2  3"; got != want {
+	if want := "▌▸ Rooms •2  3"; got != want {
 		t.Errorf("selected collapsed header = %q, want %q -- both figures must"+
 			" survive the cursor landing on the header", got, want)
 	}
@@ -98,7 +98,7 @@ func TestCollapsedHeader_SelectedVariantCarriesBothFigures(t *testing.T) {
 //
 // Worth pinning separately from the row test because the header is a
 // different rendering path: a different outer style (SectionHeader, not
-// ChannelNormal/Selected) and a different reapply payload (plain
+// RoomNormal/Selected) and a different reapply payload (plain
 // bgAnsi, with no bold attribute). messages.ReapplyBgAfterResets still
 // injects that payload after every "\x1b[m" in the label, including the
 // two that Padding(0, 1) puts *inside* the badge.
@@ -117,11 +117,11 @@ func TestCollapsedHeader_ThemedMentionBadgePaintsOnlyItsOwnCells(t *testing.T) {
 		t.Fatalf("badge emitted no background after styles.Apply; this test would be vacuous")
 	}
 
-	m := New([]ChannelItem{{ID: "C1", Name: "deploys", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: "deploys", Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 42}}
 	})
-	header := rowFor(t, m.View(10, 30), "Channels")
+	header := rowFor(t, m.View(10, 30), "Rooms")
 
 	// The digits are a contiguous byte run: any escape between them
 	// would break this substring, and every other test in this file

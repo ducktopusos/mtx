@@ -20,28 +20,28 @@ func newWideTestApp(t *testing.T) *App {
 // window 2 (focused) on C2 (ops), the sidebar also holding C3 (random).
 func sidebarSplitApp(t *testing.T) (*App, wintree.LeafID) {
 	t.Helper()
-	a := newTestApp(t, withSize(200, 50), withChannels(
-		sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-		sidebar.ChannelItem{ID: "C2", Name: "ops", Type: "channel"},
-		sidebar.ChannelItem{ID: "C3", Name: "random", Type: "channel"},
+	a := newTestApp(t, withSize(200, 50), withRooms(
+		sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+		sidebar.RoomItem{ID: "C2", Name: "ops", Type: "room"},
+		sidebar.RoomItem{ID: "C3", Name: "random", Type: "room"},
 	))
-	a.sidebar.ToggleCollapse("Channels")
+	a.sidebar.ToggleCollapse("Rooms")
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	w1 := a.focusedWin
 	_ = a.splitWindow(wintree.SplitSideBySide)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
 	return a, w1
 }
 
-func TestFocusWindow_SidebarCursorFollowsFromTheChannelLeft(t *testing.T) {
+func TestFocusWindow_SidebarCursorFollowsFromTheRoomLeft(t *testing.T) {
 	a, w1 := sidebarSplitApp(t)
 	a.sidebar.SelectByID("C2")
 
 	_ = a.focusWindow(w1)
 
 	if got := a.sidebar.SelectedID(); got != "C1" {
-		t.Fatalf("sidebar cursor = %q, want C1, the newly focused window's channel", got)
+		t.Fatalf("sidebar cursor = %q, want C1, the newly focused window's room", got)
 	}
 }
 
@@ -130,35 +130,35 @@ func TestCloseWindow_FocusFallsToNeighbor(t *testing.T) {
 	}
 }
 
-func TestChannelSelected_UpdatesFocusedWindowChannel(t *testing.T) {
+func TestRoomSelected_UpdatesFocusedWindowRoom(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C9", Name: "incidents", Type: "channel"})
-	ch, ok := a.wins.Channel(a.focusedWin)
+	_, _ = a.Update(RoomSelectedMsg{ID: "C9", Name: "incidents", Type: "room"})
+	ch, ok := a.wins.Room(a.focusedWin)
 	if !ok || ch.ID != "C9" || ch.Name != "incidents" {
-		t.Fatalf("focused window channel = %+v, want C9/incidents", ch)
+		t.Fatalf("focused window room = %+v, want C9/incidents", ch)
 	}
 }
 
-// composeDisabled is per-active-channel state, not per-window; a window
+// composeDisabled is per-active-room state, not per-window; a window
 // focus switch must not leak an app DM's disabled compose into an
-// unrelated window's normal channel, and must restore it when focus
+// unrelated window's normal room, and must restore it when focus
 // returns to the app DM.
 func TestFocusWindow_ComposeDisabledDoesNotLeakAcrossWindows(t *testing.T) {
 	a := newWideTestApp(t)
-	setChannelFuncsForTest(a, core.ChannelServiceFuncs{
-		MessagingCapability: func(channelID ids.ChannelID) core.Cmd {
+	setRoomFuncsForTest(a, core.RoomServiceFuncs{
+		MessagingCapability: func(roomID ids.RoomID) core.Cmd {
 			return func() core.Msg {
-				return ChannelMessagingCapabilityMsg{ChannelID: string(channelID), CanSend: false}
+				return RoomMessagingCapabilityMsg{RoomID: string(roomID), CanSend: false}
 			}
 		},
 	})
 
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	first := a.focusedWin
 
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	second := a.focusedWin
-	_, cmd := a.Update(ChannelSelectedMsg{ID: "D1", Name: "some-bot", Type: "app"})
+	_, cmd := a.Update(RoomSelectedMsg{ID: "D1", Name: "some-bot", Type: "app"})
 	for _, msg := range drainCmd(cmd) {
 		a.Update(msg)
 	}
@@ -170,7 +170,7 @@ func TestFocusWindow_ComposeDisabledDoesNotLeakAcrossWindows(t *testing.T) {
 		a.Update(msg)
 	}
 	if a.composeDisabled {
-		t.Error("composeDisabled leaked into window 1's normal channel after a focus switch")
+		t.Error("composeDisabled leaked into window 1's normal room after a focus switch")
 	}
 
 	for _, msg := range drainCmd(a.focusWindow(second)) {
@@ -183,21 +183,21 @@ func TestFocusWindow_ComposeDisabledDoesNotLeakAcrossWindows(t *testing.T) {
 
 func TestWorkspaceSwitch_ResetsWindowTree(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	if a.wins.Len() != 2 {
 		t.Fatalf("Len = %d, want 2", a.wins.Len())
 	}
 	// Simulate a workspace switch with the minimal msg the reducer
-	// accepts (nil Channels takes the empty-workspace branch; all
+	// accepts (nil Rooms takes the empty-workspace branch; all
 	// other nil slices/maps are tolerated — see app_test.go's
 	// TestApp_WorkspaceSwitchResetsView).
-	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Channels: nil})
+	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Rooms: nil})
 	if a.wins.Len() != 1 {
 		t.Fatalf("Len = %d, want 1 (tree must reset on workspace switch)", a.wins.Len())
 	}
-	if ch, _ := a.wins.Channel(a.focusedWin); ch.ID != "" {
-		t.Fatalf("root window channel = %+v, want empty after reset", ch)
+	if ch, _ := a.wins.Room(a.focusedWin); ch.ID != "" {
+		t.Fatalf("root window room = %+v, want empty after reset", ch)
 	}
 }
 

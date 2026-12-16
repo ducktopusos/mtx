@@ -18,7 +18,7 @@ import (
 func railRefreshApp(t *testing.T) *App {
 	t.Helper()
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		[]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		[]workspace.WorkspaceItem{
 			{ID: "T1", Name: "SWAP", Initials: "SW"},
 			{ID: "T2", Name: "Other", Initials: "OT"},
@@ -45,11 +45,11 @@ func railRefreshApp(t *testing.T) *App {
 // message cache (railThreadsUnread in cmd/mtx), and until this nothing
 // on these paths called notifyReadStateChanged, so a thread read
 // elsewhere, or a reply landing in the active workspace, left the dot
-// where it was until an unrelated channel event.
+// where it was until an unrelated room event.
 func TestThreadReadState_RefreshesRail(t *testing.T) {
 	reply := NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "2.0", UserID: "U2", Text: "reply", ThreadTS: "1.0"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "2.0", UserID: "U2", Text: "reply", ThreadTS: "1.0"},
 	}
 	cases := []struct {
 		name string
@@ -57,10 +57,10 @@ func TestThreadReadState_RefreshesRail(t *testing.T) {
 	}{
 		// thread_marked from Matrix: OnThreadMarked wrote last_read
 		// before sending this.
-		{"thread marked remotely", ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "1.0", LastRead: "2.0"}},
+		{"thread marked remotely", ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "1.0", LastRead: "2.0"}},
 		// mtx's own mark: markThreadRead wrote last_read before
 		// reporting success.
-		{"thread marked locally", ThreadMarkedLocalMsg{ChannelID: "C1", ThreadTS: "1.0", TS: "2.0"}},
+		{"thread marked locally", ThreadMarkedLocalMsg{RoomID: "C1", ThreadTS: "1.0", TS: "2.0"}},
 		// The list is read from the same rows the rail reads, and its
 		// badge is what the rail must agree with.
 		{"threads list loaded for the active workspace", ThreadsListLoadedMsg{TeamID: "T1"}},
@@ -94,8 +94,8 @@ func TestThreadReply_OnScreenAndFocused_DoesNotRefreshRail(t *testing.T) {
 	app.threadPanel.SetThread(messages.MessageItem{TS: "1.0", UserID: "U2", Text: "parent"}, nil, "C1", "1.0")
 	app.terminalFocused = true
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
-		Message:   messages.MessageItem{TS: "2.0", UserID: "U2", Text: "reply", ThreadTS: "1.0"},
+		RoomID:  "C1",
+		Message: messages.MessageItem{TS: "2.0", UserID: "U2", Text: "reply", ThreadTS: "1.0"},
 	})
 	if got, want := app.windowTitle, "mtx SW +1"; got != want {
 		t.Errorf("windowTitle = %q want %q: an on-screen, focused reply must not recompute the rail", got, want)

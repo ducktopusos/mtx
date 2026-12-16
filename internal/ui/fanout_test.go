@@ -1,9 +1,9 @@
 // internal/ui/fanout_test.go
 //
-// Channel-scoped event fan-out (window-management Phase 3, Task 2):
-// events carrying a ChannelID must reach EVERY window viewing that
-// channel — focused or not — and must not leak into windows viewing
-// other channels.
+// Room-scoped event fan-out (window-management Phase 3, Task 2):
+// events carrying a RoomID must reach EVERY window viewing that
+// room — focused or not — and must not leak into windows viewing
+// other rooms.
 package ui
 
 import (
@@ -21,19 +21,19 @@ import (
 func twoWindowApp(t *testing.T) (*App, wintree.LeafID, wintree.LeafID) {
 	t.Helper()
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	w1 := a.focusedWin
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	w2 := a.focusedWin
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
 	return a, w1, w2
 }
 
 // inboundMsg builds the NewMessageMsg used across these tests: a
-// top-level message from another user (not self) for channelID.
-func inboundMsg(channelID string) NewMessageMsg {
+// top-level message from another user (not self) for roomID.
+func inboundMsg(roomID string) NewMessageMsg {
 	return NewMessageMsg{
-		ChannelID: channelID,
+		RoomID: roomID,
 		Message: messages.MessageItem{
 			TS:        "9.0",
 			UserID:    "U9",
@@ -53,7 +53,7 @@ func TestFanout_NewMessageReachesUnfocusedWindow(t *testing.T) {
 	}
 }
 
-func TestFanout_NewMessageDoesNotReachOtherChannelWindow(t *testing.T) {
+func TestFanout_NewMessageDoesNotReachOtherRoomWindow(t *testing.T) {
 	a, _, w2 := twoWindowApp(t)
 	before := len(a.winModels[w2].Messages())
 	_, _ = a.Update(inboundMsg("C1"))
@@ -62,19 +62,19 @@ func TestFanout_NewMessageDoesNotReachOtherChannelWindow(t *testing.T) {
 	}
 }
 
-// sameChannelApp returns an app with two windows both viewing C1
-// (window 2 focused — split clones the source channel).
-func sameChannelApp(t *testing.T) (*App, wintree.LeafID, wintree.LeafID) {
+// sameRoomApp returns an app with two windows both viewing C1
+// (window 2 focused — split clones the source room).
+func sameRoomApp(t *testing.T) (*App, wintree.LeafID, wintree.LeafID) {
 	t.Helper()
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	w1 := a.focusedWin
 	_ = a.splitWindow(wintree.SplitSideBySide) // clone: both on C1
 	return a, w1, a.focusedWin
 }
 
-func TestFanout_SameChannelTwiceBothUpdate(t *testing.T) {
-	a, w1, w2 := sameChannelApp(t)
+func TestFanout_SameRoomTwiceBothUpdate(t *testing.T) {
+	a, w1, w2 := sameRoomApp(t)
 	_, _ = a.Update(inboundMsg("C1"))
 	n1, n2 := len(a.winModels[w1].Messages()), len(a.winModels[w2].Messages())
 	if n1 != n2 || n1 == 0 {
@@ -84,27 +84,27 @@ func TestFanout_SameChannelTwiceBothUpdate(t *testing.T) {
 
 func TestFanout_MessagesLoadedSeedsUnfocusedWindow(t *testing.T) {
 	a, w1, _ := twoWindowApp(t)
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: testMessageItems(3)})
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: testMessageItems(3)})
 	if got := len(a.winModels[w1].Messages()); got != 3 {
 		t.Fatalf("MessagesLoaded for C1 must apply to the unfocused C1 window, got %d", got)
 	}
 }
 
-// TestFanout_SameChannelLoadDoesNotAliasSlices guards the deep-copy
-// rule: when two windows view the same channel, a single
+// TestFanout_SameRoomLoadDoesNotAliasSlices guards the deep-copy
+// rule: when two windows view the same room, a single
 // MessagesLoadedMsg must give each model its OWN top-level slice (and
 // Reactions slices) — UpdateReaction mutates elements in place, so a
 // shared backing array would let one window's reaction event corrupt
 // the other's view.
-func TestFanout_SameChannelLoadDoesNotAliasSlices(t *testing.T) {
+func TestFanout_SameRoomLoadDoesNotAliasSlices(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	w1 := a.focusedWin
 	_ = a.splitWindow(wintree.SplitSideBySide) // clone: both on C1
 	w2 := a.focusedWin
 	items := testMessageItems(2)
 	items[0].Reactions = []messages.ReactionItem{{Emoji: "tada", Count: 1, UserIDs: []string{"U1"}}}
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: items})
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: items})
 
 	// Mutate window 2's copy in place; window 1 must be unaffected.
 	a.winModels[w2].UpdateReaction("1.0", "tada", "U2", false)
@@ -119,18 +119,18 @@ func TestFanout_SameChannelLoadDoesNotAliasSlices(t *testing.T) {
 // visible must not trigger a mark-read.
 //
 // Scope note (#159): reduceNewMessage IS now a mark-read producer —
-// an arrival in the FOCUSED window's channel legitimately stages a
+// an arrival in the FOCUSED window's room legitimately stages a
 // cursor advance and flushes it while the terminal has focus (see
 // internal/ui/reducer_focus_test.go). This test covers the other
-// case: twoWindowApp leaves activeChannelID == "C2", so the C1
+// case: twoWindowApp leaves activeRoomID == "C2", so the C1
 // arrival below reaches only the unfocused window, which is exactly
 // the configuration that must stage nothing. The other UI-side
-// producer, ChannelService.MarkRead from the tier-1 branch of
-// reduceChannelSelected (reducer_channels.go), is not on this path
+// producer, RoomService.MarkRead from the tier-1 branch of
+// reduceRoomSelected (reducer_rooms.go), is not on this path
 // either.
 //
 // Two assertions: (1) a MarkRead spy records zero calls when the
-// NewMessageMsg cmd batch is drained — the unfocused window's channel
+// NewMessageMsg cmd batch is drained — the unfocused window's room
 // never advances Matrix's cursor; and (2) the unfocused C1 model's
 // LastReadTS is unchanged — guards the per-model write loop against
 // advancing the local watermark.
@@ -138,7 +138,7 @@ func TestFanout_MarkReadOnlyOnFocusedSelection(t *testing.T) {
 	a, w1, _ := twoWindowApp(t)
 	a.winModels[w1].SetLastReadTS("5.0")
 	markReadCalls := 0
-	a.setChannelReadMarkerForTest(func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
+	a.setRoomReadMarkerForTest(func(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
 		markReadCalls++
 		return nil
 	})
@@ -173,18 +173,18 @@ func modelHasTS(m *messages.Model, ts string) bool {
 }
 
 // TestFanout_OptimisticSendSwapsInSiblingWindow pins the optimistic-
-// send lifecycle across same-channel siblings: SendMessageMsg renders
+// send lifecycle across same-room siblings: SendMessageMsg renders
 // the placeholder in BOTH windows, and the MessageSentMsg swap
 // replaces it with the authoritative message in BOTH.
 func TestFanout_OptimisticSendSwapsInSiblingWindow(t *testing.T) {
-	a, w1, w2 := sameChannelApp(t)
-	_, _ = a.Update(SendMessageMsg{ChannelID: "C1", Text: "hello"})
+	a, w1, w2 := sameRoomApp(t)
+	_, _ = a.Update(SendMessageMsg{RoomID: "C1", Text: "hello"})
 	ts1 := localPlaceholderTS(t, a.winModels[w1])
 	ts2 := localPlaceholderTS(t, a.winModels[w2])
 	if ts1 != ts2 {
 		t.Fatalf("siblings must share the placeholder localTS: %q vs %q", ts1, ts2)
 	}
-	_, _ = a.Update(MessageSentMsg{ChannelID: "C1", LocalTS: ts1, Message: messages.MessageItem{
+	_, _ = a.Update(MessageSentMsg{RoomID: "C1", LocalTS: ts1, Message: messages.MessageItem{
 		TS: "100.0", UserID: "ME", UserName: "me", Text: "hello", Timestamp: "1:00 PM",
 	}})
 	for _, w := range []wintree.LeafID{w1, w2} {
@@ -198,12 +198,12 @@ func TestFanout_OptimisticSendSwapsInSiblingWindow(t *testing.T) {
 }
 
 // TestFanout_FailedSendRollsBackInSiblingWindow: MessageSendFailedMsg
-// removes the optimistic placeholder from BOTH same-channel windows.
+// removes the optimistic placeholder from BOTH same-room windows.
 func TestFanout_FailedSendRollsBackInSiblingWindow(t *testing.T) {
-	a, w1, w2 := sameChannelApp(t)
-	_, _ = a.Update(SendMessageMsg{ChannelID: "C1", Text: "hello"})
+	a, w1, w2 := sameRoomApp(t)
+	_, _ = a.Update(SendMessageMsg{RoomID: "C1", Text: "hello"})
 	ts := localPlaceholderTS(t, a.winModels[w1])
-	_, _ = a.Update(MessageSendFailedMsg{ChannelID: "C1", LocalTS: ts, Reason: "boom"})
+	_, _ = a.Update(MessageSendFailedMsg{RoomID: "C1", LocalTS: ts, Reason: "boom"})
 	for _, w := range []wintree.LeafID{w1, w2} {
 		if modelHasTS(a.winModels[w], ts) {
 			t.Fatalf("window %v still shows the placeholder after rollback", w)
@@ -214,15 +214,15 @@ func TestFanout_FailedSendRollsBackInSiblingWindow(t *testing.T) {
 // TestFanout_OlderMessagesPrependIntoSiblingWindow: an older-history
 // backfill for C1 prepends into BOTH windows viewing C1.
 func TestFanout_OlderMessagesPrependIntoSiblingWindow(t *testing.T) {
-	a, w1, w2 := sameChannelApp(t)
+	a, w1, w2 := sameRoomApp(t)
 	// Baseline newer than the backfill items so the model's overlap
 	// guard (PrependMessages) keeps them.
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: []messages.MessageItem{
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: []messages.MessageItem{
 		{TS: "5.0", UserID: "U1", UserName: "alice", Text: "baseline", Timestamp: "1:00 PM"},
 	}})
 	// AnchorTS must match the windows' oldest TS (post-merge contract:
 	// blocks anchored to a replaced buffer are dropped per window).
-	_, _ = a.Update(OlderMessagesLoadedMsg{ChannelID: "C1", AnchorTS: "5.0", Messages: testMessageItems(2)})
+	_, _ = a.Update(OlderMessagesLoadedMsg{RoomID: "C1", AnchorTS: "5.0", Messages: testMessageItems(2)})
 	for _, w := range []wintree.LeafID{w1, w2} {
 		msgs := a.winModels[w].Messages()
 		if len(msgs) != 3 {
@@ -234,22 +234,22 @@ func TestFanout_OlderMessagesPrependIntoSiblingWindow(t *testing.T) {
 	}
 }
 
-// TestFetchingOlder_PerChannelIsolation: an in-flight C1 backfill must
-// not block a C2 backfill (per-channel flags), and a C1 completion
+// TestFetchingOlder_PerRoomIsolation: an in-flight C1 backfill must
+// not block a C2 backfill (per-room flags), and a C1 completion
 // clears C1's flag even when no window views C1 anymore.
-func TestFetchingOlder_PerChannelIsolation(t *testing.T) {
+func TestFetchingOlder_PerRoomIsolation(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
 	a.messagepane.SetMessages(testMessageItems(2))
 	called := false
-	a.setOlderMessagesFetcherForTest(func(channelID ids.ChannelID, oldestTS ids.MessageTS) core.Msg {
-		if channelID != "C2" {
-			t.Errorf("fetcher called for %q, want C2", channelID)
+	a.setOlderMessagesFetcherForTest(func(roomID ids.RoomID, oldestTS ids.MessageTS) core.Msg {
+		if roomID != "C2" {
+			t.Errorf("fetcher called for %q, want C2", roomID)
 		}
 		called = true
 		return nil
 	})
-	a.fetchingOlder["C1"] = true // in-flight backfill on another channel
+	a.fetchingOlder["C1"] = true // in-flight backfill on another room
 	cmd := a.maybeFetchOlderHistory(true)
 	if cmd == nil {
 		t.Fatal("C1's in-flight backfill must not block C2's")
@@ -263,7 +263,7 @@ func TestFetchingOlder_PerChannelIsolation(t *testing.T) {
 	}
 	// Completion for C1 clears its own flag even though no window
 	// views C1 (the old global bool stayed stuck here).
-	_, _ = a.Update(OlderMessagesLoadedMsg{ChannelID: "C1"})
+	_, _ = a.Update(OlderMessagesLoadedMsg{RoomID: "C1"})
 	if a.fetchingOlder["C1"] {
 		t.Fatal("OlderMessagesLoaded for C1 must clear C1's flag even with no viewing window")
 	}

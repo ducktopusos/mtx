@@ -5,7 +5,7 @@
 // per-feature reducers.
 //
 // Each reducer owns one message family (presence, image preview,
-// channel, send, threads, ...) and either handles the message
+// room, send, threads, ...) and either handles the message
 // (returns cmd, true) or passes (returns nil, false). App.Update
 // tries reducers in registration order via dispatchReducers and
 // stops at the first true return; if no reducer claims the message,

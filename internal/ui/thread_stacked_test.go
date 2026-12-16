@@ -13,7 +13,7 @@ import (
 )
 
 // stackedApp is normalOpts at w×30, sized through the real
-// tea.WindowSizeMsg path, with the channel pane focused on a selected
+// tea.WindowSizeMsg path, with the room pane focused on a selected
 // message.
 func stackedApp(t *testing.T, w int, extra ...testOpt) *App {
 	t.Helper()
@@ -25,13 +25,13 @@ func stackedApp(t *testing.T, w int, extra ...testOpt) *App {
 
 // assertFront checks which content panes the last View() drew, read
 // from the bands it stored for mouse hit-testing.
-func assertFront(t *testing.T, a *App, wantChannel, wantThread bool) {
+func assertFront(t *testing.T, a *App, wantRoom, wantThread bool) {
 	t.Helper()
-	gotChannel := a.layout.msgEnd > a.layout.sidebarEnd
+	gotRoom := a.layout.msgEnd > a.layout.sidebarEnd
 	gotThread := a.layout.threadEnd > a.layout.msgEnd
-	if gotChannel != wantChannel || gotThread != wantThread {
-		t.Fatalf("drawn: channel=%v thread=%v, want channel=%v thread=%v (bands %+v)",
-			gotChannel, gotThread, wantChannel, wantThread, *a.layout)
+	if gotRoom != wantRoom || gotThread != wantThread {
+		t.Fatalf("drawn: room=%v thread=%v, want room=%v thread=%v (bands %+v)",
+			gotRoom, gotThread, wantRoom, wantThread, *a.layout)
 	}
 	if a.layout.threadEnd != a.width {
 		t.Fatalf("bands end at %d, want the terminal width %d", a.layout.threadEnd, a.width)
@@ -50,16 +50,16 @@ func TestStacked_FocusDecidesWhichPaneIsDrawn(t *testing.T) {
 		t.Errorf("status bar = %q, want the thread indicator", statusbarText(a))
 	}
 
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → channel
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → room
 	if a.focusedPanel != PanelMessages || !a.threadVisible {
-		t.Fatalf("shift+tab: focus=%v threadVisible=%v, want channel focused, thread still open", a.focusedPanel, a.threadVisible)
+		t.Fatalf("shift+tab: focus=%v threadVisible=%v, want room focused, thread still open", a.focusedPanel, a.threadVisible)
 	}
 	assertFront(t, a, true, false)
 	if !strings.Contains(statusbarText(a), "> Thread") {
 		t.Errorf("status bar = %q, want the thread indicator while the thread is behind", statusbarText(a))
 	}
 
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // channel → thread
+	updateAndRender(t, a, keyCode(tea.KeyTab)) // room → thread
 	if a.focusedPanel != PanelThread {
 		t.Fatalf("tab: focus=%v, want PanelThread", a.focusedPanel)
 	}
@@ -94,7 +94,7 @@ func TestStacked_RepliesLandAt120(t *testing.T) {
 	a := stackedApp(t, 120)
 	selected, _ := a.messagepane.SelectedMessage()
 	reply := messages.MessageItem{TS: "6.0", ThreadTS: selected.TS, UserName: "bob", Text: "a narrow reply"}
-	a.setThreadFetcherForTest(func(ids.ChannelID, ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(ids.RoomID, ids.ThreadTS) core.Msg {
 		return ThreadRepliesLoadedMsg{ThreadTS: selected.TS, Replies: []messages.MessageItem{reply}}
 	})
 
@@ -149,14 +149,14 @@ func TestStacked_ResizeAcrossThreshold(t *testing.T) {
 }
 
 // Review focus 2.
-func TestStacked_ChannelSwitchClosesThread(t *testing.T) {
+func TestStacked_RoomSwitchClosesThread(t *testing.T) {
 	a := stackedApp(t, 120)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	assertFront(t, a, false, true)
 
-	updateAndRender(t, a, ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
+	updateAndRender(t, a, RoomSelectedMsg{ID: "C2", Name: "random", Type: "room"})
 	if a.threadVisible {
-		t.Fatal("switching channel left the thread open")
+		t.Fatal("switching room left the thread open")
 	}
 	assertFront(t, a, true, false)
 }
@@ -185,7 +185,7 @@ func TestStacked_InsertModeKeepsThreadInFront(t *testing.T) {
 
 // Final review F1: `i` from the sidebar while the thread is drawn
 // alone (stacked, thread in front) must go to the thread compose, not
-// jump the channel back in front.
+// jump the room back in front.
 func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 	a := stackedApp(t, 120)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
@@ -201,8 +201,8 @@ func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 }
 
 // Final review F1 (side by side, unchanged behavior): `i` from the
-// sidebar with both panes drawn still goes to the channel compose.
-func TestStacked_InsertFromSidebarSideBySideGoesToChannel(t *testing.T) {
+// sidebar with both panes drawn still goes to the room compose.
+func TestStacked_InsertFromSidebarSideBySideGoesToRoom(t *testing.T) {
 	a := stackedApp(t, 200)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
 	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
@@ -216,7 +216,7 @@ func TestStacked_InsertFromSidebarSideBySideGoesToChannel(t *testing.T) {
 }
 
 // Final review F1b: hiding the sidebar while it is focused and the
-// thread is drawn alone must focus the thread, not force the channel
+// thread is drawn alone must focus the thread, not force the room
 // back in front.
 func TestStacked_ToggleSidebarHideKeepsLoneThreadInFront(t *testing.T) {
 	a := stackedApp(t, 120)

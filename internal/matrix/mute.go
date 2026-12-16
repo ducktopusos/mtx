@@ -15,7 +15,7 @@ import (
 )
 
 // Muted rooms. A conversation muted on the remote network (Matrix's
-// muted_channels pref) reaches Matrix through the bridge's double
+// muted_rooms pref) reaches Matrix through the bridge's double
 // puppet in one of two forms (bridgev2's MuteRoom): com.beeper.mute
 // room account data where the homeserver supports it (Beeper), else a
 // room push rule with no actions. Matrix clients mute with that room
@@ -27,18 +27,18 @@ import (
 // not know com.beeper.mute, so notify and ReadStates filter those.
 // Mentions pierce a mute, as in Matrix.
 
-// mutedLocked reports whether roomID is muted at now.
-func (b *Backend) mutedLocked(roomID id.RoomID, now time.Time) bool {
-	if until, ok := b.mutes[roomID]; ok && (until < 0 || until > now.UnixMilli()) {
+// mutedLocked reports whether mxRoomID is muted at now.
+func (b *Backend) mutedLocked(mxRoomID id.RoomID, now time.Time) bool {
+	if until, ok := b.mutes[mxRoomID]; ok && (until < 0 || until > now.UnixMilli()) {
 		return true
 	}
-	return pushRuleMuted(b.pushRules(), roomID)
+	return pushRuleMuted(b.pushRules(), mxRoomID)
 }
 
-func (b *Backend) muted(roomID id.RoomID) bool {
+func (b *Backend) muted(mxRoomID id.RoomID) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.mutedLocked(roomID, time.Now())
+	return b.mutedLocked(mxRoomID, time.Now())
 }
 
 // mutedSetLocked is the set of muted rooms, to tell whether a sync
@@ -46,9 +46,9 @@ func (b *Backend) muted(roomID id.RoomID) bool {
 func (b *Backend) mutedSetLocked() map[id.RoomID]bool {
 	now := time.Now()
 	out := map[id.RoomID]bool{}
-	for roomID := range b.rooms {
-		if b.mutedLocked(roomID, now) {
-			out[roomID] = true
+	for mxRoomID := range b.rooms {
+		if b.mutedLocked(mxRoomID, now) {
+			out[mxRoomID] = true
 		}
 	}
 	return out
@@ -61,13 +61,13 @@ func (b *Backend) pushRules() *pushrules.PushRuleset {
 	return b.cli.PushRules.Load()
 }
 
-// pushRuleMuted reports whether rs mutes roomID: an enabled room rule,
+// pushRuleMuted reports whether rs mutes mxRoomID: an enabled room rule,
 // or an override rule on the room ID alone, that does not notify.
-func pushRuleMuted(rs *pushrules.PushRuleset, roomID id.RoomID) bool {
+func pushRuleMuted(rs *pushrules.PushRuleset, mxRoomID id.RoomID) bool {
 	if rs == nil {
 		return false
 	}
-	if rule := rs.Room.Map[string(roomID)]; rule != nil && rule.Enabled && !rule.Actions.Should().Notify {
+	if rule := rs.Room.Map[string(mxRoomID)]; rule != nil && rule.Enabled && !rule.Actions.Should().Notify {
 		return true
 	}
 	for _, rule := range rs.Override {
@@ -75,7 +75,7 @@ func pushRuleMuted(rs *pushrules.PushRuleset, roomID id.RoomID) bool {
 			continue
 		}
 		c := rule.Conditions[0]
-		if c.Kind == pushrules.KindEventMatch && c.Key == "room_id" && c.Pattern == string(roomID) {
+		if c.Kind == pushrules.KindEventMatch && c.Key == "room_id" && c.Pattern == string(mxRoomID) {
 			return true
 		}
 	}
@@ -103,10 +103,10 @@ func (b *Backend) loadMutes(ctx context.Context) error {
 	defer rows.Close()
 	mutes := map[id.RoomID]int64{}
 	for rows.Next() {
-		var roomID id.RoomID
+		var mxRoomID id.RoomID
 		var content []byte
-		if rows.Scan(&roomID, &content) == nil {
-			mutes[roomID] = parseMute(content)
+		if rows.Scan(&mxRoomID, &content) == nil {
+			mutes[mxRoomID] = parseMute(content)
 		}
 	}
 	b.mu.Lock()
@@ -119,9 +119,9 @@ func (b *Backend) loadMutes(ctx context.Context) error {
 
 // learnMutesLocked records the com.beeper.mute changes a sync carries.
 func (b *Backend) learnMutesLocked(sc *jsoncmd.SyncComplete) {
-	for roomID, sr := range sc.Rooms {
+	for mxRoomID, sr := range sc.Rooms {
 		if ad := sr.AccountData[event.AccountDataBeeperMute]; ad != nil {
-			b.mutes[roomID] = parseMute(ad.Content)
+			b.mutes[mxRoomID] = parseMute(ad.Content)
 		}
 	}
 }

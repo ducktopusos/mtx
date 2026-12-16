@@ -8,16 +8,16 @@ import (
 	"mtx/internal/ui/messages"
 )
 
-// A message lands in a conversation that is open (the active channel,
+// A message lands in a conversation that is open (the active room,
 // or the thread in the open panel) but not drawn: full screen shows
 // another pane, or a narrow terminal stacks the thread over the
-// channel. The user has not seen it, so it must stay unread: no read
+// room. The user has not seen it, so it must stay unread: no read
 // mark goes to Matrix and the read state is re-read so the dot shows.
 // Where the pane is drawn the arrival is still marked read.
 func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 	type arrival int
 	const (
-		channelMessage arrival = iota
+		roomMessage arrival = iota
 		threadReply
 	)
 	tests := []struct {
@@ -28,24 +28,24 @@ func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 		wantMark bool
 	}{
 		{
-			name: "full-screen sidebar hides the channel", width: 200,
+			name: "full-screen sidebar hides the room", width: 200,
 			setup:   []tea.Msg{keyMod(tea.KeyTab, tea.ModShift), keyPress('f')},
-			arrival: channelMessage,
+			arrival: roomMessage,
 		},
 		{
-			name: "stacked thread in front hides the channel", width: 120,
+			name: "stacked thread in front hides the room", width: 120,
 			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt)},
-			arrival: channelMessage,
+			arrival: roomMessage,
 		},
 		{
-			name: "full-screen channel hides the thread", width: 200,
+			name: "full-screen room hides the thread", width: 200,
 			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyMod(tea.KeyTab, tea.ModShift), keyPress('f')},
 			arrival: threadReply,
 		},
 		{
-			name: "full-screen channel shows the channel", width: 200,
+			name: "full-screen room shows the room", width: 200,
 			setup:   []tea.Msg{keyPress('f')},
-			arrival: channelMessage, wantMark: true,
+			arrival: roomMessage, wantMark: true,
 		},
 		{
 			name: "full-screen thread shows the thread", width: 200,
@@ -53,9 +53,9 @@ func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 			arrival: threadReply, wantMark: true,
 		},
 		{
-			name: "side by side, sidebar focused, shows the channel", width: 200,
+			name: "side by side, sidebar focused, shows the room", width: 200,
 			setup:   []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyCode(tea.KeyTab)},
-			arrival: channelMessage, wantMark: true,
+			arrival: roomMessage, wantMark: true,
 		},
 	}
 	for _, tt := range tests {
@@ -68,12 +68,12 @@ func TestArrivalInAHiddenPaneStaysUnread(t *testing.T) {
 			var reports int
 			a.setStatusReporterForTest(func(int, int, int, string, string) { reports++ })
 
-			msg := NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}}
+			msg := NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}}
 			if tt.arrival == threadReply {
 				if !a.threadVisible {
 					t.Fatal("precondition: no thread open")
 				}
-				msg.ChannelID = a.threadPanel.ChannelID()
+				msg.RoomID = a.threadPanel.RoomID()
 				msg.Message.ThreadTS = a.threadPanel.ThreadTS()
 			}
 			_, cmd := a.Update(msg)
@@ -109,12 +109,12 @@ func TestCatchUpFlushSkipsAPaneNoLongerDrawn(t *testing.T) {
 		wantMark    bool
 	}{
 		{
-			name:      "channel stacked behind the thread",
+			name:      "room stacked behind the thread",
 			setup:     []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt)}, // thread open and focused
 			whileAway: tea.WindowSizeMsg{Width: 120, Height: 30},
 		},
 		{
-			name:        "thread stacked behind the channel",
+			name:        "thread stacked behind the room",
 			setup:       []tea.Msg{keyMod(tea.KeyEnter, tea.ModAlt), keyMod(tea.KeyTab, tea.ModShift)},
 			threadReply: true,
 			whileAway:   tea.WindowSizeMsg{Width: 120, Height: 30},
@@ -134,9 +134,9 @@ func TestCatchUpFlushSkipsAPaneNoLongerDrawn(t *testing.T) {
 			}
 			updateAndRender(t, a, tea.BlurMsg{})
 
-			msg := NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}}
+			msg := NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}}
 			if tt.threadReply {
-				msg.ChannelID = a.threadPanel.ChannelID()
+				msg.RoomID = a.threadPanel.RoomID()
 				msg.Message.ThreadTS = a.threadPanel.ThreadTS()
 			}
 			_, cmd := a.Update(msg)
@@ -177,8 +177,8 @@ func TestDebounceFlushStillMarksAfterThePaneIsHidden(t *testing.T) {
 	a := stackedApp(t, 200)
 	calls := wireMarkCapture(t, a)
 
-	_, tick := a.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}})
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // channel → sidebar
+	_, tick := a.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{TS: "99.000000", UserID: "U2"}})
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // room → sidebar
 	updateAndRender(t, a, keyPress('f'))
 	assertFullscreen(t, a, PanelSidebar)
 

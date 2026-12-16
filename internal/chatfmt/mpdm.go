@@ -1,10 +1,10 @@
-// Package chatfmt formats Matrix-internal identifiers (channel names,
+// Package chatfmt formats Matrix-internal identifiers (room names,
 // etc.) for human display.
 package chatfmt
 
 import "strings"
 
-// FormatMPDMName converts Matrix's raw multi-party DM channel name
+// FormatMPDMName converts Matrix's raw multi-party DM room name
 // (e.g. "mpdm-grant--myles--ray-1") into a human-readable participant
 // list ("Myles Williamson, Ray Bradbury" when the user is grant).
 //

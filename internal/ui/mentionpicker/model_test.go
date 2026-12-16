@@ -158,13 +158,13 @@ func TestSelectEmptyReturnsNil(t *testing.T) {
 	}
 }
 
-func TestFilterSortsInChannelBeforeNotInChannel(t *testing.T) {
+func TestFilterSortsInRoomBeforeNotInRoom(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "alice", InChannel: false},
-		{ID: "U2", DisplayName: "bob", InChannel: true},
-		{ID: "U3", DisplayName: "charlie", InChannel: false},
-		{ID: "U4", DisplayName: "dan", InChannel: true},
+		{ID: "U1", DisplayName: "alice", InRoom: false},
+		{ID: "U2", DisplayName: "bob", InRoom: true},
+		{ID: "U3", DisplayName: "charlie", InRoom: false},
+		{ID: "U4", DisplayName: "dan", InRoom: true},
 	})
 	m.Open()
 	got := m.Filtered()
@@ -184,9 +184,9 @@ func TestFilterSortsInChannelBeforeNotInChannel(t *testing.T) {
 func TestFilterAlphabeticalWithinTier(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "zoe", InChannel: true},
-		{ID: "U2", DisplayName: "alex", InChannel: true},
-		{ID: "U3", DisplayName: "mia", InChannel: true},
+		{ID: "U1", DisplayName: "zoe", InRoom: true},
+		{ID: "U2", DisplayName: "alex", InRoom: true},
+		{ID: "U3", DisplayName: "mia", InRoom: true},
 	})
 	m.Open()
 	var names []string
@@ -201,13 +201,13 @@ func TestFilterAlphabeticalWithinTier(t *testing.T) {
 	}
 }
 
-func TestSpecialMentionsAlwaysInChannel(t *testing.T) {
+func TestSpecialMentionsAlwaysInRoom(t *testing.T) {
 	m := New()
 	m.SetUsers(nil)
 	m.Open()
 	for _, u := range m.Filtered() {
-		if !u.InChannel {
-			t.Errorf("special mention %s should have InChannel=true", u.DisplayName)
+		if !u.InRoom {
+			t.Errorf("special mention %s should have InRoom=true", u.DisplayName)
 		}
 	}
 }
@@ -220,7 +220,7 @@ func TestMaxVisibleSeven(t *testing.T) {
 
 func TestViewNoEmptyParensForRegularUser(t *testing.T) {
 	m := New()
-	m.SetUsers([]User{{ID: "U1", DisplayName: "jane.doe", InChannel: true}})
+	m.SetUsers([]User{{ID: "U1", DisplayName: "jane.doe", InRoom: true}})
 	m.Open()
 	out := m.View(40)
 	if strings.Contains(out, "()") {
@@ -236,7 +236,7 @@ func TestViewKeepsParensForSpecialMentions(t *testing.T) {
 	m.SetUsers(nil)
 	m.Open()
 	out := m.View(40)
-	for _, want := range []string{"(here)", "(channel)", "(everyone)"} {
+	for _, want := range []string{"(here)", "(room)", "(everyone)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("view missing %q: %q", want, out)
 		}
@@ -246,7 +246,7 @@ func TestViewKeepsParensForSpecialMentions(t *testing.T) {
 func TestViewExternalSuffix(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "jenny.kim", InChannel: true, IsExternal: true},
+		{ID: "U1", DisplayName: "jenny.kim", InRoom: true, IsExternal: true},
 	})
 	m.Open()
 	out := m.View(60)
@@ -255,15 +255,15 @@ func TestViewExternalSuffix(t *testing.T) {
 	}
 }
 
-func TestViewNotInChannelSuffix(t *testing.T) {
+func TestViewNotInRoomSuffix(t *testing.T) {
 	m := New()
 	m.SetUsers([]User{
-		{ID: "U1", DisplayName: "jordan.lee", InChannel: false},
+		{ID: "U1", DisplayName: "jordan.lee", InRoom: false},
 	})
 	m.Open()
 	out := m.View(60)
-	if !strings.Contains(out, "(not in channel)") {
-		t.Errorf("expected (not in channel) suffix: %q", out)
+	if !strings.Contains(out, "(not in room)") {
+		t.Errorf("expected (not in room) suffix: %q", out)
 	}
 }
 

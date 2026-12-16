@@ -30,7 +30,7 @@ type MessageItem struct {
 	ThreadTS   string
 	ReplyCount int
 	// ReplyUsers are the thread's repliers, drawn as small avatars on
-	// the channel pane's reply row.
+	// the room pane's reply row.
 	ReplyUsers  []string
 	Reactions   []ReactionItem
 	Attachments []Attachment
@@ -145,26 +145,26 @@ type ReactionItem struct {
 	UserIDs    []string // user IDs who reacted with this emoji
 }
 
-// ChannelFinderItem represents a searchable channel/DM entry.
-type ChannelFinderItem struct {
+// RoomFinderItem represents a searchable room/DM entry.
+type RoomFinderItem struct {
 	ID       string
 	Name     string
-	Type     string // channel, dm, group_dm, private, threads
+	Type     string // room, dm, group_dm, private, threads
 	Presence string // for DMs: active, away
-	Joined   bool   // true if the user is already a member; false for browseable public channels
+	Joined   bool   // true if the user is already a member; false for browseable public rooms
 	// DMUserID is the peer's user ID for a one-to-one DM or app DM, empty
 	// for everything else. Hiding deactivated users matches on it.
 	DMUserID string
 	// LastVisited is the unix timestamp (seconds) of the user's most
-	// recent visit to this channel; 0 means never visited. Drives the
+	// recent visit to this room; 0 means never visited. Drives the
 	// recency-based sort used by filter(): empty-query order is by
 	// LastVisited DESC, and on a query LastVisited breaks ties within
 	// a match tier.
 	LastVisited int64
-	// Synthetic marks non-channel destinations (e.g. "Threads") that
-	// the finder pins above real channels under empty-query and that
+	// Synthetic marks non-room destinations (e.g. "Threads") that
+	// the finder pins above real rooms under empty-query and that
 	// callers route differently (e.g. activating a view rather than
-	// opening a channel). These items are preserved across SetItems
+	// opening a room). These items are preserved across SetItems
 	// and SetBrowseable mutations so the finder always offers them.
 	Synthetic bool
 }
@@ -213,19 +213,19 @@ const (
 	ThemeScopeWorkspace
 )
 
-// ReadState captures the per-channel read-state values that drive the
+// ReadState captures the per-room read-state values that drive the
 // unread dot, the mention badge, and the "new messages" line. It is the
 // canonical type for passing read state across package boundaries.
 type ReadState struct {
 	LastReadTS string
 	HasUnread  bool
 	// LatestTS is the newest message timestamp the cache recorded for
-	// the conversation (channels.latest_synced_ts), or empty when none
+	// the conversation (rooms.latest_synced_ts), or empty when none
 	// is known. DM ordering uses it before LastReadTS so a recent
 	// message outranks an older read mark.
 	LatestTS string
 	// MentionCount is the number of unread direct mentions: an explicit
-	// @user or an @here/@channel/@everyone broadcast. For DMs and group
+	// @user or an @here/@room/@everyone broadcast. For DMs and group
 	// DMs (Matrix's ims and mpims), client.counts is believed to report
 	// every unread message here, which is what makes the sidebar badge
 	// match the official client without a client-side branch — that
@@ -238,9 +238,9 @@ type ReadState struct {
 // involved in (authored, replied to, or @-mentioned in). Computed from
 // the local cache; v1 has no Matrix-side authoritative data.
 type ThreadSummary struct {
-	ChannelID    string
-	ChannelName  string
-	ChannelType  string // "channel" | "private" | "dm" | "group_dm"
+	RoomID       string
+	RoomName     string
+	RoomType     string // "room" | "private" | "dm" | "group_dm"
 	ThreadTS     string
 	ParentUserID string
 	ParentText   string
@@ -256,21 +256,21 @@ type ThreadSummary struct {
 // database (mentions and highlights), so the UI never touches raw event
 // JSON.
 type ActivityItem struct {
-	Key       string // stable dedupe/selection id
-	Type      string // entry kind; the Matrix engine reports "at_user"
-	IsUnread  bool
-	IsBot     bool
-	FeedTS    string // sort key (newest first)
-	ChannelID string // resolved target channel
-	TS        string // resolved target message ts
-	ThreadTS  string // set when the event is a thread reply (thread root)
-	AuthorID  string // message author; "" when unknown
-	Reaction  string // emoji short name, for a reaction entry
-	Subtype   string // engine-specific subtype; "" for Matrix
+	Key      string // stable dedupe/selection id
+	Type     string // entry kind; the Matrix engine reports "at_user"
+	IsUnread bool
+	IsBot    bool
+	FeedTS   string // sort key (newest first)
+	RoomID   string // resolved target room
+	TS       string // resolved target message ts
+	ThreadTS string // set when the event is a thread reply (thread root)
+	AuthorID string // message author; "" when unknown
+	Reaction string // emoji short name, for a reaction entry
+	Subtype  string // engine-specific subtype; "" for Matrix
 }
 
 // ActivityMessage is a hydrated message body for one activity ref
-// (channel + ts). The Matrix engine resolves the body from the event
+// (room + ts). The Matrix engine resolves the body from the event
 // it already stores; other engines may fetch it separately.
 type ActivityMessage struct {
 	Text   string
@@ -278,10 +278,10 @@ type ActivityMessage struct {
 }
 
 // ActivityMsgKey is the map key for a hydrated activity message,
-// combining channel ID and message ts. Shared by the Matrix client and
+// combining room ID and message ts. Shared by the Matrix client and
 // the activity view so both sides agree on the lookup key.
-func ActivityMsgKey(channelID, ts string) string {
-	return channelID + "\x00" + ts
+func ActivityMsgKey(roomID, ts string) string {
+	return roomID + "\x00" + ts
 }
 
 // UserProfile is a Matrix user's profile, as returned by
@@ -296,10 +296,10 @@ type UserProfile struct {
 	IsBot, Deleted                                bool
 }
 
-// ChannelInfo is a conversation's details, as fetched by
-// ChannelService.Info. Topic and Purpose are Matrix mrkdwn; zero fields
+// RoomInfo is a conversation's details, as fetched by
+// RoomService.Info. Topic and Purpose are Matrix mrkdwn; zero fields
 // are unknown or unset.
-type ChannelInfo struct {
+type RoomInfo struct {
 	Topic, Purpose string
 	Members        int
 	Created        time.Time

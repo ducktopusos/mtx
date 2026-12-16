@@ -117,11 +117,11 @@ type KittyRenderer struct {
 	// for messages whose cache entry currently sits inside the visible
 	// window (see messages.Model's View, which runs each visible
 	// entry's EntryPayload.Flushes). For an
-	// image-heavy channel with 21 images but only ~5 visible at a
+	// image-heavy room with 21 images but only ~5 visible at a
 	// time, 16 of the 21 images would re-pay bilinear-resize +
 	// PNG-encode + base64 on EVERY buildCache because their
 	// MarkUploaded was never called. That cost (~22 ms/image at
-	// typical Matrix thumbnail sizes) is the dominant remaining channel-
+	// typical Matrix thumbnail sizes) is the dominant remaining room-
 	// switch latency observed in mtx-debug.log perf traces.
 	//
 	// The cache is keyed by (id, target). The source image bound to
@@ -245,8 +245,8 @@ func (k *KittyRenderer) RenderKey(key string, target image.Point) Render {
 		// Off-screen viewEntries never get their OnFlush fired, so
 		// Registry.Lookup keeps returning fresh=true for them on every
 		// buildCache. Without the payload cache, this re-pays bilinear
-		// resize + PNG encode + base64 -- the dominant channel-switch
-		// cost for image-heavy channels. The cache short-circuits the
+		// resize + PNG encode + base64 -- the dominant room-switch
+		// cost for image-heavy rooms. The cache short-circuits the
 		// expensive work; the upload bytes are STILL emitted via
 		// OnFlush so the terminal eventually receives them (idempotent
 		// from kitty's perspective: re-transmitting the same image id

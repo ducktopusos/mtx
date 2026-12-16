@@ -21,7 +21,7 @@ var reduceRemovePreview reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) 
 		return a.removePreview(m), true
 
 	case AttachmentRemovedMsg:
-		r, ok := a.pendingPreviewRemoval(m.ChannelID, m.TS, m.Seq)
+		r, ok := a.pendingPreviewRemoval(m.RoomID, m.TS, m.Seq)
 		if !ok {
 			// The answer of a removal that is over (its echo came first)
 			// says nothing about the one in flight now, if any.
@@ -32,13 +32,13 @@ var reduceRemovePreview reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) 
 			// it never comes the removal stays confirmed, not expired, so a
 			// second x cannot name a renumbered id.
 			r.confirmed = true
-			a.previewRemovals[previewRemovalKey(m.ChannelID, m.TS)] = r
+			a.previewRemovals[previewRemovalKey(m.RoomID, m.TS)] = r
 			return nil, true
 		}
 		var refused *core.AttachmentRefusedError
 		if errors.As(m.Err, &refused) {
 			// Certainly not done: the user may try again at once.
-			a.clearPreviewRemoval(m.ChannelID, m.TS)
+			a.clearPreviewRemoval(m.RoomID, m.TS)
 			return toastWithClear(a, "Could not remove the preview: "+refused.Reason, 4*time.Second), true
 		}
 		// A timeout, a 5xx, a lost or unreadable answer: Matrix may still

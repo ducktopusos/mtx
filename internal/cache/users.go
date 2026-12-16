@@ -174,7 +174,7 @@ func (db *DB) ListUsers(workspaceID string) ([]User, error) {
 // only those attributed to one workspace. users.workspace_id records the
 // workspace that first cached the row; on an Enterprise Grid a user met
 // in one workspace is the same person in every workspace, and an mpdm
-// channel name carries handles from whichever workspaces its members
+// room name carries handles from whichever workspaces its members
 // came from. A user with no display name falls back to the handle; a row
 // with no handle is skipped.
 func (db *DB) UserHandles() (map[string]string, error) {

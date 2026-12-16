@@ -49,7 +49,7 @@ func handleComposeNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 }
 
 // activeComposer is the composer keys go to: the thread's when the
-// thread pane has focus, else the channel's.
+// thread pane has focus, else the room's.
 func (a *App) activeComposer() *compose.Model {
 	if a.focusedPanel == PanelThread && a.threadVisible {
 		return &a.threadCompose

@@ -3,7 +3,7 @@
 // Insert-mode key handler (Phase 5l).
 //
 // Insert mode routes keys to the thread compose when the thread panel
-// is focused and visible, else to the channel compose. The exception
+// is focused and visible, else to the room compose. The exception
 // is Esc during an edit: it goes to the compose hosting the edit
 // (editing.Panel()), whatever has focus. It also owns:
 //
@@ -24,7 +24,7 @@
 //     attachments + uploading flag); the draft preview stays.
 //   - Ctrl+R                     -> show / hide the draft preview
 //     above the active compose (works with a picker open).
-//   - Ctrl+O (thread compose)    -> toggle "also send to channel" for
+//   - Ctrl+O (thread compose)    -> toggle "also send to room" for
 //     the next thread reply.
 //   - Ctrl+E                     -> edit the draft in $VISUAL/$EDITOR
 //     (suspends the TUI; see editor.go).
@@ -36,7 +36,7 @@
 //     typing-indicator emit on every
 //     text keystroke.
 //
-// Compose-overlay pickers (emoji / @mention / #channel / slash
+// Compose-overlay pickers (emoji / @mention / #room / slash
 // command) get priority on Up/Down/Enter: when a picker is active,
 // those keys go to the picker so the user can navigate / select.
 // Enter completes a slash command instead of running it.
@@ -161,14 +161,14 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		target.SetPreview(preview)
 		return nil
 	}
-	// If a compose-overlay picker (emoji / @mention / #channel /
+	// If a compose-overlay picker (emoji / @mention / #room /
 	// slash command) is active, let it own Up/Down so users can
 	// navigate the suggestion list. Without this guard, the
 	// jump-to-start/end shortcuts below swallow the arrow keys
 	// before the picker ever sees them.
 	pickerActive := target.PickerActive()
-	// Ctrl+O toggles Matrix's "Also send to #channel" for the next
-	// thread reply. Thread compose only -- the channel compose has no
+	// Ctrl+O toggles Matrix's "Also send to #room" for the next
+	// thread reply. Thread compose only -- the room compose has no
 	// broadcast concept. Skipped while a picker is active so picker
 	// navigation keys keep precedence.
 	if target == &a.threadCompose && !pickerActive && code == 'o' && mod == tea.ModCtrl {
@@ -211,14 +211,14 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 			return cmd
 		}
 		if isSend {
-			// A channel that takes no messages takes no thread replies
+			// A room that takes no messages takes no thread replies
 			// either.
 			if !a.editing.IsActive() {
-				if r := a.sendBlockedReason(a.threadPanel.ChannelID()); r != "" {
+				if r := a.sendBlockedReason(a.threadPanel.RoomID()); r != "" {
 					return toastWithClear(a, r, 2*time.Second)
 				}
 			}
-			if cmd, ok := a.trySlashCommand(PanelThread, &a.threadCompose, a.threadPanel.ChannelID(), a.threadPanel.ThreadTS()); ok {
+			if cmd, ok := a.trySlashCommand(PanelThread, &a.threadCompose, a.threadPanel.RoomID(), a.threadPanel.ThreadTS()); ok {
 				return cmd
 			}
 			if len(a.threadCompose.Attachments()) > 0 {
@@ -240,12 +240,12 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 				broadcast := a.threadCompose.Broadcast() || isAltEnter
 				a.threadCompose.Reset()
 				threadTS := a.threadPanel.ThreadTS()
-				channelID := a.threadPanel.ChannelID()
-				a.noteDraftSent(core.DraftKey{TeamID: a.activeTeamID, ChannelID: channelID, ThreadTS: threadTS})
+				roomID := a.threadPanel.RoomID()
+				a.noteDraftSent(core.DraftKey{TeamID: a.activeTeamID, RoomID: roomID, ThreadTS: threadTS})
 				a.exitInsertAfterSend()
 				send := func() tea.Msg {
 					return SendThreadReplyMsg{
-						ChannelID: channelID,
+						RoomID:    roomID,
 						ThreadTS:  threadTS,
 						Text:      text,
 						Broadcast: broadcast,
@@ -257,11 +257,11 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		}
 		var cmd tea.Cmd
 		a.threadCompose, cmd = a.threadCompose.Update(msg)
-		a.typingOut.MaybeSend(a.threadPanel.ChannelID())
+		a.typingOut.MaybeSend(a.threadPanel.RoomID())
 		return cmd
 	}
 
-	// Channel message compose.
+	// Room message compose.
 	// If a picker is active, forward all keys to compose
 	// (including Enter).
 	if a.compose.PickerActive() {
@@ -276,12 +276,12 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return cmd
 	}
 	if isSend {
-		// Backstop: the channel cannot receive messages (the probe may
+		// Backstop: the room cannot receive messages (the probe may
 		// land after insert mode was entered by a path other than `i`).
 		if a.composeDisabled && !a.editing.IsActive() {
 			return toastWithClear(a, a.composeBlockedText(), 2*time.Second)
 		}
-		if cmd, ok := a.trySlashCommand(PanelMessages, &a.compose, a.activeChannelID, ""); ok {
+		if cmd, ok := a.trySlashCommand(PanelMessages, &a.compose, a.activeRoomID, ""); ok {
 			return cmd
 		}
 		if len(a.compose.Attachments()) > 0 {
@@ -299,17 +299,17 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		text := a.compose.Value()
 		if text != "" {
 			text = a.compose.TranslateMentionsForSend(text)
-			// Capture the target channel before the reset/closure:
-			// a.activeChannelID may mutate before the deferred cmd
+			// Capture the target room before the reset/closure:
+			// a.activeRoomID may mutate before the deferred cmd
 			// runs, so the send must use this local snapshot.
-			channelID := a.activeChannelID
+			roomID := a.activeRoomID
 			replyToTS, _ := a.compose.ReplyTarget()
 			a.compose.Reset()
-			a.noteDraftSent(core.DraftKey{TeamID: a.activeTeamID, ChannelID: channelID})
+			a.noteDraftSent(core.DraftKey{TeamID: a.activeTeamID, RoomID: roomID})
 			a.exitInsertAfterSend()
 			send := func() tea.Msg {
 				return SendMessageMsg{
-					ChannelID: channelID,
+					RoomID:    roomID,
 					Text:      text,
 					ReplyToTS: replyToTS,
 				}
@@ -321,7 +321,7 @@ func handleInsertMode(a *App, msg tea.KeyMsg) tea.Cmd {
 
 	var cmd tea.Cmd
 	a.compose, cmd = a.compose.Update(msg)
-	a.typingOut.MaybeSend(a.activeChannelID)
+	a.typingOut.MaybeSend(a.activeRoomID)
 	return cmd
 }
 

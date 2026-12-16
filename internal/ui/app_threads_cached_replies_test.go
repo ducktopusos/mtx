@@ -19,13 +19,13 @@ type threadsCalls struct{ fetch, mark int }
 func cachedThreadsApp(t *testing.T, cachedReplies bool) (*App, *threadsCalls) {
 	t.Helper()
 	a := newTestAppWithThreadsView(t, []cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "p1", ChannelName: "g1"},
-		{ChannelID: "C2", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "p2", ChannelName: "g2"},
-		{ChannelID: "C3", ThreadTS: "3.0", ParentTS: "3.0", ParentText: "p3", ChannelName: "g3"},
+		{RoomID: "C1", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "p1", RoomName: "g1"},
+		{RoomID: "C2", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "p2", RoomName: "g2"},
+		{RoomID: "C3", ThreadTS: "3.0", ParentTS: "3.0", ParentText: "p3", RoomName: "g3"},
 	})
 	calls := &threadsCalls{}
 	a.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		CacheRead: func(_ ids.ChannelID, threadTS ids.ThreadTS) []core.MessageItem {
+		CacheRead: func(_ ids.RoomID, threadTS ids.ThreadTS) []core.MessageItem {
 			ts := string(threadTS)
 			out := []core.MessageItem{{TS: ts, Text: "parent " + ts}}
 			if cachedReplies {
@@ -36,15 +36,15 @@ func cachedThreadsApp(t *testing.T, cachedReplies bool) (*App, *threadsCalls) {
 			}
 			return out
 		},
-		Fetch: func(_ ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+		Fetch: func(_ ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 			calls.fetch++
 			return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS)}
 		},
-		Mark: func(ids.ChannelID, ids.ThreadTS, ids.MessageTS) core.Cmd {
+		Mark: func(ids.RoomID, ids.ThreadTS, ids.MessageTS) core.Cmd {
 			calls.mark++
 			return nil
 		},
-		ThreadLastRead: func(_ ids.ChannelID, threadTS ids.ThreadTS) string {
+		ThreadLastRead: func(_ ids.RoomID, threadTS ids.ThreadTS) string {
 			return string(threadTS) + "1"
 		},
 	}))

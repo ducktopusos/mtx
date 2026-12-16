@@ -43,13 +43,13 @@ func (r *deliveryRoom) counts(userID, me id.UserID) bool {
 	return userID != me && !r.bots[userID]
 }
 
-// deliveryRoom loads roomID's delivery reporting from its current state.
-func (b *Backend) deliveryRoom(ctx context.Context, roomID id.RoomID) *deliveryRoom {
+// deliveryRoom loads mxRoomID's delivery reporting from its current state.
+func (b *Backend) deliveryRoom(ctx context.Context, mxRoomID id.RoomID) *deliveryRoom {
 	rows, err := b.cli.DB.Query(ctx, `
 		SELECT cs.event_type, e.content FROM current_state cs
 		JOIN event e ON e.rowid = cs.event_rowid
 		WHERE cs.room_id = $1 AND cs.event_type IN ($2, $3, $4)`,
-		roomID, event.StateBeeperRoomFeatures.Type, event.StateBridge.Type, event.StateHalfShotBridge.Type)
+		mxRoomID, event.StateBeeperRoomFeatures.Type, event.StateBridge.Type, event.StateHalfShotBridge.Type)
 	if err != nil {
 		b.log.Warn().Err(err).Msg("loading bridge state")
 		return nil
@@ -83,12 +83,12 @@ func (b *Backend) deliveryRoom(ctx context.Context, roomID id.RoomID) *deliveryR
 
 // readThrough is the origin timestamp (ms) of the latest event a
 // recipient has a read receipt on, or 0.
-func (b *Backend) readThrough(ctx context.Context, roomID id.RoomID, room *deliveryRoom) int64 {
+func (b *Backend) readThrough(ctx context.Context, mxRoomID id.RoomID, room *deliveryRoom) int64 {
 	rows, err := b.cli.DB.Query(ctx, `
 		SELECT r.user_id, e.timestamp FROM receipt r
 		JOIN event e ON e.room_id = r.room_id AND e.event_id = r.event_id
 		WHERE r.room_id = $1 AND r.receipt_type = $2`,
-		roomID, event.ReceiptTypeRead)
+		mxRoomID, event.ReceiptTypeRead)
 	if err != nil {
 		b.log.Warn().Err(err).Msg("loading read receipts")
 		return 0
@@ -108,8 +108,8 @@ func (b *Backend) readThrough(ctx context.Context, roomID id.RoomID, room *deliv
 
 // sendStatuses is the latest MSS-reported status of each of evtIDs that
 // has one.
-func (b *Backend) sendStatuses(ctx context.Context, roomID id.RoomID, room *deliveryRoom, evtIDs []id.EventID) map[id.EventID]core.Delivery {
-	args := []any{roomID, event.BeeperMessageStatus.Type}
+func (b *Backend) sendStatuses(ctx context.Context, mxRoomID id.RoomID, room *deliveryRoom, evtIDs []id.EventID) map[id.EventID]core.Delivery {
+	args := []any{mxRoomID, event.BeeperMessageStatus.Type}
 	marks := make([]string, len(evtIDs))
 	for i, evtID := range evtIDs {
 		args = append(args, evtID)
@@ -163,7 +163,7 @@ func mssDelivery(content json.RawMessage) core.Delivery {
 
 // deliveryStatuses is the delivery status of each own message among
 // evts, for a room that reports them; nil otherwise.
-func (b *Backend) deliveryStatuses(ctx context.Context, roomID id.RoomID, evts []*database.Event) map[id.EventID]core.Delivery {
+func (b *Backend) deliveryStatuses(ctx context.Context, mxRoomID id.RoomID, evts []*database.Event) map[id.EventID]core.Delivery {
 	me := b.UserID()
 	var own []*database.Event
 	for _, evt := range evts {
@@ -174,7 +174,7 @@ func (b *Backend) deliveryStatuses(ctx context.Context, roomID id.RoomID, evts [
 	if len(own) == 0 {
 		return nil
 	}
-	room := b.deliveryRoom(ctx, roomID)
+	room := b.deliveryRoom(ctx, mxRoomID)
 	if room == nil {
 		return nil
 	}
@@ -182,8 +182,8 @@ func (b *Backend) deliveryStatuses(ctx context.Context, roomID id.RoomID, evts [
 	for i, evt := range own {
 		evtIDs[i] = evt.ID
 	}
-	reported := b.sendStatuses(ctx, roomID, room, evtIDs)
-	through := b.readThrough(ctx, roomID, room)
+	reported := b.sendStatuses(ctx, mxRoomID, room, evtIDs)
+	through := b.readThrough(ctx, mxRoomID, room)
 	out := make(map[id.EventID]core.Delivery, len(own))
 	for _, evt := range own {
 		d := core.DeliverySent
@@ -199,7 +199,7 @@ func (b *Backend) deliveryStatuses(ctx context.Context, roomID id.RoomID, evts [
 }
 
 // handleSendStatus relays a live MSS event about an own message.
-func (b *Backend) handleSendStatus(ctx context.Context, roomID id.RoomID, evt *database.Event) {
+func (b *Backend) handleSendStatus(ctx context.Context, mxRoomID id.RoomID, evt *database.Event) {
 	if evt.RelatesTo == "" {
 		return
 	}
@@ -207,20 +207,20 @@ func (b *Backend) handleSendStatus(ctx context.Context, roomID id.RoomID, evt *d
 	if d == core.DeliveryNone {
 		return
 	}
-	room := b.deliveryRoom(ctx, roomID)
+	room := b.deliveryRoom(ctx, mxRoomID)
 	if room == nil || !room.bots[evt.Sender] {
 		return
 	}
-	target, err := b.cli.DB.Event.GetByID(ctx, roomID, evt.RelatesTo)
+	target, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, evt.RelatesTo)
 	if err != nil || target == nil || target.Sender != b.UserID() {
 		return
 	}
-	b.emit(ui.MessageDeliveryMsg{ChannelID: string(roomID), TS: b.idx.put(target), Delivery: d})
+	b.emit(ui.MessageDeliveryMsg{RoomID: string(mxRoomID), TS: b.idx.put(target), Delivery: d})
 }
 
 // handleReceipts relays a sync's read receipts from recipients as the
 // latest message they have read through.
-func (b *Backend) handleReceipts(ctx context.Context, roomID id.RoomID, receipts map[id.EventID][]*database.Receipt) {
+func (b *Backend) handleReceipts(ctx context.Context, mxRoomID id.RoomID, receipts map[id.EventID][]*database.Receipt) {
 	me := b.UserID()
 	var room *deliveryRoom
 	through := ""
@@ -230,20 +230,20 @@ func (b *Backend) handleReceipts(ctx context.Context, roomID id.RoomID, receipts
 				continue
 			}
 			if room == nil {
-				if room = b.deliveryRoom(ctx, roomID); room == nil {
+				if room = b.deliveryRoom(ctx, mxRoomID); room == nil {
 					return
 				}
 			}
 			if !room.counts(r.UserID, me) {
 				continue
 			}
-			if ts, ok := b.tsForEvent(ctx, roomID, evtID); ok && ts > through {
+			if ts, ok := b.tsForEvent(ctx, mxRoomID, evtID); ok && ts > through {
 				through = ts
 			}
 			break
 		}
 	}
 	if through != "" {
-		b.emit(ui.MessagesReadMsg{ChannelID: string(roomID), ThroughTS: through})
+		b.emit(ui.MessagesReadMsg{RoomID: string(mxRoomID), ThroughTS: through})
 	}
 }

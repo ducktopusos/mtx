@@ -22,7 +22,7 @@ func TestTransparentSelectedCardKeepsTint(t *testing.T) {
 	m := New(map[string]string{"U1": "alice"}, "U9")
 	m.focused = true
 	lines := m.renderCard(core.ThreadSummary{
-		ChannelName: "general", ChannelType: "private", ParentUserID: "U1",
+		RoomName: "general", RoomType: "private", ParentUserID: "U1",
 		ParentText: "hello *bold* world", ParentTS: "1700000000.000100",
 		ReplyCount: 2, Unread: true,
 	}, 60, true)

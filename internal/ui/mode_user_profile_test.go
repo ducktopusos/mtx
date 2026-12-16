@@ -92,7 +92,7 @@ func TestUserProfileKey_RejectionToast(t *testing.T) {
 	apps := make([]*App, len(cases))
 	cmds := make([]tea.Cmd, len(cases))
 	for i, tc := range cases {
-		a := newTestApp(t, withChannels(), withMessages(tc.msgs...), withActiveChannel(""))
+		a := newTestApp(t, withRooms(), withMessages(tc.msgs...), withActiveRoom(""))
 		a.focusedPanel = PanelMessages
 
 		_, cmds[i] = a.Update(keyPress('K'))

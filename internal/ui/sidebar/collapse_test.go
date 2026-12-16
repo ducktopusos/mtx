@@ -7,36 +7,36 @@ import (
 	"mtx/internal/cache"
 )
 
-func TestNew_DefaultCollapsesChannelsSection(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
+func TestNew_DefaultCollapsesRoomsSection(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
 		{ID: "D1", Name: "alice", Type: "dm"},
 	})
-	if !m.IsCollapsed("Channels") {
-		t.Errorf("Channels section should be collapsed by default")
+	if !m.IsCollapsed("Rooms") {
+		t.Errorf("Rooms section should be collapsed by default")
 	}
-	if m.IsCollapsed("Direct Messages") {
-		t.Errorf("Direct Messages section should be expanded by default")
+	if m.IsCollapsed("People") {
+		t.Errorf("People section should be expanded by default")
 	}
 	view := m.View(20, 30)
 	if strings.Contains(view, "general") {
-		t.Errorf("collapsed Channels section should hide its rows; view contained 'general':\n%s", view)
+		t.Errorf("collapsed Rooms section should hide its rows; view contained 'general':\n%s", view)
 	}
 	if !strings.Contains(view, "alice") {
-		t.Errorf("expanded Direct Messages section should show its rows; view did not contain 'alice':\n%s", view)
+		t.Errorf("expanded People section should show its rows; view did not contain 'alice':\n%s", view)
 	}
 }
 
 func TestNavigation_SkipsCollapsedSectionItems(t *testing.T) {
-	// Two sections both with channels. Collapse one and verify j/k
+	// Two sections both with rooms. Collapse one and verify j/k
 	// never lands on its hidden children.
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
 		{ID: "D1", Name: "alice", Type: "dm"},
 	})
-	// Default: Channels collapsed, DM expanded.
-	// Walk from Threads forward and collect all channel IDs we land on.
+	// Default: Rooms collapsed, DM expanded.
+	// Walk from Threads forward and collect all room IDs we land on.
 	visited := map[string]bool{}
 	for i := 0; i < 20; i++ {
 		if id := m.SelectedID(); id != "" {
@@ -45,7 +45,7 @@ func TestNavigation_SkipsCollapsedSectionItems(t *testing.T) {
 		m.MoveDown()
 	}
 	if visited["C1"] || visited["C2"] {
-		t.Errorf("collapsed Channels section's items should not be visited; got %v", visited)
+		t.Errorf("collapsed Rooms section's items should not be visited; got %v", visited)
 	}
 	if !visited["D1"] {
 		t.Errorf("expanded DM section's item should be reachable; got %v", visited)
@@ -53,12 +53,12 @@ func TestNavigation_SkipsCollapsedSectionItems(t *testing.T) {
 }
 
 func TestCollapsedHeader_ShowsAggregateUnreadBadge(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
 	})
 	// After the read-state sync rewrite, the aggregate counts
-	// channels-with-unreads (not the sum of per-channel counts), and
+	// rooms-with-unreads (not the sum of per-room counts), and
 	// the DB (read via readStateReader) is the source of truth.
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -66,28 +66,28 @@ func TestCollapsedHeader_ShowsAggregateUnreadBadge(t *testing.T) {
 			"C2": {HasUnread: true},
 		}
 	})
-	// Channels is collapsed by default; aggregate badge should count 2.
+	// Rooms is collapsed by default; aggregate badge should count 2.
 	view := m.View(15, 30)
 	if !strings.Contains(view, "•2") {
 		t.Errorf("collapsed header should show aggregate badge •2, got:\n%s", view)
 	}
-	// Expand, the badge disappears (per-channel dots take over).
-	m.ToggleCollapse("Channels")
+	// Expand, the badge disappears (per-room dots take over).
+	m.ToggleCollapse("Rooms")
 	view = m.View(15, 30)
 	if strings.Contains(view, "•2") {
 		t.Errorf("expanded header should not carry an aggregate badge:\n%s", view)
 	}
 }
 
-// Opening a channel inside a collapsed section shows that row alone
+// Opening a room inside a collapsed section shows that row alone
 // under the header; the section stays collapsed.
 func TestSelectByID_RevealsOnlyThatRow(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "deploys", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "deploys", Type: "room"},
 	})
 	m.SelectByID("C1")
-	if !m.IsCollapsed("Channels") {
+	if !m.IsCollapsed("Rooms") {
 		t.Error("SelectByID should not expand the collapsed section")
 	}
 	if m.SelectedID() != "C1" {
@@ -95,15 +95,15 @@ func TestSelectByID_RevealsOnlyThatRow(t *testing.T) {
 	}
 	view := m.View(20, 30)
 	if !strings.Contains(view, "general") || strings.Contains(view, "deploys") {
-		t.Errorf("only the opened channel should show:\n%s", view)
+		t.Errorf("only the opened room should show:\n%s", view)
 	}
 	// Once active it stays, and the previous active one hides again.
-	m.SetActiveChannelID("C1")
+	m.SetActiveRoomID("C1")
 	m.SelectByID("C2")
-	m.SetActiveChannelID("C2")
+	m.SetActiveRoomID("C2")
 	view = m.View(20, 30)
 	if strings.Contains(view, "general") || !strings.Contains(view, "deploys") {
-		t.Errorf("only the active channel should show:\n%s", view)
+		t.Errorf("only the active room should show:\n%s", view)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestSelectByID_RevealsOnlyThatRow(t *testing.T) {
 // Matrix mode the collapse state lives in `collapseByID`, so Ctrl+T into
 // a collapsed Matrix section did nothing.
 func TestSelectByID_RevealsInCollapsedSection_MatrixMode(t *testing.T) {
-	items := []ChannelItem{{ID: "C1", Name: "general", Type: "channel", Section: "A"}}
+	items := []RoomItem{{ID: "C1", Name: "general", Type: "room", Section: "A"}}
 	provider := &fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "A", Name: "Alerts", Type: "standard"}},
@@ -136,17 +136,17 @@ func TestSelectByID_RevealsInCollapsedSection_MatrixMode(t *testing.T) {
 }
 
 func TestStartCollapsed(t *testing.T) {
-	items := []ChannelItem{
+	items := []RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm"},
-		{ID: "C1", Name: "general", Type: "channel", Section: "A"},
+		{ID: "C1", Name: "general", Type: "room", Section: "A"},
 	}
 	m := New(items)
 	m.SetStartCollapsed(true)
-	if !m.IsCollapsed("Direct Messages") {
+	if !m.IsCollapsed("People") {
 		t.Error("config mode: DMs should start collapsed")
 	}
-	m.ToggleCollapse("Direct Messages")
-	if m.IsCollapsed("Direct Messages") {
+	m.ToggleCollapse("People")
+	if m.IsCollapsed("People") {
 		t.Error("first toggle should expand a section that started collapsed")
 	}
 
@@ -167,10 +167,10 @@ func TestStartCollapsed(t *testing.T) {
 func TestShowUnreadInCollapsed(t *testing.T) {
 	state := map[string]cache.ReadState{}
 	newModel := func(show bool) Model {
-		m := New([]ChannelItem{
-			{ID: "C1", Name: "general", Type: "channel"},
-			{ID: "C2", Name: "deploys", Type: "channel"},
-			{ID: "C3", Name: "quiet", Type: "channel", IsMuted: true},
+		m := New([]RoomItem{
+			{ID: "C1", Name: "general", Type: "room"},
+			{ID: "C2", Name: "deploys", Type: "room"},
+			{ID: "C3", Name: "quiet", Type: "room", IsMuted: true},
 		})
 		m.SetReadStateReader(func() map[string]cache.ReadState { return state })
 		m.SetShowUnreadInCollapsed(show)
@@ -187,27 +187,27 @@ func TestShowUnreadInCollapsed(t *testing.T) {
 	m := newModel(true)
 	view := m.View(20, 30)
 	if !strings.Contains(view, "deploys") {
-		t.Errorf("unread 'deploys' should show in collapsed Channels:\n%s", view)
+		t.Errorf("unread 'deploys' should show in collapsed Rooms:\n%s", view)
 	}
 	if strings.Contains(view, "general") || strings.Contains(view, "quiet") {
-		t.Errorf("read and muted channels should stay hidden:\n%s", view)
+		t.Errorf("read and muted rooms should stay hidden:\n%s", view)
 	}
 	// The row is navigable, and selecting it does not expand the section.
 	m.SelectByID("C2")
-	if m.SelectedID() != "C2" || !m.IsCollapsed("Channels") {
-		t.Errorf("SelectByID: selected=%q collapsed=%v", m.SelectedID(), m.IsCollapsed("Channels"))
+	if m.SelectedID() != "C2" || !m.IsCollapsed("Rooms") {
+		t.Errorf("SelectByID: selected=%q collapsed=%v", m.SelectedID(), m.IsCollapsed("Rooms"))
 	}
 
 	// Read state flips arrive through Invalidate; the row follows them.
 	state["C1"] = cache.ReadState{HasUnread: true}
 	state["C2"] = cache.ReadState{}
-	m.SetActiveChannelID("C2") // being read: stays shown
+	m.SetActiveRoomID("C2") // being read: stays shown
 	m.Invalidate()
 	view = m.View(20, 30)
 	if !strings.Contains(view, "general") || !strings.Contains(view, "deploys") {
 		t.Errorf("new unread 'general' and active 'deploys' should show:\n%s", view)
 	}
-	m.SetActiveChannelID("C1")
+	m.SetActiveRoomID("C1")
 	if view = m.View(20, 30); strings.Contains(view, "deploys") {
 		t.Errorf("read, inactive 'deploys' should hide again:\n%s", view)
 	}
@@ -217,7 +217,7 @@ func TestShowUnreadInCollapsed(t *testing.T) {
 // draw a row the user cannot select.
 func TestShowUnreadInCollapsed_DrawsOnlyNavRows(t *testing.T) {
 	state := map[string]cache.ReadState{}
-	m := New([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: "general", Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return state })
 	m.SetShowUnreadInCollapsed(true)
 	_ = m.View(20, 30)
@@ -235,9 +235,9 @@ func TestShowUnreadInCollapsed_DrawsOnlyNavRows(t *testing.T) {
 
 func TestShowUnreadInCollapsed_CursorFallsBackToHeader(t *testing.T) {
 	state := map[string]cache.ReadState{"C2": {HasUnread: true}}
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "deploys", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "deploys", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return state })
 	m.SetShowUnreadInCollapsed(true)
@@ -248,7 +248,7 @@ func TestShowUnreadInCollapsed_CursorFallsBackToHeader(t *testing.T) {
 
 	state["C2"] = cache.ReadState{} // read elsewhere
 	m.Invalidate()
-	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Channels" {
-		t.Errorf("cursor should fall back to the Channels header, got name=%q ok=%v", name, ok)
+	if name, ok := m.IsSectionHeaderSelected(); !ok || name != "Rooms" {
+		t.Errorf("cursor should fall back to the Rooms header, got name=%q ok=%v", name, ok)
 	}
 }

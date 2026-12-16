@@ -34,7 +34,7 @@ import (
 // reports a real value. absoluteWindowSixelPlacements is only meaningful
 // after a render, same precondition as ChromeHeight's own doc comment.
 func primeChromeHeight(a *App, width, height int) {
-	a.messagepane.SetChannel("general", "")
+	a.messagepane.SetRoom("general", "")
 	_ = a.messagepane.ViewBare(height, width)
 }
 
@@ -549,7 +549,7 @@ func TestEarlyFallbackPublishesEmptySixelFrame(t *testing.T) {
 // the modal closes.
 func TestCollectSixelPlacements_WithheldWhileAModalIsOpen(t *testing.T) {
 	for name, modal := range map[string]struct{ open, close func(a *App) }{
-		"channel finder": {func(a *App) { a.channelFinder.Open() }, func(a *App) { a.channelFinder.Close() }},
+		"room finder":    {func(a *App) { a.roomFinder.Open() }, func(a *App) { a.roomFinder.Close() }},
 		"help":           {func(a *App) { a.help.Open() }, func(a *App) { a.help.Close() }},
 		"theme switcher": {func(a *App) { a.themeSwitcher.Open() }, func(a *App) { a.themeSwitcher.Close() }},
 		"user profile": {

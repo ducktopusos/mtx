@@ -3,7 +3,7 @@
 // Thread-region renderer for App.View (Phase 6h).
 //
 // The thread region is the rightmost column when threadVisible
-// and threadWidth > 0. Same split-render pattern as the channel
+// and threadWidth > 0. Same split-render pattern as the room
 // messages panel: bordered top region (replies + sides + top
 // edge) cached on threadPanel.Version; bottom region (compose +
 // sides + bottom edge) rendered fresh each frame so threadCompose
@@ -60,7 +60,7 @@ func (a *App) renderThreadRegion(frame panelLayoutFrame, themeVer int64) string 
 	}
 	threadComposeSpacer := lipgloss.NewStyle().Background(styles.Background).Width(threadWidth - 2).Render("")
 	threadComposeView = threadComposeSpacer + "\n" + threadComposeView
-	// Unlike the channel pane's typing row, no row is reserved for
+	// Unlike the room pane's typing row, no row is reserved for
 	// this: it appears only while an app is working on this thread.
 	statusLine := a.renderThreadBotStatusLine(threadWidth - 2)
 	statusRows := 0
@@ -68,7 +68,7 @@ func (a *App) renderThreadRegion(frame panelLayoutFrame, themeVer int64) string 
 		statusRows = lipgloss.Height(statusLine)
 	}
 	// The draft preview goes between the status line and the spacer,
-	// sized as in the channel pane (no typing row here).
+	// sized as in the room pane (no typing row here).
 	inner := contentHeight - 2
 	room := inner - lipgloss.Height(threadComposeView) - 3
 	if statusLine != "" {
@@ -93,7 +93,7 @@ func (a *App) renderThreadRegion(frame panelLayoutFrame, themeVer int64) string 
 	// replies, then the compose region through to the bottom border at
 	// contentHeight-1 (no typing row is reserved in the thread pane).
 	// Recorded after the minimum clamp and in PanelAt's paneY frame
-	// (top border subtracted), mirroring the channel pane's compose
+	// (top border subtracted), mirroring the room pane's compose
 	// top.
 	a.layout.SetThreadComposeTop(threadContentHeight)
 	a.layout.SetThreadPopup(threadContentHeight+statusRows+previewRows+1, popupRows)
@@ -130,7 +130,7 @@ func (a *App) renderThreadBotStatusLine(width int) string {
 	if !a.typing.Enabled() {
 		return ""
 	}
-	statuses := a.typing.ThreadBotStatuses(a.threadPanel.ChannelID(), a.threadPanel.ThreadTS())
+	statuses := a.typing.ThreadBotStatuses(a.threadPanel.RoomID(), a.threadPanel.ThreadTS())
 	if len(statuses) == 0 {
 		return ""
 	}

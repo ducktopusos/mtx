@@ -204,7 +204,7 @@ func TestDeliveryLive(t *testing.T) {
 	f.b.handleReceipts(f.ctx, dlvRoom, map[id.EventID][]*database.Receipt{
 		"$g": {f.receipt(dlvGhost, "$g")},
 	})
-	want := ui.MessagesReadMsg{ChannelID: string(dlvRoom), ThroughTS: makeTS(g)}
+	want := ui.MessagesReadMsg{RoomID: string(dlvRoom), ThroughTS: makeTS(g)}
 	if msgs := f.msgs(); len(msgs) != 1 || msgs[0] != want {
 		t.Fatalf("ghost receipt: got %v, want [%v]", msgs, want)
 	}
@@ -216,7 +216,7 @@ func TestDeliveryLive(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("status events: got %v, want one update", msgs)
 	}
-	if m, ok := msgs[0].(ui.MessageDeliveryMsg); !ok || m.Delivery != core.DeliveryDelivered || m.ChannelID != string(dlvRoom) {
+	if m, ok := msgs[0].(ui.MessageDeliveryMsg); !ok || m.Delivery != core.DeliveryDelivered || m.RoomID != string(dlvRoom) {
 		t.Errorf("status event: got %#v, want $m1 delivered", msgs[0])
 	}
 }

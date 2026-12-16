@@ -24,13 +24,13 @@ import (
 // implementation built via NewReactionService with a nil component
 // silently no-ops that operation.
 type ReactionService interface {
-	// Add adds emoji to messageTS in channelID. Returns an error if
+	// Add adds emoji to messageTS in roomID. Returns an error if
 	// the Matrix API call fails; App turns that into a status-bar toast.
-	Add(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
+	Add(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error
 
 	// Remove removes the current user's emoji reaction from messageTS
-	// in channelID.
-	Remove(channelID ids.ChannelID, messageTS ids.MessageTS, emoji string) error
+	// in roomID.
+	Remove(roomID ids.RoomID, messageTS ids.MessageTS, emoji string) error
 
 	// LoadFrecent returns up to limit emoji entries from the user's
 	// recent-use history, ordered by frecency. May return nil; the
@@ -53,13 +53,13 @@ type InteractionService interface {
 	// PressAttachmentAction presses a legacy attachment button, echoing
 	// action back as received (chat.attachmentAction). serviceID is the
 	// posting app's bot ID.
-	PressAttachmentAction(channelID ids.ChannelID, messageTS ids.MessageTS,
+	PressAttachmentAction(roomID ids.RoomID, messageTS ids.MessageTS,
 		attachmentID int, callbackID, serviceID string, action blocks.LegacyAction, ephemeral bool) error
 
 	// PressBlockAction presses a Block Kit button on a message
 	// (blocks.actions) in workspace teamID. serviceID is the posting app's
 	// bot ID. The app usually answers by editing the message.
-	PressBlockAction(teamID string, channelID ids.ChannelID, messageTS ids.MessageTS, serviceID, blockID string, action blocks.ActionElement) error
+	PressBlockAction(teamID string, roomID ids.RoomID, messageTS ids.MessageTS, serviceID, blockID string, action blocks.ActionElement) error
 }
 
 // CommandService runs Matrix slash commands and exposes the workspace's
@@ -71,11 +71,11 @@ type InteractionService interface {
 // Build one with NewCommandService.
 type CommandService interface {
 	// Run executes command ("/giphy", with its slash, lowercased) with
-	// args in channelID of workspace teamID — the one the command was
+	// args in roomID of workspace teamID — the one the command was
 	// typed in, which the user may have switched away from since — in
 	// threadTS's thread when threadTS is set.
 	// args is wire-form text (<@U…>, <#C…|name>); "" for none.
-	Run(teamID string, channelID ids.ChannelID, threadTS ids.ThreadTS, command, args string) error
+	Run(teamID string, roomID ids.RoomID, threadTS ids.ThreadTS, command, args string) error
 
 	// List returns the active workspace's slash commands, the slice
 	// published at connect. It does not block and it does not copy:
@@ -117,28 +117,28 @@ type DraftService interface {
 // NewThreadService from a ThreadServiceFuncs struct so unused
 // methods can be left nil without trailing positional nils.
 type ThreadService interface {
-	// Fetch retrieves replies for threadTS in channelID from Matrix.
+	// Fetch retrieves replies for threadTS in roomID from Matrix.
 	// Returns a Msg (typically ThreadRepliesLoadedMsg).
-	Fetch(channelID ids.ChannelID, threadTS ids.ThreadTS) Msg
+	Fetch(roomID ids.RoomID, threadTS ids.ThreadTS) Msg
 
 	// CacheRead returns cached replies (or nil) so the thread panel
 	// can populate without waiting for the network. A non-empty
 	// return causes immediate render; the subsequent Fetch result
 	// overwrites with authoritative data.
-	CacheRead(channelID ids.ChannelID, threadTS ids.ThreadTS) []MessageItem
+	CacheRead(roomID ids.RoomID, threadTS ids.ThreadTS) []MessageItem
 
 	// Mark marks the thread as read on Matrix's servers
 	// (subscriptions.thread.mark) and, on success, advances the local
-	// thread_subscriptions cursor. channelID is the parent channel,
+	// thread_subscriptions cursor. roomID is the parent room,
 	// threadTS is the parent message ts, ts is the latest reply ts the
 	// user has now seen. Returns a Cmd yielding ThreadMarkedLocalMsg.
-	Mark(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd
+	Mark(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) Cmd
 
-	// SendReply posts a reply to threadTS in channelID. When broadcast
-	// is true the reply is also posted to the parent channel feed
+	// SendReply posts a reply to threadTS in roomID. When broadcast
+	// is true the reply is also posted to the parent room feed
 	// (reply_broadcast=true). Returns a Msg (typically
 	// ThreadReplySentMsg or ThreadReplySendFailedMsg).
-	SendReply(channelID ids.ChannelID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
+	SendReply(roomID ids.RoomID, threadTS ids.ThreadTS, text string, broadcast bool) Msg
 
 	// ListFetch loads the involved-threads list for the workspace
 	// (Matrix subscriptions.list). Returns a Msg (typically
@@ -160,10 +160,10 @@ type ThreadService interface {
 
 	// ThreadLastRead returns the thread's own last-read cursor from
 	// thread_subscriptions so the thread panel can render a "── new ──"
-	// boundary. The parent channel's cursor is NOT a substitute: plain
+	// boundary. The parent room's cursor is NOT a substitute: plain
 	// thread replies never advance it, so it is systematically stale and
 	// puts the divider too early. Optional; "" disables the boundary.
-	ThreadLastRead(channelID ids.ChannelID, threadTS ids.ThreadTS) string
+	ThreadLastRead(roomID ids.RoomID, threadTS ids.ThreadTS) string
 }
 
 // ActivityService is the App's interface to Matrix's Activity feed
@@ -180,7 +180,7 @@ type ActivityService interface {
 	Fetch(teamID ids.TeamID, limit int, unreadOnly bool) Msg
 
 	// Hydrate fetches message bodies for the Activity page's refs
-	// (activity.feed returns refs only). refs maps channel ID to the
+	// (activity.feed returns refs only). refs maps room ID to the
 	// wanted message timestamps. Returns a Msg (typically
 	// ActivityBodiesLoadedMsg), or nil when there's nothing to fetch.
 	Hydrate(teamID ids.TeamID, refs map[string][]string) Msg
@@ -199,136 +199,136 @@ type ActivityService interface {
 // returns an unsupported error; other nil components silently no-op
 // (returning nil Msg or ("", nil) for Permalink).
 type MessageService interface {
-	// Send posts a message to channelID.
+	// Send posts a message to roomID.
 	// Returns a Msg (typically MessageSentMsg or
 	// MessageSendFailedMsg).
-	Send(channelID ids.ChannelID, text string) Msg
+	Send(roomID ids.RoomID, text string) Msg
 
 	// Reply sends a direct reply to replyToTS.
 	// Returns a Msg (typically MessageSentMsg or MessageSendFailedMsg).
-	Reply(channelID ids.ChannelID, replyToTS ids.MessageTS, text string) Msg
+	Reply(roomID ids.RoomID, replyToTS ids.MessageTS, text string) Msg
 
-	// Forward posts the source message's permalink to destinationChannelID
+	// Forward posts the source message's permalink to destinationRoomID
 	// with Matrix's native preview. teamID is captured when forwarding begins,
 	// not read from the active workspace when this synchronous call executes.
 	// Callers run it off the Update loop; it does not produce send/compose events.
 	// On success, returns the actual posted timestamp and permalink text.
 	// threadTS is the source's thread when it is a reply (see Permalink).
-	Forward(ctx context.Context, teamID string, sourceChannelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationChannelID ids.ChannelID) (ForwardResult, error)
+	Forward(ctx context.Context, teamID string, sourceRoomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS, destinationRoomID ids.RoomID) (ForwardResult, error)
 
 	// Edit dispatches chat.update for the message identified by
-	// (channelID, ts), replacing its text with newText.
+	// (roomID, ts), replacing its text with newText.
 	// Returns a Msg (typically MessageEditedMsg).
-	Edit(channelID ids.ChannelID, ts ids.MessageTS, newText string) Msg
+	Edit(roomID ids.RoomID, ts ids.MessageTS, newText string) Msg
 
 	// Delete dispatches chat.delete for the message identified by
-	// (channelID, ts). Returns a Msg (typically MessageDeletedMsg).
-	Delete(channelID ids.ChannelID, ts ids.MessageTS) Msg
+	// (roomID, ts). Returns a Msg (typically MessageDeletedMsg).
+	Delete(roomID ids.RoomID, ts ids.MessageTS) Msg
 
 	// RemoveAttachment dispatches chat.deleteAttachment: it removes the
 	// legacy attachment (link preview) numbered attachmentID from the
-	// message identified by (channelID, ts). teamID is the workspace the
+	// message identified by (roomID, ts). teamID is the workspace the
 	// key was pressed in, which the user may have switched away from
 	// since; it, not the active workspace, names the client to use.
 	// Returns a Msg (typically AttachmentRemovedMsg) whose error is
 	// *AttachmentRefusedError when the preview was certainly not removed.
 	// Never retried.
-	RemoveAttachment(teamID string, channelID ids.ChannelID, ts ids.MessageTS, attachmentID int) Msg
+	RemoveAttachment(teamID string, roomID ids.RoomID, ts ids.MessageTS, attachmentID int) Msg
 
-	// MarkUnread marks a channel or thread as unread.
+	// MarkUnread marks a room or thread as unread.
 	// subscriptions.thread.mark (when threadTS != "") with the
 	// rolled-back boundaryTS. unreadCount is forwarded to the result
 	// for the sidebar's badge update. Returns a Msg (typically
 	// MessageMarkedUnreadMsg).
-	MarkUnread(channelID ids.ChannelID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg
+	MarkUnread(roomID ids.RoomID, threadTS ids.ThreadTS, boundaryTS ids.MessageTS, unreadCount int) Msg
 
 	// Permalink resolves the Matrix permalink URL for the message
-	// identified by (channelID, ts). Used by the copy-permalink
+	// identified by (roomID, ts). Used by the copy-permalink
 	// keybind. threadTS is the message's thread when it is a reply
-	// (empty, or ts itself, for a channel message): where Matrix refuses
+	// (empty, or ts itself, for a room message): where Matrix refuses
 	// the API call (Enterprise Grid) the link is built locally, and a
 	// reply's link needs its thread. Synchronous (HTTP); callers wrap in a
 	// goroutine to avoid blocking the Update loop.
-	Permalink(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
+	Permalink(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error)
 }
 
-// ChannelService is the App's interface to the Matrix channels API,
-// the local SQLite channel cache, and per-channel session bookkeeping
+// RoomService is the App's interface to the Matrix rooms API,
+// the local SQLite room cache, and per-room session bookkeeping
 // (visit timestamps, navigation-history lookups, membership fetches).
 // Implementations are wired by cmd/mtx/main.go.
 //
 // Largest service in the App. Mixes three concerns that happen to
-// share the channel-as-domain-object boundary:
+// share the room-as-domain-object boundary:
 //   - Matrix API: Fetch, FetchOlder, MarkRead, Join.
 //   - Local cache: ReadCache, SyncedAt.
 //   - Session bookkeeping: Lookup, RecordVisit, MembershipFetch.
 //
 // All methods are best-effort and nil-safe at the adapter level.
-type ChannelService interface {
-	// Fetch loads the most-recent messages for channelID from Matrix.
-	// channelName is for log context. Returns a Msg (typically
+type RoomService interface {
+	// Fetch loads the most-recent messages for roomID from Matrix.
+	// roomName is for log context. Returns a Msg (typically
 	// MessagesLoadedMsg).
-	Fetch(channelID ids.ChannelID, channelName string) Msg
+	Fetch(roomID ids.RoomID, roomName string) Msg
 
 	// FetchOlder loads messages older than oldestTS for the
-	// channel-history backfill triggered by scroll-past-top.
+	// room-history backfill triggered by scroll-past-top.
 	// Returns a Msg (typically OlderMessagesLoadedMsg).
-	FetchOlder(channelID ids.ChannelID, oldestTS ids.MessageTS) Msg
+	FetchOlder(roomID ids.RoomID, oldestTS ids.MessageTS) Msg
 
 	// FetchAround loads a history window centered on ts for
 	// jump-to-message navigation. Returns a Msg (typically
 	// MessagesAroundLoadedMsg).
-	FetchAround(channelID ids.ChannelID, ts ids.MessageTS) Msg
+	FetchAround(roomID ids.RoomID, ts ids.MessageTS) Msg
 
-	// ReadCache returns the local-cache snapshot of channelID's
+	// ReadCache returns the local-cache snapshot of roomID's
 	// recent messages, or nil if no cache exists. Used by
-	// ChannelSelectedMsg's tiered render policy.
-	ReadCache(channelID ids.ChannelID) []MessageItem
+	// RoomSelectedMsg's tiered render policy.
+	ReadCache(roomID ids.RoomID) []MessageItem
 
-	// ReadCacheRange returns the local-cache snapshot of channelID's
+	// ReadCacheRange returns the local-cache snapshot of roomID's
 	// messages with oldestTS <= ts <= newestTS (an empty newestTS has
 	// no upper bound), oldest first, or nil. Unlike ReadCache it is not
 	// the most recent page, so a pane can be reloaded across exactly
 	// the history it has loaded (used when a suppression rule is
 	// removed). It enriches every row, so call it from a Cmd.
-	ReadCacheRange(channelID ids.ChannelID, oldestTS, newestTS ids.MessageTS) []MessageItem
+	ReadCacheRange(roomID ids.RoomID, oldestTS, newestTS ids.MessageTS) []MessageItem
 
-	// SyncedAt returns the unix-seconds timestamp of the channel's
+	// SyncedAt returns the unix-seconds timestamp of the room's
 	// last authoritative cache-from-network sync, or 0 if never
-	// synced. Used by ChannelSelectedMsg's tiered render policy to
+	// synced. Used by RoomSelectedMsg's tiered render policy to
 	// decide between cache-only, cache-and-verify, and spinner-only
 	// render.
-	SyncedAt(channelID ids.ChannelID) int64
+	SyncedAt(roomID ids.RoomID) int64
 
-	// MarkRead marks channelID read through the given message.
-	// to bring the channel's last_read_ts up to ts. Used by Tier 1
-	// of ChannelSelectedMsg when cache is provably fresh. Returns
-	// a Msg (typically ChannelMarkedReadMsg).
-	MarkRead(channelID ids.ChannelID, ts ids.MessageTS) Msg
+	// MarkRead marks roomID read through the given message.
+	// to bring the room's last_read_ts up to ts. Used by Tier 1
+	// of RoomSelectedMsg when cache is provably fresh. Returns
+	// a Msg (typically RoomMarkedReadMsg).
+	MarkRead(roomID ids.RoomID, ts ids.MessageTS) Msg
 
-	// Lookup returns metadata (name, channelType) for channelID, or
-	// ok=false if the channel is no longer available in the active
+	// Lookup returns metadata (name, roomType) for roomID, or
+	// ok=false if the room is no longer available in the active
 	// workspace. Used by navHistoryStore.Walk to skip stale entries.
-	Lookup(channelID ids.ChannelID) (name, channelType string, ok bool)
+	Lookup(roomID ids.RoomID) (name, roomType string, ok bool)
 
-	// Join joins channelID. channelName is
-	// for log context. Returns a Msg (typically ChannelJoinedMsg
-	// or ChannelJoinFailedMsg).
-	Join(channelID ids.ChannelID, channelName string) Msg
+	// Join joins roomID. roomName is
+	// for log context. Returns a Msg (typically RoomJoinedMsg
+	// or RoomJoinFailedMsg).
+	Join(roomID ids.RoomID, roomName string) Msg
 
-	// Leave leaves channelID. channelName is for log context. Returns a
-	// Msg (typically ChannelLeftMsg or ChannelLeaveFailedMsg).
-	Leave(channelID ids.ChannelID, channelName string) Msg
+	// Leave leaves roomID. roomName is for log context. Returns a
+	// Msg (typically RoomLeftMsg or RoomLeaveFailedMsg).
+	Leave(roomID ids.RoomID, roomName string) Msg
 
-	// RecordVisit persists a visit to channelID (SQLite write +
+	// RecordVisit persists a visit to roomID (SQLite write +
 	// WorkspaceContext last-visited map update). Fired once per
-	// ChannelSelectedMsg regardless of FromHistory.
-	RecordVisit(channelID ids.ChannelID)
+	// RoomSelectedMsg regardless of FromHistory.
+	RecordVisit(roomID ids.RoomID)
 
 	// MembershipFetch asks membership.Manager to ensure-fresh the
-	// member set for channelID. Fire-and-forget; results arrive
-	// asynchronously via ChannelMembershipMsg.
-	MembershipFetch(channelID ids.ChannelID)
+	// member set for roomID. Fire-and-forget; results arrive
+	// asynchronously via RoomMembershipMsg.
+	MembershipFetch(roomID ids.RoomID)
 
 	// OpenConversation opens or creates a DM for userIDs (1
 	// recipient = IM, 2-8 recipients = MPIM). Returns a Cmd whose
@@ -337,45 +337,45 @@ type ChannelService interface {
 	// reducer can drop late results from cancelled submits.
 	OpenConversation(userIDs []string, requestID uint64) Cmd
 
-	// SearchRemote asks the server which channels match query,
+	// SearchRemote asks the server which rooms match query,
 	// including ones the user has not joined, and blocks until it
 	// answers. Callers run it from a Cmd, debounced — see
-	// App.scheduleChannelSearch.
+	// App.scheduleRoomSearch.
 	//
 	// It replaced a background full-conversation scan that ran at
 	// boot on every workspace, whether or not the finder was ever
 	// opened. Returning nil (no client, or a failed request) leaves
 	// the finder showing local matches only, which is what it showed
 	// before this existed.
-	SearchRemote(query string) []ChannelFinderItem
+	SearchRemote(query string) []RoomFinderItem
 
-	// MessagingCapability probes whether channelID can be sent a
+	// MessagingCapability probes whether roomID can be sent a
 	// message at all. Returns a Cmd whose resolved Msg is
-	// ChannelMessagingCapabilityMsg. Costs a round trip, so only call
-	// it for a channel already known to be an app/bot DM.
-	MessagingCapability(channelID ids.ChannelID) Cmd
+	// RoomMessagingCapabilityMsg. Costs a round trip, so only call
+	// it for a room already known to be an app/bot DM.
+	MessagingCapability(roomID ids.RoomID) Cmd
 
-	// SetStarred stars or un-stars channelID's conversation in teamID's
+	// SetFavourite stars or un-stars roomID's conversation in teamID's
 	// workspace (stars.add / stars.remove). The team is the one the
 	// user was LOOKING at when the request was made, not whichever the
 	// backend holds active by the time the command runs. Returns a Cmd
-	// whose resolved Msg is ChannelStarSetMsg; the requesting path
+	// whose resolved Msg is RoomFavouriteSetMsg; the requesting path
 	// applies the sidebar move optimistically and reverts on the error.
-	SetStarred(teamID ids.TeamID, channelID ids.ChannelID, starred bool) Cmd
+	SetFavourite(teamID ids.TeamID, roomID ids.RoomID, favourite bool) Cmd
 
-	// Info fetches channelID's details in workspace teamID (the one the
+	// Info fetches roomID's details in workspace teamID (the one the
 	// user is looking at). Blocking; callers run it from a tea.Cmd with
 	// a bounded context.
-	Info(ctx context.Context, teamID ids.TeamID, channelID ids.ChannelID) (ChannelInfo, error)
+	Info(ctx context.Context, teamID ids.TeamID, roomID ids.RoomID) (RoomInfo, error)
 }
 
-// SearchService runs message searches. SearchChannel queries the local
-// FTS cache for one channel; SearchWorkspace queries Matrix's
+// SearchService runs message searches. SearchRoom queries the local
+// FTS cache for one room; SearchWorkspace queries Matrix's
 // workspace search for the active workspace.
 type SearchService interface {
-	// SearchChannel returns a ChannelSearchResultsMsg for query in
-	// channelID's cached history.
-	SearchChannel(channelID ids.ChannelID, query string) Msg
+	// SearchRoom returns a RoomSearchResultsMsg for query in
+	// roomID's cached history.
+	SearchRoom(roomID ids.RoomID, query string) Msg
 	// SearchWorkspace returns a WorkspaceSearchResultsMsg for query
 	// across the active workspace (server-side).
 	SearchWorkspace(query string) Msg
@@ -383,10 +383,10 @@ type SearchService interface {
 
 // FileService moves files between the user and Matrix.
 type FileService interface {
-	// Upload sends attachments to channelID (threadTS for a thread
+	// Upload sends attachments to roomID (threadTS for a thread
 	// reply); caption goes on the last one. The returned Cmd yields
 	// UploadResultMsg; progress arrives separately as UploadProgressMsg.
-	Upload(channelID, threadTS, caption string, attachments []PendingAttachment) Cmd
+	Upload(roomID, threadTS, caption string, attachments []PendingAttachment) Cmd
 
 	// Download saves the auth-gated file at url locally and returns its
 	// path. name is the file's display name.
@@ -415,7 +415,7 @@ type DesktopService interface {
 
 	// SaveThread writes the thread as Markdown to the export directory
 	// and returns the file's path.
-	SaveThread(parent MessageItem, replies []MessageItem, userNames, channelNames map[string]string, channelName string) (string, error)
+	SaveThread(parent MessageItem, replies []MessageItem, userNames, roomNames map[string]string, roomName string) (string, error)
 
 	// ReportStatus mirrors the unread state onto the user's configured
 	// status command, if any.
@@ -453,9 +453,9 @@ type PresenceService interface {
 	// teamID, newest first. Blocking; call it from a tea.Cmd.
 	RecentStatuses(teamID string) ([]RecentStatus, error)
 
-	// SendTyping broadcasts a typing indicator for channelID. Called off
+	// SendTyping broadcasts a typing indicator for roomID. Called off
 	// the Update goroutine.
-	SendTyping(channelID string)
+	SendTyping(roomID string)
 }
 
 // SettingsService persists the user's display preferences.
@@ -482,12 +482,12 @@ type SuppressionService interface {
 // UnreadService reads the unread state the sidebar and workspace rail
 // render. Both methods are local reads, called at render time.
 type UnreadService interface {
-	// ChannelReadStates returns the active workspace's per-channel read
-	// state, keyed by channel ID.
-	ChannelReadStates() map[string]ReadState
+	// RoomReadStates returns the active workspace's per-room read
+	// state, keyed by room ID.
+	RoomReadStates() map[string]ReadState
 
 	// UnreadWorkspaces returns the IDs of workspaces with at least one
-	// channel their sidebar would show as unread.
+	// room their sidebar would show as unread.
 	UnreadWorkspaces() []string
 }
 

@@ -33,7 +33,7 @@ type Model struct {
 	selected          int
 	visible           bool
 	messageTS         string
-	channelID         string
+	roomID            string
 	existingReactions []string
 	emojiCtx          EmojiContext
 }
@@ -125,8 +125,8 @@ func (m *Model) SetCustomEmoji(customs map[string]string) {
 }
 
 // Open shows the picker for a specific message.
-func (m *Model) Open(channelID, messageTS string, existingReactions []string) {
-	m.channelID = channelID
+func (m *Model) Open(roomID, messageTS string, existingReactions []string) {
+	m.roomID = roomID
 	m.messageTS = messageTS
 	m.existingReactions = existingReactions
 	m.query = ""
@@ -161,9 +161,9 @@ func (m *Model) SetFrecentEmoji(entries []core.EmojiEntry) {
 	}
 }
 
-// ChannelID returns the target channel.
-func (m *Model) ChannelID() string {
-	return m.channelID
+// RoomID returns the target room.
+func (m *Model) RoomID() string {
+	return m.roomID
 }
 
 // MessageTS returns the target message timestamp.

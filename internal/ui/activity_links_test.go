@@ -16,7 +16,7 @@ func TestActivityCardLinkClickOpens(t *testing.T) {
 	a := newTestApp(t, withSize(120, 40), withView(ViewActivity), withActiveTeam("T1"))
 	item := core.ActivityItem{
 		Key: "k1", Type: "at_user", FeedTS: "1700000000.000100",
-		ChannelID: "C1", TS: "1700000000.000100", AuthorID: "U1",
+		RoomID: "C1", TS: "1700000000.000100", AuthorID: "U1",
 	}
 	a.activityView.SetItems([]core.ActivityItem{item})
 	a.activityView.SetBodies(map[string]core.ActivityMessage{
@@ -56,7 +56,7 @@ func activityLinkApp(t *testing.T) *App {
 	a.focusedPanel = PanelMessages
 	item := core.ActivityItem{
 		Key: "k1", Type: "at_user", FeedTS: "1700000000.000100",
-		ChannelID: "C1", TS: "1700000000.000100", AuthorID: "U1",
+		RoomID: "C1", TS: "1700000000.000100", AuthorID: "U1",
 	}
 	a.activityView.SetItems([]core.ActivityItem{item})
 	a.activityView.SetBodies(map[string]core.ActivityMessage{

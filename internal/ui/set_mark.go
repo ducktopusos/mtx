@@ -32,7 +32,7 @@ func (a *App) handleMarkChord(msg tea.KeyMsg) tea.Cmd {
 }
 
 // setMark records the current location under letter, with a preview
-// snapshot taken now (channel name, author display name, truncated
+// snapshot taken now (room name, author display name, truncated
 // excerpt) so the overlay can draw it offline and after a restart.
 // With no message selected nothing is recorded and the user is told
 // why. A failed persist write surfaces as a toast: an uppercase mark
@@ -40,7 +40,7 @@ func (a *App) handleMarkChord(msg tea.KeyMsg) tea.Cmd {
 // not exist.
 func (a *App) setMark(letter string) tea.Cmd {
 	if a.focusedPanel == PanelSidebar {
-		return a.setChannelMark(letter)
+		return a.setRoomMark(letter)
 	}
 	loc, ok := a.currentLocation()
 	if !ok {
@@ -50,12 +50,12 @@ func (a *App) setMark(letter string) tea.Cmd {
 		Location: loc,
 		Letter:   letter,
 	}
-	if name, chType, found := a.channels.Lookup(loc.ChannelID); found {
-		m.ChannelName = name
-		m.ChannelType = chType
+	if name, chType, found := a.rooms.Lookup(loc.RoomID); found {
+		m.RoomName = name
+		m.RoomType = chType
 	}
 	// The same order as currentLocation: the thread pane, then the
-	// Threads view, then the channel pane.
+	// Threads view, then the room pane.
 	var pane contentPane
 	switch {
 	case a.focusedPanel == PanelThread:
@@ -68,8 +68,8 @@ func (a *App) setMark(letter string) tea.Cmd {
 		if s, ok := a.threadsView.SelectedSummary(); ok {
 			m.AuthorName = a.userNameFor(s.ParentUserID)
 			m.Excerpt = truncateReason(s.ParentText, 100)
-			if m.ChannelName == "" {
-				m.ChannelName = s.ChannelName
+			if m.RoomName == "" {
+				m.RoomName = s.RoomName
 			}
 		}
 	default:
@@ -87,19 +87,19 @@ func (a *App) setMark(letter string) tea.Cmd {
 	return nil
 }
 
-// setChannelMark records the conversation highlighted in the sidebar
-// under letter: a channel-only location, so the jump opens it at the
+// setRoomMark records the conversation highlighted in the sidebar
+// under letter: a room-only location, so the jump opens it at the
 // latest message rather than at a remembered one.
-func (a *App) setChannelMark(letter string) tea.Cmd {
+func (a *App) setRoomMark(letter string) tea.Cmd {
 	item, ok := a.sidebar.SelectedItem()
 	if !ok {
 		return toastWithClear(a, "No conversation selected to mark", 2*time.Second)
 	}
 	m := Mark{
-		Location:    Location{TeamID: ids.TeamID(a.activeTeamID), ChannelID: ids.ChannelID(item.ID)},
-		Letter:      letter,
-		ChannelName: item.Name,
-		ChannelType: item.Type,
+		Location: Location{TeamID: ids.TeamID(a.activeTeamID), RoomID: ids.RoomID(item.ID)},
+		Letter:   letter,
+		RoomName: item.Name,
+		RoomType: item.Type,
 	}
 	if err := a.marks.Set(a.activeTeamID, letter, m); err != nil {
 		return toastWithClear(a, "Failed to save mark "+letter, 3*time.Second)

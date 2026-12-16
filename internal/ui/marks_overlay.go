@@ -24,7 +24,7 @@ func (a *App) SetShowJumpOverlay(b bool) {
 }
 
 // marksRows converts the active workspace's marks into overlay rows.
-// Only the preview snapshot recorded at mark time is used — no channel
+// Only the preview snapshot recorded at mark time is used — no room
 // lookup, no message fetch — so the list renders offline and right
 // after a restart. A failed table read still yields the session rows,
 // with the error.
@@ -33,11 +33,11 @@ func (a *App) marksRows() ([]marks.Row, error) {
 	rows := make([]marks.Row, 0, len(stored))
 	for _, m := range stored {
 		rows = append(rows, marks.Row{
-			Letter:      m.Letter,
-			ChannelName: m.ChannelName,
-			ChannelType: m.ChannelType,
-			AuthorName:  previewText(m.AuthorName),
-			Excerpt:     previewText(m.Excerpt),
+			Letter:     m.Letter,
+			RoomName:   m.RoomName,
+			RoomType:   m.RoomType,
+			AuthorName: previewText(m.AuthorName),
+			Excerpt:    previewText(m.Excerpt),
 		})
 	}
 	return rows, err

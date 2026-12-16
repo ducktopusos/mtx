@@ -1,6 +1,6 @@
 // internal/ui/reducer_search_test.go
 //
-// Tests for the in-channel `/` search: the ChannelSearchResultsMsg
+// Tests for the in-room `/` search: the RoomSearchResultsMsg
 // reducer (jump-to-nearest, stale-drop, no-match, off-buffer fetch),
 // n/N navigation with wrap, Esc clearing, and the ModeSearch prompt
 // (enter/cancel) flow.
@@ -26,7 +26,7 @@ func searchTestApp(t *testing.T) *App {
 	// builder set no dimensions and these tests never render.
 	a := newTestApp(t,
 		withSize(0, 0),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withMessages(
 			messages.MessageItem{TS: "1700000001.000000", Text: "deploy went fine"},
 			messages.MessageItem{TS: "1700000002.000000", Text: "lunch?"},
@@ -34,17 +34,17 @@ func searchTestApp(t *testing.T) *App {
 		),
 	)
 	// `/` searches messages from the message pane; with the sidebar
-	// focused (NewApp's default) it filters the channel list instead.
+	// focused (NewApp's default) it filters the room list instead.
 	a.focusedPanel = PanelMessages
 	return a
 }
 
-func resultsMsg(tses ...string) ChannelSearchResultsMsg {
-	return ChannelSearchResultsMsg{
-		ChannelID: "C1",
-		Query:     "deploy",
-		Terms:     []string{"deploy"},
-		TSes:      tses, // newest first
+func resultsMsg(tses ...string) RoomSearchResultsMsg {
+	return RoomSearchResultsMsg{
+		RoomID: "C1",
+		Query:  "deploy",
+		Terms:  []string{"deploy"},
+		TSes:   tses, // newest first
 	}
 }
 
@@ -65,17 +65,17 @@ func TestSearchResults_JumpsToNearestAtOrOlderThanCursor(t *testing.T) {
 
 func TestSearchResults_NoMatchesSetsStatusAndNoState(t *testing.T) {
 	app := searchTestApp(t)
-	app.Update(ChannelSearchResultsMsg{ChannelID: "C1", Query: "zzz"})
+	app.Update(RoomSearchResultsMsg{RoomID: "C1", Query: "zzz"})
 	if app.search != nil {
 		t.Fatal("no-match search should not leave active state")
 	}
 }
 
-func TestSearchResults_StaleChannelDropped(t *testing.T) {
+func TestSearchResults_StaleRoomDropped(t *testing.T) {
 	app := searchTestApp(t)
-	app.Update(ChannelSearchResultsMsg{ChannelID: "C9", Query: "deploy", TSes: []string{"1.0"}})
+	app.Update(RoomSearchResultsMsg{RoomID: "C9", Query: "deploy", TSes: []string{"1.0"}})
 	if app.search != nil {
-		t.Fatal("stale channel results applied")
+		t.Fatal("stale room results applied")
 	}
 }
 
@@ -127,7 +127,7 @@ func TestSearchEscClears(t *testing.T) {
 func TestSearchOffBufferMatchTriggersFetchAround(t *testing.T) {
 	app := searchTestApp(t)
 	var fetchedTS string
-	setChannelFetchAroundForTest(app, func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg {
+	setRoomFetchAroundForTest(app, func(roomID ids.RoomID, ts ids.MessageTS) core.Msg {
 		fetchedTS = string(ts)
 		return nil
 	})
@@ -141,10 +141,10 @@ func TestSearchOffBufferMatchTriggersFetchAround(t *testing.T) {
 
 func TestSlashEntersSearchModeAndEnterExecutes(t *testing.T) {
 	app := searchTestApp(t)
-	var gotChannel, gotQuery string
+	var gotRoom, gotQuery string
 	app.SetSearchService(core.NewSearchService(core.SearchServiceFuncs{
-		SearchChannel: func(channelID ids.ChannelID, query string) core.Msg {
-			gotChannel, gotQuery = string(channelID), query
+		SearchRoom: func(roomID ids.RoomID, query string) core.Msg {
+			gotRoom, gotQuery = string(roomID), query
 			return nil
 		},
 	}))
@@ -162,8 +162,8 @@ func TestSlashEntersSearchModeAndEnterExecutes(t *testing.T) {
 	if app.mode != ModeNormal {
 		t.Fatalf("mode after Enter = %v", app.mode)
 	}
-	if gotChannel != "C1" || gotQuery != "deploy" {
-		t.Fatalf("SearchChannel(%q, %q)", gotChannel, gotQuery)
+	if gotRoom != "C1" || gotQuery != "deploy" {
+		t.Fatalf("SearchRoom(%q, %q)", gotRoom, gotQuery)
 	}
 }
 
@@ -182,7 +182,7 @@ func TestSearchModeEscCancels(t *testing.T) {
 // Esc must clear it instead of falling through to thread/edit handling.
 func TestEscClearsNoMatchesStatus(t *testing.T) {
 	app := searchTestApp(t)
-	app.Update(ChannelSearchResultsMsg{ChannelID: "C1", Query: "zzz"})
+	app.Update(RoomSearchResultsMsg{RoomID: "C1", Query: "zzz"})
 	if app.statusbar.Search() == "" {
 		t.Fatal("precondition: no-matches status segment set")
 	}
@@ -192,15 +192,15 @@ func TestEscClearsNoMatchesStatus(t *testing.T) {
 	}
 }
 
-func TestChannelSwitchClearsNoMatchesStatus(t *testing.T) {
+func TestRoomSwitchClearsNoMatchesStatus(t *testing.T) {
 	app := searchTestApp(t)
-	app.Update(ChannelSearchResultsMsg{ChannelID: "C1", Query: "zzz"})
+	app.Update(RoomSearchResultsMsg{RoomID: "C1", Query: "zzz"})
 	if app.statusbar.Search() == "" {
 		t.Fatal("precondition: no-matches status segment set")
 	}
-	app.Update(ChannelSelectedMsg{ID: "C2", Name: "other"})
+	app.Update(RoomSelectedMsg{ID: "C2", Name: "other"})
 	if got := app.statusbar.Search(); got != "" {
-		t.Fatalf("statusbar search segment = %q after channel switch, want empty", got)
+		t.Fatalf("statusbar search segment = %q after room switch, want empty", got)
 	}
 }
 
@@ -220,12 +220,12 @@ func searchDispatch(t *testing.T, app *App, query string) tea.Cmd {
 func TestSearchClearWhilePendingDropsLateResult(t *testing.T) {
 	app := searchTestApp(t)
 	app.SetSearchService(core.NewSearchService(core.SearchServiceFuncs{
-		SearchChannel: func(channelID ids.ChannelID, query string) core.Msg {
+		SearchRoom: func(roomID ids.RoomID, query string) core.Msg {
 			return resultsMsg("1700000003.000000")
 		},
 	}))
 	cmd := searchDispatch(t, app, "deploy")
-	// User cancels (Esc / channel switch) while the query is in flight.
+	// User cancels (Esc / room switch) while the query is in flight.
 	app.clearActiveSearch()
 	for _, m := range drainCmd(cmd) {
 		app.Update(m)
@@ -241,7 +241,7 @@ func TestSearchClearWhilePendingDropsLateResult(t *testing.T) {
 func TestSearchNewDispatchSupersedesOldResult(t *testing.T) {
 	app := searchTestApp(t)
 	app.SetSearchService(core.NewSearchService(core.SearchServiceFuncs{
-		SearchChannel: func(channelID ids.ChannelID, query string) core.Msg {
+		SearchRoom: func(roomID ids.RoomID, query string) core.Msg {
 			m := resultsMsg("1700000003.000000")
 			m.Query = query
 			return m
@@ -313,7 +313,7 @@ func TestWorkspaceSearchSubmitAndResults(t *testing.T) {
 		SearchWorkspace: func(query string) core.Msg {
 			gotQuery = query
 			return WorkspaceSearchResultsMsg{Query: query, Items: []searchresults.Item{
-				{ChannelID: "C2", ChannelName: "ops", TS: "2.0", Text: "hit"},
+				{RoomID: "C2", RoomName: "ops", TS: "2.0", Text: "hit"},
 			}, Total: 1}
 		},
 	}))
@@ -326,15 +326,15 @@ func TestWorkspaceSearchSubmitAndResults(t *testing.T) {
 	if gotQuery != "q" {
 		t.Fatalf("query = %q", gotQuery)
 	}
-	if sel, ok := app.searchResults.Selected(); !ok || sel.ChannelID != "C2" {
+	if sel, ok := app.searchResults.Selected(); !ok || sel.RoomID != "C2" {
 		t.Fatalf("results not installed: %+v ok=%v", sel, ok)
 	}
 }
 
 func TestWorkspaceSearchSelectNavigates(t *testing.T) {
 	app := searchTestApp(t)
-	// Lookup hit: the channel is known to the sidebar/finder (member).
-	app.setChannelLookupFuncForTest(func(id ids.ChannelID) (string, string, bool) {
+	// Lookup hit: the room is known to the sidebar/finder (member).
+	app.setRoomLookupFuncForTest(func(id ids.RoomID) (string, string, bool) {
 		if id == "C2" {
 			return "ops", "im", true
 		}
@@ -344,22 +344,22 @@ func TestWorkspaceSearchSelectNavigates(t *testing.T) {
 	app.searchResults.HandleKey("q")
 	app.searchResults.HandleKey("enter")
 	app.searchResults.SetResults([]searchresults.Item{
-		{ChannelID: "C2", ChannelName: "ops", TS: "2.0"},
+		{RoomID: "C2", RoomName: "ops", TS: "2.0"},
 	}, 1)
 
 	_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	msgs := drainCmd(cmd)
-	var selected *ChannelSelectedMsg
+	var selected *RoomSelectedMsg
 	for _, m := range msgs {
-		if cs, ok := m.(ChannelSelectedMsg); ok {
+		if cs, ok := m.(RoomSelectedMsg); ok {
 			selected = &cs
 		}
 	}
 	if selected == nil || selected.ID != "C2" {
-		t.Fatalf("no ChannelSelectedMsg dispatched: %v", msgs)
+		t.Fatalf("no RoomSelectedMsg dispatched: %v", msgs)
 	}
 	if selected.Name != "ops" || selected.Type != "im" {
-		t.Fatalf("ChannelSelectedMsg not resolved via Lookup: %+v", selected)
+		t.Fatalf("RoomSelectedMsg not resolved via Lookup: %+v", selected)
 	}
 	if app.pendingLinkNav == nil || string(app.pendingLinkNav.MessageTS) != "2.0" {
 		t.Fatalf("pending nav = %+v", app.pendingLinkNav)
@@ -372,12 +372,12 @@ func TestWorkspaceSearchSelectNavigates(t *testing.T) {
 func TestWorkspaceSearchSelectNonMemberToastsInsteadOfNavigating(t *testing.T) {
 	app := searchTestApp(t)
 	// No Lookup wired -> every Lookup misses: the hit is in a public
-	// channel the user hasn't joined (unknown to the sidebar/finder).
+	// room the user hasn't joined (unknown to the sidebar/finder).
 	app.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
 	app.searchResults.HandleKey("q")
 	app.searchResults.HandleKey("enter")
 	app.searchResults.SetResults([]searchresults.Item{
-		{ChannelID: "C9", ChannelName: "random", TS: "3.0"},
+		{RoomID: "C9", RoomName: "random", TS: "3.0"},
 	}, 1)
 
 	_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -385,8 +385,8 @@ func TestWorkspaceSearchSelectNonMemberToastsInsteadOfNavigating(t *testing.T) {
 	var toast string
 	for _, m := range msgs {
 		switch tm := m.(type) {
-		case ChannelSelectedMsg:
-			t.Fatalf("navigated to non-member channel: %+v", tm)
+		case RoomSelectedMsg:
+			t.Fatalf("navigated to non-member room: %+v", tm)
 		case ToastMsg:
 			toast = tm.Text
 		}
@@ -457,7 +457,7 @@ func TestWorkspaceSearchResultsInstallHighlightTerms(t *testing.T) {
 	}
 	app.searchResults.HandleKey("enter")
 	app.Update(WorkspaceSearchResultsMsg{Query: query, Items: []searchresults.Item{
-		{ChannelID: "C2", ChannelName: "ops", UserName: "sam", TS: "2.0",
+		{RoomID: "C2", RoomName: "ops", UserName: "sam", TS: "2.0",
 			Text: "deploy to general"},
 	}, Total: 1})
 
@@ -486,7 +486,7 @@ func TestWorkspaceSearchEscWhilePendingDropsLateResult(t *testing.T) {
 	app.SetSearchService(core.NewSearchService(core.SearchServiceFuncs{
 		SearchWorkspace: func(query string) core.Msg {
 			return WorkspaceSearchResultsMsg{Query: query, Items: []searchresults.Item{
-				{ChannelID: "C2", ChannelName: "ops", TS: "2.0", Text: "hit"},
+				{RoomID: "C2", RoomName: "ops", TS: "2.0", Text: "hit"},
 			}, Total: 1}
 		},
 	}))

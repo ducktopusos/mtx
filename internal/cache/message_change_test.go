@@ -19,9 +19,9 @@ func rawKeys(t *testing.T, raw string) map[string]json.RawMessage {
 // column and in raw_json, thread_ts = ts, a preview attachment.
 func seedParent(t *testing.T, db *DB) {
 	t.Helper()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
 	raw := `{"type":"message","ts":"1.000000","user":"U1","text":"old","thread_ts":"1.000000","reply_count":3,"reply_users":["U2"],"bot_id":"B1","username":"buildbot","attachments":[{"id":1,"title":"old card"}]}`
-	if err := db.UpsertMessage(Message{TS: "1.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1",
+	if err := db.UpsertMessage(Message{TS: "1.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1",
 		Text: "old", ThreadTS: "1.000000", ReplyCount: 3, RawJSON: raw, CreatedAt: 100}); err != nil {
 		t.Fatalf("UpsertMessage: %v", err)
 	}
@@ -91,8 +91,8 @@ func TestApplyMessageChange_EmptyContentRemovesTheKey(t *testing.T) {
 func TestApplyMessageChange_KeepsBroadcastSubtype(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
-	db.UpsertMessage(Message{TS: "2.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old",
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertMessage(Message{TS: "2.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old",
 		ThreadTS: "1.000000", Subtype: "thread_broadcast",
 		RawJSON: `{"type":"message","subtype":"thread_broadcast","ts":"2.000000","thread_ts":"1.000000","text":"old"}`})
 
@@ -104,7 +104,7 @@ func TestApplyMessageChange_KeepsBroadcastSubtype(t *testing.T) {
 		t.Fatalf("GetMessages: %v", err)
 	}
 	if len(feed) != 1 || feed[0].Subtype != "thread_broadcast" || feed[0].Text != "new" {
-		t.Fatalf("channel feed = %+v, want the broadcast with the new text", feed)
+		t.Fatalf("room feed = %+v, want the broadcast with the new text", feed)
 	}
 	if string(rawKeys(t, feed[0].RawJSON)["subtype"]) != `"thread_broadcast"` {
 		t.Errorf("raw_json lost the subtype: %s", feed[0].RawJSON)
@@ -114,7 +114,7 @@ func TestApplyMessageChange_KeepsBroadcastSubtype(t *testing.T) {
 func TestApplyMessageChange_MissingRowWritesNothing(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
 
 	found, err := db.ApplyMessageChange("C1", "9.000000", MessageChange{Text: "new"})
 	if err != nil || found {
@@ -146,8 +146,8 @@ func TestApplyMessageChange_LeavesDeletedRowAlone(t *testing.T) {
 func TestApplyMessageChange_EmptyRawJSON(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
-	db.UpsertMessage(Message{TS: "1.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old", ReplyCount: 2})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertMessage(Message{TS: "1.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old", ReplyCount: 2})
 
 	if _, err := db.ApplyMessageChange("C1", "1.000000", MessageChange{Text: "new", Files: json.RawMessage(`[{"id":"F1"}]`)}); err != nil {
 		t.Fatalf("ApplyMessageChange: %v", err)
@@ -163,8 +163,8 @@ func TestApplyMessageChange_EmptyRawJSON(t *testing.T) {
 func TestApplyMessageChange_MalformedRawJSON(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
-	db.UpsertMessage(Message{TS: "1.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old", RawJSON: `{"text":`})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertMessage(Message{TS: "1.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "old", RawJSON: `{"text":`})
 
 	if _, err := db.ApplyMessageChange("C1", "1.000000", MessageChange{Text: "new"}); err != nil {
 		t.Fatalf("ApplyMessageChange: %v", err)
@@ -175,14 +175,14 @@ func TestApplyMessageChange_MalformedRawJSON(t *testing.T) {
 	}
 }
 
-// Messages are keyed by channel and ts: the same ts in another channel
+// Messages are keyed by room and ts: the same ts in another room
 // is another message.
-func TestApplyMessageChange_OnlyThatChannel(t *testing.T) {
+func TestApplyMessageChange_OnlyThatRoom(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedParent(t, db)
-	db.UpsertChannel(Channel{ID: "C2", WorkspaceID: "T1", Name: "random", Type: "channel"})
-	db.UpsertMessage(Message{TS: "1.000000", ChannelID: "C2", WorkspaceID: "T1", UserID: "U1", Text: "other"})
+	db.UpsertRoom(Room{ID: "C2", WorkspaceID: "T1", Name: "random", Type: "channel"})
+	db.UpsertMessage(Message{TS: "1.000000", RoomID: "C2", WorkspaceID: "T1", UserID: "U1", Text: "other"})
 
 	if _, err := db.ApplyMessageChange("C1", "1.000000", MessageChange{Text: "new"}); err != nil {
 		t.Fatalf("ApplyMessageChange: %v", err)
@@ -198,9 +198,9 @@ func TestApplyMessageChange_OnlyThatChannel(t *testing.T) {
 func TestApplyMessageChange_ThreadTSOnlyFillsAnEmptyOne(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
-	db.UpsertMessage(Message{TS: "1.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "parent"})
-	db.UpsertMessage(Message{TS: "2.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "reply", ThreadTS: "1.000000"})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel"})
+	db.UpsertMessage(Message{TS: "1.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "parent"})
+	db.UpsertMessage(Message{TS: "2.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "reply", ThreadTS: "1.000000"})
 
 	for _, c := range []struct {
 		ts     string

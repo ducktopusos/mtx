@@ -8,7 +8,7 @@ import (
 )
 
 // TestApp_PasteInsertsIntoCompose verifies that bracketed-paste content
-// arriving as tea.PasteMsg is forwarded to the channel compose textarea
+// arriving as tea.PasteMsg is forwarded to the room compose textarea
 // while the App is in insert mode.
 func TestApp_PasteInsertsIntoCompose(t *testing.T) {
 	a := newTestAppWithMessages(t)
@@ -35,7 +35,7 @@ func TestApp_PasteIgnoredInNormalMode(t *testing.T) {
 
 // TestApp_PasteRoutesToThreadCompose pins the routing decision: when
 // the thread panel is open and focused, paste lands in the thread
-// compose, not the channel compose.
+// compose, not the room compose.
 func TestApp_PasteRoutesToThreadCompose(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.threadVisible = true
@@ -47,6 +47,6 @@ func TestApp_PasteRoutesToThreadCompose(t *testing.T) {
 		t.Fatalf("expected pasted text in thread compose; got %q", a.threadCompose.Value())
 	}
 	if strings.Contains(a.compose.Value(), "hello thread") {
-		t.Fatal("paste leaked into channel compose when thread was focused")
+		t.Fatal("paste leaked into room compose when thread was focused")
 	}
 }

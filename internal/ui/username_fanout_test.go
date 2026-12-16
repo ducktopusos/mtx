@@ -29,7 +29,7 @@ func screenText(a *App) string { return ansi.Strip(a.View().Content) }
 func TestUserResolved_ReachesActivityFeed(t *testing.T) {
 	a := newTestApp(t, withSize(160, 40), withView(ViewActivity))
 	a.activityView.SetItems([]core.ActivityItem{{
-		Key: "k1", Type: "at_user", FeedTS: "1.0", ChannelID: "C1", TS: "1.0", AuthorID: "U9",
+		Key: "k1", Type: "at_user", FeedTS: "1.0", RoomID: "C1", TS: "1.0", AuthorID: "U9",
 	}})
 	a.SetUserNames(map[string]string{"U1": "alice"})
 	if got := screenText(a); !strings.Contains(got, "U9") {
@@ -71,7 +71,7 @@ func TestUserResolved_RefreshesForwardedMentions(t *testing.T) {
 	// Render both surfaces before resolution so the event must refresh
 	// already-cached attachment content, not just an author's name.
 	if got := screenText(a); !strings.Contains(got, "Parent: hi @U123") {
-		t.Fatalf("precondition: channel should show the unresolved forwarded mention:\n%s", got)
+		t.Fatalf("precondition: room should show the unresolved forwarded mention:\n%s", got)
 	}
 	beforeThread := ansi.Strip(a.threadPanel.View(20, 80))
 	for _, label := range []string{"Parent", "Reply"} {
@@ -83,7 +83,7 @@ func TestUserResolved_RefreshesForwardedMentions(t *testing.T) {
 	_, _ = a.Update(UserResolvedMsg{TeamID: "T1", UserID: "U123", DisplayName: "Alice"})
 
 	if got := screenText(a); !strings.Contains(got, "Parent: hi @Alice") || strings.Contains(got, "hi @U123") {
-		t.Errorf("channel should refresh the forwarded mention without reloading messages:\n%s", got)
+		t.Errorf("room should refresh the forwarded mention without reloading messages:\n%s", got)
 	}
 	afterThread := ansi.Strip(a.threadPanel.View(20, 80))
 	for _, label := range []string{"Parent", "Reply"} {
@@ -102,10 +102,10 @@ func TestUserResolved_RefreshesForwardedMentions(t *testing.T) {
 // the Threads and Activity lists only bump for a user their cards show.
 func TestUserResolved_UnchangedNameIsNoOp(t *testing.T) {
 	a := newTestApp(t, withThreadsView([]cache.ThreadSummary{{
-		ChannelID: "C1", ThreadTS: "1.0", ParentUserID: "U9", ParentText: "hello", ParentTS: "1.0",
+		RoomID: "C1", ThreadTS: "1.0", ParentUserID: "U9", ParentText: "hello", ParentTS: "1.0",
 	}}))
 	a.activityView.SetItems([]core.ActivityItem{{
-		Key: "k1", Type: "at_user", FeedTS: "1.0", ChannelID: "C1", TS: "1.0", AuthorID: "U9",
+		Key: "k1", Type: "at_user", FeedTS: "1.0", RoomID: "C1", TS: "1.0", AuthorID: "U9",
 	}})
 	a.SetUserNames(map[string]string{"U9": "zed"})
 	resolved := unresolved("1.0")

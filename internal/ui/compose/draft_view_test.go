@@ -129,7 +129,7 @@ func TestDraftViewWrapsALongPlaceholder(t *testing.T) {
 
 	got := lipgloss.Height(m.DraftView("T1", "C2", "", strings.Repeat("long-name-", 5), 20))
 	if want := lipgloss.Height(m.View(20, false)); got <= want {
-		t.Errorf("DraftView height with a long channel name = %d, want more than the short placeholder's %d", got, want)
+		t.Errorf("DraftView height with a long room name = %d, want more than the short placeholder's %d", got, want)
 	}
 }
 

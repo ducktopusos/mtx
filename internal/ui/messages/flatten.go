@@ -17,7 +17,7 @@ import (
 var (
 	// anyUserMentionRe matches <@U…> with or without a |name label.
 	anyUserMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)(?:\|([^>]+))?>`)
-	specialMentionRe = regexp.MustCompile(`<!(here|channel|everyone)(?:\|[^>]*)?>`)
+	specialMentionRe = regexp.MustCompile(`<!(here|room|everyone)(?:\|[^>]*)?>`)
 	// Usergroup mentions: <!subteam^SID|@label> or bare <!subteam^SID>.
 	// Group 1 is the ID; group 2 is the optional label (conventionally
 	// already "@"-prefixed on the wire, but not guaranteed).
@@ -40,23 +40,23 @@ func usergroupDisplay(groups map[string]string, id, label string) string {
 //	<@U1|label>      -> @label
 //	<@U1>            -> @name via resolveUser, or @U1 when unknown
 //	<#C1|name>       -> #name
-//	<#C1>            -> #name via resolveChannel, or #C1 when unknown
+//	<#C1>            -> #name via resolveRoom, or #C1 when unknown
 //	<url|label>      -> label
 //	<url>            -> url (mailto: scheme dropped from display)
 //	<matrix://user?…|@Ada> -> @Ada (unlabeled: @name / #name via the resolvers)
-//	<!here> etc.     -> @here / @channel / @everyone
+//	<!here> etc.     -> @here / @room / @everyone
 //	<!subteam^S1|@eng> -> @eng (unlabeled form -> @group)
 //	<!date^..|fall>  -> local-formatted date (fallback on malformed)
 //	&amp; &lt; &gt;  -> & < >
 //
 // Either resolver may be nil; unknown IDs fall back to the raw ID.
-func FlattenMrkdwn(text string, resolveUser, resolveChannel func(id string) (string, bool)) string {
-	return FlattenMrkdwnWithUserGroups(text, resolveUser, resolveChannel, nil)
+func FlattenMrkdwn(text string, resolveUser, resolveRoom func(id string) (string, bool)) string {
+	return FlattenMrkdwnWithUserGroups(text, resolveUser, resolveRoom, nil)
 }
 
 // FlattenMrkdwnWithUserGroups is FlattenMrkdwn with a workspace-scoped
 // Matrix usergroup map for resolving bare <!subteam^SID> tokens.
-func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(id string) (string, bool), userGroups map[string]string) string {
+func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveRoom func(id string) (string, bool), userGroups map[string]string) string {
 	// Date tokens first: their payload never contains other entity
 	// forms, and handling them up front keeps specialMentionRe from
 	// having to exclude `<!date...>`.
@@ -67,7 +67,7 @@ func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(i
 	})
 	text = linkBareRe.ReplaceAllStringFunc(text, func(match string) string {
 		url := linkBareRe.FindStringSubmatch(match)[1]
-		if strings.HasPrefix(strings.ToLower(url), "matrix://user?") || strings.HasPrefix(strings.ToLower(url), "matrix://channel?") {
+		if strings.HasPrefix(strings.ToLower(url), "matrix://user?") || strings.HasPrefix(strings.ToLower(url), "matrix://room?") {
 			if u, err := neturl.Parse(html.UnescapeString(url)); err == nil {
 				id := u.Query().Get("id")
 				switch u.Host {
@@ -80,9 +80,9 @@ func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(i
 					if id != "" {
 						return "@" + id
 					}
-				case "channel":
-					if id != "" && resolveChannel != nil {
-						if name, ok := resolveChannel(id); ok && name != "" {
+				case "room":
+					if id != "" && resolveRoom != nil {
+						if name, ok := resolveRoom(id); ok && name != "" {
 							return "#" + name
 						}
 					}
@@ -112,11 +112,11 @@ func FlattenMrkdwnWithUserGroups(text string, resolveUser, resolveChannel func(i
 		return "@" + id
 	})
 
-	text = channelMentionRe.ReplaceAllStringFunc(text, func(match string) string {
-		groups := channelMentionRe.FindStringSubmatch(match)
+	text = roomMentionRe.ReplaceAllStringFunc(text, func(match string) string {
+		groups := roomMentionRe.FindStringSubmatch(match)
 		id, name := groups[1], groups[2]
-		if name == "" && resolveChannel != nil {
-			if resolved, ok := resolveChannel(id); ok && resolved != "" {
+		if name == "" && resolveRoom != nil {
+			if resolved, ok := resolveRoom(id); ok && resolved != "" {
 				name = resolved
 			}
 		}

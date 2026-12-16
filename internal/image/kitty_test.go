@@ -180,7 +180,7 @@ func minInt(a, b int) int {
 
 // BenchmarkKitty_RenderKeyWarm measures the steady-state cost of
 // RenderKey for an already-uploaded (key, target) -- the path that
-// dominates buildCache in image-heavy channels. Pre-fix this was
+// dominates buildCache in image-heavy rooms. Pre-fix this was
 // ~16ms/op on typical kitty terminals because buildPlaceholderLines
 // re-ran cells.Y * cells.X strings.Builder writes per call. Post-fix
 // (placeholder-line memoization) it should be a single map lookup.
@@ -208,7 +208,7 @@ func BenchmarkKitty_RenderKeyWarm(b *testing.B) {
 }
 
 // BenchmarkKitty_RenderKeyFreshRepeat exercises the path that
-// dominates real-world channel-switch latency: an image whose
+// dominates real-world room-switch latency: an image whose
 // OnFlush has not yet fired (off-screen viewEntries) so
 // Registry.Lookup keeps returning fresh=true. Pre-fix every call
 // re-ran bilinear-resize + PNG-encode + base64. Post-fix the

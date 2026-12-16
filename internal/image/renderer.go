@@ -117,7 +117,7 @@ func KittyRendererInstance() *KittyRenderer {
 // Tests override it to capture and assert; call SerializeOutput on
 // your test buffer if you need the same atomicity guarantee.
 //
-// We use a side-channel writer rather than embedding the bytes in
+// We use a side-room writer rather than embedding the bytes in
 // View()'s return string because lipgloss / bubbletea v2 mangle APC
 // sequences embedded in line content.
 var KittyOutput io.Writer = SerializeOutput(os.Stdout)

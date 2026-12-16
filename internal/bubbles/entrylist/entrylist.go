@@ -1,5 +1,5 @@
 // Package entrylist is a scrollable, selectable list of pre-rendered
-// entries: the substrate the channel and thread panes share.
+// entries: the substrate the room and thread panes share.
 //
 // It owns line offsets, the scroll offset, the visible window, text
 // selection, hit-rectangle translation and the scrollbar. It knows
@@ -51,7 +51,7 @@ type Entry struct {
 	// without one (dividers, rows rendered without an avatar).
 	ContentCol int
 	// Trail is the number of trailing rows that belong to the entry but
-	// are not scrolled into view when the cursor lands on it (the channel
+	// are not scrolled into view when the cursor lands on it (the room
 	// pane's spacer row).
 	Trail int
 	// Hits are clickable rectangles, relative to Lines.
@@ -150,21 +150,21 @@ type Option func(*Model)
 func WithStyles(s Styles) Option { return func(m *Model) { m.styles = s } }
 
 // WithCursorFollowsScroll moves the cursor onto the window when a scroll
-// leaves it off-screen (the channel pane).
+// leaves it off-screen (the room pane).
 func WithCursorFollowsScroll() Option { return func(m *Model) { m.follow = true } }
 
 // WithPinBottomOnShrink keeps a bottom-anchored window at the bottom when
-// SetHeight shrinks it (the channel pane).
+// SetHeight shrinks it (the room pane).
 func WithPinBottomOnShrink() Option { return func(m *Model) { m.pinBottom = true } }
 
 // WithSnapDecorationAnchors lets a selection that starts or extends on a
-// decoration snap to the nearest selectable entry (the channel pane).
+// decoration snap to the nearest selectable entry (the room pane).
 // Without it such a press anchors nothing.
 func WithSnapDecorationAnchors() Option { return func(m *Model) { m.snapDecor = true } }
 
 // WithDirtyOnDrag bumps Version on every selection change during a drag
 // (the thread pane). Without it only the first press and an empty
-// release do, because the channel pane repaints the selection as a
+// release do, because the room pane repaints the selection as a
 // post-pass (ApplySelectionToBordered).
 func WithDirtyOnDrag() Option { return func(m *Model) { m.dirtyOnDrag = true } }
 
@@ -317,7 +317,7 @@ func (m *Model) SetHeight(h, sel int) {
 //
 // When keepPosition is true and the width changed, the scroll position is
 // kept per the ReanchorPolicy. Owners pass true only when the previous
-// layout is still a valid description of the screen (the channel pane:
+// layout is still a valid description of the screen (the room pane:
 // its render cache was not discarded; the thread pane: its view cache is
 // valid).
 func (m *Model) SetEntries(es []Entry, width int, keepPosition bool) {
@@ -354,7 +354,7 @@ func (m *Model) SetEntries(es []Entry, width int, keepPosition bool) {
 // entries still describe the screen: EntryAt, text selection and anchor
 // resolution ignore the rest. The scroll extent (offsets, total) is kept.
 // Owners call it when they discard their render cache but have not
-// rebuilt it yet (0 for the channel pane; 1 for the thread pane, whose
+// rebuilt it yet (0 for the room pane; 1 for the thread pane, whose
 // parent entry stays current).
 func (m *Model) KeepLookups(n int) { m.live = max(n, 0) }
 

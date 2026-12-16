@@ -20,7 +20,7 @@ func browserApp(t *testing.T, url string, err error, msgs ...messages.MessageIte
 	if len(msgs) == 0 {
 		msgs = []messages.MessageItem{{TS: "1700000001.000200", UserID: "U1", UserName: "alice", Text: "pick one"}}
 	}
-	a := newTestApp(t, withMessages(msgs...), withActiveChannel("C123"))
+	a := newTestApp(t, withMessages(msgs...), withActiveRoom("C123"))
 	a.focusedPanel = PanelMessages
 	opened := &[]string{}
 	a.browserOpener = func(u string) tea.Cmd {
@@ -28,7 +28,7 @@ func browserApp(t *testing.T, url string, err error, msgs ...messages.MessageIte
 		return nil
 	}
 	lookups := new(int)
-	a.setPermalinkFetcherForTest(func(context.Context, ids.ChannelID, ids.MessageTS, ids.ThreadTS) (string, error) {
+	a.setPermalinkFetcherForTest(func(context.Context, ids.RoomID, ids.MessageTS, ids.ThreadTS) (string, error) {
 		*lookups++
 		return url, err
 	})
@@ -67,10 +67,10 @@ func TestOpenInBrowser_ThreadReplyKeepsItsThread(t *testing.T) {
 	if sel := a.threadPanel.SelectedReply(); sel == nil || sel.TS != "1700000050.000400" {
 		t.Fatalf("precondition: selected reply = %+v", sel)
 	}
-	var gotCh ids.ChannelID
+	var gotCh ids.RoomID
 	var gotTS ids.MessageTS
 	var gotThread ids.ThreadTS
-	a.setPermalinkFetcherForTest(func(_ context.Context, ch ids.ChannelID, ts ids.MessageTS, thread ids.ThreadTS) (string, error) {
+	a.setPermalinkFetcherForTest(func(_ context.Context, ch ids.RoomID, ts ids.MessageTS, thread ids.ThreadTS) (string, error) {
 		gotCh, gotTS, gotThread = ch, ts, thread
 		return "https://example.matrix.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
 	})
@@ -136,7 +136,7 @@ func TestOpenInBrowser_RefusesEphemeral(t *testing.T) {
 
 // A Home tab hides the messages pane, so B must not act on its selection.
 
-func TestOpenInBrowser_ListViewsHideTheChannelPane(t *testing.T) {
+func TestOpenInBrowser_ListViewsHideTheRoomPane(t *testing.T) {
 	for name, view := range map[string]View{
 		"activity": ViewActivity,
 		"threads":  ViewThreads,

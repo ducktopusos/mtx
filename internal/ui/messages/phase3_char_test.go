@@ -10,7 +10,7 @@ import (
 	"mtx/internal/ui/styles"
 )
 
-// Phase 3 characterization (plan Task 0.3): the channel pane's side of
+// Phase 3 characterization (plan Task 0.3): the room pane's side of
 // every divergence the shared substrate turns into an option.
 
 func p3Messages(t *testing.T, n int, dayStep int64) *Model {
@@ -49,7 +49,7 @@ func p3MsgRowWith(t *testing.T, rows []string, anchor string) int {
 	return -1
 }
 
-// U6: the channel pane clamps lazily, in View, so an overshoot below the
+// U6: the room pane clamps lazily, in View, so an overshoot below the
 // bottom absorbs a following ScrollUp(1).
 func TestChar_MessagesScrollClampsLazily(t *testing.T) {
 	a := p3Messages(t, 40, 0)
@@ -57,7 +57,7 @@ func TestChar_MessagesScrollClampsLazily(t *testing.T) {
 	a.ScrollDown(50)
 	a.ScrollUp(1)
 	if got := a.View(20, 80); got != bottom {
-		t.Error("ScrollDown(50)+ScrollUp(1) left the bottom (channel pane clamps lazily, U6)")
+		t.Error("ScrollDown(50)+ScrollUp(1) left the bottom (room pane clamps lazily, U6)")
 	}
 }
 
@@ -178,7 +178,7 @@ func TestChar_MessagesLookupsMissUntilRebuilt(t *testing.T) {
 	}
 }
 
-// The channel pane's ClickAt misses below the content (thread's selects
+// The room pane's ClickAt misses below the content (thread's selects
 // the last reply).
 func TestChar_MessagesClickBelowContentMisses(t *testing.T) {
 	m := p3Messages(t, 2, 0)

@@ -47,7 +47,7 @@ const avatarPreloadWorkers = 8
 
 // avatarPreloadQueueSize caps the worker pool's pending-job queue. In
 // the lazy-load model this is bounded by visible-history size in
-// practice (an extreme channel with thousands of unique authors in a
+// practice (an extreme room with thousands of unique authors in a
 // scrollback can still be drained linearly). When the queue is full,
 // Preload drops the job AND removes the userID from inflight so a
 // subsequent retry can re-enqueue. 256 covers ordinary workloads with
@@ -63,7 +63,7 @@ const sizedAvatarPx = 72
 //
 // When the active rendering protocol is kitty, the avatar's "render"
 // is a small block of unicode-placeholder cells; the actual image
-// upload happens via the kitty side channel (image.KittyOutput) on
+// upload happens via the kitty side room (image.KittyOutput) on
 // first render of a given user, deduped by the kitty registry's
 // per-(key,target) tracking. When the protocol is not kitty (sixel,
 // half-block, off, ...), the avatar renders as half-block ANSI text.
@@ -456,7 +456,7 @@ func (c *Cache) renderSmall(userID, avatarURL string) string {
 
 // renderAvatar produces the avatar's rendered string for the active
 // protocol. Kitty path: SetSource + RenderKey, immediately drain the
-// upload escape to the kitty side channel (the registry's fresh-flag
+// upload escape to the kitty side room (the registry's fresh-flag
 // guarantees this fires only once per user and URL), and return the
 // placeholder cells. Half-block path: encode and return.
 func (c *Cache) renderAvatar(userID, avatarURL string, img image.Image) string {
@@ -466,7 +466,7 @@ func (c *Cache) renderAvatar(userID, avatarURL string, img image.Image) string {
 		c.kitty.SetSource(key, img)
 		out := c.kitty.RenderKey(key, target)
 		// Fire the upload escape NOW (single-threaded from
-		// PreloadSync's perspective; the side-channel writer handles
+		// PreloadSync's perspective; the side-room writer handles
 		// concurrency). After this, the kitty registry returns
 		// fresh=false for subsequent renders, so OnFlush is nil.
 		if out.OnFlush != nil {

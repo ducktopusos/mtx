@@ -10,7 +10,7 @@ import (
 
 type Message struct {
 	TS          string
-	ChannelID   string
+	RoomID      string
 	WorkspaceID string
 	UserID      string
 	Text        string
@@ -22,16 +22,16 @@ type Message struct {
 	CreatedAt   int64
 	// Subtype mirrors Matrix's `subtype` field. We persist it so that
 	// thread_broadcast messages (thread replies that the author also
-	// posted to the channel) survive a restart and can be labeled in
-	// the main channel feed.
+	// posted to the room) survive a restart and can be labeled in
+	// the main room feed.
 	Subtype string
 }
 
 func (db *DB) UpsertMessage(m Message) error {
 	_, err := db.conn.Exec(`
-		INSERT INTO messages (ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype)
+		INSERT INTO messages (ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(ts, channel_id) DO UPDATE SET
+		ON CONFLICT(ts, room_id) DO UPDATE SET
 			user_id=excluded.user_id,
 			text=excluded.text,
 			thread_ts=excluded.thread_ts,
@@ -51,14 +51,14 @@ func (db *DB) UpsertMessage(m Message) error {
 				ELSE excluded.raw_json
 			END,
 			subtype=excluded.subtype
-	`, m.TS, m.ChannelID, m.WorkspaceID, m.UserID, m.Text, m.ThreadTS,
+	`, m.TS, m.RoomID, m.WorkspaceID, m.UserID, m.Text, m.ThreadTS,
 		m.ReplyCount, m.EditedAt, boolToInt(m.IsDeleted), m.RawJSON, m.CreatedAt, m.Subtype)
 	if err != nil {
-		debuglog.Cache("UpsertMessage: channel=%s ts=%s ERR=%v", m.ChannelID, m.TS, err)
+		debuglog.Cache("UpsertMessage: room=%s ts=%s ERR=%v", m.RoomID, m.TS, err)
 		return fmt.Errorf("upserting message: %w", err)
 	}
-	debuglog.Cache("UpsertMessage: channel=%s ts=%s thread_ts=%s subtype=%q deleted=%v edited=%q",
-		m.ChannelID, m.TS, m.ThreadTS, m.Subtype, m.IsDeleted, m.EditedAt)
+	debuglog.Cache("UpsertMessage: room=%s ts=%s thread_ts=%s subtype=%q deleted=%v edited=%q",
+		m.RoomID, m.TS, m.ThreadTS, m.Subtype, m.IsDeleted, m.EditedAt)
 	return nil
 }
 
@@ -98,7 +98,7 @@ type MessageChange struct {
 // was deleted, is left alone: a row built from the echo alone would be
 // the partial row this exists to avoid, and the next fetch that reaches
 // the message caches it whole.
-func (db *DB) ApplyMessageChange(channelID, ts string, c MessageChange) (bool, error) {
+func (db *DB) ApplyMessageChange(roomID, ts string, c MessageChange) (bool, error) {
 	fields := map[string]any{
 		"text":        c.Text,
 		"files":       contentOrNull(c.Files),
@@ -118,10 +118,10 @@ func (db *DB) ApplyMessageChange(channelID, ts string, c MessageChange) (bool, e
 			text = ?,
 			thread_ts = CASE WHEN thread_ts = '' THEN ? ELSE thread_ts END,
 			raw_json = json_patch(CASE WHEN json_valid(raw_json) THEN raw_json ELSE '{}' END, ?)
-		WHERE channel_id = ? AND ts = ? AND is_deleted = 0
-	`, c.Text, c.ThreadTS, string(patch), channelID, ts)
+		WHERE room_id = ? AND ts = ? AND is_deleted = 0
+	`, c.Text, c.ThreadTS, string(patch), roomID, ts)
 	if err != nil {
-		debuglog.Cache("ApplyMessageChange: channel=%s ts=%s ERR=%v", channelID, ts, err)
+		debuglog.Cache("ApplyMessageChange: room=%s ts=%s ERR=%v", roomID, ts, err)
 		return false, fmt.Errorf("applying message change: %w", err)
 	}
 	n, err := res.RowsAffected()
@@ -141,7 +141,7 @@ func contentOrNull(arr json.RawMessage) json.RawMessage {
 	return arr
 }
 
-// GetMessages returns the NEWEST `limit` messages for a channel,
+// GetMessages returns the NEWEST `limit` messages for a room,
 // ordered by ts ascending in the result. If beforeTS is non-empty,
 // only considers messages with ts < beforeTS (for pagination).
 //
@@ -151,8 +151,8 @@ func contentOrNull(arr json.RawMessage) json.RawMessage {
 // themselves. A naive `ORDER BY ts ASC LIMIT N` would return the
 // OLDEST N rows, which is wrong for any cache that keeps growing as
 // new messages arrive.
-func (db *DB) GetMessages(channelID string, limit int, beforeTS string) ([]Message, error) {
-	// Main channel feed includes three row shapes:
+func (db *DB) GetMessages(roomID string, limit int, beforeTS string) ([]Message, error) {
+	// Main room feed includes three row shapes:
 	//   1. Plain top-level messages: thread_ts = ''.
 	//   2. Thread parents: thread_ts = ts (Matrix's conversations.history
 	//      sets a parent's thread_ts to its own ts once it has replies;
@@ -163,11 +163,11 @@ func (db *DB) GetMessages(channelID string, limit int, beforeTS string) ([]Messa
 	// Plain replies (thread_ts != '' && thread_ts != ts && subtype != broadcast)
 	// belong to the thread panel, not the main feed.
 	inner := `
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND is_deleted = 0
+		WHERE room_id = ? AND is_deleted = 0
 		  AND (thread_ts = '' OR thread_ts = ts OR subtype = 'thread_broadcast')`
-	args := []any{channelID}
+	args := []any{roomID}
 
 	if beforeTS != "" {
 		inner += " AND ts < ?"
@@ -196,32 +196,32 @@ func (db *DB) GetMessages(channelID string, limit int, beforeTS string) ([]Messa
 // messages are cached by construction. Marking something unread far
 // enough back can undercount; client.counts corrects it on the next
 // reconnect.
-func (db *DB) GetMessagesSince(channelID, sinceTS string) ([]Message, error) {
+func (db *DB) GetMessagesSince(roomID, sinceTS string) ([]Message, error) {
 	if sinceTS == "" {
 		return nil, nil
 	}
 	return db.queryMessages(`
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND is_deleted = 0 AND ts >= ?
+		WHERE room_id = ? AND is_deleted = 0 AND ts >= ?
 		  AND (thread_ts = '' OR thread_ts = ts OR subtype = 'thread_broadcast')
-		ORDER BY ts ASC`, channelID, sinceTS)
+		ORDER BY ts ASC`, roomID, sinceTS)
 }
 
 // GetMessagesBetween returns the cached main-feed messages with
 // fromTS <= ts <= toTS, oldest first; an empty toTS has no upper bound.
 // The row-shape filter matches GetMessages. Its caller reloads a pane
 // across exactly the range of history it has loaded.
-func (db *DB) GetMessagesBetween(channelID, fromTS, toTS string) ([]Message, error) {
+func (db *DB) GetMessagesBetween(roomID, fromTS, toTS string) ([]Message, error) {
 	if fromTS == "" {
 		return nil, nil
 	}
 	query := `
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND is_deleted = 0 AND ts >= ?
+		WHERE room_id = ? AND is_deleted = 0 AND ts >= ?
 		  AND (thread_ts = '' OR thread_ts = ts OR subtype = 'thread_broadcast')`
-	args := []any{channelID, fromTS}
+	args := []any{roomID, fromTS}
 	if toTS != "" {
 		query += " AND ts <= ?"
 		args = append(args, toTS)
@@ -229,16 +229,16 @@ func (db *DB) GetMessagesBetween(channelID, fromTS, toTS string) ([]Message, err
 	return db.queryMessages(query+" ORDER BY ts ASC", args...)
 }
 
-// GetMessage returns the message with the given (channel_id, ts) primary
+// GetMessage returns the message with the given (room_id, ts) primary
 // key. Returns sql.ErrNoRows if no such message exists.
-func (db *DB) GetMessage(channelID, ts string) (Message, error) {
+func (db *DB) GetMessage(roomID, ts string) (Message, error) {
 	var m Message
 	var isDeleted int
 	err := db.conn.QueryRow(`
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND ts = ?
-	`, channelID, ts).Scan(&m.TS, &m.ChannelID, &m.WorkspaceID, &m.UserID, &m.Text,
+		WHERE room_id = ? AND ts = ?
+	`, roomID, ts).Scan(&m.TS, &m.RoomID, &m.WorkspaceID, &m.UserID, &m.Text,
 		&m.ThreadTS, &m.ReplyCount, &m.EditedAt, &isDeleted, &m.RawJSON, &m.CreatedAt, &m.Subtype)
 	if err != nil {
 		return m, err
@@ -247,14 +247,14 @@ func (db *DB) GetMessage(channelID, ts string) (Message, error) {
 	return m, nil
 }
 
-func (db *DB) GetThreadReplies(channelID, threadTS string) ([]Message, error) {
+func (db *DB) GetThreadReplies(roomID, threadTS string) ([]Message, error) {
 	query := `
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND thread_ts = ? AND is_deleted = 0
+		WHERE room_id = ? AND thread_ts = ? AND is_deleted = 0
 		ORDER BY ts ASC`
 
-	return db.queryMessages(query, channelID, threadTS)
+	return db.queryMessages(query, roomID, threadTS)
 }
 
 // PruneThreadReplies soft-deletes the thread's cached replies that are
@@ -269,12 +269,12 @@ func (db *DB) GetThreadReplies(channelID, threadTS string) ([]Message, error) {
 // while the request was in flight is missing from the response because
 // it is newer than it, not because Matrix dropped it. The parent row is
 // never touched. Returns the number of rows pruned.
-func (db *DB) PruneThreadReplies(channelID, threadTS string, keep []string, insertedBefore int64) (int, error) {
+func (db *DB) PruneThreadReplies(roomID, threadTS string, keep []string, insertedBefore int64) (int, error) {
 	candidates, err := db.queryMessages(`
-		SELECT ts, channel_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
+		SELECT ts, room_id, workspace_id, user_id, text, thread_ts, reply_count, edited_at, is_deleted, raw_json, created_at, subtype
 		FROM messages
-		WHERE channel_id = ? AND thread_ts = ? AND ts != thread_ts
-		  AND is_deleted = 0 AND created_at < ?`, channelID, threadTS, insertedBefore)
+		WHERE room_id = ? AND thread_ts = ? AND ts != thread_ts
+		  AND is_deleted = 0 AND created_at < ?`, roomID, threadTS, insertedBefore)
 	if err != nil {
 		return 0, fmt.Errorf("pruning thread replies: %w", err)
 	}
@@ -287,7 +287,7 @@ func (db *DB) PruneThreadReplies(channelID, threadTS string, keep []string, inse
 		if kept[m.TS] {
 			continue
 		}
-		if err := db.DeleteMessage(channelID, m.TS); err != nil {
+		if err := db.DeleteMessage(roomID, m.TS); err != nil {
 			return n, err
 		}
 		n++
@@ -295,13 +295,13 @@ func (db *DB) PruneThreadReplies(channelID, threadTS string, keep []string, inse
 	return n, nil
 }
 
-func (db *DB) DeleteMessage(channelID, ts string) error {
-	_, err := db.conn.Exec(`UPDATE messages SET is_deleted = 1 WHERE channel_id = ? AND ts = ?`, channelID, ts)
+func (db *DB) DeleteMessage(roomID, ts string) error {
+	_, err := db.conn.Exec(`UPDATE messages SET is_deleted = 1 WHERE room_id = ? AND ts = ?`, roomID, ts)
 	if err != nil {
-		debuglog.Cache("DeleteMessage: channel=%s ts=%s ERR=%v", channelID, ts, err)
+		debuglog.Cache("DeleteMessage: room=%s ts=%s ERR=%v", roomID, ts, err)
 		return fmt.Errorf("deleting message: %w", err)
 	}
-	debuglog.Cache("DeleteMessage: channel=%s ts=%s", channelID, ts)
+	debuglog.Cache("DeleteMessage: room=%s ts=%s", roomID, ts)
 	return nil
 }
 
@@ -316,7 +316,7 @@ func (db *DB) queryMessages(query string, args ...any) ([]Message, error) {
 	for rows.Next() {
 		var m Message
 		var isDeleted int
-		if err := rows.Scan(&m.TS, &m.ChannelID, &m.WorkspaceID, &m.UserID, &m.Text,
+		if err := rows.Scan(&m.TS, &m.RoomID, &m.WorkspaceID, &m.UserID, &m.Text,
 			&m.ThreadTS, &m.ReplyCount, &m.EditedAt, &isDeleted, &m.RawJSON, &m.CreatedAt, &m.Subtype); err != nil {
 			return nil, fmt.Errorf("scanning message: %w", err)
 		}

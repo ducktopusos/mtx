@@ -12,9 +12,9 @@ import (
 	"mtx/internal/core"
 )
 
-func deactivatedFixture() []ChannelItem {
-	return []ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
+func deactivatedFixture() []RoomItem {
+	return []RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1"},
 		{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2"},
 		{ID: "A1", Name: "Gonebot", Type: "app", DMUserID: "U3"},
@@ -35,7 +35,7 @@ func visibleIDs(m *Model) []string {
 func TestDeactivatedDMsAreHidden(t *testing.T) {
 	m := New(deactivatedFixture())
 	m.SetDeactivatedUsers(map[string]bool{"U2": true, "U3": true})
-	// DM and app rows go; channels and group DMs (no single peer) stay.
+	// DM and app rows go; rooms and group DMs (no single peer) stay.
 	if got, want := visibleIDs(&m), []string{"C1", "D1", "G1"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("visible = %v, want %v", got, want)
 	}
@@ -48,7 +48,7 @@ func TestDeactivatedDMsAreHidden(t *testing.T) {
 
 func TestDeactivatedActiveConversationStays(t *testing.T) {
 	m := New(deactivatedFixture())
-	m.SetActiveChannelID("D2")
+	m.SetActiveRoomID("D2")
 	m.SetDeactivatedUsers(map[string]bool{"U2": true})
 	got := map[string]bool{}
 	for _, id := range visibleIDs(&m) {
@@ -57,7 +57,7 @@ func TestDeactivatedActiveConversationStays(t *testing.T) {
 	if !got["D2"] {
 		t.Fatal("the active conversation was hidden")
 	}
-	m.SetActiveChannelID("C1")
+	m.SetActiveRoomID("C1")
 	if got, want := visibleIDs(&m), []string{"A1", "C1", "D1", "G1"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("after leaving the deactivated DM visible = %v, want %v", got, want)
 	}
@@ -76,7 +76,7 @@ func TestDeactivatedHidesStarredAndUnreadDMs(t *testing.T) {
 	m.SetDeactivatedUsers(map[string]bool{"U2": true})
 	for _, id := range visibleIDs(&m) {
 		if id == "D2" {
-			t.Fatal("a starred DM with unreads stayed visible")
+			t.Fatal("a favourite DM with unreads stayed visible")
 		}
 	}
 }
@@ -107,14 +107,14 @@ func TestDeactivatedKeepsCursorOnTheSameItem(t *testing.T) {
 // In Matrix-sections mode (the default) the rendered sidebar leaves out a
 // deactivated DM in the Direct Messages section, not just VisibleItems.
 func TestDeactivatedDMIsNotRenderedInMatrixSections(t *testing.T) {
-	items := []ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel", Section: "CH"},
+	items := []RoomItem{
+		{ID: "C1", Name: "general", Type: "room", Section: "CH"},
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1", Section: "DMS"},
 		{ID: "D2", Name: "Ghosted", Type: "dm", DMUserID: "U2", Section: "DMS"},
 	}
 	m := New(items)
 	m.SetSectionsProvider(&fakeProvider{ready: true, sections: []SectionMeta{
-		{ID: "CH", Name: "Channels", Type: "channels"},
+		{ID: "CH", Name: "Rooms", Type: "rooms"},
 		{ID: "DMS", Name: "Direct Messages", Type: "direct_messages"},
 	}})
 	if view := ansi.Strip(m.View(30, 40)); !strings.Contains(view, "Ghosted") {
@@ -135,9 +135,9 @@ func TestDeactivatedDMIsNotRenderedInMatrixSections(t *testing.T) {
 // not for rows hidden on purpose.
 func TestDeactivatedDMStaysHiddenWhenUnread(t *testing.T) {
 	readState := map[string]cache.ReadState{}
-	m := New([]ChannelItem{{ID: "C-general", Name: "general", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C-general", Name: "general", Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
-	m.UpsertItem(ChannelItem{ID: "D-gone", Name: "gone", Type: "dm", DMUserID: "U2"})
+	m.UpsertItem(RoomItem{ID: "D-gone", Name: "gone", Type: "dm", DMUserID: "U2"})
 	m.SetDeactivatedUsers(map[string]bool{"U2": true})
 
 	readState["D-gone"] = cache.ReadState{HasUnread: true}
@@ -154,8 +154,8 @@ func TestDeactivatedDMStaysHiddenWhenUnread(t *testing.T) {
 // Active only runs on every read-state change.
 func TestDeactivatedDMStaysHiddenWithActiveOnly(t *testing.T) {
 	readState := map[string]cache.ReadState{"D-gone": {HasUnread: true}}
-	m := New([]ChannelItem{
-		{ID: "C-general", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C-general", Name: "general", Type: "room"},
 		{ID: "D-gone", Name: "gone", Type: "dm", DMUserID: "U2"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState { return readState })
@@ -187,15 +187,15 @@ func TestUnreadCountSkipsHiddenDeactivatedDMs(t *testing.T) {
 			"A1": {HasUnread: true},
 		}
 	})
-	if got := m.UnreadChannelCount(); got != 3 {
+	if got := m.UnreadRoomCount(); got != 3 {
 		t.Fatalf("before any deactivation: count = %d, want 3", got)
 	}
 	m.SetDeactivatedUsers(map[string]bool{"U2": true, "U3": true})
-	if got := m.UnreadChannelCount(); got != 1 {
+	if got := m.UnreadRoomCount(); got != 1 {
 		t.Errorf("count = %d, want 1 (only Alice's DM is shown)", got)
 	}
-	m.SetActiveChannelID("D2")
-	if got := m.UnreadChannelCount(); got != 2 {
+	m.SetActiveRoomID("D2")
+	if got := m.UnreadRoomCount(); got != 2 {
 		t.Errorf("with D2 open: count = %d, want 2", got)
 	}
 }

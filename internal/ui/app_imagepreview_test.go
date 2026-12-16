@@ -34,11 +34,11 @@ func makeTestPNGBytes(w, h int) []byte {
 
 // imageBearingMessage builds a one-message MessageItem slice with a
 // single image attachment whose bytes have been pre-staged in the
-// caller-supplied cache. Returns the channel ID, ts, and fileID so
+// caller-supplied cache. Returns the room ID, ts, and fileID so
 // tests can assert the OpenImagePreviewMsg payload.
-func imageBearingMessage(t *testing.T) (channelID, ts, fileID string, msg messages.MessageItem) {
+func imageBearingMessage(t *testing.T) (roomID, ts, fileID string, msg messages.MessageItem) {
 	t.Helper()
-	channelID = "C123"
+	roomID = "C123"
 	ts = "1700000000.000100"
 	fileID = "F0123ABCD"
 	msg = messages.MessageItem{
@@ -61,13 +61,13 @@ func imageBearingMessage(t *testing.T) (channelID, ts, fileID string, msg messag
 
 // TestOKey_DispatchesOpenImagePreviewMsg asserts that pressing `O` on
 // a selected message with an image attachment dispatches an
-// OpenImagePreviewMsg carrying the message's channel, TS, and the
+// OpenImagePreviewMsg carrying the message's room, TS, and the
 // attachment index of the first image.
 func TestOKey_DispatchesOpenImagePreviewMsg(t *testing.T) {
-	channelID, ts, _, msg := imageBearingMessage(t)
+	roomID, ts, _, msg := imageBearingMessage(t)
 
 	app := NewApp()
-	app.activeChannelID = channelID
+	app.activeRoomID = roomID
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{msg})
 
@@ -80,8 +80,8 @@ func TestOKey_DispatchesOpenImagePreviewMsg(t *testing.T) {
 	if !ok {
 		t.Fatalf("got %T, want messages.OpenImagePreviewMsg", out)
 	}
-	if op.Channel != channelID {
-		t.Errorf("OpenImagePreviewMsg.Channel = %q, want %q", op.Channel, channelID)
+	if op.Room != roomID {
+		t.Errorf("OpenImagePreviewMsg.Room = %q, want %q", op.Room, roomID)
 	}
 	if op.TS != ts {
 		t.Errorf("OpenImagePreviewMsg.TS = %q, want %q", op.TS, ts)
@@ -96,7 +96,7 @@ func TestOKey_DispatchesOpenImagePreviewMsg(t *testing.T) {
 // nil) — the keybind only fires when there's something to preview.
 func TestOKey_NoImageAttachmentNoop(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Text: "no images here"},
@@ -111,7 +111,7 @@ func TestOKey_NoImageAttachmentNoop(t *testing.T) {
 // the pane is a clean no-op.
 func TestOKey_NothingSelectedNoop(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	cmd := app.handleNormalMode(tea.KeyPressMsg{Code: 'O', Text: "O"})
 	if cmd != nil {
@@ -126,7 +126,7 @@ func TestOKey_NothingSelectedNoop(t *testing.T) {
 // OpenImagePreviewMsg with the right payload — bypassing the existing
 // drag-to-copy press handler.
 func TestMouseClick_OnImageDispatchesOpenPreview(t *testing.T) {
-	channelID, ts, fileID, msg := imageBearingMessage(t)
+	roomID, ts, fileID, msg := imageBearingMessage(t)
 
 	cache, err := imgpkg.NewCache(t.TempDir(), 10)
 	if err != nil {
@@ -141,7 +141,7 @@ func TestMouseClick_OnImageDispatchesOpenPreview(t *testing.T) {
 	app := NewApp()
 	app.width = 120
 	app.height = 60
-	app.activeChannelID = channelID
+	app.activeRoomID = roomID
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{msg})
 	app.messagepane.SetImageContext(imgrender.ImageContext{
@@ -183,8 +183,8 @@ func TestMouseClick_OnImageDispatchesOpenPreview(t *testing.T) {
 	if !ok {
 		t.Fatalf("got %T, want messages.OpenImagePreviewMsg", out)
 	}
-	if op.Channel != channelID {
-		t.Errorf("Channel = %q, want %q", op.Channel, channelID)
+	if op.Room != roomID {
+		t.Errorf("Room = %q, want %q", op.Room, roomID)
 	}
 	if op.TS != ts {
 		t.Errorf("TS = %q, want %q", op.TS, ts)
@@ -196,9 +196,9 @@ func TestMouseClick_OnImageDispatchesOpenPreview(t *testing.T) {
 
 // TestMouseClick_OnThreadImageDispatchesOpenPreview is issue #198:
 // clicking an image in the thread pane must open the preview, as it
-// does in the channel pane (and as `v` already did in the thread).
+// does in the room pane (and as `v` already did in the thread).
 func TestMouseClick_OnThreadImageDispatchesOpenPreview(t *testing.T) {
-	channelID, _, fileID, img := imageBearingMessage(t)
+	roomID, _, fileID, img := imageBearingMessage(t)
 	parent := messages.MessageItem{TS: "1700000000.000001", UserID: "U2", UserName: "bob", Text: "thread", Timestamp: "10:00 AM"}
 	reply := img
 	reply.TS = "1700000000.000200"
@@ -215,11 +215,11 @@ func TestMouseClick_OnThreadImageDispatchesOpenPreview(t *testing.T) {
 	app := NewApp()
 	app.width = 200
 	app.height = 60
-	app.activeChannelID = channelID
+	app.activeRoomID = roomID
 	app.messagepane.SetMessages([]messages.MessageItem{parent})
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
-	app.threadPanel.SetThread(parent, []messages.MessageItem{reply}, channelID, parent.TS)
+	app.threadPanel.SetThread(parent, []messages.MessageItem{reply}, roomID, parent.TS)
 	app.threadPanel.SetImageContext(imgrender.ImageContext{
 		Protocol:   imgpkg.ProtoHalfBlock,
 		Fetcher:    fetcher,
@@ -254,8 +254,8 @@ func TestMouseClick_OnThreadImageDispatchesOpenPreview(t *testing.T) {
 	if !ok {
 		t.Fatalf("got %T, want messages.OpenImagePreviewMsg", cmd())
 	}
-	if op.Channel != channelID || op.TS != reply.TS || op.AttIdx != 0 {
-		t.Errorf("OpenImagePreviewMsg = %+v, want {Channel:%q TS:%q AttIdx:0}", op, channelID, reply.TS)
+	if op.Room != roomID || op.TS != reply.TS || op.AttIdx != 0 {
+		t.Errorf("OpenImagePreviewMsg = %+v, want {Room:%q TS:%q AttIdx:0}", op, roomID, reply.TS)
 	}
 }
 
@@ -281,7 +281,7 @@ func heldSiblingApp(t *testing.T) (*App, string) {
 	}
 
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{msg})
 	app.SetImageFetcher(stubPreviewFetcher{})
@@ -363,7 +363,7 @@ func TestOpenPreview_HeldImageOpensAfterApproval(t *testing.T) {
 	// The open path, not the cycle path: nothing on screen yet.
 	app.preview.Close()
 
-	app.Update(messages.OpenImagePreviewMsg{Channel: "C123", TS: ts, AttIdx: 1})
+	app.Update(messages.OpenImagePreviewMsg{Room: "C123", TS: ts, AttIdx: 1})
 	if app.preview.Active() {
 		t.Fatal("a held image opened its preview without asking")
 	}
@@ -377,8 +377,8 @@ func TestOpenPreview_HeldImageOpensAfterApproval(t *testing.T) {
 	if !ok {
 		t.Fatalf("approving did not re-request the preview; msgs = %#v", out)
 	}
-	if op.Channel != "C123" || op.TS != ts || op.AttIdx != 1 {
-		t.Errorf("reopen = %+v, want {Channel:C123 TS:%s AttIdx:1}", op, ts)
+	if op.Room != "C123" || op.TS != ts || op.AttIdx != 1 {
+		t.Errorf("reopen = %+v, want {Room:C123 TS:%s AttIdx:1}", op, ts)
 	}
 	app.Update(op)
 	if !app.preview.Active() {
@@ -425,7 +425,7 @@ func TestLoadPrompt_CancelOpensNoPreview(t *testing.T) {
 	app, ts := heldSiblingApp(t)
 	app.preview.Close()
 
-	app.Update(messages.OpenImagePreviewMsg{Channel: "C123", TS: ts, AttIdx: 1})
+	app.Update(messages.OpenImagePreviewMsg{Room: "C123", TS: ts, AttIdx: 1})
 	out := pressKey(t, app, keyPress('n'))
 
 	if op, ok := openPreviewMsgIn(out); ok {
@@ -465,7 +465,7 @@ func TestOpenPreview_TrustHostAlsoOpensPreview(t *testing.T) {
 	app, ts := heldSiblingApp(t)
 	app.preview.Close()
 
-	app.Update(messages.OpenImagePreviewMsg{Channel: "C123", TS: ts, AttIdx: 1})
+	app.Update(messages.OpenImagePreviewMsg{Room: "C123", TS: ts, AttIdx: 1})
 
 	out := pressKey(t, app, keyPress('a'))
 
@@ -499,12 +499,12 @@ func TestOpenPreview_ApprovalWaitsForAQueuedDialog(t *testing.T) {
 		app.messagepane.Messages()[0], mentionEphemeral(ephTS),
 	})
 
-	app.Update(messages.OpenImagePreviewMsg{Channel: "C123", TS: ts, AttIdx: 1})
+	app.Update(messages.OpenImagePreviewMsg{Room: "C123", TS: ts, AttIdx: 1})
 	if !dialogShows(app, "Load images?") {
 		t.Fatal("opening a held image did not open the load prompt")
 	}
 	// A message with buttons arrives while the prompt is up: it queues.
-	app.enqueueActionPrompt(actionPromptRef{channelID: "C123", ts: ephTS})
+	app.enqueueActionPrompt(actionPromptRef{roomID: "C123", ts: ephTS})
 	if app.preview.Active() {
 		t.Fatal("queueing a dialog opened a preview")
 	}

@@ -38,11 +38,11 @@ var reduceReactions reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// to a single count — while reactions we make from another device
 		// (web/mobile), which have no optimistic update here, still show
 		// up live instead of being dropped.
-		a.updateReactionOnMessage(m.ChannelID, m.MessageTS, m.Emoji, m.UserID, false)
+		a.updateReactionOnMessage(m.RoomID, m.MessageTS, m.Emoji, m.UserID, false)
 		return nil, true
 
 	case ReactionRemovedMsg:
-		a.updateReactionOnMessage(m.ChannelID, m.MessageTS, m.Emoji, m.UserID, true)
+		a.updateReactionOnMessage(m.RoomID, m.MessageTS, m.Emoji, m.UserID, true)
 		return nil, true
 
 	case ReactionSentMsg:
@@ -52,7 +52,7 @@ var reduceReactions reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// never accepted, and log it for diagnosis.
 		if m.Err != nil {
 			log.Printf("Warning: reaction API call failed (emoji=%q remove=%v): %v", m.Emoji, m.Remove, m.Err)
-			a.updateReactionOnMessage(m.ChannelID, m.MessageTS, m.Emoji, m.UserID, !m.Remove)
+			a.updateReactionOnMessage(m.RoomID, m.MessageTS, m.Emoji, m.UserID, !m.Remove)
 		}
 		return nil, true
 	}

@@ -23,9 +23,9 @@
 //	                            Matrix holds and toast.
 //	ActivitySelectedMsg       - user pressed Enter on a row: open the
 //	                            underlying thread (ThreadTS set) or the
-//	                            channel message (jump to TS), reusing
+//	                            room message (jump to TS), reusing
 //	                            the existing thread-open / permalink-jump
-//	                            helpers. An item with no channel is
+//	                            helpers. An item with no room is
 //	                            marked read and explained with a toast.
 package ui
 
@@ -38,24 +38,24 @@ import (
 	"mtx/internal/ids"
 )
 
-// activityRefs groups a page of activity items' (channel, ts) refs by
-// channel for a single batched messages.list hydration. Items with no
-// channel or ts are skipped; duplicate ts within a channel are de-duped.
+// activityRefs groups a page of activity items' (room, ts) refs by
+// room for a single batched messages.list hydration. Items with no
+// room or ts are skipped; duplicate ts within a room are de-duped.
 func activityRefs(items []core.ActivityItem) map[string][]string {
 	seen := map[string]map[string]bool{}
 	refs := map[string][]string{}
 	for _, it := range items {
-		if it.ChannelID == "" || it.TS == "" {
+		if it.RoomID == "" || it.TS == "" {
 			continue
 		}
-		if seen[it.ChannelID] == nil {
-			seen[it.ChannelID] = map[string]bool{}
+		if seen[it.RoomID] == nil {
+			seen[it.RoomID] = map[string]bool{}
 		}
-		if seen[it.ChannelID][it.TS] {
+		if seen[it.RoomID][it.TS] {
 			continue
 		}
-		seen[it.ChannelID][it.TS] = true
-		refs[it.ChannelID] = append(refs[it.ChannelID], it.TS)
+		seen[it.RoomID][it.TS] = true
+		refs[it.RoomID] = append(refs[it.RoomID], it.TS)
 	}
 	return refs
 }
@@ -276,7 +276,7 @@ var reduceActivity reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		it := m.Item
-		if it.ChannelID == "" {
+		if it.RoomID == "" {
 			return a.activateUnopenableActivity(it), true
 		}
 		// Thread target: open the thread panel directly, reusing the
@@ -285,28 +285,28 @@ var reduceActivity reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// backfills). The Activity view stays visible behind the
 		// thread panel, mirroring the Threads view.
 		if it.ThreadTS != "" {
-			return a.openThreadForPermalink(it.ChannelID, it.ThreadTS, it.TS != "" && it.TS != it.ThreadTS), true
+			return a.openThreadForPermalink(it.RoomID, it.ThreadTS, it.TS != "" && it.TS != it.ThreadTS), true
 		}
-		// Channel message target: reuse the in-app permalink-jump
-		// machinery. Set the pending nav so the ChannelSelectedMsg /
+		// Room message target: reuse the in-app permalink-jump
+		// machinery. Set the pending nav so the RoomSelectedMsg /
 		// MessagesLoadedMsg arms select (or FetchAround) the target ts,
-		// then switch to the channel.
+		// then switch to the room.
 		if it.TS != "" {
 			a.pendingLinkNav = &pendingLinkNav{Location: Location{
 				TeamID:    ids.TeamID(a.activeTeamID),
-				ChannelID: ids.ChannelID(it.ChannelID),
+				RoomID:    ids.RoomID(it.RoomID),
 				MessageTS: ids.MessageTS(it.TS),
 			}}
 		}
-		name, chType, _ := a.channels.Lookup(ids.ChannelID(it.ChannelID))
-		// Already viewing the channel: the loaded buffer is as good as
+		name, chType, _ := a.rooms.Lookup(ids.RoomID(it.RoomID))
+		// Already viewing the room: the loaded buffer is as good as
 		// it gets, so complete the jump authoritatively right now.
-		if it.ChannelID == a.activeChannelID && a.pendingLinkNav != nil {
-			return a.completePendingLinkNav(a.activeChannelID, true), true
+		if it.RoomID == a.activeRoomID && a.pendingLinkNav != nil {
+			return a.completePendingLinkNav(a.activeRoomID, true), true
 		}
-		id := it.ChannelID
+		id := it.RoomID
 		return func() tea.Msg {
-			return ChannelSelectedMsg{ID: id, Name: name, Type: chType}
+			return RoomSelectedMsg{ID: id, Name: name, Type: chType}
 		}, true
 	}
 	return nil, false

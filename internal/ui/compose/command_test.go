@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/core"
 	"mtx/internal/ui/mentionpicker"
 )
@@ -35,7 +35,7 @@ func TestSlashOpensOnlyAtStartOfEmptyComposer(t *testing.T) {
 	if !m.IsCommandActive() {
 		t.Fatal("expected the slash picker after / in an empty composer")
 	}
-	if m.IsChannelActive() || m.IsMentionActive() || m.IsEmojiActive() {
+	if m.IsRoomActive() || m.IsMentionActive() || m.IsEmojiActive() {
 		t.Fatal("slash opened another picker")
 	}
 
@@ -149,12 +149,12 @@ func TestSlashNoSourceDoesNotOpen(t *testing.T) {
 
 func TestSlashPrecedenceWithOtherPickers(t *testing.T) {
 	m := withSlash(New("general"))
-	m.SetChannels([]channelpicker.Channel{{ID: "C1", Name: "general", Type: "channel"}})
+	m.SetRooms([]roompicker.Room{{ID: "C1", Name: "general", Type: "room"}})
 	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice"}})
 
 	m = typeText(m, "#gen")
-	if !m.IsChannelActive() || m.IsCommandActive() {
-		t.Fatalf("channel=%v command=%v, want the channel picker", m.IsChannelActive(), m.IsCommandActive())
+	if !m.IsRoomActive() || m.IsCommandActive() {
+		t.Fatalf("room=%v command=%v, want the room picker", m.IsRoomActive(), m.IsCommandActive())
 	}
 
 	m = withSlash(New("general"))
@@ -172,11 +172,11 @@ func TestSlashPrecedenceWithOtherPickers(t *testing.T) {
 	}
 
 	m = typeText(m, " ")
-	// "/@" plus the space. Picker closed. A later # opens channels.
-	m.SetChannels([]channelpicker.Channel{{ID: "C1", Name: "general", Type: "channel"}})
+	// "/@" plus the space. Picker closed. A later # opens rooms.
+	m.SetRooms([]roompicker.Room{{ID: "C1", Name: "general", Type: "room"}})
 	m = typeText(m, "#")
-	if !m.IsChannelActive() {
-		t.Fatal("after the slash picker closes, # should open the channel picker")
+	if !m.IsRoomActive() {
+		t.Fatal("after the slash picker closes, # should open the room picker")
 	}
 	if m.IsCommandActive() {
 		t.Fatal("the slash picker should stay closed")
@@ -237,23 +237,23 @@ func TestSlashResetClearsPicker(t *testing.T) {
 
 func TestPickerActiveAndPopupViewFollowTheOpenPicker(t *testing.T) {
 	m := withSlash(New("general"))
-	m.SetChannels([]channelpicker.Channel{{ID: "C1", Name: "general", Type: "channel"}})
-	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice", InChannel: true}})
+	m.SetRooms([]roompicker.Room{{ID: "C1", Name: "general", Type: "room"}})
+	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice", InRoom: true}})
 	if m.PickerActive() || m.PopupView(40) != "" {
 		t.Fatal("a fresh composer has a popup")
 	}
 
 	m = typeText(m, "#")
 	if !m.PickerActive() {
-		t.Fatal("channel picker should count as active")
+		t.Fatal("room picker should count as active")
 	}
-	if m.PopupView(40) != m.ChannelPickerView(40) || m.PopupView(40) == "" {
-		t.Fatal("PopupView should be the channel picker")
+	if m.PopupView(40) != m.RoomPickerView(40) || m.PopupView(40) == "" {
+		t.Fatal("PopupView should be the room picker")
 	}
 
 	m.Reset()
 	m = withSlash(m)
-	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice", InChannel: true}})
+	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice", InRoom: true}})
 	m = typeText(m, "@")
 	if m.PopupView(40) != m.MentionPickerView(40) || !m.PickerActive() {
 		t.Fatal("PopupView should be the mention picker")

@@ -107,11 +107,11 @@ func TestUnescapeBackslashes(t *testing.T) {
 	}
 }
 
-// pasteIntoCompose pastes payload as a bracketed paste into the channel
+// pasteIntoCompose pastes payload as a bracketed paste into the room
 // composer and returns the app.
 func pasteIntoCompose(t *testing.T, payload string) *App {
 	t.Helper()
-	app := newTestApp(t, withActiveChannel("C1"), withMode(ModeInsert))
+	app := newTestApp(t, withActiveRoom("C1"), withMode(ModeInsert))
 	app.focusedPanel = PanelMessages
 	app.SetClipboardAvailable(true)
 	app.setClipboardReaderForTest(fakeClipboard(nil, nil))

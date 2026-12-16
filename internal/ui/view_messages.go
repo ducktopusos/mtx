@@ -9,7 +9,7 @@
 //	ViewThreads  -> threads-list panel (no compose, no typing
 //	                line). Whole bordered panel is cached on
 //	                threadsView.Version + layout key.
-//	ViewChannels -> message pane + typing row + compose box, with
+//	ViewRooms -> message pane + typing row + compose box, with
 //	                a split-cache pattern: bordered top region
 //	                (messages + top edge + sides only, no bottom
 //	                edge) cached on messagepane.Version only;
@@ -21,7 +21,7 @@
 //	                border glyphs.
 //
 // PERF (see Phase 2g render-cache discussion + the split-rendering
-// note in the channels branch): caching the entire bordered panel
+// note in the rooms branch): caching the entire bordered panel
 // on a key mixing compose.Version was the dominant per-keystroke
 // cost at large terminal sizes. Compose dirty()s on every
 // keystroke, which would invalidate the entire bordered+exact-
@@ -81,7 +81,7 @@ func (a *App) renderMessagesRegion(frame panelLayoutFrame, themeVer int64, previ
 	// still dims it, via SetFocused above.
 	a.messagepane.SetCursorHighlight(!a.mode.composing())
 	composeFocused := a.mode.composing() && a.focusedPanel != PanelThread
-	// Mix the view-mode bit into the layout key so a Channels<->
+	// Mix the view-mode bit into the layout key so a Rooms<->
 	// Threads switch invalidates the cached output (the cache is
 	// otherwise indistinguishable across views at the same
 	// focus/mode/theme).
@@ -115,7 +115,7 @@ func (a *App) renderMessagesRegion(frame panelLayoutFrame, themeVer int64, previ
 	if a.view == ViewActivity {
 		return a.renderActivityViewPanel(msgWidth, msgBorder, contentHeight, msgFocused, msgLayoutKey)
 	}
-	return a.renderChannelMessagesPanel(msgWidth, msgBorder, contentHeight, msgFocused, composeFocused, msgLayoutKey)
+	return a.renderRoomMessagesPanel(msgWidth, msgBorder, contentHeight, msgFocused, composeFocused, msgLayoutKey)
 }
 
 // renderThreadsViewPanel handles the a.view == ViewThreads
@@ -131,8 +131,8 @@ func (a *App) renderMessagesRegion(frame panelLayoutFrame, themeVer int64, previ
 // (This was a real regression once -- see the verbose comment
 // preserved verbatim below.)
 //
-// Channel names are NOT pushed here. They're fanned out from
-// SetChannels when the channel list changes, which is rare
+// Room names are NOT pushed here. They're fanned out from
+// SetRooms when the room list changes, which is rare
 // relative to render frequency, so we keep that allocation off
 // this hot path.
 func (a *App) renderThreadsViewPanel(msgWidth, msgBorder, contentHeight int, msgFocused bool, msgLayoutKey int64) string {
@@ -196,8 +196,8 @@ func (a *App) renderDraftsViewPanel(msgWidth, msgBorder, contentHeight int, msgF
 // SetUserNames and SetSelfUserID MUST run BEFORE snapshotting
 // activityView.Version (both are equality-checked no-ops in the model,
 // so identical input is free, but reading Version() first would key the
-// cache on a pre-update version). Channel names are fanned out from
-// SetChannels (rare) and not pushed on this hot path.
+// cache on a pre-update version). Room names are fanned out from
+// SetRooms (rare) and not pushed on this hot path.
 func (a *App) renderActivityViewPanel(msgWidth, msgBorder, contentHeight int, msgFocused bool, msgLayoutKey int64) string {
 	a.activityView.SetUserNames(a.userNames)
 	a.activityView.SetSelfUserID(a.currentUserID)
@@ -243,7 +243,7 @@ func (a *App) renderActivityViewPanel(msgWidth, msgBorder, contentHeight int, ms
 // three sides are explicitly enabled with
 // .BorderTop(true).BorderLeft(true).BorderRight(true). Without
 // these the entire panel renders without any border at all.
-func (a *App) renderChannelMessagesPanel(msgWidth, msgBorder, contentHeight int, msgFocused, composeFocused bool, msgLayoutKey int64) string {
+func (a *App) renderRoomMessagesPanel(msgWidth, msgBorder, contentHeight int, msgFocused, composeFocused bool, msgLayoutKey int64) string {
 	var composeView string
 	popupRows := 0
 	readOnly := a.composeDisabled && !a.editing.IsActive()
@@ -327,7 +327,7 @@ func (a *App) renderChannelMessagesPanel(msgWidth, msgBorder, contentHeight int,
 	return topBordered + "\n" + paneBottom(bottomInner, msgWidth, msgBorder, bottomHeight+1, msgFocused)
 }
 
-// paneBottom is the fresh bottom region of a channel panel msgWidth
+// paneBottom is the fresh bottom region of a room panel msgWidth
 // wide: inner (the typing row and the compose region) between the side
 // edges, over the bottom edge, rows tall with the edge.
 func paneBottom(inner string, msgWidth, msgBorder, rows int, focused bool) string {
@@ -351,13 +351,13 @@ func composeBlockedView(why string, width int) string {
 		Render(why + ".")
 }
 
-// windowBottomView is what an unfocused channel window msgWidth wide
+// windowBottomView is what an unfocused room window msgWidth wide
 // draws under its messages for ch: a blank typing row, the spacer and
 // ch's draft in a composer nobody types in (or the blocked notice),
 // the rows the focused panel draws there. The focused panel adds
 // popups and the draft preview, which only the user's typing there
 // opens.
-func (a *App) windowBottomView(ch wintree.Channel, msgWidth int) string {
+func (a *App) windowBottomView(ch wintree.Room, msgWidth int) string {
 	blank := lipgloss.NewStyle().Background(styles.Background).Width(msgWidth - 2).Render("")
 
 	box := a.compose.DraftView(a.activeTeamID, ch.ID, "", ch.Name, msgWidth-2)
@@ -367,7 +367,7 @@ func (a *App) windowBottomView(ch wintree.Channel, msgWidth int) string {
 	return blank + "\n" + blank + "\n" + box
 }
 
-// renderMessagesTop is the cached top region of the channel
+// renderMessagesTop is the cached top region of the room
 // messages panel (messages content + top border edge + side
 // edges, no bottom edge). Cache-key triple: messagepane.Version,
 // (msgWidth, topHeight) dimensions, topLayoutKey (which mixes

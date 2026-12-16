@@ -10,9 +10,9 @@ import (
 )
 
 func mentionPillFixture() *Model {
-	var items []ChannelItem
+	var items []RoomItem
 	for i := 0; i < 20; i++ {
-		items = append(items, ChannelItem{ID: fmt.Sprintf("C%02d", i), Name: fmt.Sprintf("chan%02d", i), Type: "channel", Section: "Work"})
+		items = append(items, RoomItem{ID: fmt.Sprintf("C%02d", i), Name: fmt.Sprintf("chan%02d", i), Type: "room", Section: "Work"})
 	}
 	m := New(items)
 	m.SetReadStateReader(func() map[string]cache.ReadState {

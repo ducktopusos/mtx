@@ -5,10 +5,10 @@
 // convention — HandleKey(keyStr string) *MarksResult (nil = stay
 // open), ViewOverlay(termWidth, termHeight, background) string — and
 // draws its box, list window, marker and scrollbar through
-// internal/bubbles/chrome, like the channel finder.
+// internal/bubbles/chrome, like the room finder.
 //
 // Every row renders exclusively from the preview snapshot stored at
-// mark time: the widget never fetches, never resolves a channel or
+// mark time: the widget never fetches, never resolves a room or
 // message live. That is the whole reason the snapshot exists — the
 // list must draw correctly offline and immediately after a restart.
 //
@@ -29,15 +29,15 @@ import (
 	"mtx/internal/ui/styles"
 )
 
-// Row is one mark as the overlay renders it: the letter, the channel
+// Row is one mark as the overlay renders it: the letter, the room
 // name, and the message preview (author + excerpt). All fields come
 // from the snapshot recorded at mark time; the jump resolves live.
 type Row struct {
-	Letter      string
-	ChannelName string
-	ChannelType string
-	AuthorName  string
-	Excerpt     string
+	Letter     string
+	RoomName   string
+	RoomType   string
+	AuthorName string
+	Excerpt    string
 }
 
 // MarksResult is returned by HandleKey when the user acts on a row.
@@ -138,14 +138,14 @@ func (m *Model) HandleKey(keyStr string) *MarksResult {
 	return nil
 }
 
-// channelLabel names the row's conversation: @name for DMs and apps,
+// roomLabel names the row's conversation: @name for DMs and apps,
 // #name otherwise (including rows recorded before the type was stored).
-func channelLabel(row Row) string {
-	switch row.ChannelType {
+func roomLabel(row Row) string {
+	switch row.RoomType {
 	case "dm", "group_dm", "app":
-		return "@" + row.ChannelName
+		return "@" + row.RoomName
 	}
-	return "#" + row.ChannelName
+	return "#" + row.RoomName
 }
 
 func isMarkLetter(b byte) bool {
@@ -156,7 +156,7 @@ func isMarkLetter(b byte) bool {
 const maxVisibleRows = 10
 
 // boxWidth returns the modal's outer width for a given terminal
-// width, matching the channel finder's sizing.
+// width, matching the room finder's sizing.
 func boxWidth(termWidth int) int {
 	w := termWidth / 2
 	if w < 30 {
@@ -249,7 +249,7 @@ func (m Model) renderBox(termWidth, termHeight int) string {
 			preview = row.AuthorName + ": " + preview
 		}
 		line := letter.Render(row.Letter) + "  " +
-			content.Render(channelLabel(row)) + "  " +
+			content.Render(roomLabel(row)) + "  " +
 			content.Render(preview)
 
 		// Truncate on measured width (lipgloss.Width), not rune count:

@@ -43,7 +43,7 @@ type matrixImages struct {
 func setupMatrixImages(cfg config.Config, app *ui.App, b *matrix.Backend) matrixImages {
 	sixelFrames := imgpkg.NewSixelFrameStore()
 	output := imgpkg.NewFrameOutput(os.Stdout, sixelFrames)
-	imgpkg.KittyOutput = output.SideChannel()
+	imgpkg.KittyOutput = output.SideRoom()
 	app.SetSixelFrameStore(sixelFrames)
 	off := matrixImages{output: output, context: func(func(tea.Msg)) imgrender.ImageContext {
 		return imgrender.ImageContext{Protocol: imgpkg.ProtoOff}

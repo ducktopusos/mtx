@@ -106,7 +106,7 @@ func TestBorderedTopPane_MatchesLipgloss(t *testing.T) {
 		{"wide-200msgs", makeWideScrollApp},
 		{"with-topic", func() *App {
 			a := makeWideScrollApp()
-			a.messagepane.SetChannel("channel-1", "a moderately long channel topic that should wrap or fill the header line")
+			a.messagepane.SetRoom("room-1", "a moderately long room topic that should wrap or fill the header line")
 			return a
 		}},
 		{"few-msgs-no-overflow", func() *App {

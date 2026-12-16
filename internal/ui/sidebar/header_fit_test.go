@@ -18,19 +18,19 @@ import (
 const longSectionName = "Engineering announcements and rollouts"
 
 // sectionModel is a Matrix-mode sidebar with one section "Docs" carrying
-// the given emoji shortcode, holding one channel.
+// the given emoji shortcode, holding one room.
 func sectionModel(emojiCode string) Model {
 	return namedSectionModel("Docs", emojiCode, cache.ReadState{})
 }
 
 // longSectionModel is sectionModel with a long section name and the
-// given read state for its channel.
+// given read state for its room.
 func longSectionModel(emojiCode string, rs cache.ReadState) Model {
 	return namedSectionModel(longSectionName, emojiCode, rs)
 }
 
 func namedSectionModel(name, emojiCode string, rs cache.ReadState) Model {
-	m := New([]ChannelItem{{ID: "C1", Name: "handbook", Type: "channel", Section: "S1"}})
+	m := New([]RoomItem{{ID: "C1", Name: "handbook", Type: "room", Section: "S1"}})
 	m.SetSectionsProvider(&fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "S1", Name: name, Emoji: emojiCode, Type: "standard"}},
@@ -85,13 +85,13 @@ func assertOneLinePerRow(t *testing.T, view string, height, width int) {
 }
 
 // A long name at the minimum sidebar width truncates instead of
-// wrapping: the header is one line and the channel row follows it.
+// wrapping: the header is one line and the room row follows it.
 
 func TestHeaderFit_ConfigSectionLongNameDoesNotWrap(t *testing.T) {
 	longName := "A Very Long Custom Section Name That Overflows"
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel", Section: longName, SectionOrder: 1},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room", Section: longName, SectionOrder: 1},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
 	view := m.View(15, 20)
 	assertOneLinePerRow(t, view, 15, 20)
@@ -109,7 +109,7 @@ func TestHeaderFit_TabsAndLineBreaksStayOneLine(t *testing.T) {
 		view := m.View(20, 20)
 		assertOneLinePerRow(t, view, 20, 20)
 		if got := lineAfter(t, view, "▾ A"); got != "# handbook" {
-			t.Errorf("%q: line after the header = %q, want the channel row\n%s", name, got, view)
+			t.Errorf("%q: line after the header = %q, want the room row\n%s", name, got, view)
 		}
 	}
 }
@@ -154,7 +154,7 @@ func TestHeaderFit_EveryVariantOneLine(t *testing.T) {
 }
 
 // SectionHeader is bold. After the cursor glyph's reset the selected
-// header re-applies bold along with its colours, as channel rows do.
+// header re-applies bold along with its colours, as room rows do.
 func TestHeaderFit_SelectedHeaderStaysBold(t *testing.T) {
 	m := sectionModel("")
 	selectHeader(t, &m)

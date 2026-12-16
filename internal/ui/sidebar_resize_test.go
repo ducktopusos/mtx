@@ -11,7 +11,7 @@ import (
 func newResizeApp(t *testing.T, enabled bool) *App {
 	t.Helper()
 	a := newTestApp(t, withSize(160, 40),
-		withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}), withRender())
+		withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}), withRender())
 	a.SetSidebarStyle(SidebarStyle{MouseResize: enabled})
 	return a
 }

@@ -368,7 +368,7 @@ func pinRenderGlobals(tb testing.TB) {
 //     APC escapes and occupy a different cell width.
 //   - messages day-divider clock: decides "Today" / "Yesterday" /
 //     weekday / absolute date on every separator row.
-//   - sidebar staleness clock: per-Model, decides which channels are
+//   - sidebar staleness clock: per-Model, decides which rooms are
 //     filtered out as unread-too-long.
 //   - spinner frame, avatar func, image protocol, "now" timestamp
 //     formatter: per-App, all animation or environment dependent.
@@ -411,8 +411,8 @@ func newGoldenApp(t *testing.T, opts ...testOpt) *App {
 
 	a := newTestApp(t, pinned...)
 
-	expandGoldenChannelsSection(a)
-	nameGoldenActiveChannel(a)
+	expandGoldenRoomsSection(a)
+	nameGoldenActiveRoom(a)
 	wireGoldenReadState(a)
 
 	// Per-Model clock. Reachable despite `sidebar` being a value field:
@@ -438,18 +438,18 @@ func newGoldenApp(t *testing.T, opts ...testOpt) *App {
 	return a
 }
 
-// goldenSidebarSection is the sidebar section goldenChannels puts its
-// channel rows in. It is the package default name
+// goldenSidebarSection is the sidebar section goldenRooms puts its
+// room rows in. It is the package default name
 // (sidebar/model.go:22), which matters: sidebar.New starts exactly this
 // section — and "Apps" — collapsed (model.go:565).
-const goldenSidebarSection = "Channels"
+const goldenSidebarSection = "Rooms"
 
-// expandGoldenChannelsSection un-collapses the default "Channels"
+// expandGoldenRoomsSection un-collapses the default "Rooms"
 // section so its rows actually render.
 //
-// This is not cosmetic. sidebar.New collapses "Channels" by default, so
-// a golden built straight out of newTestApp shows "▸ Channels" and
-// nothing beneath it: IsStarred, IsMuted and plain-channel row
+// This is not cosmetic. sidebar.New collapses "Rooms" by default, so
+// a golden built straight out of newTestApp shows "▸ Rooms" and
+// nothing beneath it: IsFavourite, IsMuted and plain-room row
 // rendering are pinned by nothing at all, and Task 6 would bless an
 // empty section as though it were coverage.
 //
@@ -457,35 +457,35 @@ const goldenSidebarSection = "Channels"
 // only offers a flip, so calling it blind would *collapse* the section
 // the day someone changes the default. Rendering is asserted by
 // TestNewGoldenApp_SidebarRendersEveryFixtureRow.
-func expandGoldenChannelsSection(a *App) {
+func expandGoldenRoomsSection(a *App) {
 	if a.sidebar.IsCollapsed(goldenSidebarSection) {
 		a.sidebar.ToggleCollapse(goldenSidebarSection)
 	}
 }
 
-// nameGoldenActiveChannel gives the active channel a display name.
+// nameGoldenActiveRoom gives the active room a display name.
 //
-// withActiveChannel only assigns a.activeChannelID; nothing in the App
+// withActiveRoom only assigns a.activeRoomID; nothing in the App
 // derives a name from an ID, so the messages-pane header renders as a
 // bare "#", the statusbar as "#", and the compose placeholder as
 // "Message #...". Task 6 would pin that emptiness.
 //
 // The name is looked up from the sidebar items rather than taken as a
-// parameter so it cannot drift from goldenChannels, and it is pushed
-// through the same three setters production uses on the initial-channel
-// path (App.SetInitialChannel, app.go:2531-2536). No-op when no active
-// channel was requested, or when its ID is not in the sidebar.
-func nameGoldenActiveChannel(a *App) {
-	if a.activeChannelID == "" {
+// parameter so it cannot drift from goldenRooms, and it is pushed
+// through the same three setters production uses on the initial-room
+// path (App.SetInitialRoom, app.go:2531-2536). No-op when no active
+// room was requested, or when its ID is not in the sidebar.
+func nameGoldenActiveRoom(a *App) {
+	if a.activeRoomID == "" {
 		return
 	}
 	for _, it := range a.sidebar.Items() {
-		if it.ID != a.activeChannelID {
+		if it.ID != a.activeRoomID {
 			continue
 		}
-		a.messagepane.SetChannel(it.Name, "")
-		a.compose.SetChannel(it.Name)
-		a.statusbar.SetChannel(it.Name)
+		a.messagepane.SetRoom(it.Name, "")
+		a.compose.SetRoom(it.Name)
+		a.statusbar.SetRoom(it.Name)
 		return
 	}
 }
@@ -498,9 +498,9 @@ func nameGoldenActiveChannel(a *App) {
 // returns the zero cache.ReadState, and so every row renders as read
 // (sidebar/model.go:1200). That is not a neutral default: it makes the
 // entire unread half of the sidebar's row renderer unreachable — the
-// "●" dot, the bold attribute, ChannelUnread vs ChannelNormal, and the
+// "●" dot, the bold attribute, RoomUnread vs RoomNormal, and the
 // styled-vs-plain prefix fork at model.go:1358-1370. It also renders
-// ChannelItem.IsMuted inert, because ChannelMuted and ChannelNormal are
+// RoomItem.IsMuted inert, because RoomMuted and RoomNormal are
 // byte-identical styles and mute is only observable as the SUPPRESSION
 // of an unread dot (IsVisiblyUnread = HasUnread && !IsMuted,
 // model.go:59).
@@ -634,11 +634,11 @@ func goldenMessages() []messages.MessageItem {
 	}
 }
 
-// goldenChannels is the shared sidebar fixture.
+// goldenRooms is the shared sidebar fixture.
 //
-// The three channels sit in the package-default "Channels" section,
+// The three rooms sit in the package-default "Rooms" section,
 // which sidebar.New starts COLLAPSED (model.go:565). newGoldenApp
-// expands it (expandGoldenChannelsSection) — without that the rows are
+// expands it (expandGoldenRoomsSection) — without that the rows are
 // not rendered at all and this fixture pins nothing.
 // TestNewGoldenApp_SidebarRendersEveryFixtureRow asserts each row is
 // actually on screen.
@@ -648,13 +648,13 @@ func goldenMessages() []messages.MessageItem {
 //   - Row text, section grouping, section ordering and the DM presence
 //     glyphs (● active / ○ away) are pinned.
 //
-//   - IsStarred is read by the channel header's star glyph (C2 carries
+//   - IsFavourite is read by the room header's star glyph (C2 carries
 //     it true, so the window_split golden pins a filled ★ on the
 //     engineering pane). The sidebar row itself still renders the
 //     same either way: grouping comes from Section.
 //
 //   - IsMuted IS live, but only in combination with goldenReadState.
-//     It selects styles.ChannelMuted over styles.ChannelNormal
+//     It selects styles.RoomMuted over styles.RoomNormal
 //     (model.go:1438-1446), and those two styles are field-for-field
 //     identical (styles.go:83-104 and :451-456: same Background, same
 //     TextMuted foreground, same padding, neither bold), so on a READ
@@ -665,7 +665,7 @@ func goldenMessages() []messages.MessageItem {
 //     row the read state marks unread — hence goldenReadState marks C2
 //     (unmuted) and C3 (muted) unread, giving one row of each kind.
 //
-// IsStarred is kept (production data carries it); the header glyph now
+// IsFavourite is kept (production data carries it); the header glyph now
 // reads it (see the bullet above), and the sidebar-row subtest still
 // pins that the row itself does not.
 //
@@ -674,28 +674,28 @@ func goldenMessages() []messages.MessageItem {
 // (sidebar/staleness.go:49). That keeps the fixture stable, but it also
 // means this fixture cannot exercise the sidebar clock;
 // TestNewGoldenApp_PinsSidebarStalenessClock uses its own items for that.
-func goldenChannels() []sidebar.ChannelItem {
-	return []sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel", Section: "Channels"},
-		{ID: "C2", Name: "engineering", Type: "channel", Section: "Channels", IsStarred: true},
-		{ID: "C3", Name: "muted-noise", Type: "channel", Section: "Channels", IsMuted: true},
+func goldenRooms() []sidebar.RoomItem {
+	return []sidebar.RoomItem{
+		{ID: "C1", Name: "general", Type: "room", Section: "Rooms"},
+		{ID: "C2", Name: "engineering", Type: "room", Section: "Rooms", IsFavourite: true},
+		{ID: "C3", Name: "muted-noise", Type: "room", Section: "Rooms", IsMuted: true},
 		{ID: "D1", Name: "bob", Type: "dm", Section: "DMs", Presence: "active", DMUserID: "U2"},
 		{ID: "D2", Name: "carol", Type: "dm", Section: "DMs", Presence: "away", DMUserID: "U3"},
 	}
 }
 
-// goldenReadState is the per-channel read state paired with
-// goldenChannels. newGoldenApp installs it (wireGoldenReadState) so
+// goldenReadState is the per-room read state paired with
+// goldenRooms. newGoldenApp installs it (wireGoldenReadState) so
 // every scenario shares one set of unread rows.
 //
 // Two rows are unread, deliberately chosen to straddle the mute
 // predicate (sidebar/model.go:59, IsVisiblyUnread):
 //
 //   - C2 "engineering" — unread and unmuted. Renders the "●" dot, the
-//     bold attribute and the bright ChannelUnread foreground.
+//     bold attribute and the bright RoomUnread foreground.
 //   - C3 "muted-noise" — unread and MUTED. The dot, the bold and the
 //     bright foreground are all suppressed; the row is styled
-//     ChannelMuted. This is the only configuration in which IsMuted
+//     RoomMuted. This is the only configuration in which IsMuted
 //     changes a single byte of output.
 //
 // The remaining three rows (C1, D1, D2) have no entry, which a nil-safe
@@ -704,7 +704,7 @@ func goldenChannels() []sidebar.ChannelItem {
 // LastReadTS is set for truthfulness rather than effect: nothing in the
 // row renderer reads it, and the one consumer that does (the staleness
 // filter) exempts every item carrying an explicit Section
-// (sidebar/staleness.go:49), which all of goldenChannels' items do. It
+// (sidebar/staleness.go:49), which all of goldenRooms' items do. It
 // is derived from goldenClock rather than written as a literal for the
 // same reason goldenTS exists.
 func goldenReadState() map[string]cache.ReadState {
@@ -735,7 +735,7 @@ const (
 )
 
 // goldenFixtureOpts is the standard scenario the determinism tests
-// render: sidebar, active channel, and one message per interesting
+// render: sidebar, active room, and one message per interesting
 // render branch, at the base scenario's geometry. Shared so every
 // determinism assertion exercises the same surface area, and so a
 // scenario that stops covering a pinned global fails loudly in one
@@ -743,8 +743,8 @@ const (
 func goldenFixtureOpts() []testOpt {
 	return []testOpt{
 		withSize(goldenBaseW, goldenBaseH),
-		withChannels(goldenChannels()...),
-		withActiveChannel("C1"),
+		withRooms(goldenRooms()...),
+		withActiveRoom("C1"),
 		withMessages(goldenMessages()...),
 		withRender(),
 	}
@@ -787,9 +787,9 @@ func TestNewGoldenApp_IsDeterministic(t *testing.T) {
 func TestNewGoldenApp_IsOrderIndependent(t *testing.T) {
 	first := newGoldenApp(t, goldenFixtureOpts()...).View().Content
 
-	// Deliberately different: other size, other mode, no channels.
+	// Deliberately different: other size, other mode, no rooms.
 	_ = newGoldenApp(t, withSize(60, 20), withMode(ModeInsert), withRender()).View()
-	_ = newGoldenApp(t, withMessages(), withChannels(), withRender()).View()
+	_ = newGoldenApp(t, withMessages(), withRooms(), withRender()).View()
 
 	third := newGoldenApp(t, goldenFixtureOpts()...).View().Content
 	if third != first {
@@ -932,24 +932,24 @@ func goldenPanelText(view string, from, to int) string {
 }
 
 // TestNewGoldenApp_SidebarRendersEveryFixtureRow is the assertion that
-// stops goldenChannels from being a fixture that pins nothing.
+// stops goldenRooms from being a fixture that pins nothing.
 //
-// sidebar.New starts the default "Channels" section collapsed
-// (sidebar/model.go:565), so before expandGoldenChannelsSection the
-// sidebar rendered "▸ Channels" and no rows at all — a golden blessed
-// from that would have recorded an empty section as if it were channel
+// sidebar.New starts the default "Rooms" section collapsed
+// (sidebar/model.go:565), so before expandGoldenRoomsSection the
+// sidebar rendered "▸ Rooms" and no rows at all — a golden blessed
+// from that would have recorded an empty section as if it were room
 // coverage.
 func TestNewGoldenApp_SidebarRendersEveryFixtureRow(t *testing.T) {
 	a := newGoldenApp(t, goldenFixtureOpts()...)
 	sb := goldenPanelText(a.View().Content, 0, a.layout.sidebarEnd)
 
-	// Section headers expanded, all three channel rows, both DM rows
+	// Section headers expanded, all three room rows, both DM rows
 	// with their presence glyphs.
 	for _, want := range []string{
-		"▾ Channels",
+		"▾ Rooms",
 		"# general",
 		"# engineering",
-		"# muted-noise",
+		"# ⊗ muted-noise",
 		"▾ DMs",
 		"● bob",
 		"○ carol",
@@ -964,37 +964,37 @@ func TestNewGoldenApp_SidebarRendersEveryFixtureRow(t *testing.T) {
 	// expansion would be redundant and the assertions above vacuous.
 	ctrl := newTestApp(t, goldenFixtureOpts()...)
 	csb := goldenPanelText(ctrl.View().Content, 0, ctrl.layout.sidebarEnd)
-	if !strings.Contains(csb, "▸ Channels") {
-		t.Fatalf("control: an unexpanded sidebar should show a collapsed \"▸ Channels\" header; band was:\n%s", csb)
+	if !strings.Contains(csb, "▸ Rooms") {
+		t.Fatalf("control: an unexpanded sidebar should show a collapsed \"▸ Rooms\" header; band was:\n%s", csb)
 	}
 	if strings.Contains(csb, "# engineering") {
-		t.Fatalf("control: an unexpanded sidebar already renders channel rows, so "+
-			"expandGoldenChannelsSection proves nothing; band was:\n%s", csb)
+		t.Fatalf("control: an unexpanded sidebar already renders room rows, so "+
+			"expandGoldenRoomsSection proves nothing; band was:\n%s", csb)
 	}
 
-	// IsStarred is inert: sidebar.ChannelItem.IsStarred is a carrier
+	// IsFavourite is inert: sidebar.RoomItem.IsFavourite is a carrier
 	// field that nothing in internal/ui reads (only internal/cache
 	// does). Pinned as inert so that wiring it up later surfaces here,
 	// and in a golden diff, instead of silently changing what the
 	// goldens mean. A failure below is not necessarily a bug: update
-	// goldenChannels' doc comment and re-bless.
+	// goldenRooms' doc comment and re-bless.
 	//
 	// IsMuted used to be listed here too. It no longer is: since
 	// newGoldenApp installs goldenReadState, C3 is unread-and-muted and
 	// the flag suppresses a dot that would otherwise render. That is the
 	// point of the pairing; see
 	// TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators.
-	t.Run("starred is inert", func(t *testing.T) {
+	t.Run("favourite is inert", func(t *testing.T) {
 		render := func(v bool) string {
-			items := goldenChannels()
+			items := goldenRooms()
 			for i := range items {
-				items[i].IsStarred = v
+				items[i].IsFavourite = v
 			}
-			return newGoldenApp(t, withChannels(items...), withActiveChannel("C1"),
+			return newGoldenApp(t, withRooms(items...), withActiveRoom("C1"),
 				withMessages(goldenMessages()...), withRender()).View().Content
 		}
 		if on, off := render(true), render(false); on != off {
-			t.Errorf("IsStarred now affects the render, contradicting goldenChannels' doc comment: %s",
+			t.Errorf("IsFavourite now affects the render, contradicting goldenRooms' doc comment: %s",
 				styleAwareDiff(off, on))
 		}
 	})
@@ -1007,11 +1007,11 @@ func TestNewGoldenApp_SidebarRendersEveryFixtureRow(t *testing.T) {
 // about the presence of a "●" glyph and the sidebar has two other
 // legitimate sources of one: the DM presence prefix on "bob" and the
 // Threads-row unread badge. A band-wide strings.Contains would pass on
-// either of those and prove nothing about the channel it names.
+// either of those and prove nothing about the room it names.
 //
 // token is the full row prefix ("# general"), not the bare name: the
 // column band runs the full height of the frame, so it includes the
-// status row, and the status row renders the active channel as
+// status row, and the status row renders the active room as
 // "#general". Matching the bare name found two lines and the uniqueness
 // check below turned that into a confusing failure.
 func goldenSidebarRow(t *testing.T, a *App, token string) string {
@@ -1034,13 +1034,13 @@ func goldenSidebarRow(t *testing.T, a *App, token string) string {
 const unreadDotGlyph = "●"
 
 // TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators is the assertion
-// that makes goldenReadState and ChannelItem.IsMuted load-bearing rather
+// that makes goldenReadState and RoomItem.IsMuted load-bearing rather
 // than decorative fixture data.
 //
 // Before the read state was wired, every sidebar row rendered as read:
-// the "●" dot, the bold attribute and the ChannelUnread foreground were
-// unreachable, and IsMuted could not change a byte (ChannelMuted and
-// ChannelNormal are field-for-field identical, so mute is only visible
+// the "●" dot, the bold attribute and the RoomUnread foreground were
+// unreachable, and IsMuted could not change a byte (RoomMuted and
+// RoomNormal are field-for-field identical, so mute is only visible
 // as the ABSENCE of unread treatment). A golden blessed from that state
 // would have pinned half of the row renderer as dead code.
 func TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators(t *testing.T) {
@@ -1048,11 +1048,11 @@ func TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators(t *testing.T) {
 
 	// C2: unread and unmuted — the dot must be there.
 	if row := goldenSidebarRow(t, a, "# engineering"); !strings.Contains(row, unreadDotGlyph) {
-		t.Errorf("unread channel row has no %q indicator: %q", unreadDotGlyph, row)
+		t.Errorf("unread room row has no %q indicator: %q", unreadDotGlyph, row)
 	}
 	// C3: unread but MUTED — the dot must be suppressed.
-	if row := goldenSidebarRow(t, a, "# muted-noise"); strings.Contains(row, unreadDotGlyph) {
-		t.Errorf("unread-but-muted channel row shows the %q indicator; mute should suppress it: %q",
+	if row := goldenSidebarRow(t, a, "# ⊗ muted-noise"); strings.Contains(row, unreadDotGlyph) {
+		t.Errorf("unread-but-muted room row shows the %q indicator; mute should suppress it: %q",
 			unreadDotGlyph, row)
 	}
 	// C1: no read-state entry at all — read, so no dot either. Without
@@ -1060,19 +1060,19 @@ func TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators(t *testing.T) {
 	// simply never draws a dot for "muted-noise" for some unrelated
 	// reason.
 	if row := goldenSidebarRow(t, a, "# general"); strings.Contains(row, unreadDotGlyph) {
-		t.Errorf("read channel row shows the %q indicator: %q", unreadDotGlyph, row)
+		t.Errorf("read room row shows the %q indicator: %q", unreadDotGlyph, row)
 	}
 
 	// Control: unmute C3 and the dot appears. This is what proves the
 	// suppression above is IsMuted's doing and not a missing read-state
 	// entry, a name typo, or a row that is simply scrolled out of view.
-	items := goldenChannels()
+	items := goldenRooms()
 	for i := range items {
 		if items[i].ID == "C3" {
 			items[i].IsMuted = false
 		}
 	}
-	unmuted := newGoldenApp(t, withChannels(items...), withActiveChannel("C1"),
+	unmuted := newGoldenApp(t, withRooms(items...), withActiveRoom("C1"),
 		withMessages(goldenMessages()...), withRender())
 	if row := goldenSidebarRow(t, unmuted, "# muted-noise"); !strings.Contains(row, unreadDotGlyph) {
 		t.Errorf("control: with IsMuted cleared the unread row still has no %q indicator, "+
@@ -1092,33 +1092,33 @@ func TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators(t *testing.T) {
 	}
 }
 
-// TestNewGoldenApp_RendersActiveChannelName pins the fix for a header
-// that used to render as a bare "#": withActiveChannel only assigns
-// a.activeChannelID, and nothing in the App derives a display name from
-// an ID, so every pane that shows the channel name showed an empty one.
-func TestNewGoldenApp_RendersActiveChannelName(t *testing.T) {
+// TestNewGoldenApp_RendersActiveRoomName pins the fix for a header
+// that used to render as a bare "#": withActiveRoom only assigns
+// a.activeRoomID, and nothing in the App derives a display name from
+// an ID, so every pane that shows the room name showed an empty one.
+func TestNewGoldenApp_RendersActiveRoomName(t *testing.T) {
 	a := newGoldenApp(t, goldenFixtureOpts()...)
 	view := a.View().Content
 
 	pane := goldenPanelText(view, a.layout.sidebarEnd, a.layout.msgEnd)
 	if !strings.Contains(pane, "# general") {
-		t.Errorf("messages-pane header has no channel name; pane band was:\n%s", pane)
+		t.Errorf("messages-pane header has no room name; pane band was:\n%s", pane)
 	}
 	// The compose placeholder and the statusbar read the same name from
 	// two other setters, so a partial wiring (header only) still fails.
 	plain := stripANSI(view)
 	if !strings.Contains(plain, "Message #general") {
-		t.Errorf("compose placeholder has no channel name; view was:\n%s", plain)
+		t.Errorf("compose placeholder has no room name; view was:\n%s", plain)
 	}
 	if !strings.Contains(plain, "NORMAL    #general") {
-		t.Errorf("statusbar has no channel name; view was:\n%s", plain)
+		t.Errorf("statusbar has no room name; view was:\n%s", plain)
 	}
 
 	// Control: unnamed through newTestApp.
 	ctrl := newTestApp(t, goldenFixtureOpts()...)
 	cpane := goldenPanelText(ctrl.View().Content, ctrl.layout.sidebarEnd, ctrl.layout.msgEnd)
 	if strings.Contains(cpane, "# general") {
-		t.Fatalf("control: newTestApp already names the channel, so nameGoldenActiveChannel "+
+		t.Fatalf("control: newTestApp already names the room, so nameGoldenActiveRoom "+
 			"proves nothing; pane band was:\n%s", cpane)
 	}
 }
@@ -1166,11 +1166,11 @@ func TestNewGoldenApp_RenderIsTimezoneIndependent(t *testing.T) {
 // TestNewGoldenApp_PinsSidebarStalenessClock covers the one clock that
 // is per-Model rather than package-level. It is invisible in the default
 // fixture (no stale threshold is configured, and IsStale exempts every
-// item carrying an explicit Section, which goldenChannels all do), so it
+// item carrying an explicit Section, which goldenRooms all do), so it
 // gets its own bespoke items.
 func TestNewGoldenApp_PinsSidebarStalenessClock(t *testing.T) {
 	// Section deliberately empty: staleness.go:49 exempts sectioned items.
-	items := []sidebar.ChannelItem{{ID: "C-old", Name: "old-project", Type: "channel"}}
+	items := []sidebar.RoomItem{{ID: "C-old", Name: "old-project", Type: "room"}}
 	// One day before the pinned clock: fresh against goldenClock,
 	// long stale against the real one.
 	lastRead := fmt.Sprintf("%d.000000", goldenClock().Add(-24*time.Hour).Unix())
@@ -1188,15 +1188,15 @@ func TestNewGoldenApp_PinsSidebarStalenessClock(t *testing.T) {
 	}
 
 	// Control: without the pin the sidebar reads the wall clock and the
-	// channel is months stale. If this ever stops holding the assertion
+	// room is months stale. If this ever stops holding the assertion
 	// below is vacuous, so it is checked rather than assumed.
-	if visible(newTestApp(t, withChannels(items...))) {
+	if visible(newTestApp(t, withRooms(items...))) {
 		t.Fatalf("control: an unpinned sidebar kept %q visible, so the pinned "+
 			"assertion below proves nothing (real now = %s, goldenClock = %s)",
 			"C-old", time.Now().Format(time.RFC3339), goldenClock().Format(time.RFC3339))
 	}
-	if !visible(newGoldenApp(t, withChannels(items...))) {
-		t.Error("sidebar staleness clock not pinned: a channel read one day before " +
+	if !visible(newGoldenApp(t, withRooms(items...))) {
+		t.Error("sidebar staleness clock not pinned: a room read one day before " +
 			"goldenClock was filtered out as stale")
 	}
 }
@@ -1246,7 +1246,7 @@ func TestNewGoldenApp_MessagePaneRendersLegacyAttachment(t *testing.T) {
 	for i := range msgs {
 		msgs[i].LegacyAttachments = nil
 	}
-	ctrl := newGoldenApp(t, withChannels(goldenChannels()...), withActiveChannel("C1"),
+	ctrl := newGoldenApp(t, withRooms(goldenRooms()...), withActiveRoom("C1"),
 		withMessages(msgs...), withRender())
 	cpane := goldenPanelText(ctrl.View().Content, ctrl.layout.sidebarEnd, ctrl.layout.msgEnd)
 	if strings.Contains(cpane, want) {
@@ -1291,8 +1291,8 @@ func TestNewGoldenApp_MessagePaneRendersBlockKitSection(t *testing.T) {
 	for i := range msgs {
 		msgs[i].Blocks = nil
 	}
-	ctrl := newGoldenApp(t, withSize(goldenBaseW, goldenBaseH), withChannels(goldenChannels()...),
-		withActiveChannel("C1"), withMessages(msgs...), withRender())
+	ctrl := newGoldenApp(t, withSize(goldenBaseW, goldenBaseH), withRooms(goldenRooms()...),
+		withActiveRoom("C1"), withMessages(msgs...), withRender())
 	cpane := goldenPanelText(ctrl.View().Content, ctrl.layout.sidebarEnd, ctrl.layout.msgEnd)
 	if strings.Contains(cpane, want) {
 		t.Fatalf("control: the section text renders with msg.Blocks cleared, so the "+
@@ -1381,15 +1381,15 @@ type goldenScenario struct {
 	layout goldenLayout
 }
 
-// goldenLayout names the four arrangements of the channel and thread
+// goldenLayout names the four arrangements of the room and thread
 // panes. goldenNoThread is the zero value.
 type goldenLayout string
 
 const (
-	goldenNoThread       goldenLayout = ""
-	goldenSideBySide     goldenLayout = "side-by-side"
-	goldenStackedThread  goldenLayout = "stacked, thread in front"
-	goldenStackedChannel goldenLayout = "stacked, channel in front"
+	goldenNoThread      goldenLayout = ""
+	goldenSideBySide    goldenLayout = "side-by-side"
+	goldenStackedThread goldenLayout = "stacked, thread in front"
+	goldenStackedRoom   goldenLayout = "stacked, room in front"
 )
 
 // frameLayout classifies what a's current state renders.
@@ -1403,7 +1403,7 @@ func frameLayout(a *App) goldenLayout {
 	case f.ThreadWidth > 0:
 		return goldenStackedThread
 	}
-	return goldenStackedChannel
+	return goldenStackedRoom
 }
 
 // goldenThreadApp builds the shared "a thread is open" App: the
@@ -1422,18 +1422,18 @@ func goldenThreadApp(t *testing.T, w, h int) *App {
 	t.Helper()
 	a := newGoldenApp(t,
 		withSize(w, h),
-		withChannels(goldenChannels()...),
+		withRooms(goldenRooms()...),
 		withMessages(goldenMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	msgs := goldenMessages()
-	// SetThread(parent, replies, channelID, threadTS) — thread/model.go:309.
+	// SetThread(parent, replies, roomID, threadTS) — thread/model.go:309.
 	// The threadTS is read off the parent rather than written as a
 	// literal so it cannot drift from goldenTS.
 	a.threadPanel.SetThread(msgs[2], msgs[3:5], "C1", msgs[2].ThreadTS)
 	// The production helper, not a literal: the golden then pins how
-	// openThreadPanel names the channel ("general" via SetChannels'
-	// name map, "channel" type via the sidebar entry).
+	// openThreadPanel names the room ("general" via SetRooms'
+	// name map, "room" type via the sidebar entry).
 	a.applyThreadBreadcrumb("C1", "")
 	a.threadVisible = true
 	return a
@@ -1472,7 +1472,7 @@ func goldenScenarios() []goldenScenario {
 		},
 		{
 			// The default 120-column terminal, thread focused: the
-			// thread takes over the channel pane's space (#223).
+			// thread takes over the room pane's space (#223).
 			name: "thread_open", w: 120, h: 30, layout: goldenStackedThread,
 			build: func(t *testing.T) *App {
 				a := goldenThreadApp(t, 120, 30)
@@ -1526,7 +1526,7 @@ func goldenScenarios() []goldenScenario {
 			},
 		},
 		{
-			// The draft preview (ctrl+r) over the channel box: base,
+			// The draft preview (ctrl+r) over the room box: base,
 			// typing a formatted draft with the preview on.
 			name: "draft_preview", w: goldenBaseW, h: goldenBaseH,
 			build: func(t *testing.T) *App {
@@ -1609,14 +1609,14 @@ func goldenScenarios() []goldenScenario {
 			build: func(t *testing.T) *App {
 				a := newGoldenApp(t,
 					withSize(goldenBaseW, goldenBaseH),
-					withChannels(goldenChannels()...),
+					withRooms(goldenRooms()...),
 					withMessages(goldenMessages()...),
-					withActiveChannel("C1"),
+					withActiveRoom("C1"),
 					// Seeds the items AND opens the overlay
 					// (testapp_test.go:238); the mode is a separate
 					// option because buildTestApp applies it after.
-					withChannelFinderOpen(goldenFinderItems()...),
-					withMode(ModeChannelFinder),
+					withRoomFinderOpen(goldenFinderItems()...),
+					withMode(ModeRoomFinder),
 					withRender(),
 				)
 				return a
@@ -1640,7 +1640,7 @@ func goldenScenarios() []goldenScenario {
 			},
 		},
 		{
-			// The unfocused window draws its channel's stored draft in a
+			// The unfocused window draws its room's stored draft in a
 			// disabled compose box, at the height it has once focused.
 			name: "window_split_draft", w: 160, h: 40,
 			build: func(t *testing.T) *App {
@@ -1654,27 +1654,27 @@ func goldenScenarios() []goldenScenario {
 	}
 }
 
-// goldenFinderItems is the channel-finder fixture, derived from
-// goldenChannels so the two cannot drift.
+// goldenFinderItems is the room-finder fixture, derived from
+// goldenRooms so the two cannot drift.
 //
 // LastVisited descends with the index because the finder's empty-query
-// order is LastVisited DESC (channelfinder/model.go:41-46). Deriving it
+// order is LastVisited DESC (roomfinder/model.go:41-46). Deriving it
 // from the position rather than writing literals means the overlay
-// lists the channels in goldenChannels' own order, so a reader can
+// lists the rooms in goldenRooms' own order, so a reader can
 // check the golden against one fixture instead of two.
 //
 // One row is deliberately NOT joined. Joined selects a whole separate
-// styling branch in the row renderer (channelfinder/model.go:599-609):
-// a joined row gets channelPrefix + TextPrimary, a non-joined row gets
+// styling branch in the row renderer (roomfinder/model.go:599-609):
+// a joined row gets roomPrefix + TextPrimary, a non-joined row gets
 // a hardcoded dim grey over BOTH the prefix and the name. With every
 // row joined that branch is unreachable and the golden pins half the
 // list renderer. TestGolden_OverlayFinderIsCompositedOverBackdrop
 // asserts the mixed set survives to the screen.
-func goldenFinderItems() []core.ChannelFinderItem {
-	src := goldenChannels()
-	out := make([]core.ChannelFinderItem, 0, len(src))
+func goldenFinderItems() []core.RoomFinderItem {
+	src := goldenRooms()
+	out := make([]core.RoomFinderItem, 0, len(src))
 	for i, it := range src {
-		out = append(out, core.ChannelFinderItem{
+		out = append(out, core.RoomFinderItem{
 			ID:          it.ID,
 			Name:        it.Name,
 			Type:        it.Type,
@@ -1693,7 +1693,7 @@ func goldenFinderItems() []core.ChannelFinderItem {
 //
 // The lower bound on the press row is structural: panelAt subtracts
 // the 1-row panel border to give a pane-local y, and BeginSelectionAt
-// returns early for anything above the pane's chromeHeight (channel
+// returns early for anything above the pane's chromeHeight (room
 // header + separator = 2 rows, see app_selection_test.go:52-56), so
 // terminal y < 4 anchors on nothing.
 //
@@ -1790,19 +1790,19 @@ func goldenDragApp(t *testing.T, drag bool) *App {
 }
 
 // goldenWindowSplitScenario is the window_split scenario's App: two
-// side-by-side windows on different channels, the second focused.
+// side-by-side windows on different rooms, the second focused.
 //
-// The ChannelSelectedMsg round trip is what makes this a split of two
+// The RoomSelectedMsg round trip is what makes this a split of two
 // DISTINCT windows rather than two views of nothing. splitWindow
 // clones the focused window's tree record (windows.go:61-68), and that
-// record is only written by the ChannelSelectedMsg apply path
-// (windows.go:152). Setting a.messagepane's channel by hand would
+// record is only written by the RoomSelectedMsg apply path
+// (windows.go:152). Setting a.messagepane's room by hand would
 // leave both tree records empty and both pane headers blank.
 //
 // The SetMessages / SetLoading pair after each selection is not
-// cosmetic. With no channel service wired, ReadCache returns nothing
+// cosmetic. With no room service wired, ReadCache returns nothing
 // and SyncedAt returns 0, so the reducer takes its tier-3 cold-start
-// branch (reducer_channels.go:430-438): it blanks the pane and turns
+// branch (reducer_rooms.go:430-438): it blanks the pane and turns
 // on the loading spinner. Left alone, both panes would render a
 // spinner and the golden would pin an empty split. Re-seeding is what
 // puts renderable rows in front of renderWindowNode.
@@ -1814,11 +1814,11 @@ func goldenWindowSplitScenario(t *testing.T, w, h int) *App {
 	t.Helper()
 	a := newGoldenApp(t,
 		withSize(w, h),
-		withChannels(goldenChannels()...),
-		withActiveChannel("C1"),
+		withRooms(goldenRooms()...),
+		withActiveRoom("C1"),
 	)
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.messagepane.SetMessages(goldenMessages())
 	a.messagepane.SetLoading(false)
 
@@ -1830,7 +1830,7 @@ func goldenWindowSplitScenario(t *testing.T, w, h int) *App {
 		t.Fatalf("splitWindow refused at %dx%d; the scenario would pin a single window", w, h)
 	}
 
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "engineering", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "engineering", Type: "room"})
 	a.messagepane.SetMessages(goldenMessages()[:2])
 	a.messagepane.SetLoading(false)
 
@@ -1897,7 +1897,7 @@ func goldenScenarioNamed(t *testing.T, name string) goldenScenario {
 // MISSING sidebar and not a narrow one.
 //
 // Like narrow, this golden records an absence, and an absence is what a
-// golden is worst at: a no_sidebar.ansi that still had the channel list
+// golden is worst at: a no_sidebar.ansi that still had the room list
 // in it would look entirely plausible and would be re-blessed without
 // comment. The band arithmetic is asserted directly (sidebarEnd
 // collapses onto railWidth, panellayout.go:129), and separately the
@@ -1925,7 +1925,7 @@ func TestGolden_NoSidebarActuallyHidesIt(t *testing.T) {
 	// Tokens unique to the sidebar. Deliberately NOT "# general":
 	// that also appears in the messages-pane header and the statusbar,
 	// so it would pass with the sidebar fully rendered.
-	for _, gone := range []string{"▾ Channels", "▾ DMs", "● bob", "○ carol", "# muted-noise"} {
+	for _, gone := range []string{"▾ Rooms", "▾ DMs", "● bob", "○ carol", "# muted-noise"} {
 		if strings.Contains(plain, gone) {
 			t.Errorf("sidebar row %q still on screen with the sidebar hidden; view was:\n%s", gone, plain)
 		}
@@ -1935,7 +1935,7 @@ func TestGolden_NoSidebarActuallyHidesIt(t *testing.T) {
 	// assertions above pass equally well against a fixture that never
 	// had a sidebar to hide.
 	ctrl := stripANSI(goldenScenarioNamed(t, "base").build(t).View().Content)
-	for _, want := range []string{"▾ Channels", "▾ DMs", "● bob", "○ carol"} {
+	for _, want := range []string{"▾ Rooms", "▾ DMs", "● bob", "○ carol"} {
 		if !strings.Contains(ctrl, want) {
 			t.Fatalf("control: base does not render sidebar row %q, so its absence in "+
 				"no_sidebar proves nothing; view was:\n%s", want, ctrl)
@@ -2151,8 +2151,8 @@ func goldenFormatSpans(spans []goldenSelectedSpan) string {
 func TestGolden_OverlayFinderIsCompositedOverBackdrop(t *testing.T) {
 	a := goldenScenarioNamed(t, "overlay_finder").build(t)
 
-	if !a.channelFinder.IsVisible() {
-		t.Fatal("channel finder is not visible; the golden is base under another name")
+	if !a.roomFinder.IsVisible() {
+		t.Fatal("room finder is not visible; the golden is base under another name")
 	}
 	if !a.overlayActive() {
 		t.Fatal("overlayActive() is false, so applyOverlays composited nothing and " +
@@ -2162,9 +2162,9 @@ func TestGolden_OverlayFinderIsCompositedOverBackdrop(t *testing.T) {
 	view := a.View().Content
 	plain := stripANSI(view)
 
-	// Layer 1: the box. "Switch Channel" is the finder's own title
-	// (channelfinder/model.go:530) and appears nowhere else.
-	for _, want := range []string{"Switch Channel", "Type to filter..."} {
+	// Layer 1: the box. "Switch Room" is the finder's own title
+	// (roomfinder/model.go:530) and appears nowhere else.
+	for _, want := range []string{"Switch Room", "Type to filter..."} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("finder box does not render %q; view was:\n%s", want, plain)
 		}
@@ -2180,7 +2180,7 @@ func TestGolden_OverlayFinderIsCompositedOverBackdrop(t *testing.T) {
 	// (width-modalW)/2, so the rows carrying its text must start
 	// well inside the frame rather than at column 0.
 	for _, line := range strings.Split(plain, "\n") {
-		if !strings.Contains(line, "Switch Channel") {
+		if !strings.Contains(line, "Switch Room") {
 			continue
 		}
 		if lead := len(line) - len(strings.TrimLeft(line, " ")); lead < 4 {
@@ -2194,9 +2194,9 @@ func TestGolden_OverlayFinderIsCompositedOverBackdrop(t *testing.T) {
 	// with the overlay closed: identical text, different bytes.
 	closed := newGoldenApp(t,
 		withSize(goldenBaseW, goldenBaseH),
-		withChannels(goldenChannels()...),
+		withRooms(goldenRooms()...),
 		withMessages(goldenMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withRender(),
 	).View().Content
 	if view == closed {
@@ -2204,7 +2204,7 @@ func TestGolden_OverlayFinderIsCompositedOverBackdrop(t *testing.T) {
 	}
 
 	// The non-joined row is on screen: without it the dim-grey branch
-	// of the row renderer (channelfinder/model.go:606-609) is
+	// of the row renderer (roomfinder/model.go:606-609) is
 	// unreachable and the golden pins only the joined path.
 	if !strings.Contains(plain, "muted-noise") {
 		t.Errorf("the non-joined finder row is not listed; view was:\n%s", plain)
@@ -2251,10 +2251,10 @@ func TestGolden_WindowSplitRendersTwoDistinctPanes(t *testing.T) {
 	// the same model.
 	plain := stripANSI(a.View().Content)
 	if !strings.Contains(plain, "# general") {
-		t.Errorf("the unfocused window's channel header is missing; view was:\n%s", plain)
+		t.Errorf("the unfocused window's room header is missing; view was:\n%s", plain)
 	}
 	if !strings.Contains(plain, "# engineering") {
-		t.Errorf("the focused window's channel header is missing; view was:\n%s", plain)
+		t.Errorf("the focused window's room header is missing; view was:\n%s", plain)
 	}
 	// goldenMessages()[:2] stops before carol's row, so this string
 	// can only have come from the six-message (unfocused) pane.

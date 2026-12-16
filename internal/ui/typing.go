@@ -1,7 +1,7 @@
 // internal/ui/typing.go
 //
 // Typing indicator state — both inbound (other users typing in a
-// channel) and outbound (our own typing send throttle).
+// room) and outbound (our own typing send throttle).
 //
 // Phase 2d of the SOLID refactor of internal/ui/app.go: extracts the
 // five typing-related fields (typingUsers, typingTickerOn,
@@ -14,7 +14,7 @@
 //
 // Two cohesive types live here:
 //
-//	typingTracker      Inbound state: per-channel "who is typing now"
+//	typingTracker      Inbound state: per-room "who is typing now"
 //	                   map, the global enabled flag, and the ticker-
 //	                   alive bookkeeping (one tea.Tick chain at a time
 //	                   regardless of how many UserTypingMsg's arrive).
@@ -65,9 +65,9 @@ type botStatus struct {
 // apps working (ai_assistant_status), which share the typing row, the
 // feature switch and the expiry tick.
 type typingTracker struct {
-	// users maps channelID -> userID -> expiresAt.
+	// users maps roomID -> userID -> expiresAt.
 	users map[string]map[string]time.Time
-	// bots maps channelID -> (thread, app) -> status.
+	// bots maps roomID -> (thread, app) -> status.
 	bots map[string]map[botStatusKey]botStatus
 	// tickerOn is true while a TypingExpiredMsg tea.Tick chain is
 	// known to be alive. Guards against UserTypingMsg-burst-driven
@@ -98,23 +98,23 @@ func (t *typingTracker) SetEnabled(b bool) { t.enabled = b }
 func (t *typingTracker) TickerOn() bool { return t.tickerOn }
 
 // MarkTickerOn records that the caller has just scheduled a
-// TypingExpiredMsg tick chain. Subsequent Adds for any channel skip
+// TypingExpiredMsg tick chain. Subsequent Adds for any room skip
 // scheduling another until Expire() reports the chain should die.
 func (t *typingTracker) MarkTickerOn() { t.tickerOn = true }
 
-// Add records that userID is typing in channelID. The indicator
+// Add records that userID is typing in roomID. The indicator
 // persists for typingExpiry from now. Does NOT gate on Enabled() —
 // the Update arm checks Enabled() before calling Add (and tests use
 // Add to seed state without flipping the global feature switch).
-func (t *typingTracker) Add(channelID, userID string) {
-	if t.users[channelID] == nil {
-		t.users[channelID] = make(map[string]time.Time)
+func (t *typingTracker) Add(roomID, userID string) {
+	if t.users[roomID] == nil {
+		t.users[roomID] = make(map[string]time.Time)
 	}
-	t.users[channelID][userID] = t.now().Add(typingExpiry)
+	t.users[roomID][userID] = t.now().Add(typingExpiry)
 }
 
 // Expire removes any per-user entries whose expiresAt has passed,
-// and drops any channel that ends up empty. Returns true if any
+// and drops any room that ends up empty. Returns true if any
 // typers remain after the sweep (i.e. the caller should reschedule
 // another TypingExpiredMsg tick); false otherwise, and tickerOn is
 // flipped to false so a future Add can start a new chain.
@@ -145,11 +145,11 @@ func (t *typingTracker) Expire() bool {
 	return hasTypers
 }
 
-// Users returns the user IDs currently typing in channelID. Filters
+// Users returns the user IDs currently typing in roomID. Filters
 // out any entries whose expiresAt has already passed (defensive — a
 // late Expire-tick can leave momentarily stale entries).
-func (t *typingTracker) Users(channelID string) []string {
-	users := t.users[channelID]
+func (t *typingTracker) Users(roomID string) []string {
+	users := t.users[roomID]
 	if len(users) == 0 {
 		return nil
 	}
@@ -163,11 +163,11 @@ func (t *typingTracker) Users(channelID string) []string {
 	return result
 }
 
-// UsersExcluding returns the user IDs currently typing in channelID,
+// UsersExcluding returns the user IDs currently typing in roomID,
 // skipping the excluded userID. Used by the renderer to hide the local
 // user's own self-typing echo.
-func (t *typingTracker) UsersExcluding(channelID, exclude string) []string {
-	all := t.Users(channelID)
+func (t *typingTracker) UsersExcluding(roomID, exclude string) []string {
+	all := t.Users(roomID)
 	if len(all) == 0 {
 		return nil
 	}
@@ -182,43 +182,43 @@ func (t *typingTracker) UsersExcluding(channelID, exclude string) []string {
 
 // SetBotStatus records an app's status on a thread; an empty status
 // clears it. Like Add, it does not gate on Enabled().
-func (t *typingTracker) SetBotStatus(channelID, threadTS, botUserID, status string) {
+func (t *typingTracker) SetBotStatus(roomID, threadTS, botUserID, status string) {
 	k := botStatusKey{threadTS: threadTS, botUserID: botUserID}
 	if status == "" {
-		t.dropBotStatus(channelID, func(key botStatusKey) bool { return key == k })
+		t.dropBotStatus(roomID, func(key botStatusKey) bool { return key == k })
 		return
 	}
-	if t.bots[channelID] == nil {
-		t.bots[channelID] = make(map[botStatusKey]botStatus)
+	if t.bots[roomID] == nil {
+		t.bots[roomID] = make(map[botStatusKey]botStatus)
 	}
-	t.bots[channelID][k] = botStatus{text: status, expiresAt: t.now().Add(botStatusExpiry)}
+	t.bots[roomID][k] = botStatus{text: status, expiresAt: t.now().Add(botStatusExpiry)}
 }
 
-// ClearBot drops every status botUserID holds in channelID: its reply
+// ClearBot drops every status botUserID holds in roomID: its reply
 // there ends its work, whichever thread the status named.
-func (t *typingTracker) ClearBot(channelID, botUserID string) {
-	t.dropBotStatus(channelID, func(key botStatusKey) bool { return key.botUserID == botUserID })
+func (t *typingTracker) ClearBot(roomID, botUserID string) {
+	t.dropBotStatus(roomID, func(key botStatusKey) bool { return key.botUserID == botUserID })
 }
 
-func (t *typingTracker) dropBotStatus(channelID string, match func(botStatusKey) bool) {
-	statuses := t.bots[channelID]
+func (t *typingTracker) dropBotStatus(roomID string, match func(botStatusKey) bool) {
+	statuses := t.bots[roomID]
 	for k := range statuses {
 		if match(k) {
 			delete(statuses, k)
 		}
 	}
 	if len(statuses) == 0 {
-		delete(t.bots, channelID)
+		delete(t.bots, roomID)
 	}
 }
 
 // WorkingBots returns the apps with a live status anywhere in
-// channelID, each once, sorted by ID.
-func (t *typingTracker) WorkingBots(channelID string) []string {
+// roomID, each once, sorted by ID.
+func (t *typingTracker) WorkingBots(roomID string) []string {
 	now := t.now()
 	seen := make(map[string]bool)
 	var out []string
-	for k, s := range t.bots[channelID] {
+	for k, s := range t.bots[roomID] {
 		if now.Before(s.expiresAt) && !seen[k.botUserID] {
 			seen[k.botUserID] = true
 			out = append(out, k.botUserID)
@@ -236,10 +236,10 @@ type threadBotStatus struct {
 
 // ThreadBotStatuses returns the live statuses on one thread, sorted by
 // app ID.
-func (t *typingTracker) ThreadBotStatuses(channelID, threadTS string) []threadBotStatus {
+func (t *typingTracker) ThreadBotStatuses(roomID, threadTS string) []threadBotStatus {
 	now := t.now()
 	var out []threadBotStatus
-	for k, s := range t.bots[channelID] {
+	for k, s := range t.bots[roomID] {
 		if k.threadTS == threadTS && now.Before(s.expiresAt) {
 			out = append(out, threadBotStatus{botUserID: k.botUserID, text: s.text})
 		}
@@ -260,14 +260,14 @@ func newTypingBroadcaster(tracker *typingTracker) *typingBroadcaster {
 }
 
 // SetSender wires the function used to emit a typing event for a
-// channel. nil disables outbound sends.
+// room. nil disables outbound sends.
 func (b *typingBroadcaster) SetSender(fn TypingSendFunc) { b.sendFn = fn }
 
 // ResetThrottle clears the last-sent wall clock so the next MaybeSend
-// for any channel can fire immediately. Called when the user switches
-// channels: throttle is per-app, not per-channel, but the user-visible
+// for any room can fire immediately. Called when the user switches
+// rooms: throttle is per-app, not per-room, but the user-visible
 // "I just started typing here" deserves an immediate ping in the new
-// channel rather than waiting for the residual throttle window.
+// room rather than waiting for the residual throttle window.
 func (b *typingBroadcaster) ResetThrottle() { b.lastSent = time.Time{} }
 
 // CanSend reports whether the broadcaster would dispatch right now.
@@ -279,18 +279,18 @@ func (b *typingBroadcaster) CanSend() bool {
 	return time.Since(b.lastSent) >= typingThrottle
 }
 
-// MaybeSend dispatches a typing event for channelID via the configured
+// MaybeSend dispatches a typing event for roomID via the configured
 // TypingSendFunc, but only if enabled, throttled-clear, and the
 // function has been wired. Returns true if it actually dispatched.
 // The dispatch itself happens on a goroutine so the Update loop is
 // never blocked by the HTTP call.
-func (b *typingBroadcaster) MaybeSend(channelID string) bool {
+func (b *typingBroadcaster) MaybeSend(roomID string) bool {
 	if b.sendFn == nil || !b.CanSend() {
 		return false
 	}
 	b.lastSent = time.Now()
 	fn := b.sendFn
-	go fn(channelID)
+	go fn(roomID)
 	return true
 }
 
@@ -319,14 +319,14 @@ func (t *typingTracker) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		if !t.Enabled() {
 			return nil, true
 		}
-		t.Add(m.ChannelID, m.UserID)
+		t.Add(m.RoomID, m.UserID)
 		return t.ensureTicker(), true
 
 	case BotStatusMsg:
 		if !t.Enabled() {
 			return nil, true
 		}
-		t.SetBotStatus(m.ChannelID, m.ThreadTS, m.BotUserID, m.Status)
+		t.SetBotStatus(m.RoomID, m.ThreadTS, m.BotUserID, m.Status)
 		if m.Status == "" {
 			return nil, true
 		}
@@ -352,7 +352,7 @@ func (t *typingTracker) ensureTicker() tea.Cmd {
 	return typingExpiredTickCmd()
 }
 
-// typingRowText is the channel pane's typing row: who is typing, then
+// typingRowText is the room pane's typing row: who is typing, then
 // which apps are working. Pure, like typingIndicatorText.
 func typingRowText(typers, bots []string) string {
 	parts := make([]string, 0, 2)
@@ -365,7 +365,7 @@ func typingRowText(typers, bots []string) string {
 	return strings.Join(parts, " · ")
 }
 
-// botWorkingText names the apps working in a channel. The channel pane
+// botWorkingText names the apps working in a room. The room pane
 // says only that they are working, as Matrix's client does; their own
 // status text is drawn in the thread it belongs to.
 func botWorkingText(names []string) string {

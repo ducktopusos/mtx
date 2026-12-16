@@ -9,10 +9,10 @@ import (
 )
 
 // TestMouseClick_OnComposeEntersInsert pins the click-to-compose
-// feature: a click inside the channel pane's compose region enters
-// insert mode with the channel compose focused, exactly as `i` does.
+// feature: a click inside the room pane's compose region enters
+// insert mode with the room compose focused, exactly as `i` does.
 func TestMouseClick_OnComposeEntersInsert(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "hello",
 	}))
 	_ = app.View()
@@ -20,7 +20,7 @@ func TestMouseClick_OnComposeEntersInsert(t *testing.T) {
 
 	top := app.layout.msgComposeTop
 	if top <= 0 {
-		t.Fatal("msgComposeTop not recorded after View(); the channel pane did not draw a compose region")
+		t.Fatal("msgComposeTop not recorded after View(); the room pane did not draw a compose region")
 	}
 	// A row inside the compose box, one past its spacer line.
 	chrome := app.messagepane.ChromeHeight()
@@ -33,7 +33,7 @@ func TestMouseClick_OnComposeEntersInsert(t *testing.T) {
 		t.Errorf("mode = %v; want ModeInsert after clicking the compose region", app.mode)
 	}
 	if app.focusedPanel != PanelMessages {
-		t.Errorf("focusedPanel = %v; want PanelMessages (the channel compose)", app.focusedPanel)
+		t.Errorf("focusedPanel = %v; want PanelMessages (the room compose)", app.focusedPanel)
 	}
 }
 
@@ -41,7 +41,7 @@ func TestMouseClick_OnComposeEntersInsert(t *testing.T) {
 // a click on a message row above the compose region does not enter
 // insert mode.
 func TestMouseClick_AboveComposeDoesNotInsert(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "hello",
 	}))
 	_ = app.View()
@@ -68,7 +68,7 @@ func TestMouseClick_AboveComposeDoesNotInsert(t *testing.T) {
 // box - passes the router's >= check. An off-by-one here silently
 // makes the first row a selection anchor instead.
 func TestMouseClick_OnFirstComposeRowEntersInsert(t *testing.T) {
-	app := newTestApp(t, withSize(120, 60), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 60), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "hello",
 	}))
 	_ = app.View()
@@ -96,7 +96,7 @@ func TestMouseClick_OnFirstComposeRowEntersInsert(t *testing.T) {
 // height, not the raw one.
 func TestMouseClick_ShortTerminalMessageRowsStayClickable(t *testing.T) {
 	// Height small enough that contentHeight - 2 - bottomHeight < 3.
-	app := newTestApp(t, withSize(120, 12), withActiveChannel("C123"), withMessages(messages.MessageItem{
+	app := newTestApp(t, withSize(120, 12), withActiveRoom("C123"), withMessages(messages.MessageItem{
 		TS: "1.0", UserName: "alice", Text: "hello",
 	}))
 	_ = app.View()

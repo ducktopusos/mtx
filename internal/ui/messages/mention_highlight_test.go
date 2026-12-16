@@ -20,7 +20,7 @@ func TestSelfMentionsInText(t *testing.T) {
 		{"hi <@UMEX>", false},
 		{"hi <@UOTHER>", false},
 		{"<!here> standup", true},
-		{"<!channel|@channel> standup", true},
+		{"<!room|@room> standup", true},
 		{"<!everyone>", true},
 		{"ping <!subteam^SMINE|@platform>", true},
 		{"ping <!subteam^SMINE>", true},

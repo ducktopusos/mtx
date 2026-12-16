@@ -28,7 +28,7 @@ func fakeSetRead(calls chan setReadCall, err error) core.ActivitySetReadFunc {
 }
 
 // activityReadApp is an App in T1 with the Activity view open and
-// focused on items. Its SetRead calls arrive on the returned channel and
+// focused on items. Its SetRead calls arrive on the returned room and
 // are answered with err.
 func activityReadApp(t *testing.T, err error, items ...core.ActivityItem) (*App, chan setReadCall) {
 	t.Helper()
@@ -51,7 +51,7 @@ func activityReadApp(t *testing.T, err error, items ...core.ActivityItem) (*App,
 }
 
 func unreadMention(key string) core.ActivityItem {
-	return core.ActivityItem{Key: key, Type: "at_user", ChannelID: "C1", TS: "1.1", FeedTS: "1.1", IsUnread: true}
+	return core.ActivityItem{Key: key, Type: "at_user", RoomID: "C1", TS: "1.1", FeedTS: "1.1", IsUnread: true}
 }
 
 func selectedActivity(t *testing.T, a *App) core.ActivityItem {

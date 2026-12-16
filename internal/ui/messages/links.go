@@ -36,12 +36,12 @@ func ExtractLinks(text string) []Link {
 		link := Link{URL: rawURL, Label: label}
 		if u, err := url.Parse(rawURL); err == nil && u.Scheme == "matrix" {
 			switch u.Host {
-			case "channel":
+			case "room":
 				name := strings.TrimPrefix(label, "#")
 				if name == "" {
 					name = u.Query().Get("name")
 				}
-				link.URL = channelLinkURL(u.Query().Get("id"), name)
+				link.URL = roomLinkURL(u.Query().Get("id"), name)
 				if link.Label == "" && name != "" {
 					link.Label = "#" + name
 				}
@@ -55,11 +55,11 @@ func ExtractLinks(text string) []Link {
 		}
 		found = append(found, posLink{start: m[0], link: link})
 	}
-	// A #channel mention is a link too: the renderer makes it clickable
+	// A #room mention is a link too: the renderer makes it clickable
 	// with an internal matrix:// address, and the "open link" picker
 	// must offer the same target for messages whose mention is the only
 	// link (or wraps too far for a click).
-	for _, m := range channelMentionRe.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range roomMentionRe.FindAllStringSubmatchIndex(text, -1) {
 		id := text[m[2]:m[3]]
 		name := ""
 		if m[4] >= 0 {
@@ -71,7 +71,7 @@ func ExtractLinks(text string) []Link {
 		}
 		found = append(found, posLink{
 			start: m[0],
-			link:  Link{URL: channelLinkURL(id, name), Label: label},
+			link:  Link{URL: roomLinkURL(id, name), Label: label},
 		})
 	}
 	// An @user mention is offered as the DM with that person.

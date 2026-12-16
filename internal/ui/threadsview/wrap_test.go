@@ -23,7 +23,7 @@ func longParent(n int) string {
 
 func summary(name, text string) cache.ThreadSummary {
 	return cache.ThreadSummary{
-		ChannelID: name, ChannelName: name, ChannelType: "channel",
+		RoomID: name, RoomName: name, RoomType: "room",
 		ThreadTS: name + ".0", ParentUserID: "U1", ParentText: text,
 		ParentTS: "1700000000.000000", ReplyCount: 2,
 		LastReplyTS: "1700000100.000000", LastReplyBy: "U2",

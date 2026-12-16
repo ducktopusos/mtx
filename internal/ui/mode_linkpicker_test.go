@@ -403,7 +403,7 @@ func TestLinkPickerOutsideClickWhileFilteringCloses(t *testing.T) {
 		t.Fatal("precondition: picker not filtering")
 	}
 
-	a.actionQueue = []actionPromptRef{{channelID: "C1", ts: "1.000"}} // arrived while the picker was open
+	a.actionQueue = []actionPromptRef{{roomID: "C1", ts: "1.000"}} // arrived while the picker was open
 
 	cmd := reduceModalClick(a, tea.MouseClickMsg{X: 0, Y: 0, Button: tea.MouseLeft})
 

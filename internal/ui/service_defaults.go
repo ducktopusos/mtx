@@ -9,7 +9,7 @@ import (
 // Defaults so the App can dispatch to a service before one is wired
 // (typically tests that don't exercise it).
 var (
-	noopChannelService     = core.NewChannelService(core.ChannelServiceFuncs{})
+	noopRoomService        = core.NewRoomService(core.RoomServiceFuncs{})
 	noopMessageService     = core.NewMessageService(core.MessageServiceFuncs{})
 	noopThreadService      = core.NewThreadService(core.ThreadServiceFuncs{})
 	noopActivityService    = core.NewActivityService(core.ActivityServiceFuncs{})

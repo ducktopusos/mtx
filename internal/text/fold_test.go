@@ -143,7 +143,7 @@ func FuzzFold(f *testing.F) {
 }
 
 func BenchmarkFold(b *testing.B) {
-	// The realistic hot-loop input: a lowercase ASCII emoji or channel
+	// The realistic hot-loop input: a lowercase ASCII emoji or room
 	// name, folded once per candidate per keystroke.
 	b.Run("ascii_lower", func(b *testing.B) {
 		b.ReportAllocs()

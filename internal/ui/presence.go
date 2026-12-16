@@ -62,7 +62,7 @@ type presenceController struct {
 	customBuf   string
 
 	// peers is other users' custom status and DND, pushed to the message
-	// panes and channel finder. The sidebar keeps its own copy, with
+	// panes and room finder. The sidebar keeps its own copy, with
 	// rules for surviving rebuilds, and is the source for DM headers.
 	peers        map[string]peerstatus.Status
 	peerTickerOn bool
@@ -309,7 +309,7 @@ func (p *presenceController) Handle(a *App, msg tea.Msg) (tea.Cmd, bool) {
 }
 
 // applyPeer records st for userID and pushes it to the message panes,
-// the thread panel, the channel finder and, when that DM is open, the
+// the thread panel, the room finder and, when that DM is open, the
 // header. Returns the expiry tick when st will end and none is running.
 func (p *presenceController) applyPeer(a *App, userID string, st peerstatus.Status) tea.Cmd {
 	if userID == "" {
@@ -347,10 +347,10 @@ func (p *presenceController) SetPeers(a *App, statuses map[string]peerstatus.Sta
 	}
 	a.threadPanel.SetUserStatuses(statuses)
 	// The finder takes DM statuses from the sidebar, which both callers
-	// populate (SetChannels) before calling this.
+	// populate (SetRooms) before calling this.
 	for _, item := range a.sidebar.Items() {
 		if item.DMUserID != "" {
-			a.channelFinder.SetStatus(item.ID, item.Status)
+			a.roomFinder.SetStatus(item.ID, item.Status)
 		}
 	}
 	return cmd
@@ -365,33 +365,33 @@ func (p *presenceController) claimPeerTick(st peerstatus.Status) tea.Cmd {
 }
 
 // pushDMStatus copies the sidebar's status for userID's DM onto the
-// channel finder row and every window (focused or not) currently
+// room finder row and every window (focused or not) currently
 // showing that DM's header.
 func (p *presenceController) pushDMStatus(a *App, userID string, now time.Time) {
 	for _, item := range a.sidebar.Items() {
 		if item.DMUserID != userID {
 			continue
 		}
-		a.channelFinder.SetStatus(item.ID, item.Status)
-		for _, mp := range a.modelsForChannel(item.ID) {
+		a.roomFinder.SetStatus(item.ID, item.Status)
+		for _, mp := range a.modelsForRoom(item.ID) {
 			mp.SetDMTopic(item.Status, now, messages.TimestampLayout())
 		}
 	}
 }
 
-// setChannelHeader names mp's header for channelID. A DM's header
+// setRoomHeader names mp's header for roomID. A DM's header
 // also carries its peer's status (SetDMTopic: the summary, with its
-// emoji as images in image mode); any other channel's has no topic.
-func (p *presenceController) setChannelHeader(a *App, mp *messages.Model, name, channelID string) {
+// emoji as images in image mode); any other room's has no topic.
+func (p *presenceController) setRoomHeader(a *App, mp *messages.Model, name, roomID string) {
 	for _, item := range a.sidebar.Items() {
-		if item.ID == channelID && item.DMUserID != "" {
+		if item.ID == roomID && item.DMUserID != "" {
 			now := time.Now()
-			mp.SetChannel(name, item.Status.Summary(now, messages.TimestampLayout()))
+			mp.SetRoom(name, item.Status.Summary(now, messages.TimestampLayout()))
 			mp.SetDMTopic(item.Status, now, messages.TimestampLayout())
 			return
 		}
 	}
-	mp.SetChannel(name, "")
+	mp.SetRoom(name, "")
 }
 
 // expirePeers is the peerStatusTickMsg arm: it clears every status and

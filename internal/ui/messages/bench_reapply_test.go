@@ -7,7 +7,7 @@ import (
 )
 
 // reapplyBenchText is a mrkdwn body with many styled spans (bold, italic,
-// strike, code, links, user and channel mentions), so every span ends in an
+// strike, code, links, user and room mentions), so every span ends in an
 // SGR reset that ReapplyBgAfterResets has to patch.
 func reapplyBenchText(lines int) string {
 	var sb strings.Builder
@@ -21,8 +21,8 @@ func reapplyBenchText(lines int) string {
 }
 
 var reapplyBenchOpts = RenderMatrixMarkdownOpts{
-	UserNames:    map[string]string{"U1": "alice", "U2": "bob"},
-	ChannelNames: map[string]string{"C1": "general"},
+	UserNames: map[string]string{"U1": "alice", "U2": "bob"},
+	RoomNames: map[string]string{"C1": "general"},
 }
 
 // BenchmarkRenderMatrixMarkdownSpans measures the markdown renderer on spans-
@@ -85,7 +85,7 @@ func BenchmarkRenderMessageSpans(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		// Zero RenderOptions: a plain-message baseline, not the channel
+		// Zero RenderOptions: a plain-message baseline, not the room
 		// pane's options.
 		_ = RenderMessage(msg, 100, rc, RenderOptions{})
 	}

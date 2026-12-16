@@ -75,7 +75,7 @@ import (
 	"mtx/internal/ui/statusbar"
 )
 
-// sixelInitialClearMsg fires once after the first active channel load and
+// sixelInitialClearMsg fires once after the first active room load and
 // repaints the screen, clearing sixel pixels that the first layout move
 // left behind.
 type sixelInitialClearMsg struct{}
@@ -98,7 +98,7 @@ func copiedClearAfter(a *App, d time.Duration) tea.Cmd {
 
 // emojiInvalidateDebounce is the coalesce window for EmojiImageReadyMsg
 // arrivals. Chosen to absorb the typical burst of fetch completions on
-// a busy channel's first render (50+ unique emoji finishing within tens
+// a busy room's first render (50+ unique emoji finishing within tens
 // of milliseconds of each other) into a single cache rebuild. Tuned for
 // "imperceptibly delayed" rather than "instantaneous": a 100ms wait
 // before image emoji appear is well within the budget where a user
@@ -252,25 +252,25 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 
 	case imgrender.ImageReadyMsg:
-		debuglog.ImgFetch("recv: kind=ready channel=%s ts=%s key=%s req_id=%d",
-			m.Channel, m.TS, m.Key, m.ReqID)
+		debuglog.ImgFetch("recv: kind=ready room=%s ts=%s key=%s req_id=%d",
+			m.Room, m.TS, m.Key, m.ReqID)
 		// Image attachment finished downloading; invalidate the
-		// messages pane's render cache for the affected channel
+		// messages pane's render cache for the affected room
 		// so the next View() picks up the cached bytes inline.
 		// Only the specific key's in-flight bit is cleared so
 		// sibling images that are still mid-fetch don't trigger
 		// fresh respawns. Fan out to every window: each model
-		// self-gates by its own channel name (no-op for windows
-		// viewing other channels).
+		// self-gates by its own room name (no-op for windows
+		// viewing other rooms).
 		for _, mp := range a.allWinModels() {
-			mp.HandleImageReady(m.Channel, m.TS, m.Key)
+			mp.HandleImageReady(m.Room, m.TS, m.Key)
 		}
 		// Thread panel: coarse cache invalidation. If the open thread
 		// draws this message — as a reply or as its parent — blow the
 		// thread cache so the renderer runs again with the now-cached
 		// image bytes. threadShowsMessage guards against churning the
 		// thread cache on every messages-pane image arrival.
-		if a.threadShowsMessage(m.Channel, m.TS) {
+		if a.threadShowsMessage(m.Room, m.TS) {
 			a.threadPanel.InvalidateCache()
 		}
 		return nil, true
@@ -281,10 +281,10 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// the key (these fetches are not tracked by imgrender, so
 		// clearing it is a no-op).
 		for _, mp := range a.allWinModels() {
-			mp.HandleImageReady(m.Channel, m.TS, m.URL)
+			mp.HandleImageReady(m.Room, m.TS, m.URL)
 		}
-		// By TS alone, deliberately: m.Channel is not comparable with
-		// the thread's channel ID. See threadShowsTS.
+		// By TS alone, deliberately: m.Room is not comparable with
+		// the thread's room ID. See threadShowsTS.
 		if a.threadShowsTS(m.TS) {
 			a.threadPanel.InvalidateCache()
 		}
@@ -294,7 +294,7 @@ var reduceIO reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		debuglog.ImgFetch("recv: kind=emoji-ready url=%s pending=%v", m.URL, a.emojiInvalidatePending)
 		// An emoji-image fetch landed. Naively each arrival would
 		// trigger a full cache rebuild across every emoji-rendering
-		// surface (messages, thread, picker). On a busy channel with
+		// surface (messages, thread, picker). On a busy room with
 		// many cold-cache emoji this cascades into seconds of UI-
 		// thread saturation — looks like a freeze. Debounce: schedule
 		// one tick on the first arrival; absorb every subsequent
@@ -493,41 +493,41 @@ func reducePaste(a *App, m tea.PasteMsg) tea.Cmd {
 }
 
 // threadShowsMessage reports whether the open thread pane draws the
-// message (channel, ts) — as a reply or as the thread parent — so an
+// message (room, ts) — as a reply or as the thread parent — so an
 // image that lands for it needs the thread's render cache dropped.
 // Only for imgrender.ImageReadyMsg: each pane owns its own
 // imgrender.Renderer, so the thread's own fetch always reports the
-// channel ID this compares against. A Block Kit or link-preview image
+// room ID this compares against. A Block Kit or link-preview image
 // is threadShowsTS instead.
 //
 // The two image-ready arms above used threadPanel.HasReply alone, which
 // only indexes replies: a Block Kit, link-preview or attachment image on
 // an open thread's PARENT kept its loading placeholder until something
-// else redrew the thread. The channel comparison is the other half:
-// HasReply matched a bare TS, so an image arriving for another channel
+// else redrew the thread. The room comparison is the other half:
+// HasReply matched a bare TS, so an image arriving for another room
 // could drop an unrelated thread's cache.
-func (a *App) threadShowsMessage(channel, ts string) bool {
-	if a.threadPanel == nil || a.threadPanel.ChannelID() != channel {
+func (a *App) threadShowsMessage(room, ts string) bool {
+	if a.threadPanel == nil || a.threadPanel.RoomID() != room {
 		return false
 	}
 	return a.threadShowsTS(ts)
 }
 
-// threadShowsTS is threadShowsMessage without the channel comparison,
-// for blockkit.BlockImageReadyMsg. Its Channel is not comparable with
-// the thread's channel ID: the two panes key image fetches differently
-// (the channel pane stamps the channel NAME, the thread pane the ID —
+// threadShowsTS is threadShowsMessage without the room comparison,
+// for blockkit.BlockImageReadyMsg. Its Room is not comparable with
+// the thread's room ID: the two panes key image fetches differently
+// (the room pane stamps the room NAME, the thread pane the ID —
 // plan decision P3), and blockkit dedupes in-flight fetches by URL
 // across every pane, so whichever pane asks first sends the only
-// message. A Block Kit image on a thread parent that the channel pane
+// message. A Block Kit image on a thread parent that the room pane
 // also draws — a permalink jump opening both panes, say — therefore
 // arrives stamped with the name, and comparing it against the ID left
 // the placeholder up.
 //
 // Matching on the TS alone can only over-invalidate, which costs one
-// redundant thread render, and needs two channels to share a TS to do
+// redundant thread render, and needs two rooms to share a TS to do
 // even that. Unifying the two keys is the fix that would let the
-// comparison back in; it changes how the channel pane's windows
+// comparison back in; it changes how the room pane's windows
 // self-gate in HandleImageReady, so it is not this change.
 func (a *App) threadShowsTS(ts string) bool {
 	if a.threadPanel == nil {

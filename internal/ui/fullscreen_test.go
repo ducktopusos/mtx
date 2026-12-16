@@ -55,7 +55,7 @@ func assertPaned(t *testing.T, a *App) {
 }
 
 // fullscreenThreadApp is a 200-wide App (wide enough for the thread
-// beside the channel) with a thread open and focused.
+// beside the room) with a thread open and focused.
 func fullscreenThreadApp(t *testing.T) *App {
 	t.Helper()
 	a := stackedApp(t, 200)
@@ -94,7 +94,7 @@ func TestFullscreen_EscClosesAFullscreenThread(t *testing.T) {
 	assertPaned(t, a)
 }
 
-func TestFullscreen_EscKeepsAFullscreenChannel(t *testing.T) {
+func TestFullscreen_EscKeepsAFullscreenRoom(t *testing.T) {
 	a := stackedApp(t, 200)
 	updateAndRender(t, a, keyPress('f'))
 
@@ -118,14 +118,14 @@ func TestFullscreen_Messages(t *testing.T) {
 
 func TestFullscreen_Sidebar(t *testing.T) {
 	a := stackedApp(t, 120)
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // channel → sidebar
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // room → sidebar
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
 	}
 
 	updateAndRender(t, a, keyPress('f'))
 	assertFullscreen(t, a, PanelSidebar)
-	if screen := ansi.Strip(a.View().Content); !strings.Contains(screen, "Channels") {
+	if screen := ansi.Strip(a.View().Content); !strings.Contains(screen, "Rooms") {
 		t.Errorf("full-screen sidebar does not show its rows:\n%s", screen)
 	}
 
@@ -141,10 +141,10 @@ func TestFullscreen_FollowsFocus(t *testing.T) {
 	updateAndRender(t, a, keyPress('f'))
 	assertFullscreen(t, a, PanelThread)
 
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → channel
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → room
 	assertFullscreen(t, a, PanelMessages)
 
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // channel → sidebar
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // room → sidebar
 	assertFullscreen(t, a, PanelSidebar)
 
 	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // sidebar → thread
@@ -163,17 +163,17 @@ func TestFullscreen_ClosingAFullscreenThreadLeavesFullscreen(t *testing.T) {
 }
 
 // Only closing the thread yourself (Esc, q, ctrl+]) leaves full screen.
-// Anything else that closes it -- a channel switch here; jumps,
+// Anything else that closes it -- a room switch here; jumps,
 // workspace switches and a deleted parent go the same way -- keeps
-// full screen, which follows focus to the channel, as it does when you
-// switch from a full-screen channel.
-func TestFullscreen_ChannelSwitchFromAFullscreenThreadStaysFullscreen(t *testing.T) {
+// full screen, which follows focus to the room, as it does when you
+// switch from a full-screen room.
+func TestFullscreen_RoomSwitchFromAFullscreenThreadStaysFullscreen(t *testing.T) {
 	a := fullscreenThreadApp(t)
 	updateAndRender(t, a, keyPress('f'))
 
-	updateAndRender(t, a, ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
+	updateAndRender(t, a, RoomSelectedMsg{ID: "C2", Name: "random", Type: "room"})
 	if a.threadVisible {
-		t.Fatal("switching channel left the thread open")
+		t.Fatal("switching room left the thread open")
 	}
 	assertFullscreen(t, a, PanelMessages)
 }
@@ -189,7 +189,7 @@ func TestFullscreen_CtrlBracketClosesAFullscreenThreadToThePanes(t *testing.T) {
 	assertPaned(t, a)
 }
 
-// Clicking the breadcrumb's channel label is the mouse's Esc.
+// Clicking the breadcrumb's room label is the mouse's Esc.
 func TestFullscreen_BreadcrumbClickClosesAFullscreenThreadToThePanes(t *testing.T) {
 	a := fullscreenThreadApp(t)
 	updateAndRender(t, a, keyPress('f'))
@@ -199,14 +199,14 @@ func TestFullscreen_BreadcrumbClickClosesAFullscreenThreadToThePanes(t *testing.
 	// breadcrumb, "# general › Thread from …", inside the border.
 	updateAndRender(t, a, tea.MouseClickMsg{X: 3, Y: 1, Button: tea.MouseLeft})
 	if a.threadVisible {
-		t.Fatal("clicking the breadcrumb's channel did not close the thread")
+		t.Fatal("clicking the breadcrumb's room did not close the thread")
 	}
 	assertPaned(t, a)
 }
 
-func TestFullscreen_ClosingAThreadBehindAFullscreenChannelStaysFullscreen(t *testing.T) {
+func TestFullscreen_ClosingAThreadBehindAFullscreenRoomStaysFullscreen(t *testing.T) {
 	a := fullscreenThreadApp(t)
-	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → channel
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread → room
 	updateAndRender(t, a, keyPress('f'))
 	assertFullscreen(t, a, PanelMessages)
 
@@ -251,7 +251,7 @@ func TestFullscreen_CompactWithFullscreenOffDrawsTheSidebar(t *testing.T) {
 	if got := a.layout.sidebarEnd - a.layout.railWidth; got <= 0 {
 		t.Fatalf("sidebar band = %d, want > 0", got)
 	}
-	if screen := ansi.Strip(a.View().Content); !strings.Contains(screen, "Channels") {
+	if screen := ansi.Strip(a.View().Content); !strings.Contains(screen, "Rooms") {
 		t.Fatalf("compact sidebar not drawn:\n%s", screen)
 	}
 }
@@ -261,7 +261,7 @@ func TestFullscreen_CompactPaneFillsTheWidth(t *testing.T) {
 	updateAndRender(t, a, keyPress('f'))
 	assertFullscreen(t, a, PanelMessages)
 	if f := a.computeFrame(); f.MsgWidth != a.width || f.MsgBorder != 0 {
-		t.Fatalf("compact full-screen channel = %d + %d border, want %d + 0", f.MsgWidth, f.MsgBorder, a.width)
+		t.Fatalf("compact full-screen room = %d + %d border, want %d + 0", f.MsgWidth, f.MsgBorder, a.width)
 	}
 }
 

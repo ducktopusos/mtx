@@ -7,14 +7,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-const readOnlyReason = "sending message: restricted_action_read_only_channel"
+const readOnlyReason = "sending message: restricted_action_read_only_room"
 
 func failSend(a *App, ch, reason string) {
-	a.Update(MessageSendFailedMsg{ChannelID: ch, Reason: reason})
+	a.Update(MessageSendFailedMsg{RoomID: ch, Reason: reason})
 }
 
-func selectChannel(a *App, id string) {
-	a.Update(ChannelSelectedMsg{ID: id, Name: id, Type: "channel"})
+func selectRoom(a *App, id string) {
+	a.Update(RoomSelectedMsg{ID: id, Name: id, Type: "room"})
 }
 
 // Enter must not send; reports whether a SendMessageMsg came out.
@@ -33,12 +33,12 @@ func enterSends(a *App) bool {
 
 func TestReadOnlySendFailureDisablesComposer(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 
 	failSend(a, "X", readOnlyReason)
 
-	if !a.composeDisabled || !a.readOnlyChannels["X"] {
-		t.Fatalf("composeDisabled=%v mark=%v, want both true", a.composeDisabled, a.readOnlyChannels["X"])
+	if !a.composeDisabled || !a.readOnlyRooms["X"] {
+		t.Fatalf("composeDisabled=%v mark=%v, want both true", a.composeDisabled, a.readOnlyRooms["X"])
 	}
 	if got := statusbarText(a); !strings.Contains(got, "This conversation is read-only") {
 		t.Errorf("statusbar = %q, want the read-only notice", got)
@@ -73,12 +73,12 @@ func TestComposerNoticeWording(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			a := newTestApp(t, withSize(80, 30))
-			a.activeChannelID = "X"
+			a.activeRoomID = "X"
 			a.composeDisabled = c.disabled
 			if c.marked {
-				a.readOnlyChannels = map[string]bool{"X": true}
+				a.readOnlyRooms = map[string]bool{"X": true}
 			}
-			got := a.renderChannelMessagesPanel(60, 1, 20, false, false, 0)
+			got := a.renderRoomMessagesPanel(60, 1, 20, false, false, 0)
 			for _, n := range []string{appNotice, roNotice} {
 				if has := strings.Contains(got, n); has != (n == c.want) {
 					t.Errorf("contains %q = %v, want %v", n, has, n == c.want)
@@ -90,40 +90,40 @@ func TestComposerNoticeWording(t *testing.T) {
 
 func TestReadOnlyMarkSurvivesSwitches(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	failSend(a, "X", readOnlyReason)
 
-	selectChannel(a, "Y")
+	selectRoom(a, "Y")
 	if a.composeDisabled {
-		t.Error("composer still disabled on an unrelated channel Y")
+		t.Error("composer still disabled on an unrelated room Y")
 	}
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	if !a.composeDisabled {
 		t.Error("composer not disabled at once on returning to X")
 	}
 }
 
 func TestOtherSendFailuresDoNotMark(t *testing.T) {
-	for _, reason := range []string{"sending message: rate_limited", "sending message: not_in_channel", ""} {
+	for _, reason := range []string{"sending message: rate_limited", "sending message: not_in_room", ""} {
 		a := NewApp()
-		selectChannel(a, "X")
+		selectRoom(a, "X")
 		failSend(a, "X", reason)
-		if a.composeDisabled || a.readOnlyChannels["X"] {
-			t.Errorf("reason %q marked the channel read-only", reason)
+		if a.composeDisabled || a.readOnlyRooms["X"] {
+			t.Errorf("reason %q marked the room read-only", reason)
 		}
 	}
 }
 
-func TestReadOnlyMarkForInactiveChannel(t *testing.T) {
+func TestReadOnlyMarkForInactiveRoom(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "Y")
+	selectRoom(a, "Y")
 
 	failSend(a, "X", "restricted_action_read_only")
 
 	if a.composeDisabled {
-		t.Error("a mark for X disabled the composer of the active channel Y")
+		t.Error("a mark for X disabled the composer of the active room Y")
 	}
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	if !a.composeDisabled {
 		t.Error("X not disabled when selected after being marked while inactive")
 	}
@@ -131,10 +131,10 @@ func TestReadOnlyMarkForInactiveChannel(t *testing.T) {
 
 func TestReadOnlyMarkOutlivesLaterProbe(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	failSend(a, "X", readOnlyReason)
 
-	a.Update(ChannelMessagingCapabilityMsg{ChannelID: "X", CanSend: true})
+	a.Update(RoomMessagingCapabilityMsg{RoomID: "X", CanSend: true})
 
 	if !a.composeDisabled {
 		t.Error("a CanSend:true probe result re-enabled a read-only conversation")
@@ -143,7 +143,7 @@ func TestReadOnlyMarkOutlivesLaterProbe(t *testing.T) {
 
 func TestReadOnlyFailureInInsertModeLeavesInsert(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
 	a.compose.Focus()
@@ -171,9 +171,9 @@ func TestProbeUnsendableBlocksThreadReply(t *testing.T) {
 	}
 
 	a := NewApp()
-	selectChannel(a, "C1")
+	selectRoom(a, "C1")
 	showThread(t, a)
-	a.Update(ChannelMessagingCapabilityMsg{ChannelID: "C1", CanSend: false})
+	a.Update(RoomMessagingCapabilityMsg{RoomID: "C1", CanSend: false})
 	if sends(a) {
 		t.Error("thread reply sent in an app DM the probe found unsendable")
 	}
@@ -182,45 +182,45 @@ func TestProbeUnsendableBlocksThreadReply(t *testing.T) {
 	}
 
 	// A later writable verdict lifts the block.
-	a.Update(ChannelMessagingCapabilityMsg{ChannelID: "C1", CanSend: true})
+	a.Update(RoomMessagingCapabilityMsg{RoomID: "C1", CanSend: true})
 	if !sends(a) {
 		t.Error("thread reply blocked after a CanSend:true probe")
 	}
 
-	// A verdict for another channel does not block this thread.
+	// A verdict for another room does not block this thread.
 	b := NewApp()
-	selectChannel(b, "C1")
+	selectRoom(b, "C1")
 	showThread(t, b)
-	b.Update(ChannelMessagingCapabilityMsg{ChannelID: "C2", CanSend: false})
+	b.Update(RoomMessagingCapabilityMsg{RoomID: "C2", CanSend: false})
 	if !sends(b) {
-		t.Error("an unrelated channel's verdict blocked this thread")
+		t.Error("an unrelated room's verdict blocked this thread")
 	}
 }
 
 func TestUnsendableVerdictSeedsComposerOnReturn(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "X")
-	a.Update(ChannelMessagingCapabilityMsg{ChannelID: "X", CanSend: false})
-	selectChannel(a, "Y")
+	selectRoom(a, "X")
+	a.Update(RoomMessagingCapabilityMsg{RoomID: "X", CanSend: false})
+	selectRoom(a, "Y")
 	if a.composeDisabled {
 		t.Fatal("composer of Y disabled by X's verdict")
 	}
 
-	selectChannel(a, "X")
+	selectRoom(a, "X")
 	if !a.composeDisabled {
-		t.Error("composer not disabled on returning to a channel the probe found unsendable")
+		t.Error("composer not disabled on returning to a room the probe found unsendable")
 	}
 }
 
 func TestReadOnlyThreadReplyFailure(t *testing.T) {
 	a := NewApp()
-	selectChannel(a, "C1")
+	selectRoom(a, "C1")
 	showThread(t, a)
 
-	a.Update(ThreadReplySendFailedMsg{ChannelID: "C1", ThreadTS: "10.0", Reason: readOnlyReason})
+	a.Update(ThreadReplySendFailedMsg{RoomID: "C1", ThreadTS: "10.0", Reason: readOnlyReason})
 
-	if !a.readOnlyChannels["C1"] {
-		t.Fatal("thread reply failure did not mark the channel")
+	if !a.readOnlyRooms["C1"] {
+		t.Fatal("thread reply failure did not mark the room")
 	}
 	if got := statusbarText(a); !strings.Contains(got, "This conversation is read-only") {
 		t.Errorf("statusbar = %q, want the read-only notice", got)
@@ -238,9 +238,9 @@ func TestReadOnlyThreadReplyFailure(t *testing.T) {
 
 	// Other reasons do not mark.
 	b := NewApp()
-	selectChannel(b, "C1")
-	b.Update(ThreadReplySendFailedMsg{ChannelID: "C1", ThreadTS: "10.0", Reason: "rate_limited"})
-	if b.readOnlyChannels["C1"] {
-		t.Error("rate_limited marked the channel read-only")
+	selectRoom(b, "C1")
+	b.Update(ThreadReplySendFailedMsg{RoomID: "C1", ThreadTS: "10.0", Reason: "rate_limited"})
+	if b.readOnlyRooms["C1"] {
+		t.Error("rate_limited marked the room read-only")
 	}
 }

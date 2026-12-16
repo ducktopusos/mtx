@@ -11,7 +11,7 @@ import (
 	"mtx/internal/ui/imgrender"
 )
 
-// Apps (Jira, incident bots) link people and channels with matrix://
+// Apps (Jira, incident bots) link people and rooms with matrix://
 // deep links. They used to render as the raw <matrix://…|label> token.
 func TestDeepLinkUserRendersAsClickableLabel(t *testing.T) {
 	in := "*<matrix://user?team=T1&amp;id=UFAKE0001|@Ada Lovelace> created an Epic*"
@@ -33,14 +33,14 @@ func TestDeepLinkUserWithoutLabelResolvesName(t *testing.T) {
 	}
 }
 
-// A channel deep link becomes the same internal link a <#C|name>
-// mention draws, carrying the name so an unjoined channel can be joined.
-func TestDeepLinkChannelRendersAsChannelLink(t *testing.T) {
-	out := RenderMatrixMarkdown("join <matrix://channel?team=E1&amp;id=CFAKE0001|#sev4-incident>", nil, nil)
+// A room deep link becomes the same internal link a <#C|name>
+// mention draws, carrying the name so an unjoined room can be joined.
+func TestDeepLinkRoomRendersAsRoomLink(t *testing.T) {
+	out := RenderMatrixMarkdown("join <matrix://room?team=E1&amp;id=CFAKE0001|#sev4-incident>", nil, nil)
 	if plain := ansi.Strip(out); plain != "join #sev4-incident" {
 		t.Errorf("plain = %q", plain)
 	}
-	want := "\x1b]8;;" + channelLinkURL("CFAKE0001", "sev4-incident") + "\x1b\\"
+	want := "\x1b]8;;" + roomLinkURL("CFAKE0001", "sev4-incident") + "\x1b\\"
 	if !strings.Contains(out, want) {
 		t.Errorf("want hyperlink %q in %q", want, out)
 	}
@@ -72,10 +72,10 @@ func TestDeepLinkInSectionBlock(t *testing.T) {
 }
 
 func TestExtractLinksDeepLinks(t *testing.T) {
-	text := "<matrix://user?team=T1&amp;id=UFAKE0001|@Ada> in <matrix://channel?team=T1&amp;id=CFAKE0001|#ops> via <matrix://app?id=AFAKE0001>"
+	text := "<matrix://user?team=T1&amp;id=UFAKE0001|@Ada> in <matrix://room?team=T1&amp;id=CFAKE0001|#ops> via <matrix://app?id=AFAKE0001>"
 	want := []Link{
 		{URL: "matrix://user?team=T1&id=UFAKE0001", Label: "@Ada"},
-		{URL: channelLinkURL("CFAKE0001", "ops"), Label: "#ops"},
+		{URL: roomLinkURL("CFAKE0001", "ops"), Label: "#ops"},
 		{URL: "matrix://app?id=AFAKE0001"},
 	}
 	if got := ExtractLinks(text); !reflect.DeepEqual(got, want) {
@@ -84,7 +84,7 @@ func TestExtractLinksDeepLinks(t *testing.T) {
 }
 
 func TestPlainTextDeepLinks(t *testing.T) {
-	in := "<matrix://user?team=T1&amp;id=UFAKE0001|@Ada> joined <matrix://channel?id=CFAKE0001>"
+	in := "<matrix://user?team=T1&amp;id=UFAKE0001|@Ada> joined <matrix://room?id=CFAKE0001>"
 	chans := map[string]string{"CFAKE0001": "ops"}
 	if got := FlattenMrkdwn(in, nil, func(id string) (string, bool) { n, ok := chans[id]; return n, ok }); got != "@Ada joined #ops" {
 		t.Errorf("FlattenMrkdwn = %q", got)
@@ -101,7 +101,7 @@ func TestDeepLinkLabelDecodedOnce(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"<matrix://user?id=UFAKE0001|a &amp;lt;tag&amp;gt; b>", "a &lt;tag&gt; b"},
 		{"<matrix://user?id=UFAKE0001|x &lt;@UFAKE0002&gt; y>", "x <@UFAKE0002> y"},
-		{"<matrix://channel?id=CFAKE0001|#a &amp;amp; b>", "#a &amp; b"},
+		{"<matrix://room?id=CFAKE0001|#a &amp;amp; b>", "#a &amp; b"},
 		{"<matrix://app?id=AFAKE0001|x &lt;@UFAKE0002&gt; &amp;amp; y>", "x <@UFAKE0002> &amp; y"},
 	} {
 		if got := ansi.Strip(RenderMatrixMarkdown(tc.in, names, nil)); got != tc.want {
@@ -114,19 +114,19 @@ func TestDeepLinkLabelDecodedOnce(t *testing.T) {
 // must rebuild its row like an <@id> / <#id> mention does.
 func TestStaleMatchesBareDeepLinks(t *testing.T) {
 	msg := MessageItem{Blocks: []blocks.Block{blocks.SectionBlock{
-		Text: "<matrix://user?team=T1&amp;id=UFAKE0001> in <matrix://channel?id=CFAKE0001>",
+		Text: "<matrix://user?team=T1&amp;id=UFAKE0001> in <matrix://room?id=CFAKE0001>",
 	}}}
 	if !messageShowsUser(msg, "UFAKE0001") {
 		t.Error("messageShowsUser missed a bare user deep link")
 	}
-	if !messageMentionsChannel(msg, "CFAKE0001") {
-		t.Error("messageMentionsChannel missed a bare channel deep link")
+	if !messageMentionsRoom(msg, "CFAKE0001") {
+		t.Error("messageMentionsRoom missed a bare room deep link")
 	}
-	labeled := MessageItem{Text: "<matrix://user?id=UFAKE0001|@Ada> <matrix://channel?id=CFAKE0001|#ops>"}
-	if messageShowsUser(labeled, "UFAKE0001") || messageMentionsChannel(labeled, "CFAKE0001") {
+	labeled := MessageItem{Text: "<matrix://user?id=UFAKE0001|@Ada> <matrix://room?id=CFAKE0001|#ops>"}
+	if messageShowsUser(labeled, "UFAKE0001") || messageMentionsRoom(labeled, "CFAKE0001") {
 		t.Error("a labeled deep link draws its label, not a name from the maps")
 	}
-	if messageShowsUser(msg, "UFAKE0009") || messageMentionsChannel(msg, "CFAKE0009") {
+	if messageShowsUser(msg, "UFAKE0009") || messageMentionsRoom(msg, "CFAKE0009") {
 		t.Error("matched an id the message does not link")
 	}
 }

@@ -46,9 +46,9 @@ func TestFTS5Available(t *testing.T) {
 func TestFTSTriggers_InsertUpdateDelete(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
 
-	msg := Message{TS: "1700000001.000000", ChannelID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "hello world"}
+	msg := Message{TS: "1700000001.000000", RoomID: "C1", WorkspaceID: "T1", UserID: "U1", Text: "hello world"}
 	if err := db.UpsertMessage(msg); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestFTSTriggers_InsertUpdateDelete(t *testing.T) {
 
 	// Hard DELETE keeps the index consistent (soft delete is filtered at
 	// query time, but the AFTER DELETE trigger must exist for integrity).
-	if _, err := db.conn.Exec(`DELETE FROM messages WHERE ts = ? AND channel_id = ?`, msg.TS, "C1"); err != nil {
+	if _, err := db.conn.Exec(`DELETE FROM messages WHERE ts = ? AND room_id = ?`, msg.TS, "C1"); err != nil {
 		t.Fatal(err)
 	}
 	var n int
@@ -93,7 +93,7 @@ func TestFTSBackfillOnPreExistingDB(t *testing.T) {
 	}
 	if _, err := raw.Exec(`CREATE TABLE messages (
 		ts TEXT NOT NULL,
-		channel_id TEXT NOT NULL,
+		room_id TEXT NOT NULL,
 		workspace_id TEXT NOT NULL,
 		user_id TEXT NOT NULL DEFAULT '',
 		text TEXT NOT NULL DEFAULT '',
@@ -104,12 +104,12 @@ func TestFTSBackfillOnPreExistingDB(t *testing.T) {
 		raw_json TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL DEFAULT 0,
 		subtype TEXT NOT NULL DEFAULT '',
-		PRIMARY KEY (ts, channel_id)
+		PRIMARY KEY (ts, room_id)
 	)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.Exec(
-		`INSERT INTO messages (ts, channel_id, workspace_id, text) VALUES ('1700000001.000000', 'C1', 'T1', 'hello world')`); err != nil {
+		`INSERT INTO messages (ts, room_id, workspace_id, text) VALUES ('1700000001.000000', 'C1', 'T1', 'hello world')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := raw.Close(); err != nil {
@@ -148,15 +148,15 @@ func TestBuildFTSQuery(t *testing.T) {
 
 func seedSearchMessages(t *testing.T, db *DB) {
 	t.Helper()
-	db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
+	db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
 	for _, m := range []Message{
-		{TS: "1700000001.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deploy went fine"},
-		{TS: "1700000002.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "café is open"},
-		{TS: "1700000003.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deployment failed badly"},
-		{TS: "1700000004.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "unrelated chatter"},
-		{TS: "1700000005.000000", ChannelID: "C2", WorkspaceID: "T1", Text: "deploy in other channel"},
-		{TS: "1700000006.000000", ChannelID: "C1", WorkspaceID: "T2", Text: "deploy in other workspace"},
-		{TS: "1700000007.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deleted deploy note", IsDeleted: true},
+		{TS: "1700000001.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deploy went fine"},
+		{TS: "1700000002.000000", RoomID: "C1", WorkspaceID: "T1", Text: "café is open"},
+		{TS: "1700000003.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deployment failed badly"},
+		{TS: "1700000004.000000", RoomID: "C1", WorkspaceID: "T1", Text: "unrelated chatter"},
+		{TS: "1700000005.000000", RoomID: "C2", WorkspaceID: "T1", Text: "deploy in other room"},
+		{TS: "1700000006.000000", RoomID: "C1", WorkspaceID: "T2", Text: "deploy in other workspace"},
+		{TS: "1700000007.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deleted deploy note", IsDeleted: true},
 	} {
 		if err := db.UpsertMessage(m); err != nil {
 			t.Fatal(err)
@@ -164,17 +164,17 @@ func seedSearchMessages(t *testing.T, db *DB) {
 	}
 }
 
-func TestSearchChannelMessages(t *testing.T) {
+func TestSearchRoomMessages(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedSearchMessages(t, db)
 
-	got, err := db.SearchChannelMessages("C1", "T1", "deploy")
+	got, err := db.SearchRoomMessages("C1", "T1", "deploy")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Word-prefix: matches "deploy" and "deployment"; newest first.
-	// Other channel, other workspace, and soft-deleted rows excluded.
+	// Other room, other workspace, and soft-deleted rows excluded.
 	want := []string{"1700000003.000000", "1700000001.000000"}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)
@@ -186,12 +186,12 @@ func TestSearchChannelMessages(t *testing.T) {
 	}
 }
 
-func TestSearchChannelMessages_AccentAndCaseInsensitive(t *testing.T) {
+func TestSearchRoomMessages_AccentAndCaseInsensitive(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedSearchMessages(t, db)
 
-	got, err := db.SearchChannelMessages("C1", "T1", "CAFE")
+	got, err := db.SearchRoomMessages("C1", "T1", "CAFE")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,12 +200,12 @@ func TestSearchChannelMessages_AccentAndCaseInsensitive(t *testing.T) {
 	}
 }
 
-func TestSearchChannelMessages_MultiTermAND(t *testing.T) {
+func TestSearchRoomMessages_MultiTermAND(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedSearchMessages(t, db)
 
-	got, err := db.SearchChannelMessages("C1", "T1", "deploy failed")
+	got, err := db.SearchRoomMessages("C1", "T1", "deploy failed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,12 +214,12 @@ func TestSearchChannelMessages_MultiTermAND(t *testing.T) {
 	}
 }
 
-func TestSearchChannelMessages_EmptyQuery(t *testing.T) {
+func TestSearchRoomMessages_EmptyQuery(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedSearchMessages(t, db)
 
-	got, err := db.SearchChannelMessages("C1", "T1", "   ")
+	got, err := db.SearchRoomMessages("C1", "T1", "   ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,18 +229,18 @@ func TestSearchChannelMessages_EmptyQuery(t *testing.T) {
 }
 
 // Thread replies live in the messages table (upserted when threads are
-// viewed) but the channel pane can't display them, so channel search
+// viewed) but the room pane can't display them, so room search
 // must exclude them — mirroring GetMessages' feed predicate. Parents
 // (thread_ts = ts) and thread_broadcast rows ARE in the feed and must
 // match.
-func TestSearchChannelMessages_ExcludesThreadReplies(t *testing.T) {
+func TestSearchRoomMessages_ExcludesThreadReplies(t *testing.T) {
 	seedThreadMessages := func(t *testing.T, db *DB) {
 		t.Helper()
-		db.UpsertChannel(Channel{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
+		db.UpsertRoom(Room{ID: "C1", WorkspaceID: "T1", Name: "general", Type: "channel", IsMember: true})
 		for _, m := range []Message{
-			{TS: "1700000001.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deploy parent", ThreadTS: "1700000001.000000"},
-			{TS: "1700000002.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deploy reply", ThreadTS: "1700000001.000000"},
-			{TS: "1700000003.000000", ChannelID: "C1", WorkspaceID: "T1", Text: "deploy broadcast", ThreadTS: "1700000001.000000", Subtype: "thread_broadcast"},
+			{TS: "1700000001.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deploy parent", ThreadTS: "1700000001.000000"},
+			{TS: "1700000002.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deploy reply", ThreadTS: "1700000001.000000"},
+			{TS: "1700000003.000000", RoomID: "C1", WorkspaceID: "T1", Text: "deploy broadcast", ThreadTS: "1700000001.000000", Subtype: "thread_broadcast"},
 		} {
 			if err := db.UpsertMessage(m); err != nil {
 				t.Fatal(err)
@@ -262,7 +262,7 @@ func TestSearchChannelMessages_ExcludesThreadReplies(t *testing.T) {
 			seedThreadMessages(t, db)
 			db.ftsDisabled = mode.ftsDisabled
 
-			got, err := db.SearchChannelMessages("C1", "T1", "deploy")
+			got, err := db.SearchRoomMessages("C1", "T1", "deploy")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -278,13 +278,13 @@ func TestSearchChannelMessages_ExcludesThreadReplies(t *testing.T) {
 	}
 }
 
-func TestSearchChannelMessages_LikeFallback(t *testing.T) {
+func TestSearchRoomMessages_LikeFallback(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	defer db.Close()
 	seedSearchMessages(t, db)
 	db.ftsDisabled = true
 
-	got, err := db.SearchChannelMessages("C1", "T1", "deploy failed")
+	got, err := db.SearchRoomMessages("C1", "T1", "deploy failed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestSearchChannelMessages_LikeFallback(t *testing.T) {
 	// '%', '_', or '\'; if they leaked through as wildcards, "%" and
 	// "_" would match every row and "c_f" would match "café".
 	for _, q := range []string{"%", "_", `\`, "c_f"} {
-		got, err = db.SearchChannelMessages("C1", "T1", q)
+		got, err = db.SearchRoomMessages("C1", "T1", q)
 		if err != nil {
 			t.Fatal(err)
 		}

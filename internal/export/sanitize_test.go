@@ -9,15 +9,15 @@ func TestSanitizeForFilename(t *testing.T) {
 		want string
 	}{
 		{"ascii", "general", "general"},
-		{"with-hyphen", "my-channel", "my-channel"},
-		{"with-spaces", "my channel", "my-channel"},
+		{"with-hyphen", "my-room", "my-room"},
+		{"with-spaces", "my room", "my-room"},
 		{"accented", "café", "café"},
 		{"japanese", "日本語", "日本語"},
 		{"cyrillic", "общий", "общий"},
 		{"mixed", "café-général", "café-général"},
 		{"all-special", "!@#$%", "unknown"},
 		{"empty", "", "unknown"},
-		{"underscores", "my_channel", "my_channel"},
+		{"underscores", "my_room", "my_room"},
 		{"consecutive-special", "a!!b", "a-b"},
 	}
 	for _, tc := range cases {

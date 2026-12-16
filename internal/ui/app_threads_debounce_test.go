@@ -30,11 +30,11 @@ func TestThreadsViewDebouncesNetworkFetchOnRapidJK(t *testing.T) {
 	var fetchCount int32
 	var fetchedTS []string
 	a := newTestAppWithThreadsView(t, []cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ParentText: "p1", ChannelName: "g1"},
-		{ChannelID: "C2", ThreadTS: "2.0", ParentText: "p2", ChannelName: "g2"},
-		{ChannelID: "C3", ThreadTS: "3.0", ParentText: "p3", ChannelName: "g3"},
+		{RoomID: "C1", ThreadTS: "1.0", ParentText: "p1", RoomName: "g1"},
+		{RoomID: "C2", ThreadTS: "2.0", ParentText: "p2", RoomName: "g2"},
+		{RoomID: "C3", ThreadTS: "3.0", ParentText: "p3", RoomName: "g3"},
 	})
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		atomic.AddInt32(&fetchCount, 1)
 		fetchedTS = append(fetchedTS, string(threadTS))
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS)}
@@ -55,9 +55,9 @@ func TestThreadsViewDebouncesNetworkFetchOnRapidJK(t *testing.T) {
 			// (lastOpened*, pendingThreadFetchGen) tuple — the exact
 			// payload openSelectedThreadCmd would have scheduled.
 			emitted = append(emitted, threadFetchDebounceMsg{
-				channelID: a.lastOpenedChannelID,
-				threadTS:  a.lastOpenedThreadTS,
-				gen:       a.pendingThreadFetchGen,
+				roomID:   a.lastOpenedRoomID,
+				threadTS: a.lastOpenedThreadTS,
+				gen:      a.pendingThreadFetchGen,
 			})
 		}
 		a.threadsView.MoveDown()
@@ -95,9 +95,9 @@ func TestThreadsViewDebouncesNetworkFetchOnRapidJK(t *testing.T) {
 func TestOpenSelectedThread_NonDebouncedPathFiresImmediately(t *testing.T) {
 	var fetched int32
 	a := newTestAppWithThreadsView(t, []cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ParentText: "p1", ChannelName: "g1"},
+		{RoomID: "C1", ThreadTS: "1.0", ParentText: "p1", RoomName: "g1"},
 	})
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		atomic.AddInt32(&fetched, 1)
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS)}
 	})

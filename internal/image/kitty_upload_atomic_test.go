@@ -61,7 +61,7 @@ func TestEmitKittyUpload_DeletesStalePlacementsFirst(t *testing.T) {
 	}
 }
 
-// Many uploads racing through the serialized side channel must each
+// Many uploads racing through the serialized side room must each
 // arrive as an unbroken run: a start chunk naming the id, then only that
 // upload's continuations until m=0.
 func TestEmitKittyUpload_ConcurrentUploadsDoNotInterleave(t *testing.T) {

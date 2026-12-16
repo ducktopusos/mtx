@@ -30,13 +30,13 @@ func roomRules(rules ...*pushrules.PushRule) *pushrules.PushRuleset {
 	return &pushrules.PushRuleset{Room: pushrules.PushRuleArray(rules).SetTypeAndMap(pushrules.RoomRule)}
 }
 
-func overrideMute(roomID id.RoomID, actions pushrules.PushActionArray) *pushrules.PushRuleset {
+func overrideMute(mxRoomID id.RoomID, actions pushrules.PushActionArray) *pushrules.PushRuleset {
 	return &pushrules.PushRuleset{Override: pushrules.PushRuleArray{{
-		RuleID:  string(roomID),
+		RuleID:  string(mxRoomID),
 		Enabled: true,
 		Actions: actions,
 		Conditions: []*pushrules.PushCondition{
-			{Kind: pushrules.KindEventMatch, Key: "room_id", Pattern: string(roomID)},
+			{Kind: pushrules.KindEventMatch, Key: "room_id", Pattern: string(mxRoomID)},
 		},
 	}}}
 }
@@ -65,7 +65,7 @@ func TestPushRuleMuted(t *testing.T) {
 }
 
 // Muted rooms carry IsMuted in the sidebar and do not light the rail.
-func TestMutedChannels(t *testing.T) {
+func TestMutedRooms(t *testing.T) {
 	b := spacesBackend(t)
 	now := time.Now()
 	b.mutes["!general"] = -1                             // forever
@@ -74,7 +74,7 @@ func TestMutedChannels(t *testing.T) {
 
 	muted := map[string]bool{}
 	for _, ws := range []string{string(testMe), "!matrix", "!signal"} {
-		for _, it := range b.channelList(ws) {
+		for _, it := range b.roomList(ws) {
 			muted[it.ID] = it.IsMuted
 		}
 	}
@@ -175,7 +175,7 @@ func TestMuteLoadAndSync(t *testing.T) {
 		sent = append(sent, msg)
 		mu.Unlock()
 	})
-	syncMute := func(until int64) []sidebar.ChannelItem {
+	syncMute := func(until int64) []sidebar.RoomItem {
 		t.Helper()
 		mu.Lock()
 		sent = nil
@@ -192,7 +192,7 @@ func TestMuteLoadAndSync(t *testing.T) {
 		defer mu.Unlock()
 		for _, m := range sent {
 			if r, ok := m.(ui.SectionsRefreshedMsg); ok {
-				return r.Channels
+				return r.Rooms
 			}
 		}
 		return nil

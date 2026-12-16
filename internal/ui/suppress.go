@@ -33,49 +33,49 @@ func (a *App) SetSuppressionService(s core.SuppressionService) {
 	a.suppression = s
 }
 
-// hidesIn reports whether msg is hidden in channelID of the active
+// hidesIn reports whether msg is hidden in roomID of the active
 // workspace. The user's own messages and optimistic placeholders never
 // are, whatever the rules say.
-func (a *App) hidesIn(channelID string, msg messages.MessageItem) bool {
+func (a *App) hidesIn(roomID string, msg messages.MessageItem) bool {
 	if a.isOwnMessage(msg) {
 		return false
 	}
-	return a.suppression.Rules(a.activeTeamID).HidesMessage(channelID, msg)
+	return a.suppression.Rules(a.activeTeamID).HidesMessage(roomID, msg)
 }
 
-// installChannelHide gives a channel-pane model its hide predicate. The
-// model's channel is looked up when a message arrives, by the routing
-// modelsForChannel uses, so a model keeps the right rules as its window
-// changes channel.
-func (a *App) installChannelHide(m *messages.Model) {
-	m.SetHide(func(msg messages.MessageItem) bool { return a.hidesIn(a.channelOfModel(m), msg) })
+// installRoomHide gives a room-pane model its hide predicate. The
+// model's room is looked up when a message arrives, by the routing
+// modelsForRoom uses, so a model keeps the right rules as its window
+// changes room.
+func (a *App) installRoomHide(m *messages.Model) {
+	m.SetHide(func(msg messages.MessageItem) bool { return a.hidesIn(a.roomOfModel(m), msg) })
 }
 
 // installThreadHide gives the thread pane its predicate, keyed on the
-// pane's own channel.
+// pane's own room.
 func (a *App) installThreadHide() {
 	a.threadPanel.SetHide(func(msg messages.MessageItem) bool {
-		return a.hidesIn(a.threadPanel.ChannelID(), msg)
+		return a.hidesIn(a.threadPanel.RoomID(), msg)
 	})
 }
 
-// leafChannel is the channel window id shows: the focused window's is
-// activeChannelID (see modelsForChannel), the others' their tree record.
-func (a *App) leafChannel(id wintree.LeafID) string {
+// leafRoom is the room window id shows: the focused window's is
+// activeRoomID (see modelsForRoom), the others' their tree record.
+func (a *App) leafRoom(id wintree.LeafID) string {
 	if id == a.focusedWin {
-		return a.activeChannelID
+		return a.activeRoomID
 	}
-	if ch, ok := a.wins.Channel(id); ok {
+	if ch, ok := a.wins.Room(id); ok {
 		return ch.ID
 	}
 	return ""
 }
 
-// channelOfModel is the channel model shows, "" when it is no window's.
-func (a *App) channelOfModel(m *messages.Model) string {
+// roomOfModel is the room model shows, "" when it is no window's.
+func (a *App) roomOfModel(m *messages.Model) string {
 	for _, id := range a.wins.Leaves() {
 		if a.winModels[id] == m {
-			return a.leafChannel(id)
+			return a.leafRoom(id)
 		}
 	}
 	return ""
@@ -88,7 +88,7 @@ func (a *App) channelOfModel(m *messages.Model) string {
 // (reloadAfterRuleRemoval).
 func (a *App) reapplySuppression() {
 	for _, id := range a.wins.Leaves() {
-		if m := a.winModels[id]; m != nil && a.leafChannel(id) != "" {
+		if m := a.winModels[id]; m != nil && a.leafRoom(id) != "" {
 			setMessagesKeepSelection(m, cloneMessageItems(m.Messages()))
 		}
 	}
@@ -116,7 +116,7 @@ func (a *App) setThreadRepliesKeepSelection(replies []messages.MessageItem) {
 	tp := a.threadPanel
 	sel, hadSel := tp.SelectedMessage()
 	parentSel := hadSel && sel.TS == tp.ParentMsg().TS
-	tp.SetThread(tp.ParentMsg(), replies, tp.ChannelID(), tp.ThreadTS())
+	tp.SetThread(tp.ParentMsg(), replies, tp.RoomID(), tp.ThreadTS())
 	switch {
 	case parentSel:
 		// SetThread selects the newest reply; the parent is not one
@@ -161,7 +161,7 @@ type threadReload struct {
 // re-reads each window's loaded range from the cache, its oldest to its
 // newest message (hidden ones included), and the open thread, and
 // applySuppressionReload replaces the panes' messages with the result,
-// as opening the channel would. A window holding nothing reads the
+// as opening the room would. A window holding nothing reads the
 // newest cached page. The reads (one cache query and per-message
 // enrichment, proportional to what the window has loaded) run in a Cmd,
 // not on the Update goroutine.
@@ -169,7 +169,7 @@ func (a *App) reloadAfterRuleRemoval() tea.Cmd {
 	var wins []windowReload
 	for _, id := range a.wins.Leaves() {
 		m := a.winModels[id]
-		chID := a.leafChannel(id)
+		chID := a.leafRoom(id)
 		if m == nil || chID == "" {
 			continue
 		}
@@ -177,25 +177,25 @@ func (a *App) reloadAfterRuleRemoval() tea.Cmd {
 	}
 	var thr *threadReload
 	if a.threadVisible {
-		thr = &threadReload{chID: a.threadPanel.ChannelID(), threadTS: a.threadPanel.ThreadTS()}
+		thr = &threadReload{chID: a.threadPanel.RoomID(), threadTS: a.threadPanel.ThreadTS()}
 	}
 	if len(wins) == 0 && thr == nil {
 		return nil
 	}
 	a.suppressReloadSeq++
 	seq := a.suppressReloadSeq
-	channels, threads := a.channels, a.threads
+	rooms, threads := a.rooms, a.threads
 	return func() tea.Msg {
 		for i := range wins {
 			w := &wins[i]
 			if w.since != "" {
-				w.cached = channels.ReadCacheRange(ids.ChannelID(w.chID), ids.MessageTS(w.since), ids.MessageTS(w.until))
+				w.cached = rooms.ReadCacheRange(ids.RoomID(w.chID), ids.MessageTS(w.since), ids.MessageTS(w.until))
 			} else {
-				w.cached = channels.ReadCache(ids.ChannelID(w.chID))
+				w.cached = rooms.ReadCache(ids.RoomID(w.chID))
 			}
 		}
 		if thr != nil {
-			thr.cached = threads.CacheRead(ids.ChannelID(thr.chID), ids.ThreadTS(thr.threadTS))
+			thr.cached = threads.CacheRead(ids.RoomID(thr.chID), ids.ThreadTS(thr.threadTS))
 		}
 		return suppressionReloadedMsg{seq: seq, windows: wins, thread: thr}
 	}
@@ -205,7 +205,7 @@ func (a *App) reloadAfterRuleRemoval() tea.Cmd {
 // reload read, keeping the selection on the same message and the pane's
 // ephemeral messages (never cached; keepEphemerals). The result is
 // dropped when a newer reload was started since, and per pane when it
-// now shows another channel or thread, or history that no longer
+// now shows another room or thread, or history that no longer
 // overlaps the range read (a jump elsewhere replaced it: splicing would
 // leave a gap). An empty read leaves the pane alone.
 func (a *App) applySuppressionReload(r suppressionReloadedMsg) {
@@ -214,7 +214,7 @@ func (a *App) applySuppressionReload(r suppressionReloadedMsg) {
 	}
 	for _, w := range r.windows {
 		m := a.winModels[w.id]
-		if m == nil || a.leafChannel(w.id) != w.chID || len(w.cached) == 0 {
+		if m == nil || a.leafRoom(w.id) != w.chID || len(w.cached) == 0 {
 			continue
 		}
 		if w.since != "" && (m.OldestTS() > w.until || m.NewestTS() < w.since) {
@@ -225,7 +225,7 @@ func (a *App) applySuppressionReload(r suppressionReloadedMsg) {
 	}
 	// The thread read is the parent and then its replies.
 	if t := r.thread; t != nil && a.threadVisible && len(t.cached) > 1 &&
-		a.threadPanel.ChannelID() == t.chID && a.threadPanel.ThreadTS() == t.threadTS {
+		a.threadPanel.RoomID() == t.chID && a.threadPanel.ThreadTS() == t.threadTS {
 		replies, shown := t.cached[1:], a.threadPanel.Replies()
 		a.setThreadRepliesKeepSelection(keepEphemerals(replaceRange(shown, replies, "", replies[len(replies)-1].TS), shown))
 	}
@@ -263,12 +263,12 @@ func replaceRange(shown, cached []messages.MessageItem, since, until string) []m
 }
 
 // suppressPlace is how a prompt or the list names where a rule applies.
-func (a *App) suppressPlace(channelID string) string {
-	if channelID == "" {
+func (a *App) suppressPlace(roomID string) string {
+	if roomID == "" {
 		return "everywhere"
 	}
 	for _, it := range a.sidebar.Items() {
-		if it.ID == channelID {
+		if it.ID == roomID {
 			if it.Type == "dm" || it.Type == "group_dm" || it.Type == "app" {
 				return "in this conversation"
 			}
@@ -277,10 +277,10 @@ func (a *App) suppressPlace(channelID string) string {
 			}
 		}
 	}
-	if name, ok := a.channelNames[channelID]; ok && name != "" {
+	if name, ok := a.roomNames[roomID]; ok && name != "" {
 		return "in #" + name
 	}
-	return "in " + channelID
+	return "in " + roomID
 }
 
 // SuppressAuthorMsg asks the App to add a rule (the :suppress prompt's
@@ -294,7 +294,7 @@ type SuppressAuthorMsg struct {
 // cmdSuppress (:suppress) offers to hide the selected message's author
 // in its conversation or in the whole workspace.
 func cmdSuppress(a *App, _ commandArgs) tea.Cmd {
-	p, channelID, focused := a.focusedContentPane()
+	p, roomID, focused := a.focusedContentPane()
 	if !focused {
 		return toastWithClear(a, "Select a message to hide its author", 3*time.Second)
 	}
@@ -312,18 +312,18 @@ func cmdSuppress(a *App, _ commandArgs) tea.Cmd {
 	if name == "" {
 		name = a.userNameFor(msg.UserID)
 	}
-	teamID, place := a.activeTeamID, a.suppressPlace(channelID)
+	teamID, place := a.activeTeamID, a.suppressPlace(roomID)
 	ask := func(chID, note string) func() tea.Msg {
 		m := SuppressAuthorMsg{TeamID: teamID, Name: name,
-			Rule: core.SuppressRule{AuthorID: msg.UserID, ChannelID: chID, Note: note}}
+			Rule: core.SuppressRule{AuthorID: msg.UserID, RoomID: chID, Note: note}}
 		return func() tea.Msg { return m }
 	}
 	a.openConfirmChoice(confirmprompt.Choice{
 		Title:   "Hide messages from " + name + "?",
-		Body:    "Their messages stop showing, notifying and marking channels unread. :suppressed lists who is hidden.",
+		Body:    "Their messages stop showing, notifying and marking rooms unread. :suppressed lists who is hidden.",
 		Default: 0,
 		Buttons: []confirmprompt.Button{
-			{Label: "Only " + place, Keys: key.NewBinding(key.WithKeys("1")), Action: ask(channelID, name+" "+place)},
+			{Label: "Only " + place, Keys: key.NewBinding(key.WithKeys("1")), Action: ask(roomID, name+" "+place)},
 			{Label: "Everywhere in " + a.activeTeamName(), Keys: key.NewBinding(key.WithKeys("2")), Action: ask("", name)},
 			{Label: "Cancel"},
 		},
@@ -340,8 +340,8 @@ func (a *App) addSuppression(m SuppressAuthorMsg) tea.Cmd {
 		a.reapplySuppression()
 	}
 	where := "everywhere"
-	if m.Rule.ChannelID != "" {
-		where = a.suppressPlace(m.Rule.ChannelID)
+	if m.Rule.RoomID != "" {
+		where = a.suppressPlace(m.Rule.RoomID)
 	}
 	return toastWithClear(a, "Hiding "+m.Name+" "+where, 3*time.Second)
 }
@@ -372,10 +372,10 @@ func (a *App) refreshSuppressList() []core.SuppressRule {
 	rows := make([]suppresslist.Row, 0, len(rules))
 	for i, r := range rules {
 		who := a.userNameFor(r.AuthorID)
-		if who == r.AuthorID && r.Note != "" && r.ChannelID == "" {
+		if who == r.AuthorID && r.Note != "" && r.RoomID == "" {
 			who = r.Note + " (" + r.AuthorID + ")"
 		}
-		rows = append(rows, suppresslist.Row{Key: i, Who: who, Where: a.suppressPlace(r.ChannelID)})
+		rows = append(rows, suppresslist.Row{Key: i, Who: who, Where: a.suppressPlace(r.RoomID)})
 	}
 	a.suppressList.SetRows(rows)
 	return rules

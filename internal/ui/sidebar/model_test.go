@@ -9,16 +9,16 @@ import (
 )
 
 func TestSidebarView(t *testing.T) {
-	channels := []ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
+	rooms := []RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
 		{ID: "C3", Name: "alice", Type: "dm", Presence: "active"},
 	}
 
-	m := New(channels)
-	// The Channels section starts collapsed by default; expand it so
-	// the per-channel rows show up in the rendered view.
-	m.ToggleCollapse("Channels")
+	m := New(rooms)
+	// The Rooms section starts collapsed by default; expand it so
+	// the per-room rows show up in the rendered view.
+	m.ToggleCollapse("Rooms")
 	view := m.View(20, 25) // height=20, width=25
 
 	if !strings.Contains(view, "general") {
@@ -30,13 +30,13 @@ func TestSidebarView(t *testing.T) {
 }
 
 func TestSidebarFilter(t *testing.T) {
-	channels := []ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
-		{ID: "C3", Name: "eng", Type: "channel"},
+	rooms := []RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
+		{ID: "C3", Name: "eng", Type: "room"},
 	}
 
-	m := New(channels)
+	m := New(rooms)
 	m.SetFilter("gen")
 
 	visible := m.VisibleItems()
@@ -57,10 +57,10 @@ func TestSidebarFilter(t *testing.T) {
 // A name filter shows matches inside a collapsed section, puts the
 // cursor on the first match, and clearing it leaves the cursor there.
 func TestSidebarFilterRevealsCollapsedAndKeepsCursor(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel", Section: "Eng"},
-		{ID: "C2", Name: "random", Type: "channel", Section: "Eng"},
-		{ID: "C3", Name: "ops", Type: "channel", Section: "Ops"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room", Section: "Eng"},
+		{ID: "C2", Name: "random", Type: "room", Section: "Eng"},
+		{ID: "C3", Name: "ops", Type: "room", Section: "Ops"},
 	})
 	m.ToggleCollapse("Eng")
 	m.SetFilter("rand")
@@ -87,11 +87,11 @@ func TestSidebarFilterRevealsCollapsedAndKeepsCursor(t *testing.T) {
 	}
 }
 
-func TestUpsertItem_AddsNewChannel(t *testing.T) {
+func TestUpsertItem_AddsNewRoom(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
+	m.SetItems([]RoomItem{{ID: "C1", Name: "general", Type: "room"}})
 
-	m.UpsertItem(ChannelItem{ID: "G1", Name: "alice, bob", Type: "group_dm"})
+	m.UpsertItem(RoomItem{ID: "G1", Name: "alice, bob", Type: "group_dm"})
 
 	items := m.AllItems()
 	if len(items) != 2 {
@@ -108,11 +108,11 @@ func TestUpsertItem_AddsNewChannel(t *testing.T) {
 	}
 }
 
-func TestUpsertItem_UpdatesExistingChannel(t *testing.T) {
+func TestUpsertItem_UpdatesExistingRoom(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{{ID: "G1", Name: "old name", Type: "group_dm"}})
+	m.SetItems([]RoomItem{{ID: "G1", Name: "old name", Type: "group_dm"}})
 
-	m.UpsertItem(ChannelItem{ID: "G1", Name: "new name", Type: "group_dm"})
+	m.UpsertItem(RoomItem{ID: "G1", Name: "new name", Type: "group_dm"})
 
 	items := m.AllItems()
 	if len(items) != 1 {
@@ -121,7 +121,7 @@ func TestUpsertItem_UpdatesExistingChannel(t *testing.T) {
 	if items[0].Name != "new name" {
 		t.Errorf("Name = %q, want %q", items[0].Name, "new name")
 	}
-	// Read state (HasUnread, LastReadTS) used to live on ChannelItem
+	// Read state (HasUnread, LastReadTS) used to live on RoomItem
 	// and needed preservation across upserts because Matrix's mpim_open
 	// / im_created / group_joined payloads don't carry it. Those
 	// fields are gone now -- the read-state DB is the single source of
@@ -132,7 +132,7 @@ func TestUpsertItem_UpdatesExistingChannel(t *testing.T) {
 
 func TestRender_UnreadDMRow_KeepsBoldAfterPrefixReset(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{
+	m.SetItems([]RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm", Presence: "active"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
@@ -142,7 +142,7 @@ func TestRender_UnreadDMRow_KeepsBoldAfterPrefixReset(t *testing.T) {
 	out := m.View(20, 40)
 
 	if !strings.Contains(out, "alice") {
-		t.Fatalf("output missing channel name; got: %q", out)
+		t.Fatalf("output missing room name; got: %q", out)
 	}
 	aliceIdx := strings.Index(out, "alice")
 	prefix := out[:aliceIdx]
@@ -158,14 +158,14 @@ func TestRender_UnreadDMRow_KeepsBoldAfterPrefixReset(t *testing.T) {
 
 func TestRender_ReadDMRow_DoesNotEmitBoldAfterReset(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{
+	m.SetItems([]RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm", Presence: "active"},
 	})
 
 	out := m.View(20, 40)
 	aliceIdx := strings.Index(out, "alice")
 	if aliceIdx < 0 {
-		t.Fatalf("output missing channel name")
+		t.Fatalf("output missing room name")
 	}
 	prefix := out[:aliceIdx]
 	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
@@ -185,14 +185,14 @@ func TestRender_ReadDMRow_DoesNotEmitBoldAfterReset(t *testing.T) {
 
 func TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{
+	m.SetItems([]RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm", Presence: "active"},
 	})
 	out := m.View(20, 40)
 
 	aliceIdx := strings.Index(out, "alice")
 	if aliceIdx < 0 {
-		t.Fatalf("output missing channel name; got: %q", out)
+		t.Fatalf("output missing room name; got: %q", out)
 	}
 	prefix := out[:aliceIdx]
 	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
@@ -210,7 +210,7 @@ func TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 		t.Skip("theme has equal SidebarText / SidebarTextMuted; nothing to assert")
 	}
 	if strings.Contains(afterReset, bright) {
-		t.Errorf("read DM row re-injected the BRIGHT SidebarFgANSI after the prefix reset; this is the bug — read DM names render brighter than read channel names.\nbright=%q\nafterReset=%q", bright, afterReset)
+		t.Errorf("read DM row re-injected the BRIGHT SidebarFgANSI after the prefix reset; this is the bug — read DM names render brighter than read room names.\nbright=%q\nafterReset=%q", bright, afterReset)
 	}
 	if !strings.Contains(afterReset, muted) {
 		t.Errorf("read DM row did not re-inject the muted SidebarMutedFgANSI after the prefix reset; the name will render at the terminal-default foreground.\nmuted=%q\nafterReset=%q", muted, afterReset)
@@ -220,10 +220,10 @@ func TestRender_ReadDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 // TestRender_UnreadDMRow_RestoresBrightFgAfterPrefixReset is the
 // positive case for the same fix: unread rows DO want the bright
 // SidebarFgANSI re-injected after the prefix reset (matching
-// ChannelUnread's bright foreground), so the name pops.
+// RoomUnread's bright foreground), so the name pops.
 func TestRender_UnreadDMRow_RestoresBrightFgAfterPrefixReset(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{
+	m.SetItems([]RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm", Presence: "active"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
@@ -233,7 +233,7 @@ func TestRender_UnreadDMRow_RestoresBrightFgAfterPrefixReset(t *testing.T) {
 
 	aliceIdx := strings.Index(out, "alice")
 	if aliceIdx < 0 {
-		t.Fatalf("output missing channel name; got: %q", out)
+		t.Fatalf("output missing room name; got: %q", out)
 	}
 	prefix := out[:aliceIdx]
 	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
@@ -261,14 +261,14 @@ func TestRender_UnreadDMRow_RestoresBrightFgAfterPrefixReset(t *testing.T) {
 // muted re-inject for them too.
 func TestRender_ReadGroupDMRow_RestoresMutedFgAfterPrefixReset(t *testing.T) {
 	m := New(nil)
-	m.SetItems([]ChannelItem{
+	m.SetItems([]RoomItem{
 		{ID: "G1", Name: "design-trio", Type: "group_dm"},
 	})
 	out := m.View(20, 40)
 
 	idx := strings.Index(out, "design-trio")
 	if idx < 0 {
-		t.Fatalf("output missing channel name; got: %q", out)
+		t.Fatalf("output missing room name; got: %q", out)
 	}
 	prefix := out[:idx]
 	lastResetIdx := strings.LastIndex(prefix, "\x1b[m")
@@ -294,9 +294,9 @@ func (f *fakeProvider) Ready() bool                          { return f.ready }
 func (f *fakeProvider) OrderedMatrixSections() []SectionMeta { return f.sections }
 
 func TestOrderedSections_MatrixMode_HonorsLinkedListOrder(t *testing.T) {
-	items := []ChannelItem{
-		{ID: "C1", Name: "ch1", Type: "channel", Section: "B"},
-		{ID: "C2", Name: "ch2", Type: "channel", Section: "A"},
+	items := []RoomItem{
+		{ID: "C1", Name: "ch1", Type: "room", Section: "B"},
+		{ID: "C2", Name: "ch2", Type: "room", Section: "A"},
 		{ID: "D1", Name: "u", Type: "dm", Section: "DMS"},
 	}
 	provider := &fakeProvider{
@@ -324,9 +324,9 @@ func TestOrderedSections_MatrixMode_HonorsLinkedListOrder(t *testing.T) {
 // An empty standard section keeps its header, except under a name
 // filter, where it would be a header with nothing under it.
 func TestMatrixMode_FilterHidesEmptyStandardSections(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "ch1", Type: "channel", Section: "A"},
-		{ID: "C2", Name: "ch2", Type: "channel", Section: "B"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "ch1", Type: "room", Section: "A"},
+		{ID: "C2", Name: "ch2", Type: "room", Section: "B"},
 	})
 	m.SetSectionsProvider(&fakeProvider{
 		ready: true,
@@ -348,8 +348,8 @@ func TestMatrixMode_FilterHidesEmptyStandardSections(t *testing.T) {
 func TestMatrixMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
 	// Item D1 is type "dm" with no Section; should bucket into the
 	// provider's direct_messages-type section.
-	items := []ChannelItem{
-		{ID: "C1", Name: "ch1", Type: "channel", Section: "A"},
+	items := []RoomItem{
+		{ID: "C1", Name: "ch1", Type: "room", Section: "A"},
 		{ID: "D1", Name: "u", Type: "dm"}, // no Section
 	}
 	provider := &fakeProvider{
@@ -369,7 +369,7 @@ func TestMatrixMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
 	// Find the DM and confirm it's bucketed under the DMS section.
 	dmIdx := -1
 	for i, n := range m.nav {
-		if n.kind == navChannel && m.items[m.filtered[n.fi]].ID == "D1" {
+		if n.kind == navRoom && m.items[m.filtered[n.fi]].ID == "D1" {
 			dmIdx = i
 			break
 		}
@@ -392,15 +392,15 @@ func TestMatrixMode_UnclaimedItemFallsToTypeDefault(t *testing.T) {
 
 func TestOrderedSections_ConfigMode_UnchangedWhenNoProvider(t *testing.T) {
 	// Regression guard: existing config-glob behavior must be intact.
-	items := []ChannelItem{
-		{ID: "C1", Name: "ch1", Type: "channel", Section: "Custom", SectionOrder: 1},
-		{ID: "C2", Name: "ch2", Type: "channel"},
+	items := []RoomItem{
+		{ID: "C1", Name: "ch1", Type: "room", Section: "Custom", SectionOrder: 1},
+		{ID: "C2", Name: "ch2", Type: "room"},
 		{ID: "D1", Name: "u", Type: "dm"},
 	}
 	m := New(items)
 	got := orderedSections(m.items, m.filtered)
-	// Custom first, then DMs, then Channels.
-	want := []string{"Custom", "Direct Messages", "Channels"}
+	// Custom first, then People, then Rooms.
+	want := []string{"Custom", "People", "Rooms"}
 	if len(got) != len(want) {
 		t.Fatalf("len = %d, want %d (%v)", len(got), len(want), got)
 	}
@@ -424,7 +424,7 @@ func matrixModeNavHeaders(m *Model) []string {
 }
 
 func TestSectionHeader_RendersEmojiPrefix(t *testing.T) {
-	items := []ChannelItem{{ID: "C1", Name: "ch1", Type: "channel", Section: "A"}}
+	items := []RoomItem{{ID: "C1", Name: "ch1", Type: "room", Section: "A"}}
 	provider := &fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "A", Name: "Alerts", Emoji: "rocket", Type: "standard"}},
@@ -444,9 +444,9 @@ func TestSectionHeader_RendersEmojiPrefix(t *testing.T) {
 
 // Matrix sends the stars section with name="" (it's a built-in section,
 // not user-named). The sidebar must fall back to a friendly header
-// ("Starred") rather than rendering "(unnamed)".
+// ("Favourites") rather than rendering "(unnamed)".
 func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
-	items := []ChannelItem{{ID: "C1", Name: "ch1", Type: "channel", Section: "ST"}}
+	items := []RoomItem{{ID: "C1", Name: "ch1", Type: "room", Section: "ST"}}
 	provider := &fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "ST", Name: "", Type: "stars"}},
@@ -454,7 +454,7 @@ func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
 	m := New(items)
 	m.SetSectionsProvider(provider)
 	out := m.View(20, 40)
-	if !strings.Contains(out, "Starred") {
+	if !strings.Contains(out, "Favourites") {
 		t.Errorf("stars section with empty name should fall back to \"Starred\"; got:\n%s", out)
 	}
 	if strings.Contains(out, "(unnamed)") {
@@ -463,7 +463,7 @@ func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
 }
 
 func TestCollapseByID_PreservedAcrossRename(t *testing.T) {
-	items := []ChannelItem{{ID: "C1", Name: "ch1", Type: "channel", Section: "A"}}
+	items := []RoomItem{{ID: "C1", Name: "ch1", Type: "room", Section: "A"}}
 	p := &fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "A", Name: "Alerts", Type: "standard"}},
@@ -486,7 +486,7 @@ func TestCollapseByID_IndependentFromConfigMode(t *testing.T) {
 	// Switching back from Matrix mode to config mode should fall through
 	// to the name-keyed collapse map; collapseByID entries shouldn't
 	// leak into config-mode behavior.
-	items := []ChannelItem{{ID: "C1", Name: "ch1", Type: "channel", Section: "A"}}
+	items := []RoomItem{{ID: "C1", Name: "ch1", Type: "room", Section: "A"}}
 	p := &fakeProvider{
 		ready:    true,
 		sections: []SectionMeta{{ID: "A", Name: "Alerts", Type: "standard"}},
@@ -499,7 +499,7 @@ func TestCollapseByID_IndependentFromConfigMode(t *testing.T) {
 	// depends on the name-keyed `collapsed` map (which is the default
 	// state set in New). The ID-mode collapse must NOT bleed into
 	// config-mode IsCollapsed lookups.
-	// In config mode the default Channels section starts collapsed,
+	// In config mode the default Rooms section starts collapsed,
 	// but a custom "A" name has not been touched so it should be expanded.
 	if m.IsCollapsed("A") {
 		t.Errorf("collapse state for ID 'A' bled into config mode")
@@ -508,18 +508,18 @@ func TestCollapseByID_IndependentFromConfigMode(t *testing.T) {
 
 // TestView_RendersDotFromReadStateReader confirms the unread dot
 // indicator is driven by the readStateReader callback (the DB),
-// not by ChannelItem.UnreadCount. C1 has HasUnread=true via the
+// not by RoomItem.UnreadCount. C1 has HasUnread=true via the
 // reader so its row should render the "●" glyph; C2 has
 // HasUnread=false and should not.
 func TestView_RendersDotFromReadStateReader(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
-		{ID: "C2", Name: "random", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
+		{ID: "C2", Name: "random", Type: "room"},
 	})
-	// Channels section starts collapsed by default; expand so the
+	// Rooms section starts collapsed by default; expand so the
 	// per-row dots are rendered (the collapsed-header aggregate
 	// badge uses a different glyph "•").
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
 			"C1": {HasUnread: true},
@@ -534,21 +534,21 @@ func TestView_RendersDotFromReadStateReader(t *testing.T) {
 	}
 }
 
-// TestRebuildFilter_OrdersChannelsWithinSectionByChannelOrder verifies
-// that within a section, channels with an explicit ChannelOrder > 0
-// sort ahead of un-annotated channels (alphabetical order), and that
-// annotated channels are themselves sorted by ChannelOrder ascending.
+// TestRebuildFilter_OrdersRoomsWithinSectionByRoomOrder verifies
+// that within a section, rooms with an explicit RoomOrder > 0
+// sort ahead of un-annotated rooms (alphabetical order), and that
+// annotated rooms are themselves sorted by RoomOrder ascending.
 // This is the config-mode (use_matrix_sections=false) behavior driven
 // by the SectionDef "<pattern>:<N>" suffix syntax.
-func TestRebuildFilter_OrdersChannelsWithinSectionByChannelOrder(t *testing.T) {
+func TestRebuildFilter_OrdersRoomsWithinSectionByRoomOrder(t *testing.T) {
 	// Inserted in deliberately scrambled input order. All in the
 	// same custom section "Eng" so the section-rank tie-breaker is
 	// what's being tested.
-	items := []ChannelItem{
-		{ID: "C1", Name: "gamma", Type: "channel", Section: "Eng", SectionOrder: 1, ChannelOrder: 0},
-		{ID: "C2", Name: "beta", Type: "channel", Section: "Eng", SectionOrder: 1, ChannelOrder: 2},
-		{ID: "C3", Name: "alpha", Type: "channel", Section: "Eng", SectionOrder: 1, ChannelOrder: 0},
-		{ID: "C4", Name: "delta", Type: "channel", Section: "Eng", SectionOrder: 1, ChannelOrder: 1},
+	items := []RoomItem{
+		{ID: "C1", Name: "gamma", Type: "room", Section: "Eng", SectionOrder: 1, RoomOrder: 0},
+		{ID: "C2", Name: "beta", Type: "room", Section: "Eng", SectionOrder: 1, RoomOrder: 2},
+		{ID: "C3", Name: "alpha", Type: "room", Section: "Eng", SectionOrder: 1, RoomOrder: 0},
+		{ID: "C4", Name: "delta", Type: "room", Section: "Eng", SectionOrder: 1, RoomOrder: 1},
 	}
 	m := New(items)
 
@@ -571,14 +571,14 @@ func TestRebuildFilter_OrdersChannelsWithinSectionByChannelOrder(t *testing.T) {
 	}
 }
 
-func TestRebuildFilter_NoChannelOrderSortsAlphabetically(t *testing.T) {
-	items := []ChannelItem{
-		{ID: "C1", Name: "ui_ux", Type: "channel", Section: "Eng", SectionOrder: 1},
-		{ID: "C2", Name: "Zulu", Type: "channel", Section: "Eng", SectionOrder: 1},
+func TestRebuildFilter_NoRoomOrderSortsAlphabetically(t *testing.T) {
+	items := []RoomItem{
+		{ID: "C1", Name: "ui_ux", Type: "room", Section: "Eng", SectionOrder: 1},
+		{ID: "C2", Name: "Zulu", Type: "room", Section: "Eng", SectionOrder: 1},
 		{ID: "C3", Name: "alpha", Type: "private", Section: "Eng", SectionOrder: 1},
-		{ID: "C4", Name: "Éclair", Type: "channel", Section: "Eng", SectionOrder: 1},
-		{ID: "C5", Name: "café", Type: "channel", Section: "Eng", SectionOrder: 1},
-		{ID: "C6", Name: "cafe", Type: "channel", Section: "Eng", SectionOrder: 1},
+		{ID: "C4", Name: "Éclair", Type: "room", Section: "Eng", SectionOrder: 1},
+		{ID: "C5", Name: "café", Type: "room", Section: "Eng", SectionOrder: 1},
+		{ID: "C6", Name: "cafe", Type: "room", Section: "Eng", SectionOrder: 1},
 	}
 	m := New(items)
 	var got []string
@@ -597,13 +597,13 @@ func TestRebuildFilter_NoChannelOrderSortsAlphabetically(t *testing.T) {
 	}
 }
 
-func TestRebuildFilter_AlphabeticalChannelsPreserveMatrixSectionOrder(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "ui_ux", Type: "channel"},
-		{ID: "S1", Name: "zebra", Type: "channel", Section: "ST"},
+func TestRebuildFilter_AlphabeticalRoomsPreserveMatrixSectionOrder(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C1", Name: "ui_ux", Type: "room"},
+		{ID: "S1", Name: "zebra", Type: "room", Section: "ST"},
 		{ID: "C2", Name: "general", Type: "private"},
-		{ID: "S2", Name: "support", Type: "channel", Section: "ST"},
-		{ID: "C3", Name: "announcements", Type: "channel"},
+		{ID: "S2", Name: "support", Type: "room", Section: "ST"},
+		{ID: "C3", Name: "announcements", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true}}
@@ -611,8 +611,8 @@ func TestRebuildFilter_AlphabeticalChannelsPreserveMatrixSectionOrder(t *testing
 	m.SetSectionsProvider(&fakeProvider{
 		ready: true,
 		sections: []SectionMeta{
-			{ID: "ST", Name: "Starred", Type: "stars"},
-			{ID: "CH", Name: "Channels", Type: "channels"},
+			{ID: "ST", Name: "Favourites", Type: "stars"},
+			{ID: "CH", Name: "Rooms", Type: "rooms"},
 		},
 	})
 	if got := strings.Join(matrixModeNavHeaders(&m), ","); got != "ST,CH" {
@@ -622,55 +622,55 @@ func TestRebuildFilter_AlphabeticalChannelsPreserveMatrixSectionOrder(t *testing
 	for _, idx := range m.filtered {
 		got = append(got, m.items[idx].ID)
 	}
-	// Starred stays first even though its channels sort after announcements.
-	// ui_ux stays last in Channels despite being unread.
+	// Starred stays first even though its rooms sort after announcements.
+	// ui_ux stays last in Rooms despite being unread.
 	if order := strings.Join(got, ","); order != "S2,S1,C3,C2,C1" {
-		t.Fatalf("channel order = %s, want S2,S1,C3,C2,C1", order)
+		t.Fatalf("room order = %s, want S2,S1,C3,C2,C1", order)
 	}
 }
 
-// TestView_MutedChannelNoDot confirms that a muted channel never
+// TestView_MutedRoomNoDot confirms that a muted room never
 // renders the unread dot even when HasUnread=true. Matrix's contract:
 // muted = no notification surface.
-func TestView_MutedChannelNoDot(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "noisy", Type: "channel", IsMuted: true},
+func TestView_MutedRoomNoDot(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C1", Name: "noisy", Type: "room", IsMuted: true},
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true}}
 	})
 
 	out := m.View(20, 30)
 	if strings.Count(out, "●") != 0 {
-		t.Errorf("muted channel should not show a dot. Output:\n%s", out)
+		t.Errorf("muted room should not show a dot. Output:\n%s", out)
 	}
 }
 
-// Without a sections provider (config-glob sections), a star changes
+// Without a sections provider (config-glob sections), a favourite changes
 // the row's flag but not its Section: there is no Starred group to
 // move it into, and the configured section must survive the star.
-func TestSetItemStarred_KeepsConfiguredSectionWithoutProvider(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "alerts", Type: "channel", Section: "Ops"},
+func TestSetItemFavourite_KeepsConfiguredSectionWithoutProvider(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C1", Name: "alerts", Type: "room", Section: "Ops"},
 	})
-	if !m.SetItemStarred("C1", true) {
-		t.Fatal("SetItemStarred did not find C1")
+	if !m.SetItemFavourite("C1", true) {
+		t.Fatal("SetItemFavourite did not find C1")
 	}
-	starred, section, ok := m.ItemStarState("C1")
-	if !ok || !starred {
-		t.Fatalf("C1 state = starred=%v ok=%v; want starred", starred, ok)
+	favourite, section, ok := m.ItemFavouriteState("C1")
+	if !ok || !favourite {
+		t.Fatalf("C1 state = favourite=%v ok=%v; want favourite", favourite, ok)
 	}
 	if section != "Ops" {
 		t.Fatalf("C1 section = %q after starring; want the configured \"Ops\" untouched", section)
 	}
-	// ItemStarState/SetItemStarState round-trip: restoring a snapshot
+	// ItemFavouriteState/SetItemFavouriteState round-trip: restoring a snapshot
 	// puts both fields back.
-	if !m.SetItemStarState("C1", false, "Ops") {
-		t.Fatal("SetItemStarState did not find C1")
+	if !m.SetItemFavouriteState("C1", false, "Ops") {
+		t.Fatal("SetItemFavouriteState did not find C1")
 	}
-	starred, section, _ = m.ItemStarState("C1")
-	if starred || section != "Ops" {
-		t.Fatalf("C1 state after restore = starred=%v section=%q; want unstarred, Ops", starred, section)
+	favourite, section, _ = m.ItemFavouriteState("C1")
+	if favourite || section != "Ops" {
+		t.Fatalf("C1 state after restore = favourite=%v section=%q; want unfavourited, Ops", favourite, section)
 	}
 }

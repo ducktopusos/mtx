@@ -22,7 +22,7 @@ func renderRegion(a *App) string {
 
 func TestRegion_SingleWindowUnchanged(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	frame := a.computeFrame()
 	multi := a.renderWindowsRegion(frame, 0, false)
 	direct := a.renderMessagesRegion(frame, 0, false)
@@ -34,10 +34,10 @@ func TestRegion_SingleWindowUnchanged(t *testing.T) {
 func TestRegion_BordersStayPutWhenFocusMoves(t *testing.T) {
 	for _, dir := range []wintree.Dir{wintree.SplitSideBySide, wintree.SplitStacked} {
 		a := newWideTestApp(t)
-		_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+		_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 		w1 := a.focusedWin
 		_ = a.splitWindow(dir)
-		_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
+		_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
 
 		corners := func() []int {
 			var cols []int
@@ -70,8 +70,8 @@ func TestRegion_MessagesStayPutWhenFocusMoves(t *testing.T) {
 		"attachment draft": func(a *App) {
 			a.compose.AddAttachment(core.PendingAttachment{Filename: "shot.png", Mime: "image/png", Size: 1024})
 		},
-		"read-only channel": func(a *App) {
-			a.readOnlyChannels = map[string]bool{"C1": true}
+		"read-only room": func(a *App) {
+			a.readOnlyRooms = map[string]bool{"C1": true}
 			a.syncComposeDisabled("test")
 		},
 	}
@@ -79,14 +79,14 @@ func TestRegion_MessagesStayPutWhenFocusMoves(t *testing.T) {
 	for _, dir := range []wintree.Dir{wintree.SplitSideBySide, wintree.SplitStacked} {
 		for name, setup := range cases {
 			a := newWideTestApp(t)
-			_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
-			_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: lastMessage("general-last")})
+			_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
+			_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: lastMessage("general-last")})
 			w1 := a.focusedWin
 			setup(a)
 
 			_ = a.splitWindow(dir)
-			_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
-			_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C2", Messages: lastMessage("ops-last")})
+			_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
+			_, _ = a.Update(MessagesLoadedMsg{RoomID: "C2", Messages: lastMessage("ops-last")})
 			w2 := a.focusedWin
 
 			before := plainRegion(a)
@@ -105,9 +105,9 @@ func TestRegion_MessagesStayPutWhenFocusMoves(t *testing.T) {
 	}
 }
 
-func TestRegion_UnfocusedWindowDrawsTheLiveDraftOfItsChannel(t *testing.T) {
+func TestRegion_UnfocusedWindowDrawsTheLiveDraftOfItsRoom(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	a.compose.SetValue("typed-in-both")
 
@@ -154,21 +154,21 @@ func TestRegion_SideBySideWindowsOneColumnApart(t *testing.T) {
 
 func TestRegion_SplitRendersLiveContentInBothWindows(t *testing.T) {
 	a, _, _ := twoWindowApp(t)
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: testMessageItems(2)})
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: testMessageItems(2)})
 	out := ansi.Strip(renderRegion(a))
 	// Unfocused window (C1/general) must show real message text, not a
 	// placeholder; focused window shows ops.
 	if !strings.Contains(out, "msg-1") {
-		t.Fatalf("unfocused window should render its channel's messages:\n%s", out)
+		t.Fatalf("unfocused window should render its room's messages:\n%s", out)
 	}
-	if strings.Contains(out, "(no channel)") {
+	if strings.Contains(out, "(no room)") {
 		t.Fatal("no placeholders may remain in Phase 3")
 	}
 }
 
 func TestRegion_UnfocusedWindowUpdatesOnNewMessage(t *testing.T) {
 	a, _, _ := twoWindowApp(t)
-	_, _ = a.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	_, _ = a.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "9.0", UserID: "U9", UserName: "zoe", Text: "live-update-proof", Timestamp: "1:00 PM",
 	}})
 	out := ansi.Strip(renderRegion(a))
@@ -180,7 +180,7 @@ func TestRegion_UnfocusedWindowUpdatesOnNewMessage(t *testing.T) {
 func TestRegion_UnfocusedPaneCacheInvalidatesOnContent(t *testing.T) {
 	a, _, _ := twoWindowApp(t)
 	_ = renderRegion(a) // warm caches
-	_, _ = a.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	_, _ = a.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "9.1", UserID: "U9", UserName: "zoe", Text: "second-proof", Timestamp: "1:01 PM",
 	}})
 	out := ansi.Strip(renderRegion(a))
@@ -211,7 +211,7 @@ func TestRegion_UnfocusedPaneDoesNotRewrapModelLines(t *testing.T) {
 	a, w1, _ := twoWindowApp(t)
 	// Enough messages to overflow the pane: the scrollbar then puts
 	// real content in every line's last cell (the wrap trigger).
-	_, _ = a.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: testMessageItems(60)})
+	_, _ = a.Update(MessagesLoadedMsg{RoomID: "C1", Messages: testMessageItems(60)})
 	out := ansi.Strip(renderRegion(a))
 
 	// Reference: the model's own render at the SAME inner dims the
@@ -222,7 +222,7 @@ func TestRegion_UnfocusedPaneDoesNotRewrapModelLines(t *testing.T) {
 	r := a.wins.ComputeRects(bounds)[w1]
 	gutter := windowGutter(r, frame)
 	innerW := r.W - gutter - 2
-	ch, _ := a.wins.Channel(w1)
+	ch, _ := a.wins.Room(w1)
 	msgRows := r.H - 2 - lipgloss.Height(a.windowBottomView(ch, r.W-gutter))
 	bare := ansi.Strip(a.winModels[w1].ViewBare(msgRows, innerW))
 	for i, line := range strings.Split(bare, "\n") {
@@ -238,7 +238,7 @@ func TestRegion_UnfocusedPaneDoesNotRewrapModelLines(t *testing.T) {
 
 func TestRegion_SplitOutputDimensionsStable(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	before := renderRegion(a)
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	after := renderRegion(a)
@@ -320,7 +320,7 @@ func TestRegion_SurvivesHardShrinkAfterStackedSplits(t *testing.T) {
 
 func TestRegion_CloseRestoresSingleWindowPath(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	_ = a.splitWindow(wintree.SplitStacked)
 	_ = a.closeWindow()
 	if a.wins.Len() != 1 {

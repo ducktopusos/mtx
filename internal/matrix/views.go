@@ -66,10 +66,10 @@ func (b *Backend) fetchThreads(teamID ids.TeamID) core.Msg {
 		for rows.Next() {
 			n++
 			var rowID database.EventRowID
-			var roomID id.RoomID
+			var mxRoomID id.RoomID
 			var last int64
-			if rows.Scan(&rowID, &roomID, &last) == nil && len(roots) < viewLimit &&
-				b.inWorkspace(roomID, string(teamID)) {
+			if rows.Scan(&rowID, &mxRoomID, &last) == nil && len(roots) < viewLimit &&
+				b.inWorkspace(mxRoomID, string(teamID)) {
 				roots = append(roots, rowID)
 			}
 		}
@@ -107,9 +107,9 @@ func (b *Backend) fetchThreads(teamID ids.TeamID) core.Msg {
 		rootTS := b.idx.put(root)
 		lastTS := b.idx.put(last)
 		summaries = append(summaries, core.ThreadSummary{
-			ChannelID:    string(root.RoomID),
-			ChannelName:  roomName(room),
-			ChannelType:  roomType(room),
+			RoomID:       string(root.RoomID),
+			RoomName:     roomName(room),
+			RoomType:     roomType(room),
 			ThreadTS:     rootTS,
 			ParentUserID: string(root.Sender),
 			ParentText:   b.summaryText(ctx, root),
@@ -153,13 +153,13 @@ func (b *Backend) fetchActivity(teamID ids.TeamID, limit int, unreadOnly bool) c
 			continue
 		}
 		item := core.ActivityItem{
-			Key:       string(evt.ID),
-			Type:      "at_user",
-			IsUnread:  unread,
-			FeedTS:    ts,
-			ChannelID: string(evt.RoomID),
-			TS:        ts,
-			AuthorID:  string(evt.Sender),
+			Key:      string(evt.ID),
+			Type:     "at_user",
+			IsUnread: unread,
+			FeedTS:   ts,
+			RoomID:   string(evt.RoomID),
+			TS:       ts,
+			AuthorID: string(evt.Sender),
 		}
 		if root := threadRoot(evt); root != "" {
 			if rootTS, ok := b.tsForEvent(ctx, evt.RoomID, root); ok {
@@ -199,14 +199,14 @@ func (b *Backend) mentionsIn(ctx context.Context, teamID string, limit int) ([]*
 func (b *Backend) hydrateActivity(teamID ids.TeamID, refs map[string][]string) core.Msg {
 	ctx := b.ctx()
 	bodies := map[string]core.ActivityMessage{}
-	for channelID, tses := range refs {
+	for roomID, tses := range refs {
 		for _, ts := range tses {
-			evt, err := b.eventForTS(ctx, id.RoomID(channelID), ts)
+			evt, err := b.eventForTS(ctx, id.RoomID(roomID), ts)
 			if err != nil {
 				continue
 			}
 			text := strings.TrimSpace(b.summaryText(ctx, evt))
-			bodies[core.ActivityMsgKey(channelID, ts)] = core.ActivityMessage{Text: text, UserID: string(evt.Sender)}
+			bodies[core.ActivityMsgKey(roomID, ts)] = core.ActivityMessage{Text: text, UserID: string(evt.Sender)}
 		}
 	}
 	return ui.ActivityBodiesLoadedMsg{TeamID: string(teamID), Bodies: bodies}

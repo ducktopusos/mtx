@@ -102,11 +102,11 @@ func TestSeam_StatusUnwiredStillAppliesLocally(t *testing.T) {
 	}
 }
 
-func TestSeam_TypingSendsForActiveChannel(t *testing.T) {
-	a := newTestApp(t, withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}), withActiveChannel("C1"))
+func TestSeam_TypingSendsForActiveRoom(t *testing.T) {
+	a := newTestApp(t, withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}), withActiveRoom("C1"))
 	a.SetTypingEnabled(true)
 	sent := make(chan string, 4)
-	wireTypingSender(a, func(channelID string) { sent <- channelID })
+	wireTypingSender(a, func(roomID string) { sent <- roomID })
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
 	_ = a.compose.Focus()
@@ -166,17 +166,17 @@ func TestSeam_SidebarResizeSavesWidth(t *testing.T) {
 }
 
 type seamUpload struct {
-	channelID, threadTS, caption string
-	atts                         []core.PendingAttachment
+	roomID, threadTS, caption string
+	atts                      []core.PendingAttachment
 }
 
 type seamUploadDone struct{}
 
-func TestSeam_UploadFromChannelCompose(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+func TestSeam_UploadFromRoomCompose(t *testing.T) {
+	a := newTestApp(t, withActiveRoom("C1"))
 	var got []seamUpload
-	wireUploader(a, func(channelID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd {
-		got = append(got, seamUpload{channelID, threadTS, caption, atts})
+	wireUploader(a, func(roomID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd {
+		got = append(got, seamUpload{roomID, threadTS, caption, atts})
 		return func() tea.Msg { return seamUploadDone{} }
 	})
 	a.focusedPanel = PanelMessages
@@ -224,10 +224,10 @@ func drainSkippingTimers(cmd tea.Cmd) []tea.Msg {
 }
 
 func TestSeam_UploadFromThreadCompose(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	var got []seamUpload
-	wireUploader(a, func(channelID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd {
-		got = append(got, seamUpload{channelID, threadTS, caption, atts})
+	wireUploader(a, func(roomID, threadTS, caption string, atts []core.PendingAttachment) tea.Cmd {
+		got = append(got, seamUpload{roomID, threadTS, caption, atts})
 		return nil
 	})
 	a.threadPanel.SetThread(messages.MessageItem{TS: "P1"}, nil, "C1", "P1")
@@ -246,7 +246,7 @@ func TestSeam_UploadFromThreadCompose(t *testing.T) {
 }
 
 func TestSeam_UploadUnwiredToasts(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	a.focusedPanel = PanelMessages
 	a.SetMode(ModeInsert)
 	a.compose.AddAttachment(core.PendingAttachment{Filename: "a.png", Bytes: []byte("png"), Size: 3})
@@ -256,7 +256,7 @@ func TestSeam_UploadUnwiredToasts(t *testing.T) {
 		t.Error("cmd = nil, want the toast-clear tick")
 	}
 
-	if got := statusbarText(a); !strings.Contains(got, "Cannot upload: no active channel") {
+	if got := statusbarText(a); !strings.Contains(got, "Cannot upload: no active room") {
 		t.Errorf("status bar = %q, want the cannot-upload toast", got)
 	}
 	if a.compose.Uploading() {
@@ -315,10 +315,10 @@ func TestSeam_UnreadStateFeedsTitleAndStatusReport(t *testing.T) {
 			workspace.WorkspaceItem{ID: "T1", Name: "SWAP", Initials: "SW"},
 			workspace.WorkspaceItem{ID: "T2", Name: "Other", Initials: "OT"},
 		),
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "noisy", Type: "channel", IsMuted: true},
-			sidebar.ChannelItem{ID: "C3", Name: "design", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "noisy", Type: "room", IsMuted: true},
+			sidebar.RoomItem{ID: "C3", Name: "design", Type: "room"},
 		),
 	)
 	wireUnreadReaders(a,
@@ -356,7 +356,7 @@ func TestSeam_UnreadStateUnwired(t *testing.T) {
 	a := newTestApp(t,
 		withSize(0, 0),
 		withWorkspaces(workspace.WorkspaceItem{ID: "T1", Name: "SWAP", Initials: "SW"}),
-		withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}),
+		withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}),
 	)
 	a.activeTeamID = "T1"
 
@@ -368,7 +368,7 @@ func TestSeam_UnreadStateUnwired(t *testing.T) {
 }
 
 func TestSeam_AvatarsAskedForEachSender(t *testing.T) {
-	a := newTestApp(t, withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}), withActiveChannel("C1"),
+	a := newTestApp(t, withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}), withActiveRoom("C1"),
 		withMessages(
 			messages.MessageItem{TS: "1.0", UserID: "U1", UserName: "alice", Text: "hi", Timestamp: "1:00 PM"},
 			messages.MessageItem{TS: "2.0", UserID: "U2", UserName: "bob", Text: "yo", Timestamp: "1:01 PM"},
@@ -386,7 +386,7 @@ func TestSeam_AvatarsAskedForEachSender(t *testing.T) {
 	}
 }
 
-// pasteInto runs ctrl+v in insert mode against the channel compose.
+// pasteInto runs ctrl+v in insert mode against the room compose.
 func pasteInto(t *testing.T, a *App) {
 	t.Helper()
 	a.focusedPanel = PanelMessages
@@ -396,7 +396,7 @@ func pasteInto(t *testing.T, a *App) {
 }
 
 func TestSeam_PasteText(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireClipboard(a, "hello there", nil)
 
 	pasteInto(t, a)
@@ -410,7 +410,7 @@ func TestSeam_PasteText(t *testing.T) {
 }
 
 func TestSeam_PasteImage(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	img := []byte("\x89PNG fake")
 	wireClipboard(a, "", img)
 
@@ -433,7 +433,7 @@ func TestSeam_PasteFilePath(t *testing.T) {
 	if err := os.WriteFile(path, []byte("12345"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireClipboard(a, path, nil)
 	wireFilesystem(a)
 
@@ -453,7 +453,7 @@ func TestSeam_PasteFilePath(t *testing.T) {
 
 func TestSeam_PasteMissingFileFallsBackToText(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gone.txt")
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireClipboard(a, path, nil)
 	wireFilesystem(a)
 
@@ -468,7 +468,7 @@ func TestSeam_PasteMissingFileFallsBackToText(t *testing.T) {
 }
 
 func TestSeam_PasteWithoutClipboardIsInert(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 
 	pasteInto(t, a)
 
@@ -480,13 +480,13 @@ func TestSeam_PasteWithoutClipboardIsInert(t *testing.T) {
 func TestSeam_SaveThreadWritesMarkdown(t *testing.T) {
 	dataHome := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", dataHome)
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireThreadExport(a)
 	parent := messages.MessageItem{TS: "1.0", UserID: "U1", UserName: "alice", Text: "parent text"}
 	replies := []messages.MessageItem{{TS: "2.0", UserID: "U2", UserName: "bob", Text: "a reply", ThreadTS: "1.0"}}
 	a.threadPanel.SetThread(parent, replies, "C1", "1.0")
 	a.threadPanel.SetUserNames(map[string]string{"U1": "alice", "U2": "bob"})
-	a.threadPanel.SetChannelNames(map[string]string{"C1": "dev team"})
+	a.threadPanel.SetRoomNames(map[string]string{"C1": "dev team"})
 	a.threadVisible = true
 	a.focusedPanel = PanelThread
 
@@ -510,7 +510,7 @@ func TestSeam_SaveThreadWritesMarkdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := export.ThreadToMarkdown(parent, replies, a.threadPanel.UserNames(), a.threadPanel.ChannelNames())
+	want := export.ThreadToMarkdown(parent, replies, a.threadPanel.UserNames(), a.threadPanel.RoomNames())
 	if string(got) != want {
 		t.Errorf("exported markdown differs:\n got: %q\nwant: %q", got, want)
 	}
@@ -523,17 +523,17 @@ func TestSeam_SaveThreadWritesMarkdown(t *testing.T) {
 // on 2026-10-02 (there via cmd/mtx's fetchers). The cmd must carry
 // copies: a patch after the cmd is built must not reach it.
 func TestSaveThread_CmdDoesNotShareNameMaps(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
-	var gotUsers, gotChannels map[string]string
+	a := newTestApp(t, withActiveRoom("C1"))
+	var gotUsers, gotRooms map[string]string
 	a.setDesktopForTest(func(d *core.DesktopServiceFuncs) {
-		d.SaveThread = func(_ messages.MessageItem, _ []messages.MessageItem, userNames, channelNames map[string]string, _ string) (string, error) {
-			gotUsers, gotChannels = userNames, channelNames
+		d.SaveThread = func(_ messages.MessageItem, _ []messages.MessageItem, userNames, roomNames map[string]string, _ string) (string, error) {
+			gotUsers, gotRooms = userNames, roomNames
 			return "/dev/null", nil
 		}
 	})
 	a.threadPanel.SetThread(messages.MessageItem{TS: "1.0", UserID: "U1", Text: "p"}, nil, "C1", "1.0")
 	a.threadPanel.SetUserNames(map[string]string{"U1": "alice"})
-	a.threadPanel.SetChannelNames(map[string]string{"C1": "dev"})
+	a.threadPanel.SetRoomNames(map[string]string{"C1": "dev"})
 	a.threadVisible = true
 	a.focusedPanel = PanelThread
 
@@ -543,17 +543,17 @@ func TestSaveThread_CmdDoesNotShareNameMaps(t *testing.T) {
 	}
 	// The UI goroutine keeps going after the cmd is handed to bubbletea.
 	a.threadPanel.PatchUserName("U2", "bob")
-	a.threadPanel.ChannelNames()["C2"] = "ops"
+	a.threadPanel.RoomNames()["C2"] = "ops"
 	cmd()
 
 	if _, ok := gotUsers["U2"]; ok {
 		t.Error("a PatchUserName after the save cmd was built reached the export: the cmd shares the panel's userNames map")
 	}
-	if _, ok := gotChannels["C2"]; ok {
-		t.Error("a channel-name write after the save cmd was built reached the export: the cmd shares the panel's channelNames map")
+	if _, ok := gotRooms["C2"]; ok {
+		t.Error("a room-name write after the save cmd was built reached the export: the cmd shares the panel's roomNames map")
 	}
-	if gotUsers["U1"] != "alice" || gotChannels["C1"] != "dev" {
-		t.Errorf("export got users=%v channels=%v; want the names as of the keypress", gotUsers, gotChannels)
+	if gotUsers["U1"] != "alice" || gotRooms["C1"] != "dev" {
+		t.Errorf("export got users=%v rooms=%v; want the names as of the keypress", gotUsers, gotRooms)
 	}
 }
 
@@ -564,7 +564,7 @@ func TestSeam_SaveThreadReportsWriteFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_DATA_HOME", dataHome)
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireThreadExport(a)
 	a.threadPanel.SetThread(messages.MessageItem{TS: "1.0", Text: "p"}, nil, "C1", "1.0")
 	a.threadVisible = true
@@ -614,7 +614,7 @@ func TestSeam_ImagePreviewFetchesLargestThumb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := newTestApp(t, withActiveChannel("C1"), withMessages(messages.MessageItem{
+	a := newTestApp(t, withActiveRoom("C1"), withMessages(messages.MessageItem{
 		TS: "1.0", UserID: "U1", Text: "pic",
 		Attachments: []messages.Attachment{{
 			Kind: "image", Name: "cat.png", FileID: "F1", Mime: "image/png",
@@ -643,7 +643,7 @@ func TestSeam_ImagePreviewFetchesLargestThumb(t *testing.T) {
 }
 
 func TestSeam_ImagePreviewWithoutFetcher(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"), withMessages(messages.MessageItem{
+	a := newTestApp(t, withActiveRoom("C1"), withMessages(messages.MessageItem{
 		TS: "1.0", Attachments: []messages.Attachment{{Kind: "image", FileID: "F1", Thumbs: []messages.ThumbSpec{{URL: "u", W: 1, H: 1}}}},
 	}))
 
@@ -653,19 +653,19 @@ func TestSeam_ImagePreviewWithoutFetcher(t *testing.T) {
 }
 
 type seamFetched struct {
-	channelID ids.ChannelID
-	name      string
+	roomID ids.RoomID
+	name   string
 }
 
-func TestSeam_SelectingChannelFetchesHistory(t *testing.T) {
-	a := newTestApp(t, withChannels(sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"}))
+func TestSeam_SelectingRoomFetchesHistory(t *testing.T) {
+	a := newTestApp(t, withRooms(sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"}))
 	var calls []seamFetched
-	wireChannelFetch(a, func(channelID ids.ChannelID, name string) tea.Msg {
-		calls = append(calls, seamFetched{channelID, name})
-		return seamFetched{channelID, name}
+	wireRoomFetch(a, func(roomID ids.RoomID, name string) tea.Msg {
+		calls = append(calls, seamFetched{roomID, name})
+		return seamFetched{roomID, name}
 	})
 
-	_, cmd := a.Update(ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
+	_, cmd := a.Update(RoomSelectedMsg{ID: "C2", Name: "random", Type: "room"})
 
 	if !containsMsg(drainCmd(cmd), seamFetched{"C2", "random"}) {
 		t.Errorf("fetch result not among the returned msgs; calls = %+v", calls)
@@ -673,26 +673,26 @@ func TestSeam_SelectingChannelFetchesHistory(t *testing.T) {
 }
 
 type seamSent struct {
-	channelID ids.ChannelID
-	text      string
+	roomID ids.RoomID
+	text   string
 }
 
 // sendVia sends "ship it" to C1 with the message service answering with
 // result, and returns what the send cmd produced.
 func sendVia(t *testing.T, result tea.Msg) ([]seamSent, []tea.Msg) {
 	t.Helper()
-	a := newTestApp(t, withChannels(sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"}), withActiveChannel("C1"))
+	a := newTestApp(t, withRooms(sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"}), withActiveRoom("C1"))
 	var calls []seamSent
-	wireMessageSend(a, func(channelID ids.ChannelID, text string) tea.Msg {
-		calls = append(calls, seamSent{channelID, text})
+	wireMessageSend(a, func(roomID ids.RoomID, text string) tea.Msg {
+		calls = append(calls, seamSent{roomID, text})
 		return result
 	})
-	_, cmd := a.Update(SendMessageMsg{ChannelID: "C1", Text: "ship it"})
+	_, cmd := a.Update(SendMessageMsg{RoomID: "C1", Text: "ship it"})
 	return calls, drainCmd(cmd)
 }
 
 func TestSeam_SendStampsPlaceholderOnSuccess(t *testing.T) {
-	calls, msgs := sendVia(t, MessageSentMsg{ChannelID: "C1", Message: messages.MessageItem{TS: "9.0", Text: "ship it"}})
+	calls, msgs := sendVia(t, MessageSentMsg{RoomID: "C1", Message: messages.MessageItem{TS: "9.0", Text: "ship it"}})
 
 	if !reflect.DeepEqual(calls, []seamSent{{"C1", "ship it"}}) {
 		t.Fatalf("send calls = %+v", calls)
@@ -706,13 +706,13 @@ func TestSeam_SendStampsPlaceholderOnSuccess(t *testing.T) {
 	if sent == nil {
 		t.Fatalf("no MessageSentMsg in %#v", msgs)
 	}
-	if sent.LocalTS == "" || sent.Message.TS != "9.0" || sent.ChannelID != "C1" {
+	if sent.LocalTS == "" || sent.Message.TS != "9.0" || sent.RoomID != "C1" {
 		t.Errorf("sent = %+v, want the service's message with a placeholder LocalTS", *sent)
 	}
 }
 
 func TestSeam_SendStampsPlaceholderOnFailure(t *testing.T) {
-	_, msgs := sendVia(t, MessageSendFailedMsg{ChannelID: "C1", Reason: "rate_limited"})
+	_, msgs := sendVia(t, MessageSendFailedMsg{RoomID: "C1", Reason: "rate_limited"})
 
 	var failed *MessageSendFailedMsg
 	for _, m := range msgs {
@@ -774,9 +774,9 @@ func TestSeam_NewMessageOpenNilCmd(t *testing.T) {
 }
 
 type seamMark struct {
-	channelID ids.ChannelID
-	threadTS  ids.ThreadTS
-	ts        ids.MessageTS
+	roomID   ids.RoomID
+	threadTS ids.ThreadTS
+	ts       ids.MessageTS
 }
 
 // openThreadForMark shows thread P1 in C1 so a replies load marks it.
@@ -786,11 +786,11 @@ func openThreadForMark(a *App) {
 }
 
 func TestSeam_ThreadRepliesMarkThreadRead(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	var calls []seamMark
-	wireThreadMark(a, func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) tea.Cmd {
-		calls = append(calls, seamMark{channelID, threadTS, ts})
-		return func() tea.Msg { return seamMark{channelID, threadTS, ts} }
+	wireThreadMark(a, func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) tea.Cmd {
+		calls = append(calls, seamMark{roomID, threadTS, ts})
+		return func() tea.Msg { return seamMark{roomID, threadTS, ts} }
 	})
 	openThreadForMark(a)
 
@@ -808,9 +808,9 @@ func TestSeam_ThreadRepliesMarkThreadRead(t *testing.T) {
 }
 
 func TestSeam_ThreadMarkNilCmd(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	marked := 0
-	wireThreadMark(a, func(ids.ChannelID, ids.ThreadTS, ids.MessageTS) tea.Cmd {
+	wireThreadMark(a, func(ids.RoomID, ids.ThreadTS, ids.MessageTS) tea.Cmd {
 		marked++
 		return nil
 	})
@@ -842,7 +842,7 @@ func editDraft(a *App, draft string) tea.Cmd {
 func TestSeam_EditorGetsDraftInTempFile(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireEditor(a, []string{"true"})
 
 	if cmd := editDraft(a, "draft text"); cmd == nil {
@@ -862,7 +862,7 @@ func TestSeam_EditorGetsDraftInTempFile(t *testing.T) {
 }
 
 func TestSeam_EditorUnconfiguredToasts(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireEditor(a, nil)
 
 	editDraft(a, "draft text")
@@ -890,7 +890,7 @@ func TestSeam_EditorResultReplacesDraft(t *testing.T) {
 			if err := os.WriteFile(path, []byte("edited\n\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			a := newTestApp(t, withActiveChannel("C1"))
+			a := newTestApp(t, withActiveRoom("C1"))
 			wireEditor(a, []string{"true"})
 			a.compose.SetValue("old")
 
@@ -914,7 +914,7 @@ func TestSeam_EditorResultReplacesDraft(t *testing.T) {
 }
 
 func TestSeam_EditorUnreadableDraftKeepsCompose(t *testing.T) {
-	a := newTestApp(t, withActiveChannel("C1"))
+	a := newTestApp(t, withActiveRoom("C1"))
 	wireEditor(a, []string{"true"})
 	a.compose.SetValue("old")
 	a.compose.SetEditingExternally(true)

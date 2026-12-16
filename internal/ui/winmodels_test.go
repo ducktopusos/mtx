@@ -22,7 +22,7 @@ func TestWinModels_RootWindowHasModelAndPointerInvariant(t *testing.T) {
 
 func TestSplitWindow_NewWindowGetsSeededClone(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", UserID: "U1", Text: "hello", Timestamp: "1:00 PM"},
 	})
@@ -41,18 +41,18 @@ func TestSplitWindow_NewWindowGetsSeededClone(t *testing.T) {
 
 func TestFocusWindow_IsPointerSwapNoDispatch(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	first := a.focusedWin
 	_ = a.splitWindow(wintree.SplitSideBySide)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
-	// Focus back: NO ChannelSelectedMsg dispatch (per-window models),
-	// but active-channel context retargets to the window's channel.
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
+	// Focus back: NO RoomSelectedMsg dispatch (per-window models),
+	// but active-room context retargets to the window's room.
 	cmd := a.focusWindow(first)
 	if cmd != nil {
-		t.Fatal("focusWindow must not dispatch channel selection in Phase 3")
+		t.Fatal("focusWindow must not dispatch room selection in Phase 3")
 	}
-	if a.activeChannelID != "C1" {
-		t.Fatalf("activeChannelID = %q, want C1 (focused window's channel)", a.activeChannelID)
+	if a.activeRoomID != "C1" {
+		t.Fatalf("activeRoomID = %q, want C1 (focused window's room)", a.activeRoomID)
 	}
 	if a.messagepane != a.winModels[first] {
 		t.Fatal("messagepane must follow focus")
@@ -62,9 +62,9 @@ func TestFocusWindow_IsPointerSwapNoDispatch(t *testing.T) {
 // TestFocusWindow_ClearsStrandedSyncingIndicator: a window-focus
 // change must clear the syncing indicator left by a tier-2 verify
 // fetch that hasn't landed yet — the SetSyncing(false) in the
-// MessagesLoadedMsg arm is gated on the then-active channel, so
+// MessagesLoadedMsg arm is gated on the then-active room, so
 // without a retarget-time clear the "○" glyph would persist until
-// the next channel selection. ("○" is unambiguous here: the only
+// the next room selection. ("○" is unambiguous here: the only
 // other producer is the "○ Away" presence segment, and presence is
 // unset in the test app.)
 func TestFocusWindow_ClearsStrandedSyncingIndicator(t *testing.T) {
@@ -114,14 +114,14 @@ func TestOnlyWindow_EvictsOthers(t *testing.T) {
 // to exact equality via InvalidateCache bumps.
 func TestFocusSwap_RenderShowsFocusedWindowAtEqualVersions(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	first := a.focusedWin
 	a.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", UserID: "U1", Text: "alpha-marker", Timestamp: "1:00 PM"},
 	})
 	_ = a.splitWindow(wintree.SplitSideBySide)
 	second := a.focusedWin
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"})
 	a.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "2.0", UserName: "bob", UserID: "U2", Text: "beta-marker", Timestamp: "1:00 PM"},
 	})
@@ -177,7 +177,7 @@ func TestFocusSwap_RenderShowsFocusedWindowAtEqualVersions(t *testing.T) {
 // source's view when either window receives a reaction event.
 func TestSplitWindow_ReactionUpdateDoesNotLeakAcrossClones(t *testing.T) {
 	a := newWideTestApp(t)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.messagepane.SetMessages([]messages.MessageItem{{
 		TS: "1.0", UserName: "alice", UserID: "U1", Text: "hello", Timestamp: "1:00 PM",
 		Reactions: []messages.ReactionItem{
@@ -207,7 +207,7 @@ func TestSplitWindow_ReactionUpdateDoesNotLeakAcrossClones(t *testing.T) {
 func TestWorkspaceSwitch_RebuildsModels(t *testing.T) {
 	a := newWideTestApp(t)
 	_ = a.splitWindow(wintree.SplitSideBySide)
-	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Channels: nil})
+	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Rooms: nil})
 	if len(a.winModels) != 1 {
 		t.Fatalf("winModels len = %d, want 1 after workspace switch", len(a.winModels))
 	}
@@ -217,7 +217,7 @@ func TestWorkspaceSwitch_RebuildsModels(t *testing.T) {
 }
 
 func TestFocusWindow_ClearsActiveSearchOnOldModel(t *testing.T) {
-	// In-channel search state (App match list + model highlights +
+	// In-room search state (App match list + model highlights +
 	// statusbar segment) is focused-pane state; a window focus swap
 	// must clear it on the OUTGOING model, or n/N would step a match
 	// list belonging to a different pane and stale highlights would

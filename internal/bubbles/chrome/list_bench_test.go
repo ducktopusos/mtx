@@ -39,7 +39,7 @@ var benchCursors = []struct {
 func benchRawTexts(start, end int) []string {
 	rows := make([]string, 0, end-start)
 	for i := start; i < end; i++ {
-		rows = append(rows, fmt.Sprintf("channel-%04d  some fake topic text", i))
+		rows = append(rows, fmt.Sprintf("room-%04d  some fake topic text", i))
 	}
 	return rows
 }
@@ -170,7 +170,7 @@ func BenchmarkFrame(b *testing.B) {
 				body := l.Rows(s, sel, benchRowTexts(s, l.ContentWidth(40), start, end))
 				input := FilterInput(s, "chan", "Search")
 				footer := s.Footer.Render(strings.Repeat("k ", 8))
-				f := Frame{Title: "Switch channel", Input: input, Body: body, Footer: footer}
+				f := Frame{Title: "Switch room", Input: input, Body: body, Footer: footer}
 				benchSink = f.Render(s, 48)
 			}
 		})

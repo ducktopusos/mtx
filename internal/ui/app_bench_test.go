@@ -9,19 +9,19 @@ import (
 	"mtx/internal/ui/sidebar"
 )
 
-// benchChannels and benchMessages are the fixed 100-channel / 200-message
+// benchRooms and benchMessages are the fixed 100-room / 200-message
 // data sets both bench builders load. Extracted verbatim from the two
 // identical inline loops they used to carry.
-func benchChannels() []sidebar.ChannelItem {
-	channels := make([]sidebar.ChannelItem, 100)
-	for i := range channels {
-		channels[i] = sidebar.ChannelItem{
+func benchRooms() []sidebar.RoomItem {
+	rooms := make([]sidebar.RoomItem, 100)
+	for i := range rooms {
+		rooms[i] = sidebar.RoomItem{
 			ID:   fmt.Sprintf("C%d", i),
-			Name: fmt.Sprintf("channel-%d", i),
-			Type: "channel",
+			Name: fmt.Sprintf("room-%d", i),
+			Type: "room",
 		}
 	}
-	return channels
+	return rooms
 }
 
 func benchMessages() []messages.MessageItem {
@@ -39,7 +39,7 @@ func benchMessages() []messages.MessageItem {
 }
 
 // makeBenchApp builds a populated App approximating a real user session: a
-// sidebar with 100 channels, a message pane with 200 messages, a workspace
+// sidebar with 100 rooms, a message pane with 200 messages, a workspace
 // rail with 3 workspaces, in INSERT mode with focus on the messages panel
 // (the typical typing-in-compose state).
 func makeBenchApp() *App {
@@ -51,16 +51,16 @@ func makeBenchApp() *App {
 	// sets forceSixelRepaint. withSize would do neither.
 	//
 	// The sidebar is still populated with a.sidebar.SetItems below rather
-	// than withChannels. They are NOT equivalent: App.SetChannels also
-	// fills the compose/threadCompose channelpickers and the channelNames
+	// than withRooms. They are NOT equivalent: App.SetRooms also
+	// fills the compose/threadCompose roompickers and the roomNames
 	// maps, which would change what the render benchmarks measure.
 	a := buildTestApp(
 		withWindowSize(200, 50),
 		withMessages(benchMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withActiveTeam("T1"),
 	)
-	a.sidebar.SetItems(benchChannels())
+	a.sidebar.SetItems(benchRooms())
 
 	a.SetMode(ModeInsert)
 	a.focusedPanel = PanelMessages
@@ -105,14 +105,14 @@ func BenchmarkAppViewIdle(b *testing.B) {
 // the bordered top region re-renders and the screen re-composites.
 func makeWideScrollApp() *App {
 	// See makeBenchApp for why this is buildTestApp + withWindowSize +
-	// a bare sidebar.SetItems rather than newTestApp/withSize/withChannels.
+	// a bare sidebar.SetItems rather than newTestApp/withSize/withRooms.
 	a := buildTestApp(
 		withWindowSize(477, 130),
 		withMessages(benchMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withActiveTeam("T1"),
 	)
-	a.sidebar.SetItems(benchChannels())
+	a.sidebar.SetItems(benchRooms())
 	a.focusedPanel = PanelMessages
 	// Called explicitly, not via withMode: withMode(ModeNormal) is a
 	// deliberate no-op (App starts in ModeNormal), but this builder wants

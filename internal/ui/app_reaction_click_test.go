@@ -39,13 +39,13 @@ func findMessagepaneReactionHit(t *testing.T, a *App) (x, y int, emoji string) {
 // TestApp_ClickOnReactionPillTogglesReaction asserts that clicking a
 // reaction pill in the messages pane invokes the registered add
 // callback (when the user has not already reacted) with the correct
-// (channelID, ts, emoji) triple. The click must NOT begin a
+// (roomID, ts, emoji) triple. The click must NOT begin a
 // drag-to-copy selection — pill click takes precedence.
 func TestApp_ClickOnReactionPillAddsReaction(t *testing.T) {
 	a := NewApp()
 	a.width = 120
 	a.height = 30
-	a.activeChannelID = "C-react"
+	a.activeRoomID = "C-react"
 	a.currentUserID = "U-self"
 	a.messagepane.SetMessages([]messages.MessageItem{
 		{
@@ -63,19 +63,19 @@ func TestApp_ClickOnReactionPillAddsReaction(t *testing.T) {
 	_ = a.View()
 
 	type call struct {
-		channelID string
-		ts        string
-		emoji     string
+		roomID string
+		ts     string
+		emoji  string
 	}
 	var added []call
 	var removed []call
 	a.SetReactionService(core.NewReactionService(
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
-			added = append(added, call{string(channelID), string(ts), emoji})
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
+			added = append(added, call{string(roomID), string(ts), emoji})
 			return nil
 		},
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
-			removed = append(removed, call{string(channelID), string(ts), emoji})
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
+			removed = append(removed, call{string(roomID), string(ts), emoji})
 			return nil
 		},
 		nil, nil, // no frecent in this test
@@ -97,8 +97,8 @@ func TestApp_ClickOnReactionPillAddsReaction(t *testing.T) {
 		t.Fatalf("expected exactly 1 add call, got %d (removed=%d)", len(added), len(removed))
 	}
 	got := added[0]
-	if got.channelID != "C-react" {
-		t.Errorf("add channelID got %q want %q", got.channelID, "C-react")
+	if got.roomID != "C-react" {
+		t.Errorf("add roomID got %q want %q", got.roomID, "C-react")
 	}
 	if got.ts != "1700000001.000000" {
 		t.Errorf("add ts got %q want %q", got.ts, "1700000001.000000")
@@ -125,7 +125,7 @@ func TestApp_ClickOnAlreadyReactedPillRemovesReaction(t *testing.T) {
 	a := NewApp()
 	a.width = 120
 	a.height = 30
-	a.activeChannelID = "C-react"
+	a.activeRoomID = "C-react"
 	a.currentUserID = "U-self"
 	a.messagepane.SetMessages([]messages.MessageItem{
 		{
@@ -144,11 +144,11 @@ func TestApp_ClickOnAlreadyReactedPillRemovesReaction(t *testing.T) {
 	var addCount, removeCount int
 	var lastRemoveEmoji string
 	a.SetReactionService(core.NewReactionService(
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
 			addCount++
 			return nil
 		},
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
 			removeCount++
 			lastRemoveEmoji = emoji
 			return nil

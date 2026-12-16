@@ -133,12 +133,12 @@ func TestApp_PlainClickDoesNotCopy(t *testing.T) {
 // branch via the shared openThreadForSelectedMessage helper.
 func TestApp_PlainClickOnMessageOpensThread(t *testing.T) {
 	a := newTestAppWithMessages(t)
-	a.activeChannelID = "C1"
+	a.activeRoomID = "C1"
 
 	fetchedCh := ""
 	fetchedTS := ""
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
-		fetchedCh = string(channelID)
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
+		fetchedCh = string(roomID)
 		fetchedTS = string(threadTS)
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
@@ -164,7 +164,7 @@ func TestApp_PlainClickOnMessageOpensThread(t *testing.T) {
 		t.Errorf("focusedPanel = %v after click; want PanelThread", a.focusedPanel)
 	}
 	if fetchedCh != "C1" {
-		t.Errorf("threadFetcher called with channel %q; want C1", fetchedCh)
+		t.Errorf("threadFetcher called with room %q; want C1", fetchedCh)
 	}
 	// The first message has TS "1.0"; clicking it should open thread with
 	// that TS as the parent.
@@ -177,11 +177,11 @@ func TestApp_PlainClickOnMessageOpensThread(t *testing.T) {
 // a message row only selects it: no thread, no fetch, focus unchanged.
 func TestApp_PlainClickOnMessageSelectsOnlyWhenClickOpensThreadOff(t *testing.T) {
 	a := newTestAppWithMessages(t)
-	a.activeChannelID = "C1"
+	a.activeRoomID = "C1"
 	a.SetClickOpensThread(false)
 
 	fetched := false
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		fetched = true
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
@@ -203,22 +203,22 @@ func TestApp_PlainClickOnMessageSelectsOnlyWhenClickOpensThreadOff(t *testing.T)
 	}
 }
 
-// A click that lands on the channel header chrome (above the first
+// A click that lands on the room header chrome (above the first
 // message) must NOT open a thread -- chrome clicks are no-ops. Defends
 // the ClickAt(returns bool) plumbing.
 func TestApp_PlainClickOnChromeDoesNotOpenThread(t *testing.T) {
 	a := newTestAppWithMessages(t)
-	a.activeChannelID = "C1"
+	a.activeRoomID = "C1"
 
 	called := false
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		called = true
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
 
 	pressX := a.layout.sidebarEnd + 2
 	// pane-local y=0 (terminal y=1 minus 1-row panel border) lands on
-	// the channel header inside the messages pane chrome -- chrome
+	// the room header inside the messages pane chrome -- chrome
 	// occupies pane-local rows 0..chromeHeight-1.
 	pressY := 1
 	_, _ = a.Update(tea.MouseClickMsg{X: pressX, Y: pressY, Button: tea.MouseLeft})
@@ -242,10 +242,10 @@ func TestApp_PlainClickOnChromeDoesNotOpenThread(t *testing.T) {
 // gate in the MouseReleaseMsg handler.
 func TestApp_DragDoesNotOpenThread(t *testing.T) {
 	a := newTestAppWithMessages(t)
-	a.activeChannelID = "C1"
+	a.activeRoomID = "C1"
 
 	called := false
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		called = true
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})

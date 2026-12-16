@@ -21,7 +21,7 @@ func newTestModel(width int) *Model {
 }
 
 // firstContentY returns the smallest pane-local viewportY that lands on
-// message content (past the chrome — channel header + separator). The
+// message content (past the chrome — room header + separator). The
 // selection model treats viewportY in App.panelAt's coordinate system: 0
 // is just below the panel border, so values 0..chromeHeight-1 are inside
 // the chrome and ignored. Tests use this helper rather than hard-coding
@@ -138,7 +138,7 @@ func TestSelection_SetMessagesClearsSelection(t *testing.T) {
 	}
 	m.SetMessages([]MessageItem{{TS: "9.0", UserName: "x", UserID: "U9", Text: "z"}})
 	if m.HasSelection() {
-		t.Fatal("SetMessages (channel switch) must clear selection")
+		t.Fatal("SetMessages (room switch) must clear selection")
 	}
 }
 
@@ -236,7 +236,7 @@ func TestSelection_HighlightDoesNotCorruptScrollIndicators(t *testing.T) {
 	// derive that line from `out` by splitting on "\n" and finding the
 	// row at chrome height.
 	lines := strings.Split(out, "\n")
-	// Chrome is the channel header (no separator -- intentionally
+	// Chrome is the room header (no separator -- intentionally
 	// removed so the panel border alone provides the visual boundary).
 	// Loading hint is the first line after the chrome.
 	if len(lines) < m.chromeHeight+1 {
@@ -327,7 +327,7 @@ func TestSelection_HighlightSurvivesScroll(t *testing.T) {
 }
 
 // TestSelection_ChromeRowsAreNotSelectable pins the off-by-chrome bug
-// fix: a click on the chrome (channel header / separator at the top of
+// fix: a click on the chrome (room header / separator at the top of
 // the message pane) must NOT anchor a selection. The pane-local y
 // values 0..chromeHeight-1 are inside the chrome.
 func TestSelection_ChromeRowsAreNotSelectable(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 // newWindowModel constructs a messages model for a new window and
 // applies the app-global config every pane needs — mirroring exactly
 // the Set* calls made on the root model via App's Set* forwarders
-// (SetAvatarFunc / SetUserNames / SetChannels / SetEmojiContext /
+// (SetAvatarFunc / SetUserNames / SetRooms / SetEmojiContext /
 // SetCustomEmoji / SetImageContext / the bootstrap spinner tick).
 // The values are retained on App fields by those forwarders so
 // late-created windows get them too.
@@ -25,7 +25,7 @@ func (a *App) newWindowModel(chName string) *messages.Model {
 	m.SetReplyAvatarFunc(a.replyAvatarFunc())
 	m.SetUserNames(a.userNames)
 	m.SetUserStatuses(a.presence.peers)
-	m.SetChannelNames(a.channelNames)
+	m.SetRoomNames(a.roomNames)
 	m.SetUserGroups(a.userGroups)
 	m.SetCurrentUser(a.currentUserID)
 	m.SetSelfUserGroups(a.selfGroups)
@@ -39,32 +39,32 @@ func (a *App) newWindowModel(chName string) *messages.Model {
 	}
 	m.SetImageContext(a.imageCtx)
 	m.SetSpinnerFrame(a.spinnerFrame)
-	a.installChannelHide(m)
+	a.installRoomHide(m)
 	return m
 }
 
-// modelsForChannel returns the models of every window viewing chID,
-// in tree order. Used by channel-scoped event fan-out (Task 2).
+// modelsForRoom returns the models of every window viewing chID,
+// in tree order. Used by room-scoped event fan-out (Task 2).
 //
-// The FOCUSED window routes by a.activeChannelID, not its tree
+// The FOCUSED window routes by a.activeRoomID, not its tree
 // record, for two reasons. (a) Bug-compatibility with the legacy
-// gates: every pre-Phase-3 seam asked `m.ChannelID ==
-// a.activeChannelID` — e.g. during a workspace switch,
+// gates: every pre-Phase-3 seam asked `m.RoomID ==
+// a.activeRoomID` — e.g. during a workspace switch,
 // resetWindowTree leaves the focused window's record empty while
-// activeChannelID still names the outgoing channel until the queued
-// ChannelSelectedMsg lands, and routing by activeChannelID reproduces
+// activeRoomID still names the outgoing room until the queued
+// RoomSelectedMsg lands, and routing by activeRoomID reproduces
 // the legacy behavior exactly in that interval (self-correcting once
-// the selection applies). (b) activeChannelID is the established
-// contract for "the focused pane's channel" that the legacy seams and
+// the selection applies). (b) activeRoomID is the established
+// contract for "the focused pane's room" that the legacy seams and
 // ~95 existing tests encode. Unfocused windows have no App-level
 // context, so their tree records route them.
-func (a *App) modelsForChannel(chID string) []*messages.Model {
+func (a *App) modelsForRoom(chID string) []*messages.Model {
 	if chID == "" {
 		return nil
 	}
 	var out []*messages.Model
 	for _, id := range a.wins.Leaves() {
-		if a.leafChannel(id) == chID {
+		if a.leafRoom(id) == chID {
 			if m := a.winModels[id]; m != nil {
 				out = append(out, m)
 			}
@@ -161,7 +161,7 @@ func (a *App) syncWinModels() {
 // resetWindowTree rebuilds the tree + model store to a single empty
 // window (workspace switch).
 func (a *App) resetWindowTree() {
-	wins, rootWin := wintree.New(wintree.Channel{})
+	wins, rootWin := wintree.New(wintree.Room{})
 	a.wins = wins
 	a.focusedWin = rootWin
 	rootModel := a.newWindowModel("")

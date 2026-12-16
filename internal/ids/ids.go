@@ -4,21 +4,21 @@
 // Phase 7 of the SOLID refactor of internal/ui/app.go. The
 // motivation is the bug class where two "just a string"
 // identifiers swap positions in a function signature -- e.g.
-// passing a teamID where a channelID is expected, or a threadTS
+// passing a teamID where a roomID is expected, or a threadTS
 // where a messageTS is expected. With every ID typed as plain
 // string, the compiler accepts the swap silently; the bug
 // surfaces only when the resulting Matrix API call returns
-// channel_not_found or the cache lookup misses.
+// room_not_found or the cache lookup misses.
 //
 // SCOPE (per the "smallest scope" decision in the Phase 7
 // kickoff): these types are used at the seams we built in
 // Phases 2-6 -- the Phase 3 service interfaces (ReactionService,
-// MessageService, ThreadService, ChannelService) and the
+// MessageService, ThreadService, RoomService) and the
 // XxxFunc callback types in internal/ui/callbacks.go that flow
 // closures into the service adapters. Internal-to-package
 // string fields on App and inside the cache / matrix / cmd/mtx
 // packages stay as `string`. Conversions happen at the boundary:
-// App callsites pass `ids.ChannelID(a.activeChannelID)`;
+// App callsites pass `ids.RoomID(a.activeRoomID)`;
 // cmd/mtx closures receive typed parameters and convert back to
 // `string` for SQLite / HTTP serialization.
 //
@@ -32,14 +32,14 @@
 // plain string is reachable via `string(id)`.
 package ids
 
-// ChannelID is a Matrix channel identifier (e.g. "C0123ABCD" for
-// public/private channels, "D0123ABCD" for DMs, "G0123ABCD" for
-// MPIMs). Used everywhere a channel is referenced by ID rather
+// RoomID is a Matrix room identifier (e.g. "C0123ABCD" for
+// public/private rooms, "D0123ABCD" for DMs, "G0123ABCD" for
+// MPIMs). Used everywhere a room is referenced by ID rather
 // than display name.
-type ChannelID string
+type RoomID string
 
 // TeamID is a Matrix workspace identifier (e.g. "T0123ABCD").
-// Used to scope channels, users, sections, presence, threads,
+// Used to scope rooms, users, sections, presence, threads,
 // and the workspace rail / finder.
 type TeamID string
 
@@ -52,7 +52,7 @@ type ThreadTS string
 
 // MessageTS is a Matrix message timestamp (formatted as
 // "1234567890.123456"). Identifies any individual message --
-// channel-level or thread-reply. Distinct from ThreadTS to
+// room-level or thread-reply. Distinct from ThreadTS to
 // catch the common bug where the two are swapped (e.g. marking
 // a reply as the thread parent).
 type MessageTS string

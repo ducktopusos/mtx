@@ -3,7 +3,7 @@ package ui
 import "testing"
 
 func TestFocusedContentPane(t *testing.T) {
-	a := newTestApp(t, withMessages(testMessageItems(3)...), withActiveChannel("C1"))
+	a := newTestApp(t, withMessages(testMessageItems(3)...), withActiveRoom("C1"))
 	a.focusedPanel = PanelMessages
 	if p, ch, ok := a.focusedContentPane(); !ok || p != contentPane(a.messagepane) || ch != "C1" {
 		t.Fatalf("messages: %v %q %v", p, ch, ok)
@@ -22,7 +22,7 @@ func TestFocusedContentPane(t *testing.T) {
 func TestContentPaneFor(t *testing.T) {
 	a := newTestApp(t)
 	if a.contentPaneFor(PanelMessages) != contentPane(a.messagepane) {
-		t.Fatal("PanelMessages is the channel pane")
+		t.Fatal("PanelMessages is the room pane")
 	}
 	if a.contentPaneFor(PanelThread) != contentPane(a.threadPanel) {
 		t.Fatal("PanelThread is the thread pane")

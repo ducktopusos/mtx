@@ -12,7 +12,7 @@
 //     ReactionSentMsg and is folded back via reduceReactions
 //     (Phase 4g).
 //
-// channelID / messageTS are captured BEFORE HandleKey runs because
+// roomID / messageTS are captured BEFORE HandleKey runs because
 // HandleKey may call Close internally, which resets those fields.
 package ui
 
@@ -40,7 +40,7 @@ func handleReactionPickerMode(a *App, msg tea.KeyMsg) tea.Cmd {
 
 	// Capture values before HandleKey (which may call Close and
 	// reset them).
-	channelIDStr := a.reactionPicker.ChannelID()
+	roomIDStr := a.reactionPicker.RoomID()
 	messageTSStr := a.reactionPicker.MessageTS()
 
 	result := a.reactionPicker.HandleKey(keyStr)
@@ -69,13 +69,13 @@ func handleReactionPickerMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	}
 
 	// Optimistic update.
-	a.updateReactionOnMessage(channelIDStr, messageTSStr, emojiName, a.currentUserID, result.Remove)
+	a.updateReactionOnMessage(roomIDStr, messageTSStr, emojiName, a.currentUserID, result.Remove)
 
 	// Fire API call.
-	channelID := ids.ChannelID(channelIDStr)
+	roomID := ids.RoomID(roomIDStr)
 	messageTS := ids.MessageTS(messageTSStr)
 	sent := ReactionSentMsg{
-		ChannelID: channelIDStr,
+		RoomID:    roomIDStr,
 		MessageTS: messageTSStr,
 		Emoji:     emojiName,
 		UserID:    a.currentUserID,
@@ -83,12 +83,12 @@ func handleReactionPickerMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	}
 	if result.Remove {
 		return func() tea.Msg {
-			sent.Err = a.reactions.Remove(channelID, messageTS, emojiName)
+			sent.Err = a.reactions.Remove(roomID, messageTS, emojiName)
 			return sent
 		}
 	}
 	return func() tea.Msg {
-		sent.Err = a.reactions.Add(channelID, messageTS, emojiName)
+		sent.Err = a.reactions.Add(roomID, messageTS, emojiName)
 		return sent
 	}
 }

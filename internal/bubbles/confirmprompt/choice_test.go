@@ -15,12 +15,12 @@ type pressedMsg struct{ n int }
 
 func numKey(n string) key.Binding { return key.NewBinding(key.WithKeys(n)) }
 
-// matrixChoice mirrors Matrixbot's "not in channel" buttons: number keys,
+// matrixChoice mirrors Matrixbot's "not in room" buttons: number keys,
 // nothing highlighted, other keys ignored.
 func matrixChoice() Choice {
 	return Choice{
 		Title: "Matrixbot",
-		Body:  "You mentioned @x, but they're not in this channel.",
+		Body:  "You mentioned @x, but they're not in this room.",
 		Buttons: []Button{
 			{Label: "Add Them", Keys: numKey("1"), Action: func() tea.Msg { return pressedMsg{1} }},
 			{Label: "Dismiss", Keys: numKey("2"), Action: func() tea.Msg { return pressedMsg{2} }},

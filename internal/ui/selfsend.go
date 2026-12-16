@@ -6,12 +6,12 @@
 //
 // Phase 2b of the SOLID refactor of internal/ui/app.go: extracts the
 // trio of dedup primitives that previously lived on App (selfSentTSes,
-// lastSelfSendByChannel, localTSCounter) into a self-contained
+// lastSelfSendByRoom, localTSCounter) into a self-contained
 // information holder.
 //
 // Two dedup windows cooperate:
 //
-//  1. InFlight(channelID) — channel-level, time-based: covers the
+//  1. InFlight(roomID) — room-level, time-based: covers the
 //     gap between SendMessageMsg dispatch (we call MarkInFlight) and
 //     the matching chat.postMessage HTTP response landing. Drops
 //     self-user WS echoes that arrive before we know the
@@ -34,17 +34,17 @@ import (
 // selfSendWindow is the maximum time we expect between a user's mtx-
 // originated send (SendMessageMsg / EditMessageMsg / etc. dispatch) and
 // the matching chat.postMessage HTTP response landing as MessageSentMsg.
-// While MarkInFlight has been called within this window for a channel,
-// NewMessageMsg suppresses self-user echoes for that channel to avoid
+// While MarkInFlight has been called within this window for a room,
+// NewMessageMsg suppresses self-user echoes for that room to avoid
 // the visible flicker between WS echo and HTTP response.
 const selfSendWindow = 3 * time.Second
 
 // selfSendPendingLimit bounds how long a send that has not answered yet
-// keeps self-user echoes on its channel suppressed (BeginSend). A message
+// keeps self-user echoes on its room suppressed (BeginSend). A message
 // with links first waits up to 3s for the apps' previews (internal/matrix
 // linkChipWait) before chat.postMessage even starts, so its echo can land
 // well past selfSendWindow; the limit stops a send whose answer never
-// arrives from hiding the channel's self-user messages for good.
+// arrives from hiding the room's self-user messages for good.
 const selfSendPendingLimit = 15 * time.Second
 
 // selfSendDedup tracks self-originated sends. See package comment.
@@ -54,13 +54,13 @@ type selfSendDedup struct {
 	// of these are dropped.
 	sentTSes map[string]time.Time
 
-	// lastSendByChannel records the wall clock of the last MarkInFlight
-	// call per channel; checked against selfSendWindow.
+	// lastSendByRoom records the wall clock of the last MarkInFlight
+	// call per room; checked against selfSendWindow.
 	//
 	// Cross-session messages (sent from the official Matrix client while
 	// mtx is open) do NOT update this map and continue to display via
 	// the normal WS-echo path.
-	lastSendByChannel map[string]time.Time
+	lastSendByRoom map[string]time.Time
 
 	// localTSCounter is incremented per optimistic-placeholder message
 	// so each one carries a unique TS-shaped ("local:<counter>") id.
@@ -70,9 +70,9 @@ type selfSendDedup struct {
 	// chat.postMessage HTTP response arrives.
 	localTSCounter uint64
 
-	// pendingByChannel counts the sends per channel that BeginSend
+	// pendingByRoom counts the sends per room that BeginSend
 	// started and EndSend has not yet ended.
-	pendingByChannel map[string]int
+	pendingByRoom map[string]int
 
 	// now is time.Now, replaced in tests.
 	now func() time.Time
@@ -80,55 +80,55 @@ type selfSendDedup struct {
 
 func newSelfSendDedup() *selfSendDedup {
 	return &selfSendDedup{
-		sentTSes:          make(map[string]time.Time),
-		lastSendByChannel: make(map[string]time.Time),
-		pendingByChannel:  make(map[string]int),
-		now:               time.Now,
+		sentTSes:       make(map[string]time.Time),
+		lastSendByRoom: make(map[string]time.Time),
+		pendingByRoom:  make(map[string]int),
+		now:            time.Now,
 	}
 }
 
 // MarkInFlight records that the user just submitted a mtx-originated
-// send (chat.postMessage / chat.update / thread reply) for channelID.
+// send (chat.postMessage / chat.update / thread reply) for roomID.
 // While the timestamp is within selfSendWindow, the WS echo for self-
-// user messages on this channel is dropped so the optimistic path is
+// user messages on this room is dropped so the optimistic path is
 // the sole renderer (and we don't flicker through Matrix's normalised
 // text).
-func (d *selfSendDedup) MarkInFlight(channelID string) {
-	if channelID == "" {
+func (d *selfSendDedup) MarkInFlight(roomID string) {
+	if roomID == "" {
 		return
 	}
-	d.lastSendByChannel[channelID] = d.now()
+	d.lastSendByRoom[roomID] = d.now()
 }
 
 // BeginSend is MarkInFlight for a new message or reply, whose answer
 // (MessageSentMsg / MessageSendFailedMsg, ThreadReplySentMsg /
-// ThreadReplySendFailedMsg) calls EndSend. Until then the channel stays
+// ThreadReplySendFailedMsg) calls EndSend. Until then the room stays
 // in flight past selfSendWindow, up to selfSendPendingLimit; afterwards
 // IsSelfSent covers the echo, and other self-user messages show again.
-func (d *selfSendDedup) BeginSend(channelID string) {
-	if channelID == "" {
+func (d *selfSendDedup) BeginSend(roomID string) {
+	if roomID == "" {
 		return
 	}
-	d.MarkInFlight(channelID)
-	d.pendingByChannel[channelID]++
+	d.MarkInFlight(roomID)
+	d.pendingByRoom[roomID]++
 }
 
-// EndSend records that one of channelID's sends has answered.
-func (d *selfSendDedup) EndSend(channelID string) {
-	if d.pendingByChannel[channelID] > 1 {
-		d.pendingByChannel[channelID]--
+// EndSend records that one of roomID's sends has answered.
+func (d *selfSendDedup) EndSend(roomID string) {
+	if d.pendingByRoom[roomID] > 1 {
+		d.pendingByRoom[roomID]--
 		return
 	}
-	delete(d.pendingByChannel, channelID)
+	delete(d.pendingByRoom, roomID)
 }
 
 // InFlight reports whether the user submitted an mtx-originated send
-// for channelID within the last selfSendWindow, or one that has not
+// for roomID within the last selfSendWindow, or one that has not
 // answered yet within selfSendPendingLimit. Cross-session sends (e.g.
 // from the official Matrix client) never update the maps, so their WS
 // echoes are not suppressed outside those windows.
-func (d *selfSendDedup) InFlight(channelID string) bool {
-	t, ok := d.lastSendByChannel[channelID]
+func (d *selfSendDedup) InFlight(roomID string) bool {
+	t, ok := d.lastSendByRoom[roomID]
 	if !ok {
 		return false
 	}
@@ -136,7 +136,7 @@ func (d *selfSendDedup) InFlight(channelID string) bool {
 	if since < selfSendWindow {
 		return true
 	}
-	return d.pendingByChannel[channelID] > 0 && since < selfSendPendingLimit
+	return d.pendingByRoom[roomID] > 0 && since < selfSendPendingLimit
 }
 
 // RecordSent marks a message TS as one the user just posted from this

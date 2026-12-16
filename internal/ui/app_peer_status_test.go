@@ -17,36 +17,36 @@ import (
 func newPeerStatusTestApp(t *testing.T) *App {
 	t.Helper()
 	a := NewApp()
-	a.SetChannels([]sidebar.ChannelItem{
+	a.SetRooms([]sidebar.RoomItem{
 		{ID: "D1", Name: "alice", Type: "dm", DMUserID: "U1"},
-		{ID: "C1", Name: "general", Type: "channel"},
+		{ID: "C1", Name: "general", Type: "room"},
 	})
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
+	a.roomFinder.SetItems([]core.RoomFinderItem{
 		{ID: "D1", Name: "alice", Type: "dm", Joined: true},
-		{ID: "C1", Name: "general", Type: "channel", Joined: true},
+		{ID: "C1", Name: "general", Type: "room", Joined: true},
 	})
 	return a
 }
 
-func sidebarStatus(t *testing.T, a *App, channelID string) peerstatus.Status {
+func sidebarStatus(t *testing.T, a *App, roomID string) peerstatus.Status {
 	t.Helper()
 	for _, it := range a.sidebar.Items() {
-		if it.ID == channelID {
+		if it.ID == roomID {
 			return it.Status
 		}
 	}
-	t.Fatalf("no sidebar item %s", channelID)
+	t.Fatalf("no sidebar item %s", roomID)
 	return peerstatus.Status{}
 }
 
-func finderStatus(t *testing.T, a *App, channelID string) peerstatus.Status {
+func finderStatus(t *testing.T, a *App, roomID string) peerstatus.Status {
 	t.Helper()
-	for _, it := range a.channelFinder.Items() {
-		if it.ID == channelID {
-			return a.channelFinder.StatusFor(channelID)
+	for _, it := range a.roomFinder.Items() {
+		if it.ID == roomID {
+			return a.roomFinder.StatusFor(roomID)
 		}
 	}
-	t.Fatalf("no finder item %s", channelID)
+	t.Fatalf("no finder item %s", roomID)
 	return peerstatus.Status{}
 }
 
@@ -119,7 +119,7 @@ func TestPeerStatusTick_ClearsExpiredAndStopsWhenNothingPends(t *testing.T) {
 	}
 }
 
-func TestSetChannelHeader(t *testing.T) {
+func TestSetRoomHeader(t *testing.T) {
 	a := newPeerStatusTestApp(t)
 	a.presence.Handle(a, UserStatusChangeMsg{UserID: "U1", Emoji: ":calendar:", Text: "In a meeting"})
 
@@ -128,23 +128,23 @@ func TestSetChannelHeader(t *testing.T) {
 		t.Fatal("fixture has no summary")
 	}
 	mp := messages.New(nil, "")
-	a.presence.setChannelHeader(a, mp, "alice", "D1")
+	a.presence.setRoomHeader(a, mp, "alice", "D1")
 	if got := mp.View(10, 80); !strings.Contains(got, want) {
 		t.Errorf("DM header lacks the summary %q:\n%s", want, got)
 	}
-	a.presence.setChannelHeader(a, mp, "general", "C1")
+	a.presence.setRoomHeader(a, mp, "general", "C1")
 	if got := mp.View(10, 80); strings.Contains(got, "In a meeting") {
-		t.Errorf("a channel's header kept the DM topic:\n%s", got)
+		t.Errorf("a room's header kept the DM topic:\n%s", got)
 	}
 }
 
-func TestChannelSelectedAndLivePeerChangesUpdateDMHeader(t *testing.T) {
+func TestRoomSelectedAndLivePeerChangesUpdateDMHeader(t *testing.T) {
 	a := newPeerStatusTestApp(t)
 	a.activeTeamID = "T1"
 	_, _ = a.Update(UserStatusChangeMsg{
 		TeamID: "T1", UserID: "U1", Emoji: ":calendar:", Text: "In a meeting",
 	})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
 	if got := a.messagepane.View(10, 80); !strings.Contains(got, "In a meeting") {
 		t.Fatalf("selecting a DM did not put the peer status in its header:\n%s", got)
 	}
@@ -168,7 +168,7 @@ func TestUnfocusedSplitWindowGetsLivePeerStatusHeader(t *testing.T) {
 	a := newPeerStatusTestApp(t)
 	a.activeTeamID = "T1"
 	_, _ = a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
 
 	oldWin := a.focusedWin
 	oldModel := a.winModels[oldWin]
@@ -197,7 +197,7 @@ func TestUnfocusedSplitWindowStatusExpiryUpdatesHeader(t *testing.T) {
 	a := newPeerStatusTestApp(t)
 	a.activeTeamID = "T1"
 	_, _ = a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
-	_, _ = a.Update(ChannelSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "D1", Name: "alice", Type: "dm"})
 
 	oldWin := a.focusedWin
 	oldModel := a.winModels[oldWin]

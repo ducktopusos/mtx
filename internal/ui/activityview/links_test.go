@@ -12,7 +12,7 @@ import (
 func linkModel() Model {
 	it := core.ActivityItem{
 		Key: "k1", Type: "at_user", FeedTS: "1700000000.000100",
-		ChannelID: "C1", TS: "1700000000.000100", AuthorID: "U1",
+		RoomID: "C1", TS: "1700000000.000100", AuthorID: "U1",
 	}
 	m := New(map[string]string{"U1": "alice"}, "U2")
 	m.SetItems([]core.ActivityItem{it})

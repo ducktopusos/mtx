@@ -19,17 +19,17 @@ type User struct {
 	ID          string
 	DisplayName string
 	Username    string
-	// InChannel indicates whether the user is a member of the active
-	// channel. False sorts the user into the not-in-channel tier (below
-	// in-channel users in the picker). The caller is responsible for
-	// populating this field. Special mentions (@here / @channel /
-	// @everyone) always have InChannel=true. For workspace users, the
-	// compose layer computes the value from the active channel's member
+	// InRoom indicates whether the user is a member of the active
+	// room. False sorts the user into the not-in-room tier (below
+	// in-room users in the picker). The caller is responsible for
+	// populating this field. Special mentions (@here / @room /
+	// @everyone) always have InRoom=true. For workspace users, the
+	// compose layer computes the value from the active room's member
 	// set (see compose.rebuildMentionUsers); when no membership data
 	// has been loaded yet, compose defaults it to true to preserve the
-	// pre-channel-aware behavior.
-	InChannel bool
-	// IsExternal indicates a Matrix Connect / shared-channel guest
+	// pre-room-aware behavior.
+	InRoom bool
+	// IsExternal indicates a Matrix Connect / shared-room guest
 	// whose home team_id differs from the workspace TeamID. Drives
 	// the "(ext)" suffix in the picker.
 	IsExternal bool
@@ -46,9 +46,9 @@ type MentionResult struct {
 }
 
 var specialMentions = []User{
-	{ID: "special:here", DisplayName: "here", Username: "here", InChannel: true},
-	{ID: "special:channel", DisplayName: "channel", Username: "channel", InChannel: true},
-	{ID: "special:everyone", DisplayName: "everyone", Username: "everyone", InChannel: true},
+	{ID: "special:here", DisplayName: "here", Username: "here", InRoom: true},
+	{ID: "special:room", DisplayName: "room", Username: "room", InRoom: true},
+	{ID: "special:everyone", DisplayName: "everyone", Username: "everyone", InRoom: true},
 }
 
 type Model struct {
@@ -174,7 +174,7 @@ func (m *Model) filter() {
 		if r == rankNone {
 			continue
 		}
-		if u.InChannel {
+		if u.InRoom {
 			inCh = append(inCh, rankedUser{user: u, rank: r})
 		} else {
 			notInCh = append(notInCh, rankedUser{user: u, rank: r})
@@ -209,10 +209,10 @@ func (m *Model) View(width int) string {
 	for i, u := range m.filtered {
 		selected := i == m.selected
 
-		// Name color: muted for not-in-channel rows at rest;
+		// Name color: muted for not-in-room rows at rest;
 		// upgraded to TextPrimary when selected (per spec).
 		nameColor := styles.TextPrimary
-		if !u.InChannel && !selected {
+		if !u.InRoom && !selected {
 			nameColor = styles.TextMuted
 		}
 		nameStyle := lipgloss.NewStyle().Foreground(nameColor)
@@ -233,8 +233,8 @@ func (m *Model) View(width int) string {
 		// Suffix in TextMuted, always (even when row is selected).
 		var suffix string
 		switch {
-		case !u.InChannel:
-			suffix = " (not in channel)"
+		case !u.InRoom:
+			suffix = " (not in room)"
 		case u.IsExternal:
 			suffix = " (ext)"
 		}

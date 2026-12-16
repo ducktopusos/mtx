@@ -14,8 +14,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"mtx/internal/bubbles/channelpicker"
 	"mtx/internal/bubbles/commandpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/core"
 	"mtx/internal/emoji"
 	"mtx/internal/ui/emojipicker"
@@ -28,12 +28,12 @@ import (
 
 // draftKey identifies one conversation's composer slot. It is a
 // comparable struct (not a concatenated string) so map lookups don't
-// allocate. An empty threadTS is a plain channel/DM draft; an empty
-// channelID marks a detached composer with no storage slot.
+// allocate. An empty threadTS is a plain room/DM draft; an empty
+// roomID marks a detached composer with no storage slot.
 type draftKey struct {
-	teamID    string
-	channelID string
-	threadTS  string
+	teamID   string
+	roomID   string
+	threadTS string
 }
 
 // draft is an inactive conversation's unsent composer state. The
@@ -50,8 +50,8 @@ func (d draft) isEmpty() bool {
 }
 
 type Model struct {
-	input       textarea.Model
-	channelName string
+	input    textarea.Model
+	roomName string
 
 	// draftInput draws drafts DraftView shows, a textarea of its own so
 	// drawing one never moves the input's cursor or scroll. draftViews
@@ -70,44 +70,44 @@ type Model struct {
 
 	// sendEntries caches sendMentions' sorted list; nil means rebuild.
 	// mentionGen counts changes to the data it is built from
-	// (reverseNames, userGroups, reverseChannels), so a cache of
+	// (reverseNames, userGroups, reverseRooms), so a cache of
 	// translated text can tell when to translate again. Every write of
 	// that data goes through mentionDataChanged.
 	sendEntries []sendMention
 	mentionGen  uint64
 
-	// activeChannelID is the channel currently shown in the messages
-	// pane. Drives the InChannel computation when rebuilding the
-	// derived mention-picker user list. Updated via SetActiveChannel.
-	activeChannelID string
-	// channelMembers maps channelID -> set of user IDs. We keep all
-	// channels we've seen so a rapid A→B→A switch doesn't lose state,
-	// but only the activeChannelID drives the derived picker list.
-	channelMembers map[string]map[string]struct{}
-	// channelMembersOK records whether membership data has been loaded
-	// for a channel. Used to distinguish "no members" (empty set, after
-	// load) from "not loaded yet" (default-everyone-in-channel state).
-	channelMembersOK map[string]bool
+	// activeRoomID is the room currently shown in the messages
+	// pane. Drives the InRoom computation when rebuilding the
+	// derived mention-picker user list. Updated via SetActiveRoom.
+	activeRoomID string
+	// roomMembers maps roomID -> set of user IDs. We keep all
+	// rooms we've seen so a rapid A→B→A switch doesn't lose state,
+	// but only the activeRoomID drives the derived picker list.
+	roomMembers map[string]map[string]struct{}
+	// roomMembersOK records whether membership data has been loaded
+	// for a room. Used to distinguish "no members" (empty set, after
+	// load) from "not loaded yet" (default-everyone-in-room state).
+	roomMembersOK map[string]bool
 
 	// drafts stores inactive conversations' unsent composer state,
-	// keyed by (team, channel, thread). Only inactive slots hold an
+	// keyed by (team, room, thread). Only inactive slots hold an
 	// entry: the visible composer lives in input/pending, and its key
 	// is deleted when restored. Draft ownership does NOT ride on
-	// activeChannelID (that field is mention-picker context only).
+	// activeRoomID (that field is mention-picker context only).
 	activeKey draftKey
 	drafts    map[draftKey]draft
 
-	// Channel picker state. Mirrors the mention picker exactly:
-	// channelStartCol is the byte offset of the FIRST CHARACTER AFTER
+	// Room picker state. Mirrors the mention picker exactly:
+	// roomStartCol is the byte offset of the FIRST CHARACTER AFTER
 	// the trigger '#' within input.Value() (the '#' itself sits at
-	// channelStartCol-1). channels is the available channel set;
-	// reverseChannels maps channel-name -> channel-ID for outbound
+	// roomStartCol-1). rooms is the available room set;
+	// reverseRooms maps room-name -> room-ID for outbound
 	// translation in TranslateMentionsForSend.
-	channelPicker   channelpicker.Model
-	channelActive   bool
-	channelStartCol int
-	channels        []channelpicker.Channel
-	reverseChannels map[string]string // channel name -> channel ID
+	roomPicker   roompicker.Model
+	roomActive   bool
+	roomStartCol int
+	rooms        []roompicker.Room
+	reverseRooms map[string]string // room name -> room ID
 
 	// Emoji picker state. emojiStartCol is the byte offset of the FIRST
 	// CHARACTER AFTER the trigger ':' within input.Value() (mirrors
@@ -119,13 +119,13 @@ type Model struct {
 
 	// Slash-command picker. It opens only when "/" is typed at the
 	// start of an empty composer. commandStartCol is the byte offset
-	// of the first character after that "/", mirroring channelStartCol.
+	// of the first character after that "/", mirroring roomStartCol.
 	commandPicker   commandpicker.Model
 	commandActive   bool
 	commandStartCol int
 
 	// placeholderOverride, when non-empty, replaces the default
-	// "Message #channel..." placeholder. Used by edit mode to display
+	// "Message #room..." placeholder. Used by edit mode to display
 	// "Editing message — Enter to save, Esc to cancel".
 	placeholderOverride string
 
@@ -138,10 +138,10 @@ type Model struct {
 	// Esc / Backspace-clear.
 	uploading bool
 
-	// broadcast is Matrix's "Also send to #channel" toggle for thread
+	// broadcast is Matrix's "Also send to #room" toggle for thread
 	// replies: when true, the next send posts the reply to the parent
-	// channel feed as well (reply_broadcast=true). Only meaningful for
-	// the thread compose; the channel compose never exposes the toggle.
+	// room feed as well (reply_broadcast=true). Only meaningful for
+	// the thread compose; the room compose never exposes the toggle.
 	// Non-sticky: cleared on send / Reset() and when a different thread
 	// opens, so a high-visibility broadcast never silently repeats.
 	broadcast bool
@@ -180,13 +180,13 @@ func (m *Model) Version() int64 { return m.version }
 
 func (m *Model) dirty() { m.version++ }
 
-// defaultPlaceholder returns the default channel-aware placeholder text.
+// defaultPlaceholder returns the default room-aware placeholder text.
 func (m *Model) defaultPlaceholder() string {
-	return placeholderFor(m.channelName)
+	return placeholderFor(m.roomName)
 }
 
-func placeholderFor(channelName string) string {
-	return "Message #" + channelName + "... (i to insert)"
+func placeholderFor(roomName string) string {
+	return "Message #" + roomName + "... (i to insert)"
 }
 
 // effectivePlaceholder returns the override if set, else the default.
@@ -197,14 +197,14 @@ func (m *Model) effectivePlaceholder() string {
 	return m.defaultPlaceholder()
 }
 
-func New(channelName string) Model {
+func New(roomName string) Model {
 	m := Model{
-		input:       newInput(placeholderFor(channelName)),
-		draftInput:  newInput(""),
-		channelName: channelName,
-		drafts:      make(map[draftKey]draft),
-		channelPicker: channelpicker.New(
-			channelpicker.WithStyles(channelPickerStyles())),
+		input:      newInput(placeholderFor(roomName)),
+		draftInput: newInput(""),
+		roomName:   roomName,
+		drafts:     make(map[draftKey]draft),
+		roomPicker: roompicker.New(
+			roompicker.WithStyles(roomPickerStyles())),
 		commandPicker: commandpicker.New(nil,
 			commandpicker.WithStyles(commandPickerStyles())),
 	}
@@ -252,7 +252,7 @@ func (m *Model) RefreshStyles() {
 	m.setInputBackground(styles.SurfaceDark)
 	setTextareaColors(&m.draftInput, styles.SurfaceDark, styles.TextMuted)
 	m.draftViews = nil
-	m.channelPicker.SetStyles(channelPickerStyles())
+	m.roomPicker.SetStyles(roomPickerStyles())
 	m.commandPicker.SetStyles(commandPickerStyles())
 	m.dirty()
 }
@@ -283,9 +283,9 @@ func setTextareaColors(ta *textarea.Model, bg, fg color.Color) {
 	ta.SetStyles(s)
 }
 
-func (m *Model) SetChannel(name string) {
-	if m.channelName != name {
-		m.channelName = name
+func (m *Model) SetRoom(name string) {
+	if m.roomName != name {
+		m.roomName = name
 		if m.placeholderOverride == "" {
 			m.input.Placeholder = m.defaultPlaceholder()
 		}
@@ -294,9 +294,9 @@ func (m *Model) SetChannel(name string) {
 }
 
 // SetPlaceholderOverride sets a custom placeholder string. Pass "" to
-// clear the override and restore the default channel-aware placeholder.
+// clear the override and restore the default room-aware placeholder.
 //
-// The override persists across Blur, SetChannel, and Reset, and is
+// The override persists across Blur, SetRoom, and Reset, and is
 // hidden while the textarea is focused. Callers entering an "edit
 // mode" should set the override on entry and clear it on exit.
 func (m *Model) SetPlaceholderOverride(text string) {
@@ -403,7 +403,7 @@ func (m *Model) EditingExternally() bool { return m.editingExternally }
 // Uploading reports whether an upload is currently in flight.
 func (m *Model) Uploading() bool { return m.uploading }
 
-// ToggleBroadcast flips the "also send to channel" flag and reports
+// ToggleBroadcast flips the "also send to room" flag and reports
 // the new value. Bound to ctrl+o while composing a thread reply.
 func (m *Model) ToggleBroadcast() bool {
 	m.broadcast = !m.broadcast
@@ -411,7 +411,7 @@ func (m *Model) ToggleBroadcast() bool {
 	return m.broadcast
 }
 
-// SetBroadcast explicitly sets the "also send to channel" flag. The
+// SetBroadcast explicitly sets the "also send to room" flag. The
 // host clears it when a different thread opens so the toggle never
 // silently carries over between threads.
 func (m *Model) SetBroadcast(on bool) {
@@ -423,7 +423,7 @@ func (m *Model) SetBroadcast(on bool) {
 }
 
 // Broadcast reports whether the next send will also post to the
-// parent channel.
+// parent room.
 func (m Model) Broadcast() bool { return m.broadcast }
 
 // SetReplyTarget sets a direct-reply target for the next send.
@@ -569,15 +569,15 @@ type draftViewEntry struct {
 	view        string
 }
 
-// DraftView draws the draft of the conversation (teamID, channelID,
+// DraftView draws the draft of the conversation (teamID, roomID,
 // threadTS), the visible one or a stored one, as a composer nobody is
 // typing in: laid out like View(width, false), in muted colours.
-// channelName names the conversation in the placeholder an empty draft
+// roomName names the conversation in the placeholder an empty draft
 // shows. A split window that is not focused draws it, so its layout
 // does not move when it takes focus.
-func (m *Model) DraftView(teamID, channelID, threadTS, channelName string, width int) string {
-	key := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
-	if channelID == "" {
+func (m *Model) DraftView(teamID, roomID, threadTS, roomName string, width int) string {
+	key := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
+	if roomID == "" {
 		key = draftKey{}
 	}
 
@@ -589,7 +589,7 @@ func (m *Model) DraftView(teamID, channelID, threadTS, channelName string, width
 	entry := draftViewEntry{
 		text:        d.text,
 		chips:       chipKey(d.attachments),
-		placeholder: placeholderFor(channelName),
+		placeholder: placeholderFor(roomName),
 		width:       width,
 	}
 	if cached := m.draftViews[key]; cached.view != "" && cached.withoutView() == entry {
@@ -661,13 +661,13 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		m2.dirty()
 		return m2, cmd
 	}
-	// If channel picker is active, intercept keys. Mirrors the mention
-	// picker exactly, including precedence: emoji > mention > channel.
+	// If room picker is active, intercept keys. Mirrors the mention
+	// picker exactly, including precedence: emoji > mention > room.
 	// In practice the three are mutually exclusive (each requires its
 	// own trigger char and word boundary) but the precedence still
 	// matters for the empty-trigger edge case.
-	if m.channelActive && isKey {
-		m2, cmd := m.handleChannelKey(keyMsg)
+	if m.roomActive && isKey {
+		m2, cmd := m.handleRoomKey(keyMsg)
 		m2.dirty()
 		return m2, cmd
 	}
@@ -696,14 +696,14 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 				// Rebuild on open so usergroup entries reflect the
 				// registry's current contents — the background
 				// usergroups.list fetch may have landed after the
-				// last SetUsers/SetActiveChannel rebuild.
+				// last SetUsers/SetActiveRoom rebuild.
 				m.rebuildMentionUsers()
 				m.mentionPicker.Open()
 			}
 		}
 	}
 
-	// Channel trigger: '#' at a word boundary, mirroring the @ logic
+	// Room trigger: '#' at a word boundary, mirroring the @ logic
 	// above. Sharing identical word-boundary semantics keeps "after a
 	// space, newline, or at start-of-text" as the only place a # opens
 	// the picker -- so URLs, anchors mid-word ("issue#42"), and so on
@@ -714,9 +714,9 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		hashPos := cursorAbsPos - 1
 		if hashPos >= 0 && hashPos < len(val) && val[hashPos] == '#' {
 			if hashPos == 0 || val[hashPos-1] == ' ' || val[hashPos-1] == '\n' {
-				m.channelActive = true
-				m.channelStartCol = cursorAbsPos // cursor is after the #
-				m.channelPicker.Open()
+				m.roomActive = true
+				m.roomStartCol = cursorAbsPos // cursor is after the #
+				m.roomPicker.Open()
 			}
 		}
 	}
@@ -930,44 +930,44 @@ func (m *Model) insertMention(result *mentionpicker.MentionResult) {
 	m.setInputCursor(len(before) + len(inserted))
 }
 
-// handleChannelKey processes key events when the channel picker is active.
+// handleRoomKey processes key events when the room picker is active.
 // Mirrors handleMentionKey one-to-one; kept as a separate method so the
 // two pickers can diverge later (e.g. a different completion glyph)
 // without entangling their state machines.
-func (m Model) handleChannelKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleRoomKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	k := msg.Key()
 	switch {
 	case k.Code == tea.KeyUp || (k.Code == 'p' && isCtrl(k.Mod)):
-		m.channelPicker.MoveUp()
+		m.roomPicker.MoveUp()
 		return m, nil
 
 	case k.Code == tea.KeyDown || (k.Code == 'n' && isCtrl(k.Mod)):
-		m.channelPicker.MoveDown()
+		m.roomPicker.MoveDown()
 		return m, nil
 
 	case k.Code == tea.KeyEnter || k.Code == tea.KeyTab:
-		result := m.channelPicker.Select()
+		result := m.roomPicker.Select()
 		if result != nil {
-			m.insertChannel(result)
+			m.insertRoom(result)
 		}
-		m.channelActive = false
-		m.channelPicker.Close()
+		m.roomActive = false
+		m.roomPicker.Close()
 		return m, nil
 
 	case k.Code == tea.KeyEscape:
-		m.channelActive = false
-		m.channelPicker.Close()
+		m.roomActive = false
+		m.roomPicker.Close()
 		return m, nil
 
 	case k.Code == tea.KeyBackspace:
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
 		pos := m.cursorPosition()
-		if pos < m.channelStartCol {
-			m.channelActive = false
-			m.channelPicker.Close()
+		if pos < m.roomStartCol {
+			m.roomActive = false
+			m.roomPicker.Close()
 		} else {
-			m.updateChannelQuery()
+			m.updateRoomQuery()
 		}
 		m.autoGrow()
 		return m, cmd
@@ -975,13 +975,13 @@ func (m Model) handleChannelKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case len(k.Text) > 0:
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
-		m.updateChannelQuery()
+		m.updateRoomQuery()
 		m.autoGrow()
 		return m, cmd
 
 	default:
-		m.channelActive = false
-		m.channelPicker.Close()
+		m.roomActive = false
+		m.roomPicker.Close()
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
 		m.autoGrow()
@@ -989,31 +989,31 @@ func (m Model) handleChannelKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 }
 
-// updateChannelQuery extracts the text between the # trigger and the
-// cursor and updates the channel picker's filter query.
-func (m *Model) updateChannelQuery() {
+// updateRoomQuery extracts the text between the # trigger and the
+// cursor and updates the room picker's filter query.
+func (m *Model) updateRoomQuery() {
 	val := m.input.Value()
 	pos := m.cursorPosition()
 	if pos > len(val) {
 		pos = len(val)
 	}
-	if m.channelStartCol > pos {
-		m.channelActive = false
-		m.channelPicker.Close()
+	if m.roomStartCol > pos {
+		m.roomActive = false
+		m.roomPicker.Close()
 		return
 	}
-	query := val[m.channelStartCol:pos]
-	m.channelPicker.SetQuery(query)
+	query := val[m.roomStartCol:pos]
+	m.roomPicker.SetQuery(query)
 }
 
-// insertChannel replaces the #query text with the selected channel name
+// insertRoom replaces the #query text with the selected room name
 // (preserving the visible "#name" form). The actual <#CHANNELID> wire
 // translation happens at send time in TranslateMentionsForSend so the
 // user sees a readable draft.
-func (m *Model) insertChannel(result *channelpicker.ChannelResult) {
+func (m *Model) insertRoom(result *roompicker.RoomResult) {
 	val := m.input.Value()
 	pos := m.cursorPosition()
-	hashPos := m.channelStartCol - 1
+	hashPos := m.roomStartCol - 1
 	if hashPos < 0 {
 		hashPos = 0
 	}
@@ -1028,43 +1028,43 @@ func (m *Model) insertChannel(result *channelpicker.ChannelResult) {
 	m.setInputCursor(len(before) + len(inserted))
 }
 
-// SetChannels provides the list of workspace channels for # autocomplete.
+// SetRooms provides the list of workspace rooms for # autocomplete.
 // Mirrors SetUsers: stores the list, pushes it into the picker, and
 // builds the reverse map used by TranslateMentionsForSend.
-func (m *Model) SetChannels(channels []channelpicker.Channel) {
-	m.channels = channels
-	m.channelPicker.SetChannels(channels)
-	m.reverseChannels = make(map[string]string)
-	for _, c := range channels {
+func (m *Model) SetRooms(rooms []roompicker.Room) {
+	m.rooms = rooms
+	m.roomPicker.SetRooms(rooms)
+	m.reverseRooms = make(map[string]string)
+	for _, c := range rooms {
 		if c.Name != "" {
-			m.reverseChannels[c.Name] = c.ID
+			m.reverseRooms[c.Name] = c.ID
 		}
 	}
 	m.mentionDataChanged()
 }
 
-// IsChannelActive returns whether the channel picker is currently showing.
-func (m Model) IsChannelActive() bool { return m.channelActive }
+// IsRoomActive returns whether the room picker is currently showing.
+func (m Model) IsRoomActive() bool { return m.roomActive }
 
-// CloseChannel dismisses the channel picker without selecting.
-func (m *Model) CloseChannel() {
-	m.channelActive = false
-	m.channelPicker.Close()
+// CloseRoom dismisses the room picker without selecting.
+func (m *Model) CloseRoom() {
+	m.roomActive = false
+	m.roomPicker.Close()
 }
 
-// ChannelPickerView returns the rendered channel picker dropdown, or "" if not active.
-func (m Model) ChannelPickerView(width int) string {
-	if !m.channelActive {
+// RoomPickerView returns the rendered room picker dropdown, or "" if not active.
+func (m Model) RoomPickerView(width int) string {
+	if !m.roomActive {
 		return ""
 	}
 	// m is a copy; the width is the popup width the caller allots this frame.
-	m.channelPicker.SetWidth(width)
-	return m.channelPicker.View()
+	m.roomPicker.SetWidth(width)
+	return m.roomPicker.View()
 }
 
-// channelPickerStyles maps the current theme onto the channel picker.
-func channelPickerStyles() channelpicker.Styles {
-	return channelpicker.Styles{
+// roomPickerStyles maps the current theme onto the room picker.
+func roomPickerStyles() roompicker.Styles {
+	return roompicker.Styles{
 		Chrome: messages.ChromeStyles(),
 		Name:   lipgloss.NewStyle().Foreground(styles.TextPrimary),
 	}
@@ -1096,9 +1096,9 @@ func (m Model) CommandPickerView(width int) string {
 }
 
 // PickerActive reports whether any composer popup is open: emoji,
-// mention, channel, or slash command.
+// mention, room, or slash command.
 func (m Model) PickerActive() bool {
-	return m.emojiActive || m.mentionActive || m.channelActive || m.commandActive
+	return m.emojiActive || m.mentionActive || m.roomActive || m.commandActive
 }
 
 // DismissPicker closes the open popup and reports whether there was one.
@@ -1109,8 +1109,8 @@ func (m *Model) DismissPicker() bool {
 		m.CloseEmoji()
 	case m.mentionActive:
 		m.CloseMention()
-	case m.channelActive:
-		m.CloseChannel()
+	case m.roomActive:
+		m.CloseRoom()
 	case m.commandActive:
 		m.CloseCommand()
 	default:
@@ -1121,7 +1121,7 @@ func (m *Model) DismissPicker() bool {
 }
 
 // PopupView returns the open popup, or "" when none is. Emoji, mention,
-// channel, then slash command — the same order the key handler gives them.
+// room, then slash command — the same order the key handler gives them.
 func (m Model) PopupView(width int) string {
 	if v := m.EmojiPickerView(width); v != "" {
 		return v
@@ -1129,7 +1129,7 @@ func (m Model) PopupView(width int) string {
 	if v := m.MentionPickerView(width); v != "" {
 		return v
 	}
-	if v := m.ChannelPickerView(width); v != "" {
+	if v := m.RoomPickerView(width); v != "" {
 		return v
 	}
 	return m.CommandPickerView(width)
@@ -1260,7 +1260,7 @@ func (m *Model) insertCommand(name string) {
 // The stored list is the canonical workspace roster; the derived
 // []mentionpicker.User pushed to the embedded picker is recomputed by
 // rebuildMentionUsers, which carries IsExternal forward and computes
-// InChannel from the active channel's member set (if loaded).
+// InRoom from the active room's member set (if loaded).
 func (m *Model) SetUsers(users []mentionpicker.User) {
 	m.users = users
 	m.reverseNames = make(map[string]string)
@@ -1281,47 +1281,47 @@ func (m *Model) SetUserGroups(groups map[string]string) {
 	m.rebuildMentionUsers()
 }
 
-// SetActiveChannel tells the compose model which channel context to
-// use when computing InChannel for the mention picker. Called from
-// App on every ChannelSelectedMsg. Idempotent: a no-op if the channel
+// SetActiveRoom tells the compose model which room context to
+// use when computing InRoom for the mention picker. Called from
+// App on every RoomSelectedMsg. Idempotent: a no-op if the room
 // hasn't actually changed (avoids needless picker rebuilds on the
 // hot reselect path).
 //
 // This is mention-membership context ONLY; it deliberately does not
 // touch draft storage. Drafts are bound independently via
-// SetDraftContext, because the main-pane channel does not identify a
+// SetDraftContext, because the main-pane room does not identify a
 // thread composer's conversation.
-func (m *Model) SetActiveChannel(channelID string) {
-	if m.activeChannelID == channelID {
+func (m *Model) SetActiveRoom(roomID string) {
+	if m.activeRoomID == roomID {
 		return
 	}
-	m.activeChannelID = channelID
+	m.activeRoomID = roomID
 	m.rebuildMentionUsers()
 }
 
-// ActiveChannel returns the channel ID currently active for
+// ActiveRoom returns the room ID currently active for
 // mention-picker context.
-func (m *Model) ActiveChannel() string { return m.activeChannelID }
+func (m *Model) ActiveRoom() string { return m.activeRoomID }
 
 // SetDraftContext points the composer at the conversation its visible
-// draft belongs to. teamID/channelID/threadTS identify that
-// conversation; an empty threadTS means a channel/DM composer. The
+// draft belongs to. teamID/roomID/threadTS identify that
+// conversation; an empty threadTS means a room/DM composer. The
 // previous key's draft is saved into the inactive map first (when it
 // had a valid key), and the new key's stored draft is restored into
 // the visible composer.
 //
-// An empty channelID detaches the composer: the prior valid draft is
+// An empty roomID detaches the composer: the prior valid draft is
 // saved, the visible state is cleared, and nothing is stored under an
-// empty channel. Calling with the same key is a no-op that preserves
+// empty room. Calling with the same key is a no-op that preserves
 // text, cursor, and any open pickers. A non-empty teamID is not
 // required (startup may not know it yet): when the current key has an
-// unknown team and the new key resolves it for the same channel/thread,
+// unknown team and the new key resolves it for the same room/thread,
 // the composer rebinds in place and keeps its draft.
-func (m *Model) SetDraftContext(teamID, channelID, threadTS string) {
-	next := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
-	if channelID == "" {
+func (m *Model) SetDraftContext(teamID, roomID, threadTS string) {
+	next := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
+	if roomID == "" {
 		// A detached composer has no identity: threadTS/teamID are
-		// meaningless without a channel, so normalize so repeated
+		// meaningless without a room, so normalize so repeated
 		// detach calls collapse to a no-op.
 		next = draftKey{}
 	}
@@ -1329,14 +1329,14 @@ func (m *Model) SetDraftContext(teamID, channelID, threadTS string) {
 		return // same conversation: preserve text, cursor, pickers
 	}
 	// Startup rebind: the composer may be bound before its workspace is
-	// known, so a later call carries the same channel/thread but a
+	// known, so a later call carries the same room/thread but a
 	// newly-resolved teamID. Adopt the new key in place instead of
 	// treating it as a different conversation and losing the draft.
 	// Only an unknown team resolving to a known one is a rebind; two
 	// known teams are a real workspace switch and must isolate drafts,
 	// and a known team never migrates to an unknown/empty team.
-	if next.channelID != "" &&
-		next.channelID == m.activeKey.channelID &&
+	if next.roomID != "" &&
+		next.roomID == m.activeKey.roomID &&
 		next.threadTS == m.activeKey.threadTS &&
 		m.activeKey.teamID == "" && next.teamID != "" {
 		m.activeKey = next
@@ -1344,13 +1344,13 @@ func (m *Model) SetDraftContext(teamID, channelID, threadTS string) {
 	}
 
 	// Save the outgoing conversation's visible state and clear the
-	// visible composer. A valid key (non-empty channelID) stores the
+	// visible composer. A valid key (non-empty roomID) stores the
 	// draft; a detached composer has no slot.
 	m.saveVisibleDraft()
 	m.clearVisibleDraft()
 
 	// Restore the incoming conversation's stored draft.
-	if channelID != "" {
+	if roomID != "" {
 		if d, ok := m.drafts[next]; ok {
 			m.restoreDraft(d)
 			delete(m.drafts, next) // only inactive slots stay in the map
@@ -1363,7 +1363,7 @@ func (m *Model) SetDraftContext(teamID, channelID, threadTS string) {
 // map under the current key, when that key addresses a real
 // conversation. Empty drafts don't create entries.
 func (m *Model) saveVisibleDraft() {
-	if m.activeKey.channelID == "" {
+	if m.activeKey.roomID == "" {
 		return
 	}
 	d := draft{text: m.input.Value(), attachments: m.pending}
@@ -1406,16 +1406,16 @@ func (m *Model) restoreDraft(d draft) {
 }
 
 // OfferDraft makes text the draft of the conversation (teamID,
-// channelID, threadTS) — the visible composer when that is the
+// roomID, threadTS) — the visible composer when that is the
 // conversation it is bound to, otherwise the stored inactive draft — but
 // only when that conversation has no draft (no text, no attachments), so
 // it never overwrites something newer. Reports whether it wrote. Puts a
 // slash command that did not run back, and pre-fills /msg's text.
-func (m *Model) OfferDraft(teamID, channelID, threadTS, text string) bool {
-	if channelID == "" || text == "" {
+func (m *Model) OfferDraft(teamID, roomID, threadTS, text string) bool {
+	if roomID == "" || text == "" {
 		return false
 	}
-	key := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
+	key := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
 	if key == m.activeKey {
 		if m.input.Value() != "" || len(m.pending) > 0 {
 			return false
@@ -1432,8 +1432,8 @@ func (m *Model) OfferDraft(teamID, channelID, threadTS, text string) bool {
 
 // Slot is one conversation's composer text, as draft sync reads it.
 type Slot struct {
-	TeamID, ChannelID, ThreadTS string
-	Text                        string
+	TeamID, RoomID, ThreadTS string
+	Text                     string
 	// Visible is the slot on screen (the composer is bound to it).
 	Visible bool
 }
@@ -1442,20 +1442,20 @@ type Slot struct {
 // even empty, then each stored one. A detached composer has no bound slot.
 func (m *Model) Slots() []Slot {
 	out := make([]Slot, 0, len(m.drafts)+1)
-	if k := m.activeKey; k.channelID != "" {
-		out = append(out, Slot{k.teamID, k.channelID, k.threadTS, m.input.Value(), true})
+	if k := m.activeKey; k.roomID != "" {
+		out = append(out, Slot{k.teamID, k.roomID, k.threadTS, m.input.Value(), true})
 	}
 	for k, d := range m.drafts {
-		out = append(out, Slot{k.teamID, k.channelID, k.threadTS, d.text, false})
+		out = append(out, Slot{k.teamID, k.roomID, k.threadTS, d.text, false})
 	}
 	return out
 }
 
 // SlotText returns the text held for a conversation and whether it is
 // the visible one. A conversation with nothing stored reads "".
-func (m *Model) SlotText(teamID, channelID, threadTS string) (string, bool) {
-	key := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
-	if channelID != "" && key == m.activeKey {
+func (m *Model) SlotText(teamID, roomID, threadTS string) (string, bool) {
+	key := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
+	if roomID != "" && key == m.activeKey {
 		return m.input.Value(), true
 	}
 	return m.drafts[key].text, false
@@ -1467,11 +1467,11 @@ func (m *Model) SlotText(teamID, channelID, threadTS string) (string, bool) {
 // is empty, so text on screen is never replaced. The caller decides
 // whether the slot may change at all (draft sync compares it with what
 // Matrix last had). Reports whether it wrote.
-func (m *Model) ApplyRemoteDraft(teamID, channelID, threadTS, text string) bool {
-	if channelID == "" {
+func (m *Model) ApplyRemoteDraft(teamID, roomID, threadTS, text string) bool {
+	if roomID == "" {
 		return false
 	}
-	key := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
+	key := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
 	if key == m.activeKey {
 		if text == "" || m.input.Value() != "" {
 			return false
@@ -1493,11 +1493,11 @@ func (m *Model) ApplyRemoteDraft(teamID, channelID, threadTS, text string) bool 
 
 // ClearSlot empties a conversation's text, visible or not, keeping its
 // attachments. For a draft the user deleted from the Drafts list.
-func (m *Model) ClearSlot(teamID, channelID, threadTS string) {
-	if channelID == "" {
+func (m *Model) ClearSlot(teamID, roomID, threadTS string) {
+	if roomID == "" {
 		return
 	}
-	key := draftKey{teamID: teamID, channelID: channelID, threadTS: threadTS}
+	key := draftKey{teamID: teamID, roomID: roomID, threadTS: threadTS}
 	if key == m.activeKey {
 		m.closePickers()
 		m.input.Reset()
@@ -1505,42 +1505,42 @@ func (m *Model) ClearSlot(teamID, channelID, threadTS string) {
 		m.dirty()
 		return
 	}
-	m.ApplyRemoteDraft(teamID, channelID, threadTS, "")
+	m.ApplyRemoteDraft(teamID, roomID, threadTS, "")
 }
 
-// closePickers ends every completion session (mention, channel, emoji)
+// closePickers ends every completion session (mention, room, emoji)
 // so no stale start-offset survives a text replacement. A leftover
 // offset indexing a shorter value is the slice-bounds panic source.
 func (m *Model) closePickers() {
 	m.mentionActive = false
 	m.mentionPicker.Close()
-	m.channelActive = false
-	m.channelPicker.Close()
+	m.roomActive = false
+	m.roomPicker.Close()
 	m.emojiActive = false
 	m.emojiPicker.Close()
 	m.commandActive = false
 	m.commandPicker.Close()
 }
 
-// SetChannelMembership records the member set for a channel and, if
-// that channel is active, rebuilds the picker's user list. Membership
-// for non-active channels is still stored so a rapid A→B→A switch
-// doesn't lose state; only the active channel drives the visible
+// SetRoomMembership records the member set for a room and, if
+// that room is active, rebuilds the picker's user list. Membership
+// for non-active rooms is still stored so a rapid A→B→A switch
+// doesn't lose state; only the active room drives the visible
 // picker view.
-func (m *Model) SetChannelMembership(channelID string, memberIDs []string) {
+func (m *Model) SetRoomMembership(roomID string, memberIDs []string) {
 	set := make(map[string]struct{}, len(memberIDs))
 	for _, id := range memberIDs {
 		set[id] = struct{}{}
 	}
-	if m.channelMembers == nil {
-		m.channelMembers = map[string]map[string]struct{}{}
+	if m.roomMembers == nil {
+		m.roomMembers = map[string]map[string]struct{}{}
 	}
-	if m.channelMembersOK == nil {
-		m.channelMembersOK = map[string]bool{}
+	if m.roomMembersOK == nil {
+		m.roomMembersOK = map[string]bool{}
 	}
-	m.channelMembers[channelID] = set
-	m.channelMembersOK[channelID] = true
-	if channelID == m.activeChannelID {
+	m.roomMembers[roomID] = set
+	m.roomMembersOK[roomID] = true
+	if roomID == m.activeRoomID {
 		m.rebuildMentionUsers()
 	}
 }
@@ -1551,26 +1551,26 @@ func (m *Model) MentionUsers() []mentionpicker.User {
 	return m.mentionPicker.Users()
 }
 
-// ChannelPicks returns the channel list most recently handed to SetChannels,
+// RoomPicks returns the room list most recently handed to SetRooms,
 // which is what "#" autocomplete offers. Intended for tests.
-func (m *Model) ChannelPicks() []channelpicker.Channel {
-	return m.channels
+func (m *Model) RoomPicks() []roompicker.Room {
+	return m.rooms
 }
 
 // rebuildMentionUsers recomputes the derived []mentionpicker.User
-// for the active channel and pushes it to the embedded picker.
+// for the active room and pushes it to the embedded picker.
 //
 // Rules:
-//   - If membership data for activeChannelID is not yet loaded, every
-//     user defaults to InChannel=true (preserves today's behavior on
+//   - If membership data for activeRoomID is not yet loaded, every
+//     user defaults to InRoom=true (preserves today's behavior on
 //     first switch; spec's "Loading state" section).
-//   - If membership is loaded, InChannel = userID ∈ memberIDs.
-//   - External users that are NOT in the active channel are omitted
+//   - If membership is loaded, InRoom = userID ∈ memberIDs.
+//   - External users that are NOT in the active room are omitted
 //     entirely (spec's "External user visibility rule" — no
-//     "(ext) (not in channel)" combination).
+//     "(ext) (not in room)" combination).
 func (m *Model) rebuildMentionUsers() {
-	members := m.channelMembers[m.activeChannelID]
-	loaded := m.channelMembersOK[m.activeChannelID]
+	members := m.roomMembers[m.activeRoomID]
+	loaded := m.roomMembersOK[m.activeRoomID]
 
 	derived := make([]mentionpicker.User, 0, len(m.users))
 	for _, u := range m.users {
@@ -1584,13 +1584,13 @@ func (m *Model) rebuildMentionUsers() {
 		if u.Deactivated {
 			continue
 		}
-		u.InChannel = inCh
+		u.InRoom = inCh
 		derived = append(derived, u)
 	}
 	// Usergroups (@backend-team etc.) come from the active workspace's
-	// usergroup map rather than m.users: they aren't channel members,
-	// and pinging one is channel-agnostic, so they bypass the membership
-	// filter and always rank in the in-channel tier. The "usergroup:"
+	// usergroup map rather than m.users: they aren't room members,
+	// and pinging one is room-agnostic, so they bypass the membership
+	// filter and always rank in the in-room tier. The "usergroup:"
 	// ID prefix keeps them out of the <@UID> translation path —
 	// TranslateMentionsForSend maps their handle via m.userGroups
 	// instead.
@@ -1599,7 +1599,7 @@ func (m *Model) rebuildMentionUsers() {
 			ID:          "usergroup:" + id,
 			DisplayName: handle,
 			Username:    handle,
-			InChannel:   true,
+			InRoom:      true,
 		})
 	}
 	m.mentionPicker.SetUsers(derived)
@@ -1617,7 +1617,7 @@ func (m *Model) CloseMention() {
 }
 
 // sendMention is one name TranslateMentionsForSend rewrites: trigger
-// is the leading character ('@' for users/specials, '#' for channels);
+// is the leading character ('@' for users/specials, '#' for rooms);
 // name is what follows; replacement is the wire form. rank breaks ties
 // when two kinds of mention share a name (a user and a usergroup can
 // both be "@design") -- lower wins.
@@ -1647,7 +1647,7 @@ func (m *Model) sendMentions() []sendMention {
 		rankSpecial = iota
 		rankUser
 		rankUserGroup
-		rankChannel
+		rankRoom
 	)
 
 	var entries []sendMention
@@ -1655,7 +1655,7 @@ func (m *Model) sendMentions() []sendMention {
 	// Special @ mentions
 	entries = append(entries,
 		sendMention{'@', "here", "<!here>", rankSpecial},
-		sendMention{'@', "channel", "<!channel>", rankSpecial},
+		sendMention{'@', "room", "<!room>", rankSpecial},
 		sendMention{'@', "everyone", "<!everyone>", rankSpecial},
 	)
 
@@ -1664,7 +1664,7 @@ func (m *Model) sendMentions() []sendMention {
 		entries = append(entries, sendMention{'@', name, "<@" + userID + ">", rankUser})
 	}
 
-	// Usergroup mentions. Like channels below, we emit the labeled
+	// Usergroup mentions. Like rooms below, we emit the labeled
 	// wire form <!subteam^SID|@handle> so the optimistically-added
 	// echo renders the handle even if the server echo arrives before
 	// usergroups.list refreshes this workspace's map.
@@ -1689,15 +1689,15 @@ func (m *Model) sendMentions() []sendMention {
 		entries = append(entries, sendMention{'@', handle, "<!subteam^" + id + "|@" + handle + ">", rankUserGroup})
 	}
 
-	// Channel mentions. We emit <#CHANNELID|name> rather than the
+	// Room mentions. We emit <#CHANNELID|name> rather than the
 	// shorter <#CHANNELID> because the messages-pane renderer uses
 	// the regex `<#[A-Z0-9]+\|([^>]+)>` to recover the display name --
 	// without the embedded name, the user's own optimistically-added
 	// message would render as the raw "<#CID>" until the next reload.
 	// Matrix accepts both forms on the wire and normalizes echoes
 	// to the |name form anyway.
-	for name, channelID := range m.reverseChannels {
-		entries = append(entries, sendMention{'#', name, "<#" + channelID + "|" + name + ">", rankChannel})
+	for name, roomID := range m.reverseRooms {
+		entries = append(entries, sendMention{'#', name, "<#" + roomID + "|" + name + ">", rankRoom})
 	}
 
 	// Sort by name length descending. This lives across both trigger
@@ -1742,9 +1742,9 @@ func endsMention(text string, end int) bool {
 }
 
 // TranslateMentionsForSend replaces @DisplayName with <@UserID> and
-// #channel-name with <#CHANNELID> in the text. Both kinds of mention
+// #room-name with <#CHANNELID> in the text. Both kinds of mention
 // share one translation pass because they share the same word-boundary
-// and longest-first sorting concerns -- e.g., a longer channel name
+// and longest-first sorting concerns -- e.g., a longer room name
 // must be tried before a shorter one with the same prefix, and a user
 // named "here" (if such a thing existed) must not match inside @heretic.
 func (m *Model) TranslateMentionsForSend(text string) string {
@@ -1773,7 +1773,7 @@ func (m *Model) TranslateMentionsForSend(text string) string {
 // wireMentionRe matches the mention tokens TranslateMentionsForSend
 // emits, plus the unlabeled forms other clients send: <@UID>,
 // <#CID|name> / <#CID>, <!here> and friends, <!subteam^SID|@handle>.
-var wireMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)(?:\|[^>]*)?>|<#([A-Z0-9]+)(?:\|([^>]*))?>|<!(here|channel|everyone)(?:\|[^>]*)?>|<!subteam\^([A-Z0-9]+)(?:\|[^>]*)?>`)
+var wireMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)(?:\|[^>]*)?>|<#([A-Z0-9]+)(?:\|([^>]*))?>|<!(here|room|everyone)(?:\|[^>]*)?>|<!subteam\^([A-Z0-9]+)(?:\|[^>]*)?>`)
 
 // MentionsForEdit is the inverse of TranslateMentionsForSend, for
 // seeding the box with a sent message's text: it rewrites each mention
@@ -1792,9 +1792,9 @@ func (m *Model) MentionsForEdit(text string) string {
 	for name, id := range m.reverseNames {
 		userNames[id] = name
 	}
-	channelNames := make(map[string]string, len(m.reverseChannels))
-	for name, id := range m.reverseChannels {
-		channelNames[id] = name
+	roomNames := make(map[string]string, len(m.reverseRooms))
+	for name, id := range m.reverseRooms {
+		roomNames[id] = name
 	}
 
 	var b strings.Builder
@@ -1814,8 +1814,8 @@ func (m *Model) MentionsForEdit(text string) string {
 			}
 		case group(2) != "":
 			id, name := group(2), group(3)
-			if m.reverseChannels[name] != id {
-				name = channelNames[id]
+			if m.reverseRooms[name] != id {
+				name = roomNames[id]
 			}
 			if name != "" {
 				typed, want = "#"+name, "<#"+id+"|"+name+">"
@@ -2170,7 +2170,7 @@ func chipKey(pending []core.PendingAttachment) string {
 	return b.String()
 }
 
-// renderBroadcastHint returns the "also send to channel" indicator
+// renderBroadcastHint returns the "also send to room" indicator
 // shown under the input while the broadcast toggle is on, or "" when
 // it is off. innerBG must match the background used by the input box
 // so the hint row reads as part of the compose area.
@@ -2182,7 +2182,7 @@ func (m Model) renderBroadcastHint(width int, innerBG color.Color) string {
 		Foreground(styles.Accent).
 		Background(innerBG).
 		Width(width).
-		Render(fmt.Sprintf("↪ also send to #%s  (ctrl+o to cancel)", m.channelName))
+		Render(fmt.Sprintf("↪ also send to #%s  (ctrl+o to cancel)", m.roomName))
 }
 
 // composeInnerWidth is the content width of a composer of the given

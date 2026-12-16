@@ -24,11 +24,11 @@ const breadcrumbHintGap = 2
 //	# general › Thread from alice · 2 replies        esc close
 //
 // When width is short, parts drop in a fixed order: the hint, then
-// "from <author>", then the channel name is truncated with "…". An
-// empty channelName omits the channel and its separator; an empty
+// "from <author>", then the room name is truncated with "…". An
+// empty roomName omits the room and its separator; an empty
 // author omits "from". "Thread · N replies" is always kept and is only
 // hard-truncated when width is narrower than it.
-func renderBreadcrumb(width int, channelName, channelType, author string, replyCount int) (string, int) {
+func renderBreadcrumb(width int, roomName, roomType, author string, replyCount int) (string, int) {
 	if width <= 0 {
 		return "", 0
 	}
@@ -41,9 +41,9 @@ func renderBreadcrumb(width int, channelName, channelType, author string, replyC
 		thread = "Thread"
 	)
 	count := fmt.Sprintf(" · %d %s", replyCount, label)
-	channel := ""
-	if channelName != "" {
-		channel = messages.ChannelGlyph(channelType) + " " + channelName
+	room := ""
+	if roomName != "" {
+		room = messages.RoomGlyph(roomType) + " " + roomName
 	}
 	from := ""
 	if author != "" {
@@ -51,8 +51,8 @@ func renderBreadcrumb(width int, channelName, channelType, author string, replyC
 	}
 	leftWidth := func() int {
 		w := emojiutil.Width(thread + from + count)
-		if channel != "" {
-			w += emojiutil.Width(channel + sep)
+		if room != "" {
+			w += emojiutil.Width(room + sep)
 		}
 		return w
 	}
@@ -61,21 +61,21 @@ func renderBreadcrumb(width int, channelName, channelType, author string, replyC
 	if leftWidth() > width {
 		from = ""
 	}
-	if channel != "" && leftWidth() > width {
-		room := width - emojiutil.Width(sep+thread+count)
-		if room < 2 {
-			channel = ""
+	if room != "" && leftWidth() > width {
+		avail := width - emojiutil.Width(sep+thread+count)
+		if avail < 2 {
+			room = ""
 		} else {
-			channel = ansi.Truncate(channel, room, "…")
+			room = ansi.Truncate(room, avail, "…")
 		}
 	}
 
-	// channelCols is the channel label's width in cells, measured after all truncation - the click router turns the span [0, channelCols) on the breadcrumb row into the go-up-a-level target. 0 when the channel is omitted.
-	channelCols := emojiutil.Width(channel)
+	// roomCols is the room label's width in cells, measured after all truncation - the click router turns the span [0, roomCols) on the breadcrumb row into the go-up-a-level target. 0 when the room is omitted.
+	roomCols := emojiutil.Width(room)
 	bg := lipgloss.NewStyle().Background(styles.Background)
 	var b strings.Builder
-	if channel != "" {
-		b.WriteString(bg.Foreground(styles.TextMuted).Render(channel + sep))
+	if room != "" {
+		b.WriteString(bg.Foreground(styles.TextMuted).Render(room + sep))
 	}
 	b.WriteString(bg.Foreground(styles.Accent).Bold(true).Render(thread + from))
 	b.WriteString(bg.Foreground(styles.TextPrimary).Render(count))
@@ -90,7 +90,7 @@ func renderBreadcrumb(width int, channelName, channelType, author string, replyC
 	if showHint {
 		gap := width - used - emojiutil.Width(breadcrumbHint)
 		return left + bg.Render(strings.Repeat(" ", gap)) +
-			bg.Foreground(styles.TextMuted).Render(breadcrumbHint), channelCols
+			bg.Foreground(styles.TextMuted).Render(breadcrumbHint), roomCols
 	}
-	return left + bg.Render(strings.Repeat(" ", width-used)), channelCols
+	return left + bg.Render(strings.Repeat(" ", width-used)), roomCols
 }

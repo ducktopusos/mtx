@@ -5,18 +5,18 @@ import (
 	"testing"
 )
 
-// scrollFollowModel builds a sidebar with enough channel rows to scroll
-// well past a 10-row viewport, with the Channels section expanded so the
-// rows are navigable. Nav order: Threads → Drafts → Activity → "Channels"
+// scrollFollowModel builds a sidebar with enough room rows to scroll
+// well past a 10-row viewport, with the Rooms section expanded so the
+// rows are navigable. Nav order: Threads → Drafts → Activity → "Rooms"
 // header → C01..C40.
 func scrollFollowModel(t *testing.T) Model {
 	t.Helper()
-	items := make([]ChannelItem, 40)
+	items := make([]RoomItem, 40)
 	for i := range items {
-		items[i] = ChannelItem{ID: fmt.Sprintf("C%02d", i+1), Name: fmt.Sprintf("chan-%02d", i+1), Type: "channel"}
+		items[i] = RoomItem{ID: fmt.Sprintf("C%02d", i+1), Name: fmt.Sprintf("chan-%02d", i+1), Type: "room"}
 	}
 	m := New(items)
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	return m
 }
 
@@ -102,7 +102,7 @@ func screenRow(m *Model) int { return selectedLine(m) - m.yOffset }
 
 // TestPageDownKeepsScreenRow asserts the vim ctrl+d contract: viewport
 // and cursor move together, so the cursor stays on the same screen row
-// and lands on the channel that scrolled into it.
+// and lands on the room that scrolled into it.
 
 func TestPageUpKeepsScreenRow(t *testing.T) {
 	const height = 10
@@ -165,12 +165,12 @@ func TestPageDownAtBottomJumpsToLastRow(t *testing.T) {
 
 func TestPageDownSkipsNonNavigableRows(t *testing.T) {
 	const height = 10
-	items := make([]ChannelItem, 0, 30)
+	items := make([]RoomItem, 0, 30)
 	for i := 0; i < 15; i++ {
-		items = append(items, ChannelItem{ID: fmt.Sprintf("A%02d", i), Name: fmt.Sprintf("alpha-%02d", i), Type: "channel", Section: "Alpha"})
+		items = append(items, RoomItem{ID: fmt.Sprintf("A%02d", i), Name: fmt.Sprintf("alpha-%02d", i), Type: "room", Section: "Alpha"})
 	}
 	for i := 0; i < 15; i++ {
-		items = append(items, ChannelItem{ID: fmt.Sprintf("B%02d", i), Name: fmt.Sprintf("beta-%02d", i), Type: "channel", Section: "Beta"})
+		items = append(items, RoomItem{ID: fmt.Sprintf("B%02d", i), Name: fmt.Sprintf("beta-%02d", i), Type: "room", Section: "Beta"})
 	}
 	m := New(items)
 	_ = m.View(height, 30)
@@ -197,12 +197,12 @@ func TestPageDownSkipsNonNavigableRows(t *testing.T) {
 
 func TestCursorFollowsScrollSkipsNonNavigableRows(t *testing.T) {
 	const height = 10
-	items := make([]ChannelItem, 0, 30)
+	items := make([]RoomItem, 0, 30)
 	for i := 0; i < 15; i++ {
-		items = append(items, ChannelItem{ID: fmt.Sprintf("A%02d", i), Name: fmt.Sprintf("alpha-%02d", i), Type: "channel", Section: "Alpha"})
+		items = append(items, RoomItem{ID: fmt.Sprintf("A%02d", i), Name: fmt.Sprintf("alpha-%02d", i), Type: "room", Section: "Alpha"})
 	}
 	for i := 0; i < 15; i++ {
-		items = append(items, ChannelItem{ID: fmt.Sprintf("B%02d", i), Name: fmt.Sprintf("beta-%02d", i), Type: "channel", Section: "Beta"})
+		items = append(items, RoomItem{ID: fmt.Sprintf("B%02d", i), Name: fmt.Sprintf("beta-%02d", i), Type: "room", Section: "Beta"})
 	}
 	m := New(items)
 	_ = m.View(height, 30)

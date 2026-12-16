@@ -104,16 +104,16 @@ func TestRailFocusKeys(t *testing.T) {
 	if !ok || sw.teamID != "T2" {
 		t.Fatalf("enter switched to %#v, want T2", sw)
 	}
-	// Complete the switch: it restores the workspace's last channel, and
+	// Complete the switch: it restores the workspace's last room, and
 	// focus ends in the messages pane, as after any other switch.
-	_, swCmd := a.Update(WorkspaceSwitchedMsg{TeamID: "T2", Channels: []sidebar.ChannelItem{{ID: "C9", Name: "ops", Type: "channel"}}})
+	_, swCmd := a.Update(WorkspaceSwitchedMsg{TeamID: "T2", Rooms: []sidebar.RoomItem{{ID: "C9", Name: "ops", Type: "room"}}})
 	for _, msg := range drainSkippingTimers(swCmd) {
-		if sel, ok := msg.(ChannelSelectedMsg); ok {
+		if sel, ok := msg.(RoomSelectedMsg); ok {
 			a.Update(sel)
 		}
 	}
-	if a.activeChannelID != "C9" || a.focusedPanel != PanelMessages {
-		t.Errorf("after the switch: channel = %q, focus = %v; want C9 with focus in messages", a.activeChannelID, a.focusedPanel)
+	if a.activeRoomID != "C9" || a.focusedPanel != PanelMessages {
+		t.Errorf("after the switch: room = %q, focus = %v; want C9 with focus in messages", a.activeRoomID, a.focusedPanel)
 	}
 	if railShowsCursor() {
 		t.Error("rail still draws its cursor after focus left it")
@@ -178,7 +178,7 @@ func TestAppToggleSidebar(t *testing.T) {
 
 func TestTypingStateAddAndExpire(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// Simulate receiving a typing event
 	app.typing.Add("C1", "U1")
@@ -206,7 +206,7 @@ func TestTypingStateAddAndExpire(t *testing.T) {
 
 func TestTypingStateFiltersSelf(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.currentUserID = "U1"
 
 	app.typing.Add("C1", "U1")
@@ -242,7 +242,7 @@ func TestTypingIndicatorText(t *testing.T) {
 
 func TestRenderTypingIndicator(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.typing.SetEnabled(true)
 	app.currentUserID = "U_SELF"
 
@@ -281,10 +281,10 @@ func TestAppModeTransitions(t *testing.T) {
 	}
 }
 
-func TestTypingClearedOnChannelSwitch(t *testing.T) {
+func TestTypingClearedOnRoomSwitch(t *testing.T) {
 	app := NewApp()
 	app.typing.SetEnabled(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	app.typing.Add("C1", "U1")
 	app.typing.Add("C2", "U2")
@@ -296,7 +296,7 @@ func TestTypingClearedOnChannelSwitch(t *testing.T) {
 	}
 
 	// After "switching" to C2, reset throttle
-	app.activeChannelID = "C2"
+	app.activeRoomID = "C2"
 	app.typingOut.lastSent = time.Time{} // reset throttle on switch
 
 	// C2 should show its typers
@@ -309,7 +309,7 @@ func TestTypingClearedOnChannelSwitch(t *testing.T) {
 func TestTypingThrottle(t *testing.T) {
 	app := NewApp()
 	app.typing.SetEnabled(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// First call should allow sending
 	if !app.typingOut.CanSend() {
@@ -333,7 +333,7 @@ func TestTypingThrottle(t *testing.T) {
 
 func TestHandleInsertMode_ShiftEnterInsertsNewline(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.Focus()
@@ -367,7 +367,7 @@ func TestHandleInsertMode_ShiftEnterInsertsNewline(t *testing.T) {
 // 4-newline ceiling once the box was full.
 func TestHandleInsertMode_ShiftEnterPastVisibleHeight(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.Focus()
@@ -385,7 +385,7 @@ func TestHandleInsertMode_ShiftEnterPastVisibleHeight(t *testing.T) {
 
 func TestHandleInsertMode_PlainEnterSends(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.SetValue("hello")
@@ -404,11 +404,11 @@ func TestHandleInsertMode_PlainEnterSends(t *testing.T) {
 }
 
 // TestHandleInsertMode_PlainEnterReturnsToNormalMode locks in the
-// vim-style UX: hitting Enter to submit a channel message drops the
+// vim-style UX: hitting Enter to submit a room message drops the
 // user back to ModeNormal instead of leaving them in insert mode.
 func TestHandleInsertMode_PlainEnterReturnsToNormalMode(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.SetValue("hello")
@@ -425,7 +425,7 @@ func TestHandleInsertMode_PlainEnterReturnsToNormalMode(t *testing.T) {
 // the user to ModeNormal.
 func TestHandleInsertMode_ThreadReplyEnterReturnsToNormalMode(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadPanel.SetThread(messages.MessageItem{TS: "P1"}, nil, "C1", "P1")
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
@@ -450,13 +450,13 @@ func TestHandleInsertMode_ThreadReplyEnterReturnsToNormalMode(t *testing.T) {
 // UploadResultMsg. The user's mental model is "I hit Enter, I'm done."
 func TestHandleInsertMode_AttachmentSendReturnsToNormalMode(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.AddAttachment(core.PendingAttachment{
 		Filename: "a.png", Bytes: []byte("png"), Size: 3,
 	})
-	app.setUploaderForTest(func(channelID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
+	app.setUploaderForTest(func(roomID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
 		return func() tea.Msg { return UploadResultMsg{Err: nil} }
 	})
 
@@ -471,10 +471,10 @@ func TestHandleInsertMode_AttachmentSendReturnsToNormalMode(t *testing.T) {
 }
 
 // TestHandleInsertMode_ThreadAttachmentSendReturnsToNormalMode mirrors
-// the channel attachment test for the thread compose.
+// the room attachment test for the thread compose.
 func TestHandleInsertMode_ThreadAttachmentSendReturnsToNormalMode(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadPanel.SetThread(messages.MessageItem{TS: "P1"}, nil, "C1", "P1")
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
@@ -482,7 +482,7 @@ func TestHandleInsertMode_ThreadAttachmentSendReturnsToNormalMode(t *testing.T) 
 	app.threadCompose.AddAttachment(core.PendingAttachment{
 		Filename: "a.png", Bytes: []byte("png"), Size: 3,
 	})
-	app.setUploaderForTest(func(channelID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
+	app.setUploaderForTest(func(roomID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
 		return func() tea.Msg { return UploadResultMsg{Err: nil} }
 	})
 
@@ -503,11 +503,11 @@ func TestHandleInsertMode_ThreadAttachmentSendReturnsToNormalMode(t *testing.T) 
 // resuming their edit.
 func TestHandleInsertMode_EditSubmitStaysInInsert(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
 	app.compose.SetValue("edited body")
@@ -530,7 +530,7 @@ func TestHandleInsertMode_EditSubmitStaysInInsert(t *testing.T) {
 // would be surprising.
 func TestHandleInsertMode_EmptyEnterStaysInInsert(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	// compose has empty value
@@ -549,15 +549,15 @@ func TestCopyPermalink_FromMessagesPane(t *testing.T) {
 		copied = text
 		return nil
 	})
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1700000001.000200", UserName: "alice", Text: "hi"},
 	})
 
 	var gotCh, gotTS string
-	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
-		gotCh = string(channelID)
+	app.setPermalinkFetcherForTest(func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
+		gotCh = string(roomID)
 		gotTS = string(ts)
 		return "https://example.matrix.com/archives/C123/p1700000001000200", nil
 	})
@@ -574,7 +574,7 @@ func TestCopyPermalink_FromMessagesPane(t *testing.T) {
 		t.Errorf("clipboard = %q", copied)
 	}
 	if gotCh != "C123" {
-		t.Errorf("channel = %q, want C123", gotCh)
+		t.Errorf("room = %q, want C123", gotCh)
 	}
 	if gotTS != "1700000001.000200" {
 		t.Errorf("ts = %q, want 1700000001.000200", gotTS)
@@ -610,8 +610,8 @@ func TestCopyPermalink_FromThreadPane(t *testing.T) {
 
 	var gotCh, gotTS string
 	var gotThread ids.ThreadTS
-	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
-		gotCh = string(channelID)
+	app.setPermalinkFetcherForTest(func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, threadTS ids.ThreadTS) (string, error) {
+		gotCh = string(roomID)
 		gotTS = string(ts)
 		gotThread = threadTS
 		return "https://example.matrix.com/archives/C999/p1700000050000400?thread_ts=1700000000.000100&cid=C999", nil
@@ -628,7 +628,7 @@ func TestCopyPermalink_FromThreadPane(t *testing.T) {
 		t.Errorf("clipboard = %q", copied)
 	}
 	if gotCh != "C999" {
-		t.Errorf("channel = %q, want C999", gotCh)
+		t.Errorf("room = %q, want C999", gotCh)
 	}
 	if gotTS != "1700000050.000400" {
 		t.Errorf("ts = %q, want reply ts 1700000050.000400", gotTS)
@@ -642,10 +642,10 @@ func TestCopyPermalink_FromThreadPane(t *testing.T) {
 
 func TestCopyPermalink_NothingSelectedNoop(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	// No messages set.
-	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
+	app.setPermalinkFetcherForTest(func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
 		t.Fatal("fetcher must not be called when nothing is selected")
 		return "", nil
 	})
@@ -658,12 +658,12 @@ func TestCopyPermalink_NothingSelectedNoop(t *testing.T) {
 
 func TestCopyPermalink_FetcherErrorEmitsFailedMsg(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Text: "hi"},
 	})
-	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
+	app.setPermalinkFetcherForTest(func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
 		return "", errors.New("boom")
 	})
 
@@ -732,7 +732,7 @@ func drainForPermalinkCopied(t *testing.T, a *App, msg tea.Msg) bool {
 func TestCopyPermalink_ShiftYTriggersCopy(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardWriter(func(string) tea.Cmd { return nil })
-	app.activeChannelID = "C123"
+	app.activeRoomID = "C123"
 	app.focusedPanel = PanelMessages
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1700000001.000200", UserName: "alice", Text: "hi"},
@@ -740,9 +740,9 @@ func TestCopyPermalink_ShiftYTriggersCopy(t *testing.T) {
 
 	called := 0
 	var gotCh, gotTS string
-	app.setPermalinkFetcherForTest(func(ctx context.Context, channelID ids.ChannelID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
+	app.setPermalinkFetcherForTest(func(ctx context.Context, roomID ids.RoomID, ts ids.MessageTS, _ ids.ThreadTS) (string, error) {
 		called++
-		gotCh = string(channelID)
+		gotCh = string(roomID)
 		gotTS = string(ts)
 		return "https://example.matrix.com/x", nil
 	})
@@ -768,9 +768,9 @@ func TestApp_ThreadsViewActivation(t *testing.T) {
 	app.activeTeamID = "T1"
 	app.SetUserNames(map[string]string{"U1": "alice"})
 
-	// Default: ViewChannels.
-	if app.view != ViewChannels {
-		t.Fatalf("default view = %v, want ViewChannels", app.view)
+	// Default: ViewRooms.
+	if app.view != ViewRooms {
+		t.Fatalf("default view = %v, want ViewRooms", app.view)
 	}
 
 	// Activating threads view via the message.
@@ -779,10 +779,10 @@ func TestApp_ThreadsViewActivation(t *testing.T) {
 		t.Fatalf("after activation view = %v, want ViewThreads", app.view)
 	}
 
-	// Switching to a channel returns to ViewChannels.
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "general"})
-	if app.view != ViewChannels {
-		t.Errorf("after ChannelSelectedMsg view = %v, want ViewChannels", app.view)
+	// Switching to a room returns to ViewRooms.
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "general"})
+	if app.view != ViewRooms {
+		t.Errorf("after RoomSelectedMsg view = %v, want ViewRooms", app.view)
 	}
 }
 
@@ -800,14 +800,14 @@ func TestApp_ClickOnThreadInThreadsViewOpensIt(t *testing.T) {
 
 	fetchedCh := ""
 	fetchedTS := ""
-	a.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
-		fetchedCh = string(channelID)
+	a.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
+		fetchedCh = string(roomID)
 		fetchedTS = string(threadTS)
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
 	summaries := []cache.ThreadSummary{
-		{ChannelID: "C_A", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "alpha"},
-		{ChannelID: "C_B", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "bravo"},
+		{RoomID: "C_A", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "alpha"},
+		{RoomID: "C_B", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "bravo"},
 	}
 	// SubscriptionsAvailable=true so the banner row isn't reserved
 	// above the list, keeping the row math simple.
@@ -841,44 +841,44 @@ func TestApp_ClickOnThreadInThreadsViewOpensIt(t *testing.T) {
 	if fetchedCh != "C_B" || fetchedTS != "2.0" {
 		t.Errorf("click fetched (ch=%q, ts=%q); want (C_B, 2.0)", fetchedCh, fetchedTS)
 	}
-	if a.threadPanel.ChannelID() != "C_B" || a.threadPanel.ThreadTS() != "2.0" {
+	if a.threadPanel.RoomID() != "C_B" || a.threadPanel.ThreadTS() != "2.0" {
 		t.Errorf("thread panel opened (ch=%q, ts=%q); want (C_B, 2.0)",
-			a.threadPanel.ChannelID(), a.threadPanel.ThreadTS())
+			a.threadPanel.RoomID(), a.threadPanel.ThreadTS())
 	}
 }
 
 // TestApp_HandleEnterInThreadsViewOpensSelectedThread guards Bug A:
 // while the user is in the threads-list view, pressing Enter must
 // open the thread highlighted in `threadsView`, NOT the message
-// highlighted in the (hidden) channel messages pane. The threads view
+// highlighted in the (hidden) room messages pane. The threads view
 // runs with focusedPanel == PanelMessages — without an explicit
 // `view == ViewThreads` branch in handleEnter, the PanelMessages
 // block fell through to messagepane.SelectedMessage() and opened
-// whatever was selected in the underlying channel.
+// whatever was selected in the underlying room.
 func TestApp_HandleEnterInThreadsViewOpensSelectedThread(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C_CHANNEL"
+	app.activeRoomID = "C_CHANNEL"
 
 	fetchedCh := ""
 	fetchedTS := ""
-	app.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
-		fetchedCh = string(channelID)
+	app.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
+		fetchedCh = string(roomID)
 		fetchedTS = string(threadTS)
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
 
-	// Seed the channel messages pane with a message highlighted at
+	// Seed the room messages pane with a message highlighted at
 	// index 0. This is the "wrong" target Enter used to open.
 	app.messagepane.SetMessages([]messages.MessageItem{
-		{TS: "9999.0", UserID: "U1", Text: "channel msg", ThreadTS: ""},
+		{TS: "9999.0", UserID: "U1", Text: "room msg", ThreadTS: ""},
 	})
 
 	// Seed the threads view with two summaries and select the SECOND
 	// one. This is what Enter must open.
 	summaries := []cache.ThreadSummary{
-		{ChannelID: "C_THREADA", ThreadTS: "1.0", ParentTS: "1.0"},
-		{ChannelID: "C_THREADB", ThreadTS: "2.0", ParentTS: "2.0"},
+		{RoomID: "C_THREADA", ThreadTS: "1.0", ParentTS: "1.0"},
+		{RoomID: "C_THREADB", ThreadTS: "2.0", ParentTS: "2.0"},
 	}
 	_, _ = app.Update(ThreadsListLoadedMsg{TeamID: "T1", Summaries: summaries})
 	app.threadsView.MoveDown() // select the second summary
@@ -905,15 +905,15 @@ func TestApp_HandleEnterInThreadsViewOpensSelectedThread(t *testing.T) {
 	}
 
 	if fetchedCh != "C_THREADB" || fetchedTS != "2.0" {
-		t.Fatalf("Enter in ViewThreads fetched (ch=%q, ts=%q); want (C_THREADB, 2.0). It is opening the wrong thread (likely the channel's selected message).",
+		t.Fatalf("Enter in ViewThreads fetched (ch=%q, ts=%q); want (C_THREADB, 2.0). It is opening the wrong thread (likely the room's selected message).",
 			fetchedCh, fetchedTS)
 	}
-	if app.threadPanel.ChannelID() != "C_THREADB" || app.threadPanel.ThreadTS() != "2.0" {
+	if app.threadPanel.RoomID() != "C_THREADB" || app.threadPanel.ThreadTS() != "2.0" {
 		t.Errorf("thread panel opened (ch=%q, ts=%q); want (C_THREADB, 2.0)",
-			app.threadPanel.ChannelID(), app.threadPanel.ThreadTS())
+			app.threadPanel.RoomID(), app.threadPanel.ThreadTS())
 	}
 	// Enter on a thread should also move keyboard focus into the
-	// thread pane, mirroring channel-pane Enter semantics ("enter
+	// thread pane, mirroring room-pane Enter semantics ("enter
 	// this thread to interact with it"). This distinguishes Enter
 	// from j/k which preserve PanelMessages focus for further list
 	// navigation.
@@ -926,13 +926,13 @@ func TestApp_OpenSelectedThreadDedups(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 	fetched := 0
-	app.setThreadFetcherForTest(func(channelID ids.ChannelID, threadTS ids.ThreadTS) core.Msg {
+	app.setThreadFetcherForTest(func(roomID ids.RoomID, threadTS ids.ThreadTS) core.Msg {
 		fetched++
 		return ThreadRepliesLoadedMsg{ThreadTS: string(threadTS), Replies: nil}
 	})
 	summaries := []cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0"},
-		{ChannelID: "C1", ThreadTS: "2.0"},
+		{RoomID: "C1", ThreadTS: "1.0"},
+		{RoomID: "C1", ThreadTS: "2.0"},
 	}
 	app.Update(ThreadsListLoadedMsg{TeamID: "T1", Summaries: summaries})
 	app.view = ViewThreads
@@ -972,13 +972,13 @@ func TestApp_WorkspaceSwitchResetsView(t *testing.T) {
 	app.view = ViewThreads
 	app.activeTeamID = "T1"
 	// Stash some summaries to confirm they're cleared.
-	app.threadsView.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "1.0", Unread: true}})
+	app.threadsView.SetSummaries([]cache.ThreadSummary{{RoomID: "C1", ThreadTS: "1.0", Unread: true}})
 	app.sidebar.SetThreadsUnreadCount(1)
 
-	app.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Channels: nil})
+	app.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Rooms: nil})
 
-	if app.view != ViewChannels {
-		t.Errorf("after workspace switch view = %v, want ViewChannels", app.view)
+	if app.view != ViewRooms {
+		t.Errorf("after workspace switch view = %v, want ViewRooms", app.view)
 	}
 	if app.threadsView.UnreadCount() != 0 {
 		t.Errorf("threadsView should be cleared on workspace switch")
@@ -1021,7 +1021,7 @@ func TestApp_NewThreadReplyTriggersDirtyMsg(t *testing.T) {
 
 	// A thread reply event should schedule a debounced dirty msg → fetch.
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS:       "2.0",
 			UserID:   "U2",
@@ -1064,7 +1064,7 @@ func TestApp_NewMessageWithoutThreadTSDoesNotTriggerDirty(t *testing.T) {
 
 	// Top-level message (no ThreadTS) should NOT schedule any dirty fetch.
 	_, cmd := app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS:     "1.0",
 			UserID: "U1",
@@ -1096,7 +1096,7 @@ func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 	// Simulate having activated the threads view with one summary, so
 	// the right thread panel is open.
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ParentText: "hi"},
+		{RoomID: "C1", ThreadTS: "1.0", ParentText: "hi"},
 	})
 	app.view = ViewThreads
 	app.threadVisible = true
@@ -1116,14 +1116,14 @@ func TestApp_InsertInThreadsViewFocusesThreadCompose(t *testing.T) {
 func TestApp_ThreadReplySentOptimisticallyAddsToThreadPanel(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	parent := messages.MessageItem{TS: "1700000000.000100"}
 	app.threadPanel.SetThread(parent, nil, "C1", "1700000000.000100")
 	app.threadVisible = true
 
 	app.Update(ThreadReplySentMsg{
-		ChannelID: "C1",
-		ThreadTS:  "1700000000.000100",
+		RoomID:   "C1",
+		ThreadTS: "1700000000.000100",
 		Message: messages.MessageItem{
 			TS:       "1700000050.000400",
 			UserID:   "USELF",
@@ -1148,15 +1148,15 @@ func TestApp_ThreadReplySentOptimisticallyAddsToThreadPanel(t *testing.T) {
 func TestSendThreadReply_InstantDisplay(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	parent := messages.MessageItem{TS: "1700000000.000100"}
 	app.threadPanel.SetThread(parent, nil, "C1", "1700000000.000100")
 	app.threadVisible = true
 
 	app.Update(SendThreadReplyMsg{
-		ChannelID: "C1",
-		ThreadTS:  "1700000000.000100",
-		Text:      "instant reply",
+		RoomID:   "C1",
+		ThreadTS: "1700000000.000100",
+		Text:     "instant reply",
 	})
 
 	if got := app.threadPanel.ReplyCount(); got != 1 {
@@ -1170,9 +1170,9 @@ func TestSendThreadReply_InstantDisplay(t *testing.T) {
 	}
 
 	app.Update(ThreadReplySentMsg{
-		ChannelID: "C1",
-		ThreadTS:  "1700000000.000100",
-		LocalTS:   localTS,
+		RoomID:   "C1",
+		ThreadTS: "1700000000.000100",
+		LocalTS:  localTS,
 		Message: messages.MessageItem{
 			TS: "1700000050.000400", UserID: "USELF", UserName: "you",
 			Text: "instant reply", ThreadTS: "1700000000.000100",
@@ -1190,15 +1190,15 @@ func TestSendThreadReply_InstantDisplay(t *testing.T) {
 func TestApp_NewMessageEchoOfSelfSentIsSkipped(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	parent := messages.MessageItem{TS: "1700000000.000100"}
 	app.threadPanel.SetThread(parent, nil, "C1", "1700000000.000100")
 	app.threadVisible = true
 
 	// Optimistic add via the HTTP-response path.
 	app.Update(ThreadReplySentMsg{
-		ChannelID: "C1",
-		ThreadTS:  "1700000000.000100",
+		RoomID:   "C1",
+		ThreadTS: "1700000000.000100",
 		Message: messages.MessageItem{
 			TS: "1700000050.000400", UserID: "USELF", Text: "hi",
 			ThreadTS: "1700000000.000100",
@@ -1210,7 +1210,7 @@ func TestApp_NewMessageEchoOfSelfSentIsSkipped(t *testing.T) {
 
 	// WS echo for the same TS must be ignored, not double-appended.
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000050.000400", UserID: "USELF", Text: "hi",
 			ThreadTS: "1700000000.000100",
@@ -1222,7 +1222,7 @@ func TestApp_NewMessageEchoOfSelfSentIsSkipped(t *testing.T) {
 
 	// A different TS (e.g. someone else's reply) should still be added.
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000060.000500", UserID: "U2", Text: "yo",
 			ThreadTS: "1700000000.000100",
@@ -1236,11 +1236,11 @@ func TestApp_NewMessageEchoOfSelfSentIsSkipped(t *testing.T) {
 func TestApp_MessageSentOptimisticallyAppendsToMessagepane(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	beforeVer := app.messagepane.Version()
 	app.Update(MessageSentMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000999.000001", UserID: "USELF", Text: "hello",
 		},
@@ -1283,12 +1283,12 @@ func TestApp_WorkspaceReadyAppliesPerWorkspaceTheme(t *testing.T) {
 func TestApp_DuplicateMessageEventDoesNotDoubleAppend(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// Simulate the race: WS echo arrives FIRST with text Matrix flattened
 	// (no \n, single line) — the user composed "Hello\nWorld".
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000999.000001", UserID: "USELF", Text: "Hello World",
 		},
@@ -1296,7 +1296,7 @@ func TestApp_DuplicateMessageEventDoesNotDoubleAppend(t *testing.T) {
 	// Then the HTTP-response optimistic path fires with the converted
 	// mrkdwn text that preserves the line break.
 	app.Update(MessageSentMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000999.000001", UserID: "USELF", Text: "Hello\nWorld",
 		},
@@ -1321,7 +1321,7 @@ func TestApp_DuplicateMessageEventDoesNotDoubleAppend(t *testing.T) {
 // selection navigation. This test pins that contract.
 func TestApp_HalfPageScrollMovesViewportNotSelection(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	// Populate messages so half-page has somewhere to go.
 	var items []messages.MessageItem
@@ -1364,8 +1364,8 @@ func TestApp_HalfPageScrollMovesViewportNotSelection(t *testing.T) {
 }
 
 // TestApp_SidebarHalfPageScrollMovesCursorWithViewport pins the vim
-// contract for ctrl+d/ctrl+u in the channel list: the viewport and the
-// cursor move together, so a new channel is selected and the next j/k
+// contract for ctrl+d/ctrl+u in the room list: the viewport and the
+// cursor move together, so a new room is selected and the next j/k
 // continues from it instead of jumping back to the row selected before
 // the scroll. (Contrast TestApp_HalfPageScrollMovesViewportNotSelection
 // for the messages pane, which keeps the wheel-style decoupling.)
@@ -1406,13 +1406,13 @@ func TestHandleConfirmMode_ConfirmReturnsCmd(t *testing.T) {
 
 func TestNewMessageMsg_EditedUpdatesInPlace(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserName: "alice", Text: "original"},
 	})
 
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS:       "1.0",
 			UserName: "alice",
@@ -1437,13 +1437,13 @@ func TestNewMessageMsg_EditedUpdatesInPlace(t *testing.T) {
 
 func TestNewMessageMsg_NotEditedStillAppends(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", Text: "first"},
 	})
 
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS:   "2.0",
 			Text: "second",
@@ -1462,13 +1462,13 @@ func TestNewMessageMsg_NotEditedStillAppends(t *testing.T) {
 
 func TestWSMessageDeletedMsg_RemovesFromMessagePane(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", Text: "a"},
 		{TS: "2.0", Text: "b"},
 	})
 
-	app.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "2.0"})
+	app.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "2.0"})
 
 	msgs := app.messagepane.Messages()
 	if len(msgs) != 1 || msgs[0].TS != "1.0" {
@@ -1478,7 +1478,7 @@ func TestWSMessageDeletedMsg_RemovesFromMessagePane(t *testing.T) {
 
 func TestWSMessageDeletedMsg_ClosesThreadIfParentDeleted(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	parent := messages.MessageItem{TS: "P1", Text: "parent"}
 	app.messagepane.SetMessages([]messages.MessageItem{parent})
 	app.threadPanel.SetThread(parent, []messages.MessageItem{
@@ -1486,7 +1486,7 @@ func TestWSMessageDeletedMsg_ClosesThreadIfParentDeleted(t *testing.T) {
 	}, "C1", "P1")
 	app.threadVisible = true
 
-	app.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "P1"})
+	app.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "P1"})
 
 	if app.threadVisible {
 		t.Error("thread panel should be closed after parent deletion")
@@ -1495,7 +1495,7 @@ func TestWSMessageDeletedMsg_ClosesThreadIfParentDeleted(t *testing.T) {
 
 func TestBeginEditOfSelected_NotOwned_ToastsAndNoOps(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_OTHER", Text: "not mine"},
@@ -1517,7 +1517,7 @@ func TestBeginEditOfSelected_NotOwned_ToastsAndNoOps(t *testing.T) {
 
 func TestBeginEditOfSelected_Own_EntersEditMode(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "my message"},
@@ -1542,10 +1542,10 @@ func TestBeginEditOfSelected_Own_EntersEditMode(t *testing.T) {
 
 // The message text carries Matrix's <#CID> form; the box shows the
 // #name a person types, which TranslateMentionsForSend turns back.
-func TestBeginEditOfSelected_ShowsChannelMentionByName(t *testing.T) {
+func TestBeginEditOfSelected_ShowsRoomMentionByName(t *testing.T) {
 	app := newTestApp(t,
-		withActiveChannel("C1"),
-		withChannels(sidebar.ChannelItem{ID: "CUJL4QPU0", Name: "general", Type: "channel"}),
+		withActiveRoom("C1"),
+		withRooms(sidebar.RoomItem{ID: "CUJL4QPU0", Name: "general", Type: "room"}),
 		withMessages(messages.MessageItem{TS: "1.0", UserID: "U_ME", Text: "see <#CUJL4QPU0>"}),
 	)
 	app.SetCurrentUserID("U_ME")
@@ -1560,7 +1560,7 @@ func TestBeginEditOfSelected_ShowsChannelMentionByName(t *testing.T) {
 
 func TestBeginEditOfSelected_StashesAndRestoresDraft(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "my message"},
@@ -1588,7 +1588,7 @@ func TestBeginEditOfSelected_StashesAndRestoresDraft(t *testing.T) {
 func TestSubmitEdit_EmptyText_ReturnsEmptyToast(t *testing.T) {
 	app := NewApp()
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
 
@@ -1605,7 +1605,7 @@ func TestSubmitEdit_EmptyText_ReturnsEmptyToast(t *testing.T) {
 func TestSubmitEdit_NonEmptyText_EmitsEditMessageMsg(t *testing.T) {
 	app := NewApp()
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
 
@@ -1618,7 +1618,7 @@ func TestSubmitEdit_NonEmptyText_EmitsEditMessageMsg(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected EditMessageMsg, got %T", res)
 	}
-	if em.ChannelID != "C1" || em.TS != "1.0" || em.NewText != "hello" {
+	if em.RoomID != "C1" || em.TS != "1.0" || em.NewText != "hello" {
 		t.Errorf("unexpected edit msg: %+v", em)
 	}
 }
@@ -1626,20 +1626,20 @@ func TestSubmitEdit_NonEmptyText_EmitsEditMessageMsg(t *testing.T) {
 func TestMessageEditedMsg_ExitsEditMode(t *testing.T) {
 	app := NewApp()
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
 
-	app.Update(MessageEditedMsg{ChannelID: "C1", TS: "1.0", Err: nil})
+	app.Update(MessageEditedMsg{RoomID: "C1", TS: "1.0", Err: nil})
 
 	if app.editing.active {
 		t.Error("expected editing.active=false after success")
 	}
 }
 
-func TestChannelSwitchCancelsEdit(t *testing.T) {
+func TestRoomSwitchCancelsEdit(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "my msg"},
@@ -1650,16 +1650,16 @@ func TestChannelSwitchCancelsEdit(t *testing.T) {
 	if !app.editing.active {
 		t.Fatal("setup: edit should be active")
 	}
-	app.Update(ChannelSelectedMsg{ID: "C2"})
+	app.Update(RoomSelectedMsg{ID: "C2"})
 	if app.editing.active {
-		t.Error("channel switch should cancel edit")
+		t.Error("room switch should cancel edit")
 	}
 }
 
 func TestSubmitEdit_EmptyText_KeepsEditModeOpen(t *testing.T) {
 	app := NewApp()
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
 
@@ -1678,12 +1678,12 @@ func TestMessageEditedMsg_StaleResultDoesNotClobberCurrentEdit(t *testing.T) {
 	app := NewApp()
 	// A different edit is currently in progress.
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "2.0"
 	app.editing.panel = PanelMessages
 
 	// Stale result for a DIFFERENT TS arrives.
-	app.Update(MessageEditedMsg{ChannelID: "C1", TS: "1.0", Err: nil})
+	app.Update(MessageEditedMsg{RoomID: "C1", TS: "1.0", Err: nil})
 
 	if !app.editing.active {
 		t.Error("current edit should not be cancelled by stale result for different TS")
@@ -1696,7 +1696,7 @@ func TestMessageEditedMsg_StaleResultDoesNotClobberCurrentEdit(t *testing.T) {
 func TestSubmitEdit_ThreadPanel_EmitsEditMessageMsg(t *testing.T) {
 	app := NewApp()
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "R1"
 	app.editing.panel = PanelThread
 
@@ -1709,14 +1709,14 @@ func TestSubmitEdit_ThreadPanel_EmitsEditMessageMsg(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected EditMessageMsg, got %T", res)
 	}
-	if em.ChannelID != "C1" || em.TS != "R1" || em.NewText != "hello thread" {
+	if em.RoomID != "C1" || em.TS != "R1" || em.NewText != "hello thread" {
 		t.Errorf("unexpected edit msg: %+v", em)
 	}
 }
 
 func TestBeginDeleteOfSelected_NotOwned_ToastsAndNoOps(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_OTHER", Text: "not mine"},
@@ -1738,7 +1738,7 @@ func TestBeginDeleteOfSelected_NotOwned_ToastsAndNoOps(t *testing.T) {
 
 func TestBeginDeleteOfSelected_Own_OpensPrompt(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "hi"},
@@ -1759,7 +1759,7 @@ func TestBeginDeleteOfSelected_Own_OpensPrompt(t *testing.T) {
 
 func TestBeginDeleteOfSelected_ConfirmEmitsDeleteMessageMsg(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "hi"},
@@ -1777,7 +1777,7 @@ func TestBeginDeleteOfSelected_ConfirmEmitsDeleteMessageMsg(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected DeleteMessageMsg, got %T", res)
 	}
-	if dm.ChannelID != "C1" || dm.TS != "1.0" {
+	if dm.RoomID != "C1" || dm.TS != "1.0" {
 		t.Errorf("unexpected delete msg: %+v", dm)
 	}
 	if app.confirmPrompt.IsVisible() {
@@ -1790,7 +1790,7 @@ func TestBeginDeleteOfSelected_ConfirmEmitsDeleteMessageMsg(t *testing.T) {
 
 func TestBeginDeleteOfSelected_CancelDoesNotEmit(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "hi"},
@@ -1831,7 +1831,7 @@ func TestBeginDeleteOfSelected_ThreadPane_OpensPrompt(t *testing.T) {
 
 func TestWSMessageDeletedMsg_CancelsEditIfMessageBeingEdited(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_ME", Text: "my message"},
@@ -1843,40 +1843,40 @@ func TestWSMessageDeletedMsg_CancelsEditIfMessageBeingEdited(t *testing.T) {
 	}
 
 	// Another client deletes the message we're editing.
-	app.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "1.0"})
+	app.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "1.0"})
 
 	if app.editing.active {
 		t.Error("edit should be cancelled when the edited message is WS-deleted")
 	}
 }
 
-func TestWSMessageDeletedMsg_IgnoresOtherChannel(t *testing.T) {
+func TestWSMessageDeletedMsg_IgnoresOtherRoom(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", Text: "in C1"},
 	})
 
-	// A delete for a TS in a DIFFERENT channel should not touch our pane.
-	app.Update(WSMessageDeletedMsg{ChannelID: "C_OTHER", TS: "1.0"})
+	// A delete for a TS in a DIFFERENT room should not touch our pane.
+	app.Update(WSMessageDeletedMsg{RoomID: "C_OTHER", TS: "1.0"})
 
 	if len(app.messagepane.Messages()) != 1 {
-		t.Errorf("messages pane should be unchanged for delete in another channel, got %d", len(app.messagepane.Messages()))
+		t.Errorf("messages pane should be unchanged for delete in another room, got %d", len(app.messagepane.Messages()))
 	}
 }
 
-func TestNewMessageMsg_EditedIgnoresOtherChannel(t *testing.T) {
+func TestNewMessageMsg_EditedIgnoresOtherRoom(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", Text: "in C1"},
 	})
 
 	app.Update(NewMessageMsg{
-		ChannelID: "C_OTHER",
+		RoomID: "C_OTHER",
 		Message: messages.MessageItem{
 			TS:       "1.0", // coincidentally same TS
-			Text:     "edit from other channel",
+			Text:     "edit from other room",
 			IsEdited: true,
 		},
 		Changed: true,
@@ -1884,7 +1884,7 @@ func TestNewMessageMsg_EditedIgnoresOtherChannel(t *testing.T) {
 
 	msgs := app.messagepane.Messages()
 	if len(msgs) != 1 || msgs[0].Text != "in C1" {
-		t.Errorf("messages pane should not be touched by edit in another channel; got %+v", msgs)
+		t.Errorf("messages pane should not be touched by edit in another room; got %+v", msgs)
 	}
 }
 
@@ -1905,7 +1905,7 @@ func fakeClipboard(image, text []byte) func(clipboard.Format) []byte {
 func TestSmartPaste_ImagePresent_AttachesToCompose(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	pngBytes := []byte("\x89PNG\r\n\x1a\nfake")
@@ -1931,7 +1931,7 @@ func TestSmartPaste_ImagePresent_AttachesToCompose(t *testing.T) {
 func TestSmartPaste_ImageTooLarge_Refuses(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	huge := make([]byte, 11*1024*1024)
@@ -1953,7 +1953,7 @@ func TestSmartPaste_FilePathPresent_AttachesByPath(t *testing.T) {
 
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.setClipboardReaderForTest(fakeClipboard(nil, []byte(path)))
@@ -1976,7 +1976,7 @@ func TestSmartPaste_FilePathPresent_AttachesByPath(t *testing.T) {
 func TestSmartPaste_NoImage_NoValidPath_FallsThroughToText(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.setClipboardReaderForTest(fakeClipboard(nil, []byte("just some text")))
@@ -1995,7 +1995,7 @@ func TestSmartPaste_NoImage_NoValidPath_FallsThroughToText(t *testing.T) {
 func TestSmartPaste_ClipboardUnavailable_NoOp(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(false)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	pngBytes := []byte("\x89PNGfake")
@@ -2011,7 +2011,7 @@ func TestSmartPaste_ClipboardUnavailable_NoOp(t *testing.T) {
 func TestSmartPaste_ThreadPane_AttachesToThreadCompose(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadPanel.SetThread(messages.MessageItem{TS: "P1"}, nil, "C1", "P1")
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
@@ -2024,13 +2024,13 @@ func TestSmartPaste_ThreadPane_AttachesToThreadCompose(t *testing.T) {
 		t.Errorf("expected attachment on threadCompose, got %d", len(app.threadCompose.Attachments()))
 	}
 	if len(app.compose.Attachments()) != 0 {
-		t.Errorf("expected no attachment on channel compose, got %d", len(app.compose.Attachments()))
+		t.Errorf("expected no attachment on room compose, got %d", len(app.compose.Attachments()))
 	}
 }
 
 func TestSubmitWithAttachments_InvokesUploaderAndSetsUploading(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	app.compose.AddAttachment(core.PendingAttachment{
@@ -2039,7 +2039,7 @@ func TestSubmitWithAttachments_InvokesUploaderAndSetsUploading(t *testing.T) {
 	app.compose.SetValue("look")
 	// Set a no-op uploader so the cmd doesn't error out — we just want to
 	// observe state changes (uploading flag, that an attempt was made).
-	app.setUploaderForTest(func(channelID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
+	app.setUploaderForTest(func(roomID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
 		return func() tea.Msg { return UploadResultMsg{Err: nil} }
 	})
 
@@ -2054,14 +2054,14 @@ func TestSubmitWithAttachments_InvokesUploaderAndSetsUploading(t *testing.T) {
 
 func TestSubmitWithAttachments_RefusesDuringEdit(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.compose.AddAttachment(core.PendingAttachment{Filename: "a.png", Size: 1})
 	app.editing.active = true
-	app.editing.channelID = "C1"
+	app.editing.roomID = "C1"
 	app.editing.ts = "1.0"
 	app.editing.panel = PanelMessages
-	app.setUploaderForTest(func(channelID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
+	app.setUploaderForTest(func(roomID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd {
 		return func() tea.Msg { return UploadResultMsg{Err: nil} }
 	})
 
@@ -2130,15 +2130,15 @@ func TestEscDuringUpload_RefusedWithToast(t *testing.T) {
 	}
 }
 
-func TestChannelSwitchDuringUpload_Refused(t *testing.T) {
+func TestRoomSwitchDuringUpload_Refused(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.compose.SetUploading(true)
 
-	app.Update(ChannelSelectedMsg{ID: "C2"})
+	app.Update(RoomSelectedMsg{ID: "C2"})
 
-	if app.activeChannelID != "C1" {
-		t.Errorf("expected activeChannelID preserved during upload, got %q", app.activeChannelID)
+	if app.activeRoomID != "C1" {
+		t.Errorf("expected activeRoomID preserved during upload, got %q", app.activeRoomID)
 	}
 	if !app.compose.Uploading() {
 		t.Error("expected upload still in flight")
@@ -2150,7 +2150,7 @@ func TestChannelSwitchDuringUpload_Refused(t *testing.T) {
 func TestPasteMsg_ImagePresent_AttachesToCompose(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	pngBytes := []byte("\x89PNG\r\n\x1a\nfake")
@@ -2183,7 +2183,7 @@ func TestPasteMsg_FilePathInPayload_AttachesByPath(t *testing.T) {
 	}
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	// No image on clipboard; bracketed paste delivers the path as text.
@@ -2204,7 +2204,7 @@ func TestPasteMsg_FilePathInPayload_AttachesByPath(t *testing.T) {
 func TestPasteMsg_PlainText_FallsThroughToTextarea(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(true)
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	// In insert mode the compose is focused; mirror that for the test
@@ -2228,7 +2228,7 @@ func TestPasteMsg_PlainText_FallsThroughToTextarea(t *testing.T) {
 func TestPasteMsg_ClipboardUnavailable_FallsThroughToTextarea(t *testing.T) {
 	app := NewApp()
 	app.SetClipboardAvailable(false) // headless / clipboard.Init failed
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	_ = app.compose.Focus()
@@ -2247,7 +2247,7 @@ func TestPasteMsg_ClipboardUnavailable_FallsThroughToTextarea(t *testing.T) {
 
 func TestHandleInsertMode_CtrlU_ClearsCompose(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	_ = app.compose.Focus()
@@ -2266,7 +2266,7 @@ func TestHandleInsertMode_CtrlU_ClearsCompose(t *testing.T) {
 
 func TestHandleInsertMode_Up_OnFirstLine_JumpsToStart(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	_ = app.compose.Focus()
@@ -2287,7 +2287,7 @@ func TestHandleInsertMode_Up_OnFirstLine_JumpsToStart(t *testing.T) {
 
 func TestHandleInsertMode_Down_OnLastLine_JumpsToEnd(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	_ = app.compose.Focus()
@@ -2315,7 +2315,7 @@ func TestHandleInsertMode_Down_OnLastLine_JumpsToEnd(t *testing.T) {
 
 func TestHandleInsertMode_Up_OnSecondLine_ForwardsToTextarea(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	app.SetMode(ModeInsert)
 	_ = app.compose.Focus()
@@ -2389,7 +2389,7 @@ func TestNormalMode_LowercaseQ_ClosesThreadWhenOpen(t *testing.T) {
 	// vim's habit of using `q` to close ephemeral windows. When the
 	// thread panel is open, q closes it.
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.threadPanel.SetThread(messages.MessageItem{TS: "P1"}, nil, "C1", "P1")
 	app.threadVisible = true
 	app.focusedPanel = PanelThread
@@ -2488,7 +2488,7 @@ func TestPreviewOverlay_EnterClosesAndReturnsCmd(t *testing.T) {
 // sidebar selection) and verifying no observable state change.
 func TestPreviewOverlay_OtherKeysSwallowed(t *testing.T) {
 	app := NewApp()
-	app.sidebar.SetItems([]sidebar.ChannelItem{
+	app.sidebar.SetItems([]sidebar.RoomItem{
 		{ID: "C1", Name: "a"},
 		{ID: "C2", Name: "b"},
 	})
@@ -2523,7 +2523,7 @@ func TestPreviewOverlay_OtherKeysSwallowed(t *testing.T) {
 
 func TestMarkUnreadOfSelected_NoSelection_NoOp(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
 	// no messages loaded → no selection
 
@@ -2533,9 +2533,9 @@ func TestMarkUnreadOfSelected_NoSelection_NoOp(t *testing.T) {
 	}
 }
 
-func TestMarkUnreadOfSelected_ChannelPane_EmitsMarkUnreadMsg(t *testing.T) {
+func TestMarkUnreadOfSelected_RoomPane_EmitsMarkUnreadMsg(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.SetCurrentUserID("U_ME")
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_OTHER", Text: "first"},
@@ -2557,11 +2557,11 @@ func TestMarkUnreadOfSelected_ChannelPane_EmitsMarkUnreadMsg(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected MarkUnreadMsg, got %T", res)
 	}
-	if mu.ChannelID != "C1" {
-		t.Errorf("ChannelID: got %q", mu.ChannelID)
+	if mu.RoomID != "C1" {
+		t.Errorf("RoomID: got %q", mu.RoomID)
 	}
 	if mu.ThreadTS != "" {
-		t.Errorf("ThreadTS: expected empty for channel-pane mark, got %q", mu.ThreadTS)
+		t.Errorf("ThreadTS: expected empty for room-pane mark, got %q", mu.ThreadTS)
 	}
 	if mu.BoundaryTS != "2.0" {
 		t.Errorf("BoundaryTS: expected '2.0' (msg before selected), got %q", mu.BoundaryTS)
@@ -2573,7 +2573,7 @@ func TestMarkUnreadOfSelected_ChannelPane_EmitsMarkUnreadMsg(t *testing.T) {
 
 func TestMarkUnreadOfSelected_OldestMessage_BoundaryIsZero(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U_OTHER", Text: "first (selected)"},
 		{TS: "2.0", UserID: "U_OTHER", Text: "second"},
@@ -2617,8 +2617,8 @@ func TestMarkUnreadOfSelected_ThreadPane_EmitsThreadMarkUnread(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected MarkUnreadMsg, got %T", res)
 	}
-	if mu.ChannelID != "C1" || mu.ThreadTS != "P1" {
-		t.Errorf("got channel=%q thread=%q", mu.ChannelID, mu.ThreadTS)
+	if mu.RoomID != "C1" || mu.ThreadTS != "P1" {
+		t.Errorf("got room=%q thread=%q", mu.RoomID, mu.ThreadTS)
 	}
 	if mu.BoundaryTS != "R1" {
 		t.Errorf("BoundaryTS: expected 'R1', got %q", mu.BoundaryTS)
@@ -2675,11 +2675,11 @@ func cmdContainsMsgType(cmd tea.Cmd, want any) bool {
 	return false
 }
 
-func TestMessageMarkedUnreadMsg_ChannelLevel_UpdatesPaneSidebarAndToasts(t *testing.T) {
+func TestMessageMarkedUnreadMsg_RoomLevel_UpdatesPaneSidebarAndToasts(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
-	app.sidebar.SetItems([]sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Section: "Channels"},
+	app.activeRoomID = "C1"
+	app.sidebar.SetItems([]sidebar.RoomItem{
+		{ID: "C1", Name: "general", Section: "Rooms"},
 	})
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U1", Text: "first"},
@@ -2695,7 +2695,7 @@ func TestMessageMarkedUnreadMsg_ChannelLevel_UpdatesPaneSidebarAndToasts(t *test
 	verBefore := app.sidebar.Version()
 
 	_, cmd := app.Update(MessageMarkedUnreadMsg{
-		ChannelID:   "C1",
+		RoomID:      "C1",
 		ThreadTS:    "",
 		BoundaryTS:  "1.0",
 		UnreadCount: 2,
@@ -2717,13 +2717,13 @@ func TestMessageMarkedUnreadMsg_ChannelLevel_UpdatesPaneSidebarAndToasts(t *test
 
 	// Sidebar was invalidated so the next View() will re-read the DB.
 	if app.sidebar.Version() == verBefore {
-		t.Errorf("expected sidebar.Version() to bump after channel mark, stayed at %d", verBefore)
+		t.Errorf("expected sidebar.Version() to bump after room mark, stayed at %d", verBefore)
 	}
 }
 
 func TestMessageMarkedUnreadMsg_Error_ToastsFailureNoStateChange(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U1", Text: "first"},
 		{TS: "2.0", UserID: "U1", Text: "second"},
@@ -2731,7 +2731,7 @@ func TestMessageMarkedUnreadMsg_Error_ToastsFailureNoStateChange(t *testing.T) {
 	prevLastRead := app.messagepane.LastReadTS()
 
 	_, cmd := app.Update(MessageMarkedUnreadMsg{
-		ChannelID:  "C1",
+		RoomID:     "C1",
 		BoundaryTS: "0",
 		Err:        errors.New("boom"),
 	})
@@ -2783,11 +2783,11 @@ func extractMarkUnreadFailedReason(cmd tea.Cmd) string {
 	return ""
 }
 
-func TestChannelMarkedRemoteMsg_UpdatesPaneAndSidebarSilently(t *testing.T) {
+func TestRoomMarkedRemoteMsg_UpdatesPaneAndSidebarSilently(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
-	app.sidebar.SetItems([]sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Section: "Channels"},
+	app.activeRoomID = "C1"
+	app.sidebar.SetItems([]sidebar.RoomItem{
+		{ID: "C1", Name: "general", Section: "Rooms"},
 	})
 	app.messagepane.SetMessages([]messages.MessageItem{
 		{TS: "1.0", UserID: "U1", Text: "first"},
@@ -2798,8 +2798,8 @@ func TestChannelMarkedRemoteMsg_UpdatesPaneAndSidebarSilently(t *testing.T) {
 	// flips sidebar.version; the next View() re-reads the DB.
 	verBefore := app.sidebar.Version()
 
-	_, cmd := app.Update(ChannelMarkedRemoteMsg{
-		ChannelID:   "C1",
+	_, cmd := app.Update(RoomMarkedRemoteMsg{
+		RoomID:      "C1",
 		TS:          "1.0",
 		UnreadCount: 1,
 	})
@@ -2813,45 +2813,45 @@ func TestChannelMarkedRemoteMsg_UpdatesPaneAndSidebarSilently(t *testing.T) {
 		t.Errorf("messagepane lastReadTS: got %q", got)
 	}
 	if app.sidebar.Version() == verBefore {
-		t.Errorf("expected sidebar.Version() to bump after remote channel mark, stayed at %d", verBefore)
+		t.Errorf("expected sidebar.Version() to bump after remote room mark, stayed at %d", verBefore)
 	}
 }
 
-func TestChannelMarkedRemoteMsg_InactiveChannel_OnlyUpdatesSidebar(t *testing.T) {
+func TestRoomMarkedRemoteMsg_InactiveRoom_OnlyUpdatesSidebar(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C_OTHER"
-	app.sidebar.SetItems([]sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Section: "Channels"},
-		{ID: "C_OTHER", Name: "elsewhere", Section: "Channels"},
+	app.activeRoomID = "C_OTHER"
+	app.sidebar.SetItems([]sidebar.RoomItem{
+		{ID: "C1", Name: "general", Section: "Rooms"},
+		{ID: "C_OTHER", Name: "elsewhere", Section: "Rooms"},
 	})
 	prevLastRead := app.messagepane.LastReadTS()
 	verBefore := app.sidebar.Version()
 
-	_, _ = app.Update(ChannelMarkedRemoteMsg{
-		ChannelID: "C1", TS: "1.0", UnreadCount: 3,
+	_, _ = app.Update(RoomMarkedRemoteMsg{
+		RoomID: "C1", TS: "1.0", UnreadCount: 3,
 	})
 
 	// messages pane (showing C_OTHER) is untouched.
 	if app.messagepane.LastReadTS() != prevLastRead {
-		t.Error("messagepane should be untouched when remote event is for non-active channel")
+		t.Error("messagepane should be untouched when remote event is for non-active room")
 	}
 	// Sidebar still receives the invalidate signal so the next render
 	// reflects the new DB state for C1.
 	if app.sidebar.Version() == verBefore {
-		t.Errorf("expected sidebar.Version() to bump after remote channel mark, stayed at %d", verBefore)
+		t.Errorf("expected sidebar.Version() to bump after remote room mark, stayed at %d", verBefore)
 	}
 }
 
 func TestThreadMarkedRemoteMsg_CursorBehindLatestFlipsRowUnread(t *testing.T) {
 	app := NewApp()
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
 	})
 
 	_, cmd := app.Update(ThreadMarkedRemoteMsg{
-		ChannelID: "C1",
-		ThreadTS:  "P1",
-		LastRead:  "4.000000",
+		RoomID:   "C1",
+		ThreadTS: "P1",
+		LastRead: "4.000000",
 	})
 
 	if cmd != nil && cmdContainsMsgType(cmd, statusbar.MarkedUnreadMsg{}) {
@@ -2875,11 +2875,11 @@ func TestThreadMarkedRemoteMsg_CursorBehindLatestFlipsRowUnread(t *testing.T) {
 func TestThreadMarkedRemoteMsg_CursorAtLatestClearsRow(t *testing.T) {
 	app := NewApp()
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
 	_, _ = app.Update(ThreadMarkedRemoteMsg{
-		ChannelID: "C1", ThreadTS: "P1", LastRead: "5.000000",
+		RoomID: "C1", ThreadTS: "P1", LastRead: "5.000000",
 	})
 
 	found := false
@@ -2911,7 +2911,7 @@ func TestThreadMarkedRemoteMsg_MovesOpenPanelBoundaryToCursor(t *testing.T) {
 	app.threadVisible = true
 
 	_, _ = app.Update(ThreadMarkedRemoteMsg{
-		ChannelID: "C1", ThreadTS: "P1", LastRead: "R1",
+		RoomID: "C1", ThreadTS: "P1", LastRead: "R1",
 	})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
@@ -2939,10 +2939,10 @@ func TestThreadMarkedLocalMsg_LeavesOpenPanelBoundaryInPlace(t *testing.T) {
 	app.threadVisible = true
 	app.threadPanel.SetLastReadTS("R1")
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "R2", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "R2", Unread: true},
 	})
 
-	_, _ = app.Update(ThreadMarkedLocalMsg{ChannelID: "C1", ThreadTS: "P1", TS: "R2"})
+	_, _ = app.Update(ThreadMarkedLocalMsg{RoomID: "C1", ThreadTS: "P1", TS: "R2"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Errorf("thread panel unreadBoundary = %q, want the pre-open snapshot R1 held", got)
@@ -2986,13 +2986,13 @@ func issueThreadMarkOnOpen(t *testing.T, app *App) ThreadMarkedLocalMsg {
 	t.Helper()
 	var marked []string
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		Mark: func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
-			marked = append(marked, string(channelID)+"/"+string(threadTS)+"/"+string(ts))
+		Mark: func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+			marked = append(marked, string(roomID)+"/"+string(threadTS)+"/"+string(ts))
 			return func() core.Msg {
 				return ThreadMarkedLocalMsg{
-					ChannelID: string(channelID),
-					ThreadTS:  string(threadTS),
-					TS:        string(ts),
+					RoomID:   string(roomID),
+					ThreadTS: string(threadTS),
+					TS:       string(ts),
 				}
 			}
 		},
@@ -3036,11 +3036,11 @@ func TestThreadMarkedRemoteMsg_SelfEchoHoldsPanelBoundary(t *testing.T) {
 	// vacuously off work the issue and local arms already did: this
 	// stands in for a threads-list refresh landing before the echo.
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "R2", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "R2", Unread: true},
 	})
 
 	// Matrix's echo of that same mark.
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R2"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Errorf("thread panel unreadBoundary = %q, want the pre-open snapshot R1 held against mtx's own echo", got)
@@ -3070,7 +3070,7 @@ func TestThreadMarkedRemoteMsg_SelfEchoBeforeLocalMsgStillHoldsBoundary(t *testi
 	local := issueThreadMarkOnOpen(t, app)
 
 	// Echo first, before the mark call has even returned.
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R2"})
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Fatalf("unreadBoundary = %q, want R1: an echo that beats the HTTP response is still mtx's own mark", got)
 	}
@@ -3089,9 +3089,9 @@ func TestThreadMarkedRemoteMsg_SelfEchoBeforeLocalMsgStillHoldsBoundary(t *testi
 func TestThreadMarkedRemoteMsg_ForeignMarkStillMovesBoundary(t *testing.T) {
 	app := threadPanelOnR1R2(t)
 	app.threadPanel.SetLastReadTS("P1")
-	app.selfThreadMarks.record(selfMarkKey{channelID: "C1", threadTS: "P1", ts: "R2"})
+	app.selfThreadMarks.record(selfMarkKey{roomID: "C1", threadTS: "P1", ts: "R2"})
 
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R1"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R1"})
 
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Errorf("thread panel unreadBoundary = %q, want R1: a mark mtx never issued must move the landmark", got)
@@ -3106,12 +3106,12 @@ func TestThreadMarkedRemoteMsg_SelfEchoSuppressionIsConsumedOnce(t *testing.T) {
 	local := issueThreadMarkOnOpen(t, app)
 	_, _ = app.Update(local)
 
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R2"})
 	if got := app.threadPanel.LastReadTS(); got != "R1" {
 		t.Fatalf("first echo: unreadBoundary = %q, want R1 held", got)
 	}
 
-	_, _ = app.Update(ThreadMarkedRemoteMsg{ChannelID: "C1", ThreadTS: "P1", LastRead: "R2"})
+	_, _ = app.Update(ThreadMarkedRemoteMsg{RoomID: "C1", ThreadTS: "P1", LastRead: "R2"})
 	if got := app.threadPanel.LastReadTS(); got != "R2" {
 		t.Errorf("second echo: unreadBoundary = %q, want R2 — the record is consumed by the first echo", got)
 	}
@@ -3123,12 +3123,12 @@ func TestThreadMarkedRemoteMsg_SelfEchoSuppressionIsConsumedOnce(t *testing.T) {
 func TestThreadMarkedRemoteMsg_SelfReplyDoesNotReFlagUnread(t *testing.T) {
 	app := NewApp()
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "7.000000", Unread: false},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "7.000000", Unread: false},
 	})
 
 	// Matrix's echo after our own reply: cursor caught up to our reply.
 	_, _ = app.Update(ThreadMarkedRemoteMsg{
-		ChannelID: "C1", ThreadTS: "P1", LastRead: "7.000000",
+		RoomID: "C1", ThreadTS: "P1", LastRead: "7.000000",
 	})
 
 	found := false
@@ -3149,17 +3149,17 @@ func TestThreadMarkedRemoteMsg_SelfReplyDoesNotReFlagUnread(t *testing.T) {
 func TestConversationOpenedMsg_SidebarReceivesItemAndUnread(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.sidebar.SetItems([]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
+	app.sidebar.SetItems([]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}})
 
 	// Simulate Matrix pushing an mpim_open for a previously-unknown mpdm.
 	app.Update(ConversationOpenedMsg{
 		TeamID: "T1",
-		Item: sidebar.ChannelItem{
+		Item: sidebar.RoomItem{
 			ID:   "G1",
 			Name: "alice, bob",
 			Type: "group_dm",
 		},
-		FinderItem: core.ChannelFinderItem{
+		FinderItem: core.RoomFinderItem{
 			ID:     "G1",
 			Name:   "alice, bob",
 			Type:   "group_dm",
@@ -3169,7 +3169,7 @@ func TestConversationOpenedMsg_SidebarReceivesItemAndUnread(t *testing.T) {
 
 	// Capture sidebar version so we can verify the inbound NewMessageMsg
 	// invalidates the render cache. After the read-state sync rewrite,
-	// the App layer no longer mutates a per-channel UnreadCount on the
+	// the App layer no longer mutates a per-room UnreadCount on the
 	// sidebar — the DB write happens in the WS handler (OnMessage), and
 	// App.Update merely invalidates the sidebar so the next render
 	// re-reads has_unread from the DB.
@@ -3177,8 +3177,8 @@ func TestConversationOpenedMsg_SidebarReceivesItemAndUnread(t *testing.T) {
 
 	// Then a message arrives for that mpdm while the user is elsewhere.
 	app.Update(NewMessageMsg{
-		ChannelID: "G1",
-		Message:   messages.MessageItem{TS: "1700000001.000000", UserID: "U2", Text: "hi"},
+		RoomID:  "G1",
+		Message: messages.MessageItem{TS: "1700000001.000000", UserID: "U2", Text: "hi"},
 	})
 
 	// G1 must be present in the sidebar (from the ConversationOpenedMsg)
@@ -3193,32 +3193,32 @@ func TestConversationOpenedMsg_SidebarReceivesItemAndUnread(t *testing.T) {
 		t.Errorf("G1 not in sidebar after ConversationOpenedMsg")
 	}
 	if app.sidebar.Version() == verBefore {
-		t.Errorf("expected sidebar.Version() to bump after inactive-channel NewMessageMsg, stayed at %d", verBefore)
+		t.Errorf("expected sidebar.Version() to bump after inactive-room NewMessageMsg, stayed at %d", verBefore)
 	}
 
-	// G1 must also be present in the channel finder (Ctrl+P) immediately,
+	// G1 must also be present in the room finder (Ctrl+P) immediately,
 	// not just after the next workspace activation.
 	foundInFinder := false
-	for _, it := range app.channelFinder.Items() {
+	for _, it := range app.roomFinder.Items() {
 		if it.ID == "G1" {
 			foundInFinder = true
 		}
 	}
 	if !foundInFinder {
-		t.Errorf("G1 not in channel finder after ConversationOpenedMsg")
+		t.Errorf("G1 not in room finder after ConversationOpenedMsg")
 	}
 }
 
 func TestConversationOpenedMsg_InactiveWorkspaceIgnored(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.sidebar.SetItems([]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}})
+	app.sidebar.SetItems([]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}})
 
 	// Event for a different workspace must NOT mutate the active sidebar.
 	app.Update(ConversationOpenedMsg{
 		TeamID:     "T2",
-		Item:       sidebar.ChannelItem{ID: "G1", Name: "alice, bob", Type: "group_dm"},
-		FinderItem: core.ChannelFinderItem{ID: "G1", Name: "alice, bob", Type: "group_dm", Joined: true},
+		Item:       sidebar.RoomItem{ID: "G1", Name: "alice, bob", Type: "group_dm"},
+		FinderItem: core.RoomFinderItem{ID: "G1", Name: "alice, bob", Type: "group_dm", Joined: true},
 	})
 
 	for _, it := range app.sidebar.AllItems() {
@@ -3226,31 +3226,31 @@ func TestConversationOpenedMsg_InactiveWorkspaceIgnored(t *testing.T) {
 			t.Errorf("G1 unexpectedly added to active sidebar from inactive-workspace event")
 		}
 	}
-	for _, it := range app.channelFinder.Items() {
+	for _, it := range app.roomFinder.Items() {
 		if it.ID == "G1" {
-			t.Errorf("G1 unexpectedly added to channel finder from inactive-workspace event")
+			t.Errorf("G1 unexpectedly added to room finder from inactive-workspace event")
 		}
 	}
 }
 
 // TestSelfSendInFlight_SuppressesEarlyWSEcho asserts that when a mtx-
-// originated send has been marked in-flight for a channel, an
+// originated send has been marked in-flight for a room, an
 // arriving WS echo from the same user is dropped. Without this guard,
 // the WS echo (with Matrix's normalised text) would render alongside
 // the instant-display placeholder, double-rendering the same message.
 //
-// Cross-session messages (where lastSelfSendByChannel is NOT updated
-// for that channel because the user sent from another tool) must
+// Cross-session messages (where lastSelfSendByRoom is NOT updated
+// for that room because the user sent from another tool) must
 // still pass through.
 func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
 	// User submits a mtx-originated send. SendMessageMsg appends an
 	// optimistic placeholder (instant-display) AND records the
 	// in-flight timestamp.
-	app.Update(SendMessageMsg{ChannelID: "C1", Text: "Hello\nWorld"})
+	app.Update(SendMessageMsg{RoomID: "C1", Text: "Hello\nWorld"})
 
 	// Instant-display placeholder is in the pane immediately.
 	if got := len(app.messagepane.Messages()); got != 1 {
@@ -3263,7 +3263,7 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 	// Matrix's WS echo arrives BEFORE chat.postMessage HTTP responds.
 	// selfSendInFlight must drop it so we don't double-render.
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000999.000001", UserID: "USELF", Text: "Hello World",
 		},
@@ -3279,8 +3279,8 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 	// test simulates that wiring by reading the placeholder's TS.
 	localTS := app.messagepane.Messages()[0].TS
 	app.Update(MessageSentMsg{
-		ChannelID: "C1",
-		LocalTS:   localTS,
+		RoomID:  "C1",
+		LocalTS: localTS,
 		Message: messages.MessageItem{
 			TS: "1700000999.000001", UserID: "USELF", Text: "Hello\nWorld",
 		},
@@ -3299,17 +3299,17 @@ func TestSelfSendInFlight_SuppressesEarlyWSEcho(t *testing.T) {
 }
 
 // TestSendMessage_InstantDisplay asserts the quality-of-life
-// guarantee: the user's message must appear in the active channel
+// guarantee: the user's message must appear in the active room
 // pane the moment SendMessageMsg is dispatched — before any HTTP
 // round-trip. The placeholder is replaced in place when MessageSentMsg
 // lands; its position in the list is preserved.
 func TestSendMessage_InstantDisplay(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.userNames = map[string]string{"USELF": "you"}
 
-	app.Update(SendMessageMsg{ChannelID: "C1", Text: "hello"})
+	app.Update(SendMessageMsg{RoomID: "C1", Text: "hello"})
 
 	msgs := app.messagepane.Messages()
 	if len(msgs) != 1 {
@@ -3333,8 +3333,8 @@ func TestSendMessage_InstantDisplay(t *testing.T) {
 	// changes from local:... to the real Matrix TS.
 	localTS := msgs[0].TS
 	app.Update(MessageSentMsg{
-		ChannelID: "C1",
-		LocalTS:   localTS,
+		RoomID:  "C1",
+		LocalTS: localTS,
 		Message: messages.MessageItem{
 			TS: "1700000999.000003", UserID: "USELF", UserName: "you", Text: "hello",
 		},
@@ -3355,18 +3355,18 @@ func TestSendMessage_InstantDisplay(t *testing.T) {
 func TestSendMessage_FailureRollsBackPlaceholder(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
-	app.Update(SendMessageMsg{ChannelID: "C1", Text: "oops"})
+	app.Update(SendMessageMsg{RoomID: "C1", Text: "oops"})
 	if got := len(app.messagepane.Messages()); got != 1 {
 		t.Fatalf("setup: expected 1 placeholder, got %d", got)
 	}
 	localTS := app.messagepane.Messages()[0].TS
 
 	app.Update(MessageSendFailedMsg{
-		ChannelID: "C1",
-		LocalTS:   localTS,
-		Reason:    "network error",
+		RoomID:  "C1",
+		LocalTS: localTS,
+		Reason:  "network error",
 	})
 
 	if got := len(app.messagepane.Messages()); got != 0 {
@@ -3381,13 +3381,13 @@ func TestSendMessage_FailureRollsBackPlaceholder(t *testing.T) {
 func TestSelfSendInFlight_PassesThroughCrossSession(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 
-	// No SendMessageMsg dispatched here — lastSelfSendByChannel["C1"]
+	// No SendMessageMsg dispatched here — lastSelfSendByRoom["C1"]
 	// is unset. A WS echo from the user (e.g., they sent via the
 	// official Matrix web client) must still render.
 	app.Update(NewMessageMsg{
-		ChannelID: "C1",
+		RoomID: "C1",
 		Message: messages.MessageItem{
 			TS: "1700000999.000002", UserID: "USELF", Text: "from another client",
 		},
@@ -3402,33 +3402,33 @@ func TestSelfSendInFlight_PassesThroughCrossSession(t *testing.T) {
 	}
 }
 
-// TestChannelSelectedRendersFromCacheWithoutSpinner verifies that when a
-// channel-cache reader is wired and returns items synchronously,
-// ChannelSelectedMsg renders them immediately and skips the spinner.
+// TestRoomSelectedRendersFromCacheWithoutSpinner verifies that when a
+// room-cache reader is wired and returns items synchronously,
+// RoomSelectedMsg renders them immediately and skips the spinner.
 // The network fetcher still fires; MessagesLoadedMsg ultimately
 // authoritatively replaces the cached render.
-func TestChannelSelectedRendersFromCacheWithoutSpinner(t *testing.T) {
+func TestRoomSelectedRendersFromCacheWithoutSpinner(t *testing.T) {
 	app := NewApp()
 
 	cachedItems := []messages.MessageItem{
 		{TS: "1.0", UserID: "U1", UserName: "alice", Text: "from cache"},
 	}
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem {
-		if channelID == "C1" {
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem {
+		if roomID == "C1" {
 			return cachedItems
 		}
 		return nil
 	})
 	// Land in Tier 2 (cache rendered + fetcher fires): synced 2 minutes
 	// ago is >30s (not Tier 1) and <5min (not Tier 3).
-	app.setChannelSyncedAtReaderForTest(func(ids.ChannelID) int64 { return time.Now().Unix() - 120 })
+	app.setRoomSyncedAtReaderForTest(func(ids.RoomID) int64 { return time.Now().Unix() - 120 })
 	fetcherCalled := false
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
 		fetcherCalled = true
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: nil}
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 
 	if app.messagepane.IsLoading() {
 		t.Errorf("expected loading=false on cache hit, got true")
@@ -3451,8 +3451,8 @@ func TestChannelSelectedRendersFromCacheWithoutSpinner(t *testing.T) {
 }
 
 // TestMessagesLoadedNilDoesNotClobberCachedView guards the contract
-// that fetchChannelMessages returning nil signals a NETWORK FAILURE
-// (not an empty channel — those return []messages.MessageItem{}).
+// that fetchRoomMessages returning nil signals a NETWORK FAILURE
+// (not an empty room — those return []messages.MessageItem{}).
 // On failure we must preserve whatever the cache rendered so a
 // transient blip doesn't blank a working view. The bug this catches:
 // MessagesLoadedMsg unconditionally calling SetMessages(msg.Messages)
@@ -3462,21 +3462,21 @@ func TestMessagesLoadedNilDoesNotClobberCachedView(t *testing.T) {
 	cachedItems := []messages.MessageItem{
 		{TS: "1.0", UserID: "U1", UserName: "alice", Text: "from cache"},
 	}
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem {
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem {
 		return cachedItems
 	})
 	// Tier 2: cache renders + fetcher fires (the network failure path
 	// under test happens after both).
-	app.setChannelSyncedAtReaderForTest(func(ids.ChannelID) int64 { return time.Now().Unix() - 120 })
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
+	app.setRoomSyncedAtReaderForTest(func(ids.RoomID) int64 { return time.Now().Unix() - 120 })
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
 		// Simulate a network failure by returning the same shape the
 		// real fetcher uses on error.
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: nil}
 	})
 
-	// First: open the channel; cache fills the pane.
-	app.activeChannelID = "C1" // ensure MessagesLoadedMsg matches when delivered
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	// First: open the room; cache fills the pane.
+	app.activeRoomID = "C1" // ensure MessagesLoadedMsg matches when delivered
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	if got := app.messagepane.Messages(); len(got) != 1 || got[0].Text != "from cache" {
 		t.Fatalf("setup: cached items not rendered: %+v", got)
 	}
@@ -3503,18 +3503,18 @@ func TestMessagesLoadedNilDoesNotClobberCachedView(t *testing.T) {
 
 // TestMessagesLoadedEmptyClearsView verifies the complementary case:
 // a successful fetch that returned zero messages (genuinely empty
-// channel) DOES replace the cached view with an empty list.
+// room) DOES replace the cached view with an empty list.
 func TestMessagesLoadedEmptyClearsView(t *testing.T) {
 	app := NewApp()
 	cachedItems := []messages.MessageItem{
 		{TS: "1.0", UserID: "U1", UserName: "alice", Text: "stale cache"},
 	}
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem { return cachedItems })
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: []messages.MessageItem{}}
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem { return cachedItems })
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: []messages.MessageItem{}}
 	})
-	app.activeChannelID = "C1"
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	app.activeRoomID = "C1"
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	for _, m := range drainBatch(cmd) {
 		if m != nil {
 			app.Update(m)
@@ -3525,43 +3525,43 @@ func TestMessagesLoadedEmptyClearsView(t *testing.T) {
 	}
 }
 
-// TestChannelSelectedFallsBackToSpinnerOnCacheMiss verifies that when
-// the cache reader returns nil (or is absent), ChannelSelectedMsg falls
+// TestRoomSelectedFallsBackToSpinnerOnCacheMiss verifies that when
+// the cache reader returns nil (or is absent), RoomSelectedMsg falls
 // back to the loading spinner while the network fetch is in flight.
-func TestChannelSelectedFallsBackToSpinnerOnCacheMiss(t *testing.T) {
+func TestRoomSelectedFallsBackToSpinnerOnCacheMiss(t *testing.T) {
 	app := NewApp()
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem { return nil })
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: nil}
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem { return nil })
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: nil}
 	})
 
-	app.Update(ChannelSelectedMsg{ID: "C2", Name: "alerts", Type: "channel"})
+	app.Update(RoomSelectedMsg{ID: "C2", Name: "alerts", Type: "room"})
 
 	if !app.messagepane.IsLoading() {
 		t.Errorf("expected loading=true on cache miss, got false")
 	}
 }
 
-// TestWorkspaceSwitchedQueuesChannelSelected verifies that the
-// WorkspaceSwitchedMsg handler queues a ChannelSelectedMsg for the
-// restored (or first) channel rather than wiping the pane itself. The
-// pane is intentionally left as-is so the queued ChannelSelectedMsg
+// TestWorkspaceSwitchedQueuesRoomSelected verifies that the
+// WorkspaceSwitchedMsg handler queues a RoomSelectedMsg for the
+// restored (or first) room rather than wiping the pane itself. The
+// pane is intentionally left as-is so the queued RoomSelectedMsg
 // (handled by the three-tier dispatch) paints over it without an
 // intermediate empty-state flash.
-func TestWorkspaceSwitchedQueuesChannelSelected(t *testing.T) {
+func TestWorkspaceSwitchedQueuesRoomSelected(t *testing.T) {
 	app := NewApp()
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem { return nil })
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: nil}
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem { return nil })
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: nil}
 	})
 
 	_, cmd := app.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		Channels: []sidebar.ChannelItem{{ID: "C9", Name: "general", Type: "channel"}},
+		TeamID: "T2",
+		Rooms:  []sidebar.RoomItem{{ID: "C9", Name: "general", Type: "room"}},
 	})
 
-	// Walk the returned batch and confirm a ChannelSelectedMsg for the
-	// only channel in the new workspace is queued.
+	// Walk the returned batch and confirm a RoomSelectedMsg for the
+	// only room in the new workspace is queued.
 	found := false
 	var walk func(c tea.Cmd)
 	walk = func(c tea.Cmd) {
@@ -3575,19 +3575,19 @@ func TestWorkspaceSwitchedQueuesChannelSelected(t *testing.T) {
 			}
 			return
 		}
-		if cs, ok := msg.(ChannelSelectedMsg); ok && cs.ID == "C9" {
+		if cs, ok := msg.(RoomSelectedMsg); ok && cs.ID == "C9" {
 			found = true
 		}
 	}
 	walk(cmd)
 	if !found {
-		t.Fatalf("expected WorkspaceSwitchedMsg to queue ChannelSelectedMsg{ID:C9}, got none")
+		t.Fatalf("expected WorkspaceSwitchedMsg to queue RoomSelectedMsg{ID:C9}, got none")
 	}
 }
 
 // TestWorkspaceSwitchedEmptyClearsPane verifies that the empty-workspace
-// branch (no Channels) explicitly clears the messagepane, since no
-// ChannelSelectedMsg is queued to repaint it.
+// branch (no Rooms) explicitly clears the messagepane, since no
+// RoomSelectedMsg is queued to repaint it.
 func TestWorkspaceSwitchedEmptyClearsPane(t *testing.T) {
 	app := NewApp()
 	// Seed the pane with a stale message so we can prove it gets cleared.
@@ -3595,8 +3595,8 @@ func TestWorkspaceSwitchedEmptyClearsPane(t *testing.T) {
 	app.messagepane.SetLoading(true)
 
 	app.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		Channels: nil,
+		TeamID: "T2",
+		Rooms:  nil,
 	})
 
 	if app.messagepane.IsLoading() {
@@ -3607,90 +3607,90 @@ func TestWorkspaceSwitchedEmptyClearsPane(t *testing.T) {
 	}
 }
 
-// TestWorkspaceReadyFirstChannelSetsLoading mirrors the WorkspaceSwitched
+// TestWorkspaceReadyFirstRoomSetsLoading mirrors the WorkspaceSwitched
 // case for the first-workspace bootstrap path: the WorkspaceReadyMsg
-// handler also auto-selects the first channel via a deferred
-// ChannelSelectedMsg, so it too must flip loading=true on the same tick
+// handler also auto-selects the first room via a deferred
+// RoomSelectedMsg, so it too must flip loading=true on the same tick
 // it clears the messagepane to avoid an empty-state flash.
-func TestWorkspaceReadyFirstChannelSetsLoading(t *testing.T) {
+func TestWorkspaceReadyFirstRoomSetsLoading(t *testing.T) {
 	app := NewApp()
-	app.setChannelCacheReaderForTest(func(channelID ids.ChannelID) []messages.MessageItem { return nil })
-	app.setChannelFetcherForTest(func(channelID ids.ChannelID, channelName string) core.Msg {
-		return MessagesLoadedMsg{ChannelID: string(channelID), Messages: nil}
+	app.setRoomCacheReaderForTest(func(roomID ids.RoomID) []messages.MessageItem { return nil })
+	app.setRoomFetcherForTest(func(roomID ids.RoomID, roomName string) core.Msg {
+		return MessagesLoadedMsg{RoomID: string(roomID), Messages: nil}
 	})
 
 	app.Update(WorkspaceReadyMsg{
 		TeamID:        "T1",
 		TeamName:      "Acme",
-		Channels:      []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		InitialActive: true,
 	})
 
 	if !app.messagepane.IsLoading() {
-		t.Fatalf("expected messagepane loading=true on first-channel auto-select, got false")
+		t.Fatalf("expected messagepane loading=true on first-room auto-select, got false")
 	}
 }
 
-func TestChannelSelectedInvokesVisitRecorder(t *testing.T) {
+func TestRoomSelectedInvokesVisitRecorder(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 
 	var recorded []string
-	app.setChannelVisitRecorderForTest(func(channelID ids.ChannelID) {
-		recorded = append(recorded, string(channelID))
+	app.setRoomVisitRecorderForTest(func(roomID ids.RoomID) {
+		recorded = append(recorded, string(roomID))
 	})
 
-	// Dispatch a ChannelSelectedMsg. The handler should call the recorder.
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	// Dispatch a RoomSelectedMsg. The handler should call the recorder.
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 
 	if len(recorded) != 1 || recorded[0] != "C1" {
 		t.Errorf("want recorded=[C1], got %v", recorded)
 	}
 }
 
-func TestChannelSelectedFromHistoryStillRecordsVisit(t *testing.T) {
+func TestRoomSelectedFromHistoryStillRecordsVisit(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 
 	var recorded []string
-	app.setChannelVisitRecorderForTest(func(channelID ids.ChannelID) {
-		recorded = append(recorded, string(channelID))
+	app.setRoomVisitRecorderForTest(func(roomID ids.RoomID) {
+		recorded = append(recorded, string(roomID))
 	})
 
 	// Even when synthesized by back/forward (FromHistory: true),
-	// recency must update so going back makes that channel "most recent".
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel", FromHistory: true})
+	// recency must update so going back makes that room "most recent".
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room", FromHistory: true})
 
 	if len(recorded) != 1 || recorded[0] != "C2" {
 		t.Errorf("want recorded=[C2], got %v", recorded)
 	}
 }
 
-// navEntryChannelIDs projects a nav stack's entries onto their channel
+// navEntryRoomIDs projects a nav stack's entries onto their room
 // IDs so white-box history assertions don't need to touch Location
 // internals.
-func navEntryChannelIDs(entries []Location) []string {
+func navEntryRoomIDs(entries []Location) []string {
 	out := make([]string, len(entries))
 	for i, e := range entries {
-		out[i] = string(e.ChannelID)
+		out[i] = string(e.RoomID)
 	}
 	return out
 }
 
-func TestNavStackPushOnChannelSelected(t *testing.T) {
+func TestNavStackPushOnRoomSelected(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C3", Name: "c", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C3", Name: "c", Type: "room"})
 
 	stack := app.navHistory.Stack("T1")
 	if stack == nil {
 		t.Fatal("expected nav stack for T1 to exist")
 	}
 	want := []string{"C1", "C2", "C3"}
-	if got := navEntryChannelIDs(stack.entries); !reflect.DeepEqual(got, want) {
+	if got := navEntryRoomIDs(stack.entries); !reflect.DeepEqual(got, want) {
 		t.Errorf("entries: want %v, got %v", want, got)
 	}
 	if stack.cursor != 2 {
@@ -3702,13 +3702,13 @@ func TestNavStackDedupesConsecutive(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"}) // re-select same
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"}) // re-select same
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	stack := app.navHistory.Stack("T1")
 	want := []string{"C1", "C2"}
-	if got := navEntryChannelIDs(stack.entries); !reflect.DeepEqual(got, want) {
+	if got := navEntryRoomIDs(stack.entries); !reflect.DeepEqual(got, want) {
 		t.Errorf("entries: want %v, got %v", want, got)
 	}
 	if stack.cursor != 1 {
@@ -3722,18 +3722,18 @@ func TestNavStackForwardTruncationOnNewVisit(t *testing.T) {
 
 	// Build A, B, C; back to B (simulated by directly manipulating cursor);
 	// then visit D — C should be dropped.
-	_, _ = app.Update(ChannelSelectedMsg{ID: "A", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "B", Name: "b", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C", Name: "c", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "A", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "B", Name: "b", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C", Name: "c", Type: "room"})
 
 	// Simulate a back step (cursor moves but entries don't change).
 	app.navHistory.Stack("T1").cursor = 1
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "D", Name: "d", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "D", Name: "d", Type: "room"})
 
 	stack := app.navHistory.Stack("T1")
 	want := []string{"A", "B", "D"}
-	if got := navEntryChannelIDs(stack.entries); !reflect.DeepEqual(got, want) {
+	if got := navEntryRoomIDs(stack.entries); !reflect.DeepEqual(got, want) {
 		t.Errorf("entries: want %v, got %v", want, got)
 	}
 	if stack.cursor != 2 {
@@ -3746,17 +3746,17 @@ func TestNavStackCapAt50EvictsOldest(t *testing.T) {
 	app.activeTeamID = "T1"
 
 	for i := 0; i < 60; i++ {
-		_, _ = app.Update(ChannelSelectedMsg{ID: fmt.Sprintf("C%d", i), Name: "x", Type: "channel"})
+		_, _ = app.Update(RoomSelectedMsg{ID: fmt.Sprintf("C%d", i), Name: "x", Type: "room"})
 	}
 	stack := app.navHistory.Stack("T1")
 	if len(stack.entries) != 50 {
 		t.Errorf("len: want 50, got %d", len(stack.entries))
 	}
-	if stack.entries[0].ChannelID != "C10" {
-		t.Errorf("oldest after eviction: want C10, got %q", stack.entries[0].ChannelID)
+	if stack.entries[0].RoomID != "C10" {
+		t.Errorf("oldest after eviction: want C10, got %q", stack.entries[0].RoomID)
 	}
-	if stack.entries[49].ChannelID != "C59" {
-		t.Errorf("newest: want C59, got %q", stack.entries[49].ChannelID)
+	if stack.entries[49].RoomID != "C59" {
+		t.Errorf("newest: want C59, got %q", stack.entries[49].RoomID)
 	}
 	if stack.cursor != 49 {
 		t.Errorf("cursor: want 49, got %d", stack.cursor)
@@ -3766,20 +3766,20 @@ func TestNavStackCapAt50EvictsOldest(t *testing.T) {
 func TestNavStackPerWorkspaceIsolation(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
 
 	app.activeTeamID = "T2"
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	t1 := app.navHistory.Stack("T1")
 	t2 := app.navHistory.Stack("T2")
 	if t1 == nil || t2 == nil {
 		t.Fatalf("expected both stacks to exist; t1=%v t2=%v", t1, t2)
 	}
-	if got := navEntryChannelIDs(t1.entries); !reflect.DeepEqual(got, []string{"C1"}) {
+	if got := navEntryRoomIDs(t1.entries); !reflect.DeepEqual(got, []string{"C1"}) {
 		t.Errorf("T1: want [C1], got %v", got)
 	}
-	if got := navEntryChannelIDs(t2.entries); !reflect.DeepEqual(got, []string{"C2"}) {
+	if got := navEntryRoomIDs(t2.entries); !reflect.DeepEqual(got, []string{"C2"}) {
 		t.Errorf("T2: want [C2], got %v", got)
 	}
 }
@@ -3788,14 +3788,14 @@ func TestNavStackFromHistoryDoesNotPush(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	// FromHistory navigation should NOT grow the stack.
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel", FromHistory: true})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room", FromHistory: true})
 
 	stack := app.navHistory.Stack("T1")
-	if got := navEntryChannelIDs(stack.entries); !reflect.DeepEqual(got, []string{"C1", "C2"}) {
+	if got := navEntryRoomIDs(stack.entries); !reflect.DeepEqual(got, []string{"C1", "C2"}) {
 		t.Errorf("entries should be unchanged; got %v", got)
 	}
 	if stack.cursor != 1 {
@@ -3803,24 +3803,24 @@ func TestNavStackFromHistoryDoesNotPush(t *testing.T) {
 	}
 }
 
-func TestNavigateBackEmitsChannelSelectedMsg(t *testing.T) {
+func TestNavigateBackEmitsRoomSelectedMsg(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID) + "-name", "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID) + "-name", "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	cmd := app.navigateBack()
 	if cmd == nil {
-		t.Fatal("navigateBack returned nil cmd; expected ChannelSelectedMsg dispatch")
+		t.Fatal("navigateBack returned nil cmd; expected RoomSelectedMsg dispatch")
 	}
 	got := cmd()
-	cs, ok := got.(ChannelSelectedMsg)
+	cs, ok := got.(RoomSelectedMsg)
 	if !ok {
-		t.Fatalf("want ChannelSelectedMsg, got %T", got)
+		t.Fatalf("want RoomSelectedMsg, got %T", got)
 	}
 	if cs.ID != "C1" {
 		t.Errorf("want ID=C1, got %q", cs.ID)
@@ -3833,15 +3833,15 @@ func TestNavigateBackEmitsChannelSelectedMsg(t *testing.T) {
 	}
 }
 
-func TestNavigateForwardEmitsChannelSelectedMsg(t *testing.T) {
+func TestNavigateForwardEmitsRoomSelectedMsg(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID) + "-name", "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID) + "-name", "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 	app.navHistory.Stack("T1").cursor = 0 // simulate one back
 
 	cmd := app.navigateForward()
@@ -3849,9 +3849,9 @@ func TestNavigateForwardEmitsChannelSelectedMsg(t *testing.T) {
 		t.Fatal("navigateForward returned nil cmd")
 	}
 	got := cmd()
-	cs, ok := got.(ChannelSelectedMsg)
+	cs, ok := got.(RoomSelectedMsg)
 	if !ok {
-		t.Fatalf("want ChannelSelectedMsg, got %T", got)
+		t.Fatalf("want RoomSelectedMsg, got %T", got)
 	}
 	if cs.ID != "C2" {
 		t.Errorf("want ID=C2, got %q", cs.ID)
@@ -3867,11 +3867,11 @@ func TestNavigateForwardEmitsChannelSelectedMsg(t *testing.T) {
 func TestNavigateBackAtStartIsNoop(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID), "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID), "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
 
 	cmd := app.navigateBack()
 	if cmd != nil {
@@ -3882,12 +3882,12 @@ func TestNavigateBackAtStartIsNoop(t *testing.T) {
 func TestNavigateForwardAtEndIsNoop(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID), "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID), "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	cmd := app.navigateForward()
 	if cmd != nil {
@@ -3899,16 +3899,16 @@ func TestNavigateBackSkipsStaleAndDropsThem(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 	// Lookup says "C2 is gone, others valid".
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		if channelID == ids.ChannelID("C2") {
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		if roomID == ids.RoomID("C2") {
 			return "", "", false
 		}
-		return string(channelID), "channel", true
+		return string(roomID), "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C3", Name: "c", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C3", Name: "c", Type: "room"})
 
 	// Cursor at C3 (index 2). Back should skip C2 and land on C1.
 	cmd := app.navigateBack()
@@ -3916,9 +3916,9 @@ func TestNavigateBackSkipsStaleAndDropsThem(t *testing.T) {
 		t.Fatal("navigateBack returned nil cmd")
 	}
 	got := cmd()
-	cs, ok := got.(ChannelSelectedMsg)
+	cs, ok := got.(RoomSelectedMsg)
 	if !ok {
-		t.Fatalf("want ChannelSelectedMsg, got %T", got)
+		t.Fatalf("want RoomSelectedMsg, got %T", got)
 	}
 	if cs.ID != "C1" {
 		t.Errorf("want ID=C1 (skipping stale C2), got %q", cs.ID)
@@ -3926,8 +3926,8 @@ func TestNavigateBackSkipsStaleAndDropsThem(t *testing.T) {
 	// C2 must have been dropped from entries.
 	stack := app.navHistory.Stack("T1")
 	for _, e := range stack.entries {
-		if e.ChannelID == "C2" {
-			t.Errorf("stale C2 should have been dropped from entries; got %v", navEntryChannelIDs(stack.entries))
+		if e.RoomID == "C2" {
+			t.Errorf("stale C2 should have been dropped from entries; got %v", navEntryRoomIDs(stack.entries))
 		}
 	}
 }
@@ -3935,21 +3935,21 @@ func TestNavigateBackSkipsStaleAndDropsThem(t *testing.T) {
 func TestCtrlHTriggersNavBack(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID), "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID), "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 
 	cmd := app.handleNormalMode(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	if cmd == nil {
 		t.Fatal("expected cmd from ctrl+h dispatch")
 	}
 	got := cmd()
-	cs, ok := got.(ChannelSelectedMsg)
+	cs, ok := got.(RoomSelectedMsg)
 	if !ok {
-		t.Fatalf("want ChannelSelectedMsg, got %T", got)
+		t.Fatalf("want RoomSelectedMsg, got %T", got)
 	}
 	if cs.ID != "C1" || !cs.FromHistory {
 		t.Errorf("want ID=C1 FromHistory=true, got %+v", cs)
@@ -3959,12 +3959,12 @@ func TestCtrlHTriggersNavBack(t *testing.T) {
 func TestCtrlLTriggersNavForward(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.setChannelLookupFuncForTest(func(channelID ids.ChannelID) (string, string, bool) {
-		return string(channelID), "channel", true
+	app.setRoomLookupFuncForTest(func(roomID ids.RoomID) (string, string, bool) {
+		return string(roomID), "room", true
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C1", Name: "a", Type: "channel"})
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C2", Name: "b", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C1", Name: "a", Type: "room"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C2", Name: "b", Type: "room"})
 	app.navHistory.Stack("T1").cursor = 0
 
 	// Go through Update, not handleNormalMode, so the reducer chain
@@ -3973,29 +3973,29 @@ func TestCtrlLTriggersNavForward(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected cmd from ctrl+l dispatch")
 	}
-	var selected []ChannelSelectedMsg
+	var selected []RoomSelectedMsg
 	for _, m := range drainCmd(cmd) {
-		if cs, ok := m.(ChannelSelectedMsg); ok {
+		if cs, ok := m.(RoomSelectedMsg); ok {
 			selected = append(selected, cs)
 		}
 	}
 	if len(selected) != 1 {
-		t.Fatalf("want one ChannelSelectedMsg, got %d", len(selected))
+		t.Fatalf("want one RoomSelectedMsg, got %d", len(selected))
 	}
 	if cs := selected[0]; cs.ID != "C2" || !cs.FromHistory {
 		t.Errorf("want ID=C2 FromHistory=true, got %+v", cs)
 	}
 }
 
-func TestWorkspaceReady_OnlyInitialActiveClaimsChannel(t *testing.T) {
+func TestWorkspaceReady_OnlyInitialActiveClaimsRoom(t *testing.T) {
 	app := NewApp()
 
 	// First WorkspaceReady arrives WITHOUT InitialActive — should not
-	// set activeTeamID and should not queue a ChannelSelectedMsg.
+	// set activeTeamID and should not queue a RoomSelectedMsg.
 	app.Update(WorkspaceReadyMsg{
 		TeamID:        "T-other",
 		TeamName:      "Other",
-		Channels:      []sidebar.ChannelItem{{ID: "C-other", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C-other", Name: "general", Type: "room"}},
 		InitialActive: false,
 	})
 
@@ -4007,7 +4007,7 @@ func TestWorkspaceReady_OnlyInitialActiveClaimsChannel(t *testing.T) {
 	app.Update(WorkspaceReadyMsg{
 		TeamID:        "T-default",
 		TeamName:      "Default",
-		Channels:      []sidebar.ChannelItem{{ID: "C-default", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C-default", Name: "general", Type: "room"}},
 		InitialActive: true,
 	})
 
@@ -4022,7 +4022,7 @@ func TestWorkspaceReady_BootstrapClaimIsOneShot(t *testing.T) {
 	app.Update(WorkspaceReadyMsg{
 		TeamID:        "T1",
 		TeamName:      "First",
-		Channels:      []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		InitialActive: true,
 	})
 	first := app.activeTeamID
@@ -4031,7 +4031,7 @@ func TestWorkspaceReady_BootstrapClaimIsOneShot(t *testing.T) {
 	app.Update(WorkspaceReadyMsg{
 		TeamID:        "T2",
 		TeamName:      "Second",
-		Channels:      []sidebar.ChannelItem{{ID: "C2", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C2", Name: "general", Type: "room"}},
 		InitialActive: true,
 	})
 
@@ -4079,8 +4079,8 @@ func TestUserResolvedMsg_RefreshesMentionPicker(t *testing.T) {
 	})
 
 	for name, users := range map[string][]mentionpicker.User{
-		"channel composer": app.compose.MentionUsers(),
-		"thread composer":  app.threadCompose.MentionUsers(),
+		"room composer":   app.compose.MentionUsers(),
+		"thread composer": app.threadCompose.MentionUsers(),
 	} {
 		found := false
 		for _, u := range users {
@@ -4103,8 +4103,8 @@ func TestSetUserNames_CarriesHandles(t *testing.T) {
 	app.SetUserNames(map[string]string{"U1": "Alice"})
 
 	for name, users := range map[string][]mentionpicker.User{
-		"channel composer": app.compose.MentionUsers(),
-		"thread composer":  app.threadCompose.MentionUsers(),
+		"room composer":   app.compose.MentionUsers(),
+		"thread composer": app.threadCompose.MentionUsers(),
 	} {
 		found := false
 		for _, u := range users {
@@ -4215,9 +4215,9 @@ func TestUserGroupsLoadedMsgDropsOtherWorkspace(t *testing.T) {
 func TestUserExternalMsgFlagsPickerEntry(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
-	app.compose.SetActiveChannel("C1")
-	app.threadCompose.SetActiveChannel("C1")
+	app.activeRoomID = "C1"
+	app.compose.SetActiveRoom("C1")
+	app.threadCompose.SetActiveRoom("C1")
 	app.SetUserNames(map[string]string{"U1": "alice"})
 
 	_, _ = app.Update(UserExternalMsg{TeamID: "T1", UserID: "U1", IsExternal: true})
@@ -4231,7 +4231,7 @@ func TestUserExternalMsgFlagsPickerEntry(t *testing.T) {
 
 // drainAllCmds recursively executes every cmd inside the tea.BatchMsg
 // tree returned by Update. Used to surface counter side-effects on
-// closure-bound fakes (channelFetcher, channelReadMarker). The
+// closure-bound fakes (roomFetcher, roomReadMarker). The
 // resulting tea.Msgs are NOT fed back into Update — these tests only
 // care about whether the fakes were invoked.
 func drainAllCmds(t *testing.T, cmd tea.Cmd) {
@@ -4247,25 +4247,25 @@ func drainAllCmds(t *testing.T, cmd tea.Cmd) {
 	}
 }
 
-func TestChannelSelected_Tier1_RenderCacheNoFetch(t *testing.T) {
+func TestRoomSelected_Tier1_RenderCacheNoFetch(t *testing.T) {
 	app := NewApp()
 	now := time.Now().Unix()
-	app.setChannelSyncedAtReaderForTest(func(id ids.ChannelID) int64 { return now - 10 })
-	app.setChannelCacheReaderForTest(func(id ids.ChannelID) []messages.MessageItem {
+	app.setRoomSyncedAtReaderForTest(func(id ids.RoomID) int64 { return now - 10 })
+	app.setRoomCacheReaderForTest(func(id ids.RoomID) []messages.MessageItem {
 		return []messages.MessageItem{{TS: "1.0", UserID: "U", UserName: "u", Text: "hi"}}
 	})
 	fetchCalled := 0
-	app.setChannelFetcherForTest(func(id ids.ChannelID, name string) core.Msg {
+	app.setRoomFetcherForTest(func(id ids.RoomID, name string) core.Msg {
 		fetchCalled++
-		return MessagesLoadedMsg{ChannelID: string(id), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(id), Messages: nil}
 	})
 	markCalled := 0
-	app.setChannelReadMarkerForTest(func(id ids.ChannelID, ts ids.MessageTS) core.Msg {
+	app.setRoomReadMarkerForTest(func(id ids.RoomID, ts ids.MessageTS) core.Msg {
 		markCalled++
 		return nil
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	drainAllCmds(t, cmd)
 
 	if fetchCalled != 0 {
@@ -4276,25 +4276,25 @@ func TestChannelSelected_Tier1_RenderCacheNoFetch(t *testing.T) {
 	}
 }
 
-func TestChannelSelected_Tier2_CacheAndFetch(t *testing.T) {
+func TestRoomSelected_Tier2_CacheAndFetch(t *testing.T) {
 	app := NewApp()
 	now := time.Now().Unix()
-	app.setChannelSyncedAtReaderForTest(func(id ids.ChannelID) int64 { return now - 120 })
-	app.setChannelCacheReaderForTest(func(id ids.ChannelID) []messages.MessageItem {
+	app.setRoomSyncedAtReaderForTest(func(id ids.RoomID) int64 { return now - 120 })
+	app.setRoomCacheReaderForTest(func(id ids.RoomID) []messages.MessageItem {
 		return []messages.MessageItem{{TS: "1.0", UserID: "U", UserName: "u", Text: "hi"}}
 	})
 	fetchCalled := 0
-	app.setChannelFetcherForTest(func(id ids.ChannelID, name string) core.Msg {
+	app.setRoomFetcherForTest(func(id ids.RoomID, name string) core.Msg {
 		fetchCalled++
-		return MessagesLoadedMsg{ChannelID: string(id), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(id), Messages: nil}
 	})
 	markCalled := 0
-	app.setChannelReadMarkerForTest(func(id ids.ChannelID, ts ids.MessageTS) core.Msg {
+	app.setRoomReadMarkerForTest(func(id ids.RoomID, ts ids.MessageTS) core.Msg {
 		markCalled++
 		return nil
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	drainAllCmds(t, cmd)
 
 	if fetchCalled != 1 {
@@ -4305,19 +4305,19 @@ func TestChannelSelected_Tier2_CacheAndFetch(t *testing.T) {
 	}
 }
 
-func TestChannelSelected_Tier3_SpinnerOnly(t *testing.T) {
+func TestRoomSelected_Tier3_SpinnerOnly(t *testing.T) {
 	app := NewApp()
-	app.setChannelSyncedAtReaderForTest(func(id ids.ChannelID) int64 { return 0 })
-	app.setChannelCacheReaderForTest(func(id ids.ChannelID) []messages.MessageItem {
+	app.setRoomSyncedAtReaderForTest(func(id ids.RoomID) int64 { return 0 })
+	app.setRoomCacheReaderForTest(func(id ids.RoomID) []messages.MessageItem {
 		return nil // no cache at all → genuine Tier 3
 	})
 	fetchCalled := 0
-	app.setChannelFetcherForTest(func(id ids.ChannelID, name string) core.Msg {
+	app.setRoomFetcherForTest(func(id ids.RoomID, name string) core.Msg {
 		fetchCalled++
-		return MessagesLoadedMsg{ChannelID: string(id), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(id), Messages: nil}
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	drainAllCmds(t, cmd)
 
 	if got := app.messagepane.Messages(); len(got) != 0 {
@@ -4328,23 +4328,23 @@ func TestChannelSelected_Tier3_SpinnerOnly(t *testing.T) {
 	}
 }
 
-func TestChannelSelected_UnknownFreshnessWithCache_FallsToTier2(t *testing.T) {
-	// Production state until Task 15 wires SetChannelSyncedAtReader:
+func TestRoomSelected_UnknownFreshnessWithCache_FallsToTier2(t *testing.T) {
+	// Production state until Task 15 wires SetRoomSyncedAtReader:
 	// syncedAtReader is nil, cache reader returns rows. Should render
 	// cache + fire fetch + show indicator (Tier 2), NOT blank the
 	// pane with a spinner.
 	app := NewApp()
-	// no SetChannelSyncedAtReader call — leaves it nil
-	app.setChannelCacheReaderForTest(func(id ids.ChannelID) []messages.MessageItem {
+	// no SetRoomSyncedAtReader call — leaves it nil
+	app.setRoomCacheReaderForTest(func(id ids.RoomID) []messages.MessageItem {
 		return []messages.MessageItem{{TS: "1.0", UserID: "U", UserName: "u", Text: "hi"}}
 	})
 	fetchCalled := 0
-	app.setChannelFetcherForTest(func(id ids.ChannelID, name string) core.Msg {
+	app.setRoomFetcherForTest(func(id ids.RoomID, name string) core.Msg {
 		fetchCalled++
-		return MessagesLoadedMsg{ChannelID: string(id), Messages: nil}
+		return MessagesLoadedMsg{RoomID: string(id), Messages: nil}
 	})
 
-	_, cmd := app.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, cmd := app.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	drainAllCmds(t, cmd)
 
 	if got := app.messagepane.Messages(); len(got) != 1 {
@@ -4355,26 +4355,26 @@ func TestChannelSelected_UnknownFreshnessWithCache_FallsToTier2(t *testing.T) {
 	}
 }
 
-func TestSetChannelMembershipForwardsToCompose(t *testing.T) {
+func TestSetRoomMembershipForwardsToCompose(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
-	app.compose.SetActiveChannel("C1")
-	app.threadCompose.SetActiveChannel("C1")
+	app.activeRoomID = "C1"
+	app.compose.SetActiveRoom("C1")
+	app.threadCompose.SetActiveRoom("C1")
 	app.SetUserNames(map[string]string{"U1": "alice", "U2": "bob"})
 
-	app.SetChannelMembership("C1", []string{"U1"})
+	app.SetRoomMembership("C1", []string{"U1"})
 
 	users := app.compose.MentionUsers()
 	byName := map[string]bool{}
 	for _, u := range users {
-		byName[u.DisplayName] = u.InChannel
+		byName[u.DisplayName] = u.InRoom
 	}
 	if !byName["alice"] {
-		t.Error("alice should be in-channel")
+		t.Error("alice should be in-room")
 	}
 	if byName["bob"] {
-		t.Error("bob should be not-in-channel")
+		t.Error("bob should be not-in-room")
 	}
 }
 
@@ -4383,10 +4383,10 @@ func TestSetExternalUsersPropagates(t *testing.T) {
 	app.activeTeamID = "T1"
 	app.SetExternalUsers(map[string]bool{"U_EXT": true})
 	app.SetUserNames(map[string]string{"U_EXT": "ext.user", "U1": "alice"})
-	app.activeChannelID = "C1"
-	app.compose.SetActiveChannel("C1")
-	app.threadCompose.SetActiveChannel("C1")
-	app.SetChannelMembership("C1", []string{"U_EXT", "U1"})
+	app.activeRoomID = "C1"
+	app.compose.SetActiveRoom("C1")
+	app.threadCompose.SetActiveRoom("C1")
+	app.SetRoomMembership("C1", []string{"U_EXT", "U1"})
 
 	found := false
 	for _, u := range app.compose.MentionUsers() {
@@ -4402,49 +4402,49 @@ func TestSetExternalUsersPropagates(t *testing.T) {
 	}
 }
 
-func TestChannelMembershipMsgUpdatesPicker(t *testing.T) {
+func TestRoomMembershipMsgUpdatesPicker(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	app.activeChannelID = "C1"
-	app.compose.SetActiveChannel("C1")
-	app.threadCompose.SetActiveChannel("C1")
+	app.activeRoomID = "C1"
+	app.compose.SetActiveRoom("C1")
+	app.threadCompose.SetActiveRoom("C1")
 	app.SetUserNames(map[string]string{"U1": "alice", "U2": "bob"})
 
-	_, _ = app.Update(ChannelMembershipMsg{ChannelID: "C1", MemberIDs: []string{"U1"}})
+	_, _ = app.Update(RoomMembershipMsg{RoomID: "C1", MemberIDs: []string{"U1"}})
 
 	var aliceInCh, bobInCh bool
 	for _, u := range app.compose.MentionUsers() {
 		if u.ID == "U1" {
-			aliceInCh = u.InChannel
+			aliceInCh = u.InRoom
 		}
 		if u.ID == "U2" {
-			bobInCh = u.InChannel
+			bobInCh = u.InRoom
 		}
 	}
 	if !aliceInCh {
-		t.Error("alice should be in-channel after ChannelMembershipMsg")
+		t.Error("alice should be in-room after RoomMembershipMsg")
 	}
 	if bobInCh {
-		t.Error("bob should be not-in-channel after ChannelMembershipMsg")
+		t.Error("bob should be not-in-room after RoomMembershipMsg")
 	}
 }
 
-func TestChannelSelectedInvokesMembershipFetcher(t *testing.T) {
+func TestRoomSelectedInvokesMembershipFetcher(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
-	// The App invokes the fetcher on a goroutine (see ChannelSelectedMsg
+	// The App invokes the fetcher on a goroutine (see RoomSelectedMsg
 	// handler in app.go), so use a thread-safe record + a done signal.
 	var mu sync.Mutex
 	var fetched []string
 	done := make(chan struct{}, 1)
-	app.setChannelMembershipFetcherForTest(func(channelID ids.ChannelID) {
+	app.setRoomMembershipFetcherForTest(func(roomID ids.RoomID) {
 		mu.Lock()
-		fetched = append(fetched, string(channelID))
+		fetched = append(fetched, string(roomID))
 		mu.Unlock()
 		done <- struct{}{}
 	})
 
-	_, _ = app.Update(ChannelSelectedMsg{ID: "C42", Name: "general", Type: "channel"})
+	_, _ = app.Update(RoomSelectedMsg{ID: "C42", Name: "general", Type: "room"})
 
 	select {
 	case <-done:
@@ -4458,16 +4458,16 @@ func TestChannelSelectedInvokesMembershipFetcher(t *testing.T) {
 	if len(got) != 1 || got[0] != "C42" {
 		t.Errorf("fetcher invoked with %v, want [C42]", got)
 	}
-	if app.compose.ActiveChannel() != "C42" {
-		t.Errorf("compose active channel = %q, want C42", app.compose.ActiveChannel())
+	if app.compose.ActiveRoom() != "C42" {
+		t.Errorf("compose active room = %q, want C42", app.compose.ActiveRoom())
 	}
 }
 
-// TestChannelSelectedReturnsPromptlyEvenIfFetcherBlocks guards against
+// TestRoomSelectedReturnsPromptlyEvenIfFetcherBlocks guards against
 // the deadlock that froze the app on first run: the fetcher closure
 // in main.go originally called Membership.EnsureFresh synchronously,
 // which transitively invoked bubbletea's Program.Send (unbuffered
-// channel in bubbletea v2) from inside the Update goroutine — Send
+// room in bubbletea v2) from inside the Update goroutine — Send
 // blocked waiting for itself to receive. The contract is now that
 // the fetcher must NOT block; the test simulates a misbehaving
 // fetcher that blocks until released, and asserts Update still
@@ -4476,13 +4476,13 @@ func TestChannelSelectedInvokesMembershipFetcher(t *testing.T) {
 // this test fails the deadline.
 // setupAppForTitleTest builds an App wired with the readers and items
 // the window-title pipeline depends on. Returns the app plus the
-// mutable channel-state and workspace-unreads slices the caller can
+// mutable room-state and workspace-unreads slices the caller can
 // re-point the readers at without re-wiring.
 func setupAppForTitleTest(
 	t *testing.T,
-	channels []sidebar.ChannelItem,
+	rooms []sidebar.RoomItem,
 	workspaces []workspace.WorkspaceItem,
-	channelState map[string]cache.ReadState,
+	roomState map[string]cache.ReadState,
 	workspaceUnreads []string,
 ) *App {
 	t.Helper()
@@ -4491,9 +4491,9 @@ func setupAppForTitleTest(
 	app := newTestApp(t,
 		withSize(0, 0),
 		withWorkspaces(workspaces...),
-		withChannels(channels...),
+		withRooms(rooms...),
 	)
-	app.setReadStateReaderForTest(func() map[string]cache.ReadState { return channelState })
+	app.setReadStateReaderForTest(func() map[string]cache.ReadState { return roomState })
 	app.setWorkspaceUnreadReaderForTest(func() []string { return workspaceUnreads })
 	return app
 }
@@ -4511,10 +4511,10 @@ func setupAppForTitleTest(
 // fall over and point at the wiring break.
 func TestNotifyReadStateChanged_PopulatesWindowTitle(t *testing.T) {
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{
-			{ID: "C1", Name: "general", Type: "channel", IsMuted: false},
-			{ID: "C2", Name: "noisy", Type: "channel", IsMuted: true},
-			{ID: "C3", Name: "design", Type: "channel", IsMuted: false},
+		[]sidebar.RoomItem{
+			{ID: "C1", Name: "general", Type: "room", IsMuted: false},
+			{ID: "C2", Name: "noisy", Type: "room", IsMuted: true},
+			{ID: "C3", Name: "design", Type: "room", IsMuted: false},
 		},
 		[]workspace.WorkspaceItem{
 			{ID: "T1", Name: "SWAP", Initials: "SW"},
@@ -4539,10 +4539,10 @@ func TestNotifyReadStateChanged_PopulatesWindowTitle(t *testing.T) {
 // The workspace unread reader runs SQLite queries on the UI goroutine
 // (railUnreadWorkspaces in cmd/mtx; ~400ms per call with 1000 subscribed
 // threads in a 2026-10-05 debug log), and notifyReadStateChanged runs on
-// every message for an unopened channel. One refresh, one read.
+// every message for an unopened room. One refresh, one read.
 func TestNotifyReadStateChanged_ReadsWorkspaceUnreadsOnce(t *testing.T) {
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		[]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		[]workspace.WorkspaceItem{
 			{ID: "T1", Name: "SWAP", Initials: "SW"},
 			{ID: "T2", Name: "Other", Initials: "OT"},
@@ -4575,7 +4575,7 @@ func TestNotifyReadStateChanged_PreBootstrap(t *testing.T) {
 
 func TestNotifyReadStateChanged_NoUnreads(t *testing.T) {
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		[]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		[]workspace.WorkspaceItem{{ID: "T1", Name: "SWAP", Initials: "SW"}},
 		map[string]cache.ReadState{"C1": {HasUnread: false}},
 		nil,
@@ -4614,11 +4614,11 @@ func TestView_PropagatesWindowTitle(t *testing.T) {
 	}
 }
 
-func TestChannelSelectedReturnsPromptlyEvenIfFetcherBlocks(t *testing.T) {
+func TestRoomSelectedReturnsPromptlyEvenIfFetcherBlocks(t *testing.T) {
 	app := NewApp()
 	app.activeTeamID = "T1"
 	release := make(chan struct{})
-	app.setChannelMembershipFetcherForTest(func(channelID ids.ChannelID) {
+	app.setRoomMembershipFetcherForTest(func(roomID ids.RoomID) {
 		// Simulate a slow fetcher (e.g., blocked on a network call
 		// or a blocking p.Send). Releases when the test allows.
 		<-release
@@ -4627,7 +4627,7 @@ func TestChannelSelectedReturnsPromptlyEvenIfFetcherBlocks(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		_, _ = app.Update(ChannelSelectedMsg{ID: "C42", Name: "general", Type: "channel"})
+		_, _ = app.Update(RoomSelectedMsg{ID: "C42", Name: "general", Type: "room"})
 		close(done)
 	}()
 	select {
@@ -4722,23 +4722,23 @@ func TestListReactionsNoOpWhenNoReactions(t *testing.T) {
 
 // The thread panel's "── new ──" divider must be sourced from the
 // thread's own cursor in thread_subscriptions, not the parent
-// channel's last_read_ts: plain replies never advance the channel
-// watermark, so the channel cursor is systematically stale and puts
+// room's last_read_ts: plain replies never advance the room
+// watermark, so the room cursor is systematically stale and puts
 // the divider too early.
 func TestOpenThreadPanel_BoundaryUsesThreadCursor(t *testing.T) {
 	app := NewApp()
-	var gotChannel, gotThread string
+	var gotRoom, gotThread string
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		ThreadLastRead: func(channelID ids.ChannelID, threadTS ids.ThreadTS) string {
-			gotChannel, gotThread = string(channelID), string(threadTS)
+		ThreadLastRead: func(roomID ids.RoomID, threadTS ids.ThreadTS) string {
+			gotRoom, gotThread = string(roomID), string(threadTS)
 			return "R7"
 		},
 	}))
 
 	_ = app.openThreadPanel(messages.MessageItem{TS: "P1"}, "C1", "P1")
 
-	if gotChannel != "C1" || gotThread != "P1" {
-		t.Fatalf("ThreadLastRead called with (%q, %q), want (C1, P1)", gotChannel, gotThread)
+	if gotRoom != "C1" || gotThread != "P1" {
+		t.Fatalf("ThreadLastRead called with (%q, %q), want (C1, P1)", gotRoom, gotThread)
 	}
 	if got := app.threadPanel.LastReadTS(); got != "R7" {
 		t.Errorf("thread panel boundary = %q, want the thread cursor R7", got)

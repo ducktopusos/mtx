@@ -1,22 +1,22 @@
 package core
 
 // SuppressRule hides one author's messages: in one conversation, or,
-// with ChannelID empty, everywhere in the workspace the rule belongs to.
+// with RoomID empty, everywhere in the workspace the rule belongs to.
 // AuthorID is the ID a message is attributed to (MessageItem.UserID: a
 // user, or the BotAuthorID of a bot message with no user). A rule on a
 // bare bot_id hides every sender of that bot. Note is a
 // label for people reading config.toml (the author's name, the
-// channel's); it is never matched.
+// room's); it is never matched.
 type SuppressRule struct {
-	AuthorID  string
-	ChannelID string
-	Note      string
+	AuthorID string
+	RoomID   string
+	Note     string
 }
 
 // suppressKey identifies a rule; two rules with the same key are one.
-type suppressKey struct{ author, channel string }
+type suppressKey struct{ author, room string }
 
-func (r SuppressRule) key() suppressKey { return suppressKey{r.AuthorID, r.ChannelID} }
+func (r SuppressRule) key() suppressKey { return suppressKey{r.AuthorID, r.RoomID} }
 
 // Suppression is one workspace's rule set. It is immutable: With and
 // Without return a new set. Its maps are built in NewSuppression and
@@ -28,7 +28,7 @@ type Suppression struct {
 }
 
 // NewSuppression builds a set from rules, in order, dropping rules
-// without an author and later duplicates (same author and channel).
+// without an author and later duplicates (same author and room).
 func NewSuppression(rules []SuppressRule) *Suppression {
 	s := &Suppression{index: make(map[suppressKey]bool, len(rules))}
 	for _, r := range rules {
@@ -41,30 +41,30 @@ func NewSuppression(rules []SuppressRule) *Suppression {
 	return s
 }
 
-// Hides reports whether authorID's messages are hidden in channelID: a
+// Hides reports whether authorID's messages are hidden in roomID: a
 // rule for that conversation or a workspace-wide rule. An empty
 // authorID is never hidden.
-func (s *Suppression) Hides(channelID, authorID string) bool {
+func (s *Suppression) Hides(roomID, authorID string) bool {
 	if s == nil || authorID == "" {
 		return false
 	}
-	return s.hidesExactly(channelID, authorID) ||
-		(AuthorBotID(authorID) != authorID && s.hidesExactly(channelID, AuthorBotID(authorID)))
+	return s.hidesExactly(roomID, authorID) ||
+		(AuthorBotID(authorID) != authorID && s.hidesExactly(roomID, AuthorBotID(authorID)))
 }
 
-func (s *Suppression) hidesExactly(channelID, authorID string) bool {
+func (s *Suppression) hidesExactly(roomID, authorID string) bool {
 	return s.index[suppressKey{authorID, ""}] ||
-		(channelID != "" && s.index[suppressKey{authorID, channelID}])
+		(roomID != "" && s.index[suppressKey{authorID, roomID}])
 }
 
-// HidesMessage reports whether msg is hidden in channelID, by its author
+// HidesMessage reports whether msg is hidden in roomID, by its author
 // (UserID: the user, or the bot ID of a bot message with no user, the
 // same ID cmd/mtx attributes a live message to).
-func (s *Suppression) HidesMessage(channelID string, msg MessageItem) bool {
-	return s.Hides(channelID, msg.UserID)
+func (s *Suppression) HidesMessage(roomID string, msg MessageItem) bool {
+	return s.Hides(roomID, msg.UserID)
 }
 
-// Has reports whether the set holds a rule with r's author and channel.
+// Has reports whether the set holds a rule with r's author and room.
 func (s *Suppression) Has(r SuppressRule) bool {
 	return s != nil && s.index[r.key()]
 }
@@ -95,7 +95,7 @@ func (s *Suppression) With(r SuppressRule) *Suppression {
 }
 
 // Without returns a set without the rule matching r's author and
-// channel.
+// room.
 func (s *Suppression) Without(r SuppressRule) *Suppression {
 	kept := make([]SuppressRule, 0, s.Len())
 	for _, x := range s.Rules() {

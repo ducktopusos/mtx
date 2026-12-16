@@ -37,7 +37,7 @@ func Fold(s string) string {
 	// FuzzFold) pin the two to identical output, so this cannot drift.
 	//
 	// This matters because Fold is called once per candidate inside the
-	// filter loop of ten pickers -- channelfinder, channelpicker,
+	// filter loop of ten pickers -- roomfinder, roompicker,
 	// sidebar, emojipicker, reactionpicker, mentionpicker,
 	// workspacefinder, themeswitcher, presencemenu, help -- and the
 	// transform chain allocates on every single call. Measured on 62k

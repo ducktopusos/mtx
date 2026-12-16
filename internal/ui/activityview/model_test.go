@@ -18,21 +18,21 @@ import (
 
 func TestActivityGlyph(t *testing.T) {
 	cases := map[string]string{
-		"at_user":                  "@",
-		"at_channel":               "@",
-		"at_everyone":              "@",
-		"at_user_group":            "@",
-		"keyword":                  "@",
-		"list_user_mentioned":      "@",
-		"unjoined_channel_mention": "@",
-		"channel":                  "@",
-		"thread_v2":                "⚑",
-		"message_reaction":         "✦",
-		"dm":                       "●",
-		"bot_dm_bundle":            "●",
-		"saved_reminder":           "◷",
-		"something_unknown":        "•",
-		"":                         "•",
+		"at_user":               "@",
+		"at_room":               "@",
+		"at_everyone":           "@",
+		"at_user_group":         "@",
+		"keyword":               "@",
+		"list_user_mentioned":   "@",
+		"unjoined_room_mention": "@",
+		"room":                  "@",
+		"thread_v2":             "⚑",
+		"message_reaction":      "✦",
+		"dm":                    "●",
+		"bot_dm_bundle":         "●",
+		"saved_reminder":        "◷",
+		"something_unknown":     "•",
+		"":                      "•",
 	}
 	for typ, want := range cases {
 		if got := activityGlyph(typ); got != want {
@@ -148,13 +148,13 @@ func TestRenderCardAlwaysTwoLines(t *testing.T) {
 		it   core.ActivityItem
 		body core.ActivityMessage
 	}{
-		{"newline body", core.ActivityItem{Type: "at_user", ChannelID: "C1", TS: "1.1", AuthorID: "U1"},
+		{"newline body", core.ActivityItem{Type: "at_user", RoomID: "C1", TS: "1.1", AuthorID: "U1"},
 			core.ActivityMessage{Text: "line one\nline two\nline three", UserID: "U1"}},
-		{"empty body", core.ActivityItem{Type: "thread_v2", ChannelID: "C1", TS: "1.1"},
+		{"empty body", core.ActivityItem{Type: "thread_v2", RoomID: "C1", TS: "1.1"},
 			core.ActivityMessage{}},
-		{"wide CJK", core.ActivityItem{Type: "dm", ChannelID: "C1", TS: "1.1", AuthorID: "U1"},
+		{"wide CJK", core.ActivityItem{Type: "dm", RoomID: "C1", TS: "1.1", AuthorID: "U1"},
 			core.ActivityMessage{Text: "あいうえお　かきくけこ　さしすせそ　たちつてと", UserID: "U1"}},
-		{"absent body key", core.ActivityItem{Type: "message_reaction", ChannelID: "CX", TS: "9.9", Reaction: "tada", AuthorID: "U1"},
+		{"absent body key", core.ActivityItem{Type: "message_reaction", RoomID: "CX", TS: "9.9", Reaction: "tada", AuthorID: "U1"},
 			core.ActivityMessage{}},
 	}
 	for _, c := range cases {
@@ -162,7 +162,7 @@ func TestRenderCardAlwaysTwoLines(t *testing.T) {
 			m := New(map[string]string{"U1": "alice"}, "")
 			m.SetItems([]core.ActivityItem{c.it})
 			m.SetBodies(map[string]core.ActivityMessage{
-				core.ActivityMsgKey(c.it.ChannelID, c.it.TS): c.body,
+				core.ActivityMsgKey(c.it.RoomID, c.it.TS): c.body,
 			})
 			l1, l2 := m.renderCard(c.it, 40, false)
 			if strings.Contains(l1, "\n") || strings.Contains(l2, "\n") {
@@ -178,9 +178,9 @@ func TestRenderCardAlwaysTwoLines(t *testing.T) {
 func TestRenderLinesSeparatesCards(t *testing.T) {
 	m := New(nil, "")
 	m.SetItems([]core.ActivityItem{
-		{Type: "at_user", ChannelID: "C1", TS: "1.1", Key: "a"},
-		{Type: "dm", ChannelID: "C2", TS: "2.2", Key: "b"},
-		{Type: "thread_v2", ChannelID: "C3", TS: "3.3", Key: "c"},
+		{Type: "at_user", RoomID: "C1", TS: "1.1", Key: "a"},
+		{Type: "dm", RoomID: "C2", TS: "2.2", Key: "b"},
+		{Type: "thread_v2", RoomID: "C3", TS: "3.3", Key: "c"},
 	})
 	lines := m.renderLines(0, 3*cardStride-1, 60)
 	if want := 3*2 + 2; len(lines) != want {
@@ -224,12 +224,12 @@ func fgBefore(t *testing.T, line, word string) string {
 }
 
 // The preview is the message itself, rendered like everywhere else in
-// mtx: emoji shortcodes become emoji, channel references resolve, and the
+// mtx: emoji shortcodes become emoji, room references resolve, and the
 // text is in the normal text colour rather than the muted metadata one.
 func TestRenderCard_PreviewRendersMatrixMarkup(t *testing.T) {
 	m := New(map[string]string{"U1": "alice"}, "")
-	m.SetChannelNames(map[string]string{"C1": "general", "C9": "hiring"})
-	it := core.ActivityItem{Type: "at_user", ChannelID: "C1", TS: "1.1", AuthorID: "U1"}
+	m.SetRoomNames(map[string]string{"C1": "general", "C9": "hiring"})
+	it := core.ActivityItem{Type: "at_user", RoomID: "C1", TS: "1.1", AuthorID: "U1"}
 	m.SetItems([]core.ActivityItem{it})
 	m.SetBodies(map[string]core.ActivityMessage{
 		core.ActivityMsgKey("C1", "1.1"): {Text: ":wave: hello see <#C9>", UserID: "U1"},
@@ -261,8 +261,8 @@ var sgrBgRe = regexp.MustCompile(`\x1b\[[0-9;]*?48;2;(\d+;\d+;\d+)[0-9;]*m`)
 // text after a link or mention loses the highlight.
 func TestRenderCard_SelectedPreviewKeepsSelectionTint(t *testing.T) {
 	m := New(nil, "")
-	m.SetChannelNames(map[string]string{"C9": "hiring"})
-	it := core.ActivityItem{Type: "at_user", ChannelID: "C1", TS: "1.1"}
+	m.SetRoomNames(map[string]string{"C9": "hiring"})
+	it := core.ActivityItem{Type: "at_user", RoomID: "C1", TS: "1.1"}
 	m.SetItems([]core.ActivityItem{it})
 	m.SetBodies(map[string]core.ActivityMessage{
 		core.ActivityMsgKey("C1", "1.1"): {Text: "see <#C9> after"},
@@ -279,7 +279,7 @@ func TestRenderCard_SelectedPreviewKeepsSelectionTint(t *testing.T) {
 	}
 	tint := sgrBgRe.FindStringSubmatch(lipgloss.NewStyle().Background(styles.SelectionTintColor(false)).Render("x"))
 	if got := bgs[len(bgs)-1][1]; got != tint[1] {
-		t.Errorf("background behind text after a channel link = %s, want the selection tint %s", got, tint[1])
+		t.Errorf("background behind text after a room link = %s, want the selection tint %s", got, tint[1])
 	}
 }
 
@@ -329,12 +329,12 @@ func bgPerCell(line string) []string {
 // Every cell of a card carries the row background (the selection tint
 // when selected, the theme background otherwise), including
 // text that follows a styled span (the bold author, a muted "You:", a
-// channel link). A span's reset otherwise drops the row back to the
+// room link). A span's reset otherwise drops the row back to the
 // terminal's default background.
 func TestRenderCard_CardBackgroundIsUnbroken(t *testing.T) {
 	m := New(map[string]string{"U2": "alice"}, "U1")
-	m.SetChannelNames(map[string]string{"D1": "Alex", "C1": "general", "C9": "hiring"})
-	m.SetChannelTypes(map[string]string{"D1": "dm", "C1": "channel"})
+	m.SetRoomNames(map[string]string{"D1": "Alex", "C1": "general", "C9": "hiring"})
+	m.SetRoomTypes(map[string]string{"D1": "dm", "C1": "room"})
 	tint := sgrBgRe.FindStringSubmatch(lipgloss.NewStyle().Background(styles.SelectionTintColor(false)).Render("x"))[1]
 
 	for _, c := range []struct {
@@ -342,14 +342,14 @@ func TestRenderCard_CardBackgroundIsUnbroken(t *testing.T) {
 		it   core.ActivityItem
 		body core.ActivityMessage
 	}{
-		{"your DM", core.ActivityItem{Type: "dm", ChannelID: "D1", TS: "1.1", IsUnread: true, FeedTS: "1700000000.0"},
+		{"your DM", core.ActivityItem{Type: "dm", RoomID: "D1", TS: "1.1", IsUnread: true, FeedTS: "1700000000.0"},
 			core.ActivityMessage{Text: "thanks", UserID: "U1"}},
-		{"mention with link", core.ActivityItem{Type: "at_user", ChannelID: "C1", TS: "1.1", AuthorID: "U2"},
+		{"mention with link", core.ActivityItem{Type: "at_user", RoomID: "C1", TS: "1.1", AuthorID: "U2"},
 			core.ActivityMessage{Text: "see <#C9> after :wave: *bold* end", UserID: "U2"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m.SetItems([]core.ActivityItem{c.it})
-			m.SetBodies(map[string]core.ActivityMessage{core.ActivityMsgKey(c.it.ChannelID, c.it.TS): c.body})
+			m.SetBodies(map[string]core.ActivityMessage{core.ActivityMsgKey(c.it.RoomID, c.it.TS): c.body})
 			themeBg := sgrBgRe.FindStringSubmatch(lipgloss.NewStyle().Background(styles.Background).Render("x"))[1]
 			for _, sel := range []struct {
 				selected bool
@@ -373,7 +373,7 @@ func TestRenderCard_CardBackgroundIsUnbroken(t *testing.T) {
 // A reaction card leads with the reaction itself, rendered as an emoji.
 func TestRenderCard_ReactionRendersEmoji(t *testing.T) {
 	m := New(nil, "")
-	it := core.ActivityItem{Type: "message_reaction", ChannelID: "C1", TS: "1.1", Reaction: "eyes"}
+	it := core.ActivityItem{Type: "message_reaction", RoomID: "C1", TS: "1.1", Reaction: "eyes"}
 	m.SetItems([]core.ActivityItem{it})
 
 	_, l2 := m.renderCard(it, 80, false)
@@ -385,7 +385,7 @@ func TestRenderCard_ReactionRendersEmoji(t *testing.T) {
 
 func TestContextVerb(t *testing.T) {
 	cases := map[string]string{
-		"at_user": "Mention", "at_channel": "Mention", "at_everyone": "Mention",
+		"at_user": "Mention", "at_room": "Mention", "at_everyone": "Mention",
 		"at_user_group": "Mention", "keyword": "Mention", "list_user_mentioned": "Mention",
 		"thread_v2": "Thread", "message_reaction": "Reacted",
 		"dm": "DM", "bot_dm_bundle": "DM",
@@ -399,42 +399,42 @@ func TestContextVerb(t *testing.T) {
 	}
 }
 
-// A DM's context omits the channel; a mention's context includes "#<channel>".
+// A DM's context omits the room; a mention's context includes "#<room>".
 func TestContextLabel(t *testing.T) {
 	m := New(nil, "")
-	m.SetChannelNames(map[string]string{"C1": "general"})
-	dm := m.contextLabel(core.ActivityItem{Type: "dm", ChannelID: "C1"})
+	m.SetRoomNames(map[string]string{"C1": "general"})
+	dm := m.contextLabel(core.ActivityItem{Type: "dm", RoomID: "C1"})
 	if strings.Contains(dm, "general") || strings.Contains(dm, "#") {
-		t.Fatalf("DM context should omit channel, got %q", dm)
+		t.Fatalf("DM context should omit room, got %q", dm)
 	}
-	mention := m.contextLabel(core.ActivityItem{Type: "at_user", ChannelID: "C1"})
+	mention := m.contextLabel(core.ActivityItem{Type: "at_user", RoomID: "C1"})
 	if !strings.Contains(mention, "#general") {
 		t.Fatalf("mention context should contain #general, got %q", mention)
 	}
 }
 
 // The context names the conversation the way the rest of mtx does: "#"
-// only for public channels, "◆" for private ones, "●" for group DMs, and
+// only for public rooms, "◆" for private ones, "●" for group DMs, and
 // just "DM" for a 1:1 DM (the other person is already on the card).
 func TestContextLabel_ByConversationType(t *testing.T) {
 	m := New(nil, "")
-	m.SetChannelNames(map[string]string{
+	m.SetRoomNames(map[string]string{
 		"C1": "general", "G1": "secret", "D1": "Drew Gilliam", "M1": "Pav, Grant Ammons, Tom Hudson",
 	})
-	m.SetChannelTypes(map[string]string{
-		"C1": "channel", "G1": "private", "D1": "dm", "M1": "group_dm",
+	m.SetRoomTypes(map[string]string{
+		"C1": "room", "G1": "private", "D1": "dm", "M1": "group_dm",
 	})
 	cases := []struct {
 		name, typ, ch, want string
 	}{
-		{"public channel", "at_user", "C1", "Mention in #general"},
-		{"private channel", "at_user", "G1", "Mention in ◆ secret"},
+		{"public room", "at_user", "C1", "Mention in #general"},
+		{"private room", "at_user", "G1", "Mention in ◆ secret"},
 		{"1:1 DM", "message_reaction", "D1", "Reacted in DM"},
 		{"group DM", "at_user", "M1", "Mention in ● Pav, Grant Ammons, Tom Hudson"},
 		{"unknown type falls back to #", "at_user", "CX", "Mention in #CX"},
 	}
 	for _, c := range cases {
-		got := ansi.Strip(m.contextLabel(core.ActivityItem{Type: c.typ, ChannelID: c.ch}))
+		got := ansi.Strip(m.contextLabel(core.ActivityItem{Type: c.typ, RoomID: c.ch}))
 		if got != c.want {
 			t.Errorf("%s: contextLabel = %q, want %q", c.name, got, c.want)
 		}
@@ -442,21 +442,21 @@ func TestContextLabel_ByConversationType(t *testing.T) {
 }
 
 // An item type mtx does not recognise used to render as a blank card:
-// no verb, and (with no item.message to take a channel from) no author
+// no verb, and (with no item.message to take a room from) no author
 // and no body either -- issue #285. The label falls back to the type
 // itself so the row says what it is.
 func TestContextLabel_UnknownTypeIsNeverBlank(t *testing.T) {
 	m := New(nil, "")
-	m.SetChannelNames(map[string]string{"C1": "general"})
+	m.SetRoomNames(map[string]string{"C1": "general"})
 	cases := []struct {
 		name, typ, ch, want string
 	}{
-		{"unrecognised type, no channel", "brand_new_type", "", "Brand new type"},
-		{"unrecognised type in a channel", "something_new", "C1", "Something new in #general"},
+		{"unrecognised type, no room", "brand_new_type", "", "Brand new type"},
+		{"unrecognised type in a room", "something_new", "C1", "Something new in #general"},
 		{"empty type", "", "", "Unknown activity"},
 	}
 	for _, c := range cases {
-		got := ansi.Strip(m.contextLabel(core.ActivityItem{Type: c.typ, ChannelID: c.ch}))
+		got := ansi.Strip(m.contextLabel(core.ActivityItem{Type: c.typ, RoomID: c.ch}))
 		if got != c.want {
 			t.Errorf("%s: contextLabel = %q, want %q", c.name, got, c.want)
 		}
@@ -476,8 +476,8 @@ func TestRenderCard_UnknownTypeWithNoRefIsLabelled(t *testing.T) {
 // so, as Matrix does.
 func TestRenderCard_DMHeadedByConversation(t *testing.T) {
 	m := New(map[string]string{"U1": "Alex Lazar", "USELF": "Grant"}, "USELF")
-	m.SetChannelNames(map[string]string{"D1": "Alex Lazar"})
-	m.SetChannelTypes(map[string]string{"D1": "dm"})
+	m.SetRoomNames(map[string]string{"D1": "Alex Lazar"})
+	m.SetRoomTypes(map[string]string{"D1": "dm"})
 
 	for _, c := range []struct {
 		name, from, wantPrefix string
@@ -486,7 +486,7 @@ func TestRenderCard_DMHeadedByConversation(t *testing.T) {
 		{"latest from them", "U1", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			it := core.ActivityItem{Type: "dm", ChannelID: "D1", TS: "1.1"}
+			it := core.ActivityItem{Type: "dm", RoomID: "D1", TS: "1.1"}
 			m.SetItems([]core.ActivityItem{it})
 			m.SetBodies(map[string]core.ActivityMessage{
 				core.ActivityMsgKey("D1", "1.1"): {Text: "thanks", UserID: c.from},
@@ -511,7 +511,7 @@ func TestRenderCard_DMHeadedByConversation(t *testing.T) {
 // to the hydrated message's user so line 1 still names someone.
 func TestRenderCard_AuthorFallbackToBody(t *testing.T) {
 	m := New(map[string]string{"U9": "alice"}, "")
-	it := core.ActivityItem{Type: "thread_v2", ChannelID: "C1", TS: "1.1"} // AuthorID == ""
+	it := core.ActivityItem{Type: "thread_v2", RoomID: "C1", TS: "1.1"} // AuthorID == ""
 	m.SetItems([]core.ActivityItem{it})
 	m.SetBodies(map[string]core.ActivityMessage{
 		core.ActivityMsgKey("C1", "1.1"): {Text: "the reply", UserID: "U9"},
@@ -527,9 +527,9 @@ func TestRenderCard_AuthorFallbackToBody(t *testing.T) {
 func TestClickAtStride(t *testing.T) {
 	m := New(nil, "")
 	m.SetItems([]core.ActivityItem{
-		{Type: "at_user", ChannelID: "C1", TS: "1.1", Key: "a"},
-		{Type: "dm", ChannelID: "C2", TS: "2.2", Key: "b"},
-		{Type: "thread_v2", ChannelID: "C3", TS: "3.3", Key: "c"},
+		{Type: "at_user", RoomID: "C1", TS: "1.1", Key: "a"},
+		{Type: "dm", RoomID: "C2", TS: "2.2", Key: "b"},
+		{Type: "thread_v2", RoomID: "C3", TS: "3.3", Key: "c"},
 	})
 	// Card 0 occupies rows 0,1; separator 2; card 1 rows 3,4; separator
 	// 5; card 2 rows 6,7.
@@ -562,8 +562,8 @@ func TestPatchUserName_BumpsVersionOnlyWhenFeedReferencesUser(t *testing.T) {
 	shared := map[string]string{}
 	m := New(shared, "USELF")
 	m.SetItems([]core.ActivityItem{
-		{Key: "a", Type: "at_user", ChannelID: "C1", TS: "1.0", AuthorID: "U1"},
-		{Key: "b", Type: "thread_v2", ChannelID: "C1", TS: "2.0"},
+		{Key: "a", Type: "at_user", RoomID: "C1", TS: "1.0", AuthorID: "U1"},
+		{Key: "b", Type: "thread_v2", RoomID: "C1", TS: "2.0"},
 	})
 	m.SetBodies(map[string]core.ActivityMessage{
 		core.ActivityMsgKey("C1", "1.0"): {Text: "hi <@U3>", UserID: "U1"},
@@ -607,7 +607,7 @@ func TestHandleEmojiImageReady_KeepsCustoms(t *testing.T) {
 // land in the model's own map.
 func TestPatchUserName_RecordsNameInOwnMap(t *testing.T) {
 	m := New(nil, "USELF")
-	m.SetItems([]core.ActivityItem{{Key: "a", Type: "at_user", ChannelID: "C1", TS: "1.0", AuthorID: "U1"}})
+	m.SetItems([]core.ActivityItem{{Key: "a", Type: "at_user", RoomID: "C1", TS: "1.0", AuthorID: "U1"}})
 	m.PatchUserName("U1", "alice")
 	if !strings.Contains(m.View(20, 60), "alice") {
 		t.Error("View does not show the patched name")

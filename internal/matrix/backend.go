@@ -59,11 +59,11 @@ type Backend struct {
 	sendMu sync.RWMutex
 	send   func(tea.Msg)
 
-	mu      sync.Mutex
-	rooms   map[id.RoomID]*database.Room
-	invites map[id.RoomID]*database.InvitedRoom
-	starred map[id.RoomID]bool
-	names   map[id.UserID]string
+	mu        sync.Mutex
+	rooms     map[id.RoomID]*database.Room
+	invites   map[id.RoomID]*database.InvitedRoom
+	favourite map[id.RoomID]bool
+	names     map[id.UserID]string
 	// avatars are users' avatar mxc URLs, like names: the first room
 	// that states one wins until a member event changes it.
 	avatars map[id.UserID]id.ContentURIString
@@ -105,17 +105,17 @@ func Open(dbPath string, pickleKey []byte, log zerolog.Logger) (*Backend, error)
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
 	b := &Backend{
-		log:     log,
-		idx:     newTSIndex(),
-		rooms:   make(map[id.RoomID]*database.Room),
-		invites: make(map[id.RoomID]*database.InvitedRoom),
-		starred: make(map[id.RoomID]bool),
-		names:   make(map[id.UserID]string),
-		avatars: make(map[id.UserID]id.ContentURIString),
-		mutes:   make(map[id.RoomID]int64),
-		waiters: make(map[string]chan sendResult),
-		echoed:  make(map[string]*database.Event),
-		synced:  make(chan struct{}),
+		log:       log,
+		idx:       newTSIndex(),
+		rooms:     make(map[id.RoomID]*database.Room),
+		invites:   make(map[id.RoomID]*database.InvitedRoom),
+		favourite: make(map[id.RoomID]bool),
+		names:     make(map[id.UserID]string),
+		avatars:   make(map[id.UserID]id.ContentURIString),
+		mutes:     make(map[id.RoomID]int64),
+		waiters:   make(map[string]chan sendResult),
+		echoed:    make(map[string]*database.Event),
+		synced:    make(chan struct{}),
 	}
 	hicli.InitialDeviceDisplayName = "mtx"
 	b.cli = hicli.New(rawDB, nil, log, pickleKey, b.handleEvent)
@@ -128,10 +128,10 @@ func (b *Backend) Load(ctx context.Context) (id.UserID, error) {
 	if err := b.cli.DB.Upgrade(ctx); err != nil {
 		return "", fmt.Errorf("upgrading database: %w", err)
 	}
-	if err := b.ensureStarredTable(ctx); err != nil {
-		b.log.Warn().Err(err).Msg("creating starred table")
-	} else if err := b.loadStarred(ctx); err != nil {
-		b.log.Warn().Err(err).Msg("loading starred rooms")
+	if err := b.ensureFavouritesTable(ctx); err != nil {
+		b.log.Warn().Err(err).Msg("creating favourite table")
+	} else if err := b.loadFavourites(ctx); err != nil {
+		b.log.Warn().Err(err).Msg("loading favourite rooms")
 	}
 	userID, err := b.cli.DB.Account.GetFirstUserID(ctx)
 	if err != nil {
@@ -219,7 +219,7 @@ func (b *Backend) handleEvent(evt any) {
 		me := b.UserID()
 		for _, u := range e.UserIDs {
 			if u != me {
-				b.emit(ui.UserTypingMsg{ChannelID: string(e.RoomID), UserID: string(u), WorkspaceID: string(me)})
+				b.emit(ui.UserTypingMsg{RoomID: string(e.RoomID), UserID: string(u), WorkspaceID: string(me)})
 			}
 		}
 	case *jsoncmd.SendComplete:
@@ -246,9 +246,9 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 	railBefore := b.railItemsLocked()
 	mutedBefore := b.mutedSetLocked()
 	b.learnMutesLocked(sc)
-	for _, roomID := range sc.LeftRooms {
-		delete(b.rooms, roomID)
-		delete(b.invites, roomID)
+	for _, mxRoomID := range sc.LeftRooms {
+		delete(b.rooms, mxRoomID)
+		delete(b.invites, mxRoomID)
 	}
 	var newInvites []*database.InvitedRoom
 	for _, inv := range sc.InvitedRooms {
@@ -257,18 +257,18 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 		}
 		b.invites[inv.ID] = inv
 	}
-	for roomID, sr := range sc.Rooms {
+	for mxRoomID, sr := range sc.Rooms {
 		if ad := sr.AccountData[event.AccountDataRoomTags]; ad != nil {
-			if b.applyRoomTagStarredLocked(roomID, ad) {
+			if b.applyRoomTagFavouriteLocked(mxRoomID, ad) {
 				listChanged = true
 			}
 		}
 		if sr.Meta == nil {
 			continue
 		}
-		delete(b.invites, roomID)
-		old, existed := b.rooms[roomID]
-		b.rooms[roomID] = sr.Meta
+		delete(b.invites, mxRoomID)
+		old, existed := b.rooms[mxRoomID]
+		b.rooms[mxRoomID] = sr.Meta
 		if !existed {
 			newRooms = append(newRooms, sr.Meta)
 			continue
@@ -276,8 +276,8 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 		if old.UnreadCounts != sr.Meta.UnreadCounts || !ptrEq(old.MarkedUnread, sr.Meta.MarkedUnread) {
 			readChanged = true
 		}
-		oldItem, oldOK := b.channelItemLocked(old)
-		newItem, newOK := b.channelItemLocked(sr.Meta)
+		oldItem, oldOK := b.roomItemLocked(old)
+		newItem, newOK := b.roomItemLocked(sr.Meta)
 		if oldOK != newOK || oldItem != newItem {
 			// Renamed, became a DM, got tombstoned...: the sidebar
 			// upserts by ID, and a full refresh drops vanished rows.
@@ -298,7 +298,7 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 	}
 	b.mu.Unlock()
 
-	for roomID, sr := range sc.Rooms {
+	for mxRoomID, sr := range sc.Rooms {
 		byRow := make(map[database.EventRowID]*database.Event, len(sr.Events))
 		for _, evt := range sr.Events {
 			byRow[evt.RowID] = evt
@@ -312,10 +312,10 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 				continue
 			}
 			evt.TimelineRowID = tuple.Timeline
-			b.handleTimelineEvent(ctx, roomID, evt)
+			b.handleTimelineEvent(ctx, mxRoomID, evt)
 		}
 		if len(sr.Receipts) > 0 {
-			b.handleReceipts(ctx, roomID, sr.Receipts)
+			b.handleReceipts(ctx, mxRoomID, sr.Receipts)
 		}
 	}
 
@@ -353,7 +353,7 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 		b.emit(b.switchWorkspace(b.homeWorkspace()))
 	} else {
 		for _, room := range append(newRooms, changedRooms...) {
-			if item, ok := b.channelItem(room); ok && b.inWorkspace(room.ID, active) {
+			if item, ok := b.roomItem(room); ok && b.inWorkspace(room.ID, active) {
 				item.IsMuted = b.muted(room.ID)
 				b.emit(ui.ConversationOpenedMsg{
 					TeamID:     active,
@@ -363,7 +363,7 @@ func (b *Backend) handleSync(sc *jsoncmd.SyncComplete) {
 			}
 		}
 		if listChanged {
-			b.emit(ui.SectionsRefreshedMsg{TeamID: active, Channels: b.channelList(active)})
+			b.emit(ui.SectionsRefreshedMsg{TeamID: active, Rooms: b.roomList(active)})
 		}
 	}
 	if readChanged || len(newRooms) > 0 {
@@ -401,29 +401,29 @@ func (b *Backend) learnMember(evt *database.Event) {
 }
 
 // handleTimelineEvent turns one live timeline event into TUI messages.
-func (b *Backend) handleTimelineEvent(ctx context.Context, roomID id.RoomID, evt *database.Event) {
-	channelID := string(roomID)
+func (b *Backend) handleTimelineEvent(ctx context.Context, mxRoomID id.RoomID, evt *database.Event) {
+	roomID := string(mxRoomID)
 	switch effectiveType(evt) {
 	case event.EventReaction.Type:
 		if evt.RelatesTo == "" {
 			return
 		}
 		key := reactionKeyOf(evt)
-		ts, ok := b.tsForEvent(ctx, roomID, evt.RelatesTo)
+		ts, ok := b.tsForEvent(ctx, mxRoomID, evt.RelatesTo)
 		if key == "" || !ok {
 			return
 		}
-		b.emit(ui.ReactionAddedMsg{ChannelID: channelID, MessageTS: ts, UserID: string(evt.Sender), Emoji: reactionName(key)})
+		b.emit(ui.ReactionAddedMsg{RoomID: roomID, MessageTS: ts, UserID: string(evt.Sender), Emoji: reactionName(key)})
 		return
 	case event.EventRedaction.Type:
-		b.handleRedaction(ctx, roomID, evt)
+		b.handleRedaction(ctx, mxRoomID, evt)
 		return
 	case event.BeeperMessageStatus.Type:
-		b.handleSendStatus(ctx, roomID, evt)
+		b.handleSendStatus(ctx, mxRoomID, evt)
 		return
 	}
 	if evt.RelationType == event.RelReplace {
-		b.emitEdit(ctx, roomID, evt)
+		b.emitEdit(ctx, mxRoomID, evt)
 		return
 	}
 	if !isTimelineMessage(evt) {
@@ -434,11 +434,11 @@ func (b *Backend) handleTimelineEvent(ctx context.Context, roomID id.RoomID, evt
 			return
 		}
 	}
-	items := b.convert(ctx, roomID, []*database.Event{evt})
+	items := b.convert(ctx, mxRoomID, []*database.Event{evt})
 	if len(items) == 0 {
 		return
 	}
-	b.emit(ui.NewMessageMsg{ChannelID: channelID, Message: items[0]})
+	b.emit(ui.NewMessageMsg{RoomID: roomID, Message: items[0]})
 }
 
 func reactionKeyOf(evt *database.Event) string {
@@ -449,7 +449,7 @@ func reactionKeyOf(evt *database.Event) string {
 	return content.RelatesTo.Key
 }
 
-func (b *Backend) handleRedaction(ctx context.Context, roomID id.RoomID, evt *database.Event) {
+func (b *Backend) handleRedaction(ctx context.Context, mxRoomID id.RoomID, evt *database.Event) {
 	var content event.RedactionEventContent
 	_ = json.Unmarshal(effectiveContent(evt), &content)
 	redacts := content.Redacts
@@ -463,22 +463,22 @@ func (b *Backend) handleRedaction(ctx context.Context, roomID id.RoomID, evt *da
 	if redacts == "" {
 		return
 	}
-	target, err := b.cli.DB.Event.GetByID(ctx, roomID, redacts)
+	target, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, redacts)
 	if err != nil || target == nil {
 		return
 	}
 	if effectiveType(target) == event.EventReaction.Type {
 		key := reactionKeyOf(target)
-		if ts, ok := b.tsForEvent(ctx, roomID, target.RelatesTo); ok && key != "" {
-			b.emit(ui.ReactionRemovedMsg{ChannelID: string(roomID), MessageTS: ts, UserID: string(target.Sender), Emoji: reactionName(key)})
+		if ts, ok := b.tsForEvent(ctx, mxRoomID, target.RelatesTo); ok && key != "" {
+			b.emit(ui.ReactionRemovedMsg{RoomID: string(mxRoomID), MessageTS: ts, UserID: string(target.Sender), Emoji: reactionName(key)})
 		}
 		return
 	}
-	b.emit(ui.WSMessageDeletedMsg{ChannelID: string(roomID), TS: makeTS(target)})
+	b.emit(ui.WSMessageDeletedMsg{RoomID: string(mxRoomID), TS: makeTS(target)})
 }
 
-func (b *Backend) emitEdit(ctx context.Context, roomID id.RoomID, edit *database.Event) {
-	target, err := b.cli.DB.Event.GetByID(ctx, roomID, edit.RelatesTo)
+func (b *Backend) emitEdit(ctx context.Context, mxRoomID id.RoomID, edit *database.Event) {
+	target, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, edit.RelatesTo)
 	if err != nil || target == nil || target.Sender != edit.Sender {
 		// Only the original sender may edit a message.
 		return
@@ -492,12 +492,12 @@ func (b *Backend) emitEdit(ctx context.Context, roomID id.RoomID, edit *database
 	// already, and the TUI replaces a shown message only for a change;
 	// ApplyChange replaces the attachments too.
 	item := messages.MessageItem{TS: b.idx.put(target), UserID: string(target.Sender)}
-	if items := b.convert(ctx, roomID, []*database.Event{target}); len(items) > 0 {
+	if items := b.convert(ctx, mxRoomID, []*database.Event{target}); len(items) > 0 {
 		item = items[0]
 	}
 	item.Text = messageText(content, b.displayName(target.Sender), b.displayName)
 	item.IsEdited = true
-	b.emit(ui.NewMessageMsg{ChannelID: string(roomID), Message: item, Changed: true})
+	b.emit(ui.NewMessageMsg{RoomID: string(mxRoomID), Message: item, Changed: true})
 }
 
 func (b *Backend) handleDecrypted(ed *jsoncmd.EventsDecrypted) {
@@ -517,7 +517,7 @@ func (b *Backend) handleDecrypted(ed *jsoncmd.EventsDecrypted) {
 			}
 			// A change, not an edit: no "(edited)" mark unless the
 			// message really was edited (convert sets that).
-			b.emit(ui.NewMessageMsg{ChannelID: string(ed.RoomID), Message: items[0], Changed: true})
+			b.emit(ui.NewMessageMsg{RoomID: string(ed.RoomID), Message: items[0], Changed: true})
 		}
 	}
 }
@@ -615,11 +615,11 @@ func (b *Backend) displayName(userID id.UserID) string {
 
 // tsForEvent returns the TS of an event by ID, consulting the index and
 // then the database.
-func (b *Backend) tsForEvent(ctx context.Context, roomID id.RoomID, evtID id.EventID) (string, bool) {
+func (b *Backend) tsForEvent(ctx context.Context, mxRoomID id.RoomID, evtID id.EventID) (string, bool) {
 	if ts, ok := b.idx.ts(evtID); ok {
 		return ts, true
 	}
-	evt, err := b.cli.DB.Event.GetByID(ctx, roomID, evtID)
+	evt, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, evtID)
 	if err != nil || evt == nil {
 		return "", false
 	}
@@ -631,9 +631,9 @@ const eventColumns = `rowid, -1, room_id, event_id, sender, type, state_key, tim
 	megolm_session_id, decryption_error, send_error, reactions, last_edit_rowid, unread_type, sticky_duration`
 
 // eventForTS resolves a TS back to its event.
-func (b *Backend) eventForTS(ctx context.Context, roomID id.RoomID, ts string) (*database.Event, error) {
-	if evtID, ok := b.idx.event(roomID, ts); ok {
-		evt, err := b.cli.DB.Event.GetByID(ctx, roomID, evtID)
+func (b *Backend) eventForTS(ctx context.Context, mxRoomID id.RoomID, ts string) (*database.Event, error) {
+	if evtID, ok := b.idx.event(mxRoomID, ts); ok {
+		evt, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, evtID)
 		if err != nil || evt != nil {
 			return evt, err
 		}
@@ -644,7 +644,7 @@ func (b *Backend) eventForTS(ctx context.Context, roomID id.RoomID, ts string) (
 	}
 	evt, err := b.cli.DB.Event.QueryOne(ctx,
 		`SELECT `+eventColumns+` FROM event WHERE room_id = $1 AND timestamp = $2 AND rowid % 1000 = $3`,
-		roomID, ms, rowMod)
+		mxRoomID, ms, rowMod)
 	if err != nil {
 		return nil, err
 	} else if evt == nil {
@@ -657,7 +657,7 @@ func (b *Backend) eventForTS(ctx context.Context, roomID id.RoomID, ts string) (
 // convert turns timeline events into TUI rows, batching the lookups for
 // reply counts, reactions and edits. Events that aren't shown as rows are
 // skipped. Order is preserved.
-func (b *Backend) convert(ctx context.Context, roomID id.RoomID, evts []*database.Event) []messages.MessageItem {
+func (b *Backend) convert(ctx context.Context, mxRoomID id.RoomID, evts []*database.Event) []messages.MessageItem {
 	me := b.UserID()
 	var ids []id.EventID
 	for _, evt := range evts {
@@ -668,12 +668,12 @@ func (b *Backend) convert(ctx context.Context, roomID id.RoomID, evts []*databas
 	if len(ids) == 0 {
 		return nil
 	}
-	replyCounts := b.threadReplyCounts(ctx, roomID, ids)
-	reactions, err := b.cli.DB.Event.GetReactions(ctx, roomID, ids...)
+	replyCounts := b.threadReplyCounts(ctx, mxRoomID, ids)
+	reactions, err := b.cli.DB.Event.GetReactions(ctx, mxRoomID, ids...)
 	if err != nil {
 		b.log.Warn().Err(err).Msg("loading reactions")
 	}
-	delivery := b.deliveryStatuses(ctx, roomID, evts)
+	delivery := b.deliveryStatuses(ctx, mxRoomID, evts)
 
 	items := make([]messages.MessageItem, 0, len(ids))
 	for _, evt := range evts {
@@ -689,9 +689,9 @@ func (b *Backend) convert(ctx context.Context, roomID id.RoomID, evts []*databas
 			Timestamp: clock,
 			DateStr:   date,
 		}
-		b.fillBody(ctx, roomID, evt, &item)
+		b.fillBody(ctx, mxRoomID, evt, &item)
 		if root := threadRoot(evt); root != "" {
-			if rootTS, ok := b.tsForEvent(ctx, roomID, root); ok {
+			if rootTS, ok := b.tsForEvent(ctx, mxRoomID, root); ok {
 				item.ThreadTS = rootTS
 			}
 		} else if n := replyCounts[evt.ID]; n > 0 {
@@ -707,7 +707,7 @@ func (b *Backend) convert(ctx context.Context, roomID id.RoomID, evts []*databas
 	return items
 }
 
-func (b *Backend) fillBody(ctx context.Context, roomID id.RoomID, evt *database.Event, item *messages.MessageItem) {
+func (b *Backend) fillBody(ctx context.Context, mxRoomID id.RoomID, evt *database.Event, item *messages.MessageItem) {
 	if evt.RedactedBy != "" {
 		item.Text = "_(message deleted)_"
 		return
@@ -742,15 +742,15 @@ func (b *Backend) fillBody(ctx context.Context, roomID id.RoomID, evt *database.
 	text := messageText(shown, item.UserName, b.displayName)
 	rel := content.RelatesTo
 	if rel != nil && rel.InReplyTo != nil && !rel.IsFallingBack {
-		text = b.replyQuote(ctx, roomID, rel.InReplyTo.EventID) + text
+		text = b.replyQuote(ctx, mxRoomID, rel.InReplyTo.EventID) + text
 	}
 	item.Text = text
 	item.Attachments = attachmentsFor(evt, shown)
 }
 
 // replyQuote renders the "in reply to" line shown above a reply.
-func (b *Backend) replyQuote(ctx context.Context, roomID id.RoomID, target id.EventID) string {
-	evt, err := b.cli.DB.Event.GetByID(ctx, roomID, target)
+func (b *Backend) replyQuote(ctx context.Context, mxRoomID id.RoomID, target id.EventID) string {
+	evt, err := b.cli.DB.Event.GetByID(ctx, mxRoomID, target)
 	if err != nil || evt == nil {
 		return "> _in reply to an earlier message_\n"
 	}
@@ -798,14 +798,14 @@ func reactionItems(r *database.GetReactionsResult, me id.UserID) []messages.Reac
 	return out
 }
 
-func (b *Backend) threadReplyCounts(ctx context.Context, roomID id.RoomID, roots []id.EventID) map[id.EventID]int {
+func (b *Backend) threadReplyCounts(ctx context.Context, mxRoomID id.RoomID, roots []id.EventID) map[id.EventID]int {
 	out := make(map[id.EventID]int)
 	if len(roots) == 0 {
 		return out
 	}
 	placeholders := make([]string, len(roots))
 	args := make([]any, 0, len(roots)+1)
-	args = append(args, roomID)
+	args = append(args, mxRoomID)
 	for i, r := range roots {
 		placeholders[i] = fmt.Sprintf("$%d", i+2)
 		args = append(args, r)
@@ -854,17 +854,17 @@ func roomType(r *database.Room) string {
 	case r.EncryptionEvent != nil:
 		return "private"
 	default:
-		return "channel"
+		return "room"
 	}
 }
 
-func (b *Backend) ensureStarredTable(ctx context.Context) error {
-	_, err := b.cli.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS mtx_starred (room_id TEXT NOT NULL PRIMARY KEY)`)
+func (b *Backend) ensureFavouritesTable(ctx context.Context) error {
+	_, err := b.cli.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS mtx_favourite (room_id TEXT NOT NULL PRIMARY KEY)`)
 	return err
 }
 
-func (b *Backend) loadStarred(ctx context.Context) error {
-	rows, err := b.cli.DB.Query(ctx, `SELECT room_id FROM mtx_starred`)
+func (b *Backend) loadFavourites(ctx context.Context) error {
+	rows, err := b.cli.DB.Query(ctx, `SELECT room_id FROM mtx_favourite`)
 	if err != nil {
 		return err
 	}
@@ -872,11 +872,11 @@ func (b *Backend) loadStarred(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for rows.Next() {
-		var roomID string
-		if err := rows.Scan(&roomID); err != nil {
+		var mxRoomID string
+		if err := rows.Scan(&mxRoomID); err != nil {
 			return err
 		}
-		b.starred[id.RoomID(roomID)] = true
+		b.favourite[id.RoomID(mxRoomID)] = true
 	}
 	return rows.Err()
 }
@@ -890,110 +890,110 @@ func tagEventHasFavourite(content json.RawMessage) bool {
 	return ok
 }
 
-func (b *Backend) applyRoomTagStarredLocked(roomID id.RoomID, ad *database.AccountData) bool {
-	starred := ad != nil && tagEventHasFavourite(ad.Content)
-	old := b.starred[roomID]
-	if starred {
-		b.starred[roomID] = true
+func (b *Backend) applyRoomTagFavouriteLocked(mxRoomID id.RoomID, ad *database.AccountData) bool {
+	favourite := ad != nil && tagEventHasFavourite(ad.Content)
+	old := b.favourite[mxRoomID]
+	if favourite {
+		b.favourite[mxRoomID] = true
 	} else {
-		delete(b.starred, roomID)
+		delete(b.favourite, mxRoomID)
 	}
-	return old != starred
+	return old != favourite
 }
 
-func (b *Backend) loadStarredFromTags(ctx context.Context) {
+func (b *Backend) loadFavouritesFromTags(ctx context.Context) {
 	b.mu.Lock()
 	rooms := make([]id.RoomID, 0, len(b.rooms))
-	for roomID := range b.rooms {
-		rooms = append(rooms, roomID)
+	for mxRoomID := range b.rooms {
+		rooms = append(rooms, mxRoomID)
 	}
 	userID := b.UserID()
 	b.mu.Unlock()
 
-	starred := make(map[id.RoomID]bool)
-	for _, roomID := range rooms {
-		ad, err := b.cli.DB.AccountData.GetRoom(ctx, userID, roomID, event.AccountDataRoomTags)
+	favourite := make(map[id.RoomID]bool)
+	for _, mxRoomID := range rooms {
+		ad, err := b.cli.DB.AccountData.GetRoom(ctx, userID, mxRoomID, event.AccountDataRoomTags)
 		if err != nil || ad == nil {
 			continue
 		}
 		if tagEventHasFavourite(ad.Content) {
-			starred[roomID] = true
+			favourite[mxRoomID] = true
 		}
 	}
 
 	b.mu.Lock()
-	b.starred = starred
+	b.favourite = favourite
 	b.mu.Unlock()
 
 	// Best-effort mirror refresh for local persistence/debuggability.
-	if _, err := b.cli.DB.Exec(ctx, `DELETE FROM mtx_starred`); err != nil {
-		b.log.Warn().Err(err).Msg("refreshing starred mirror")
+	if _, err := b.cli.DB.Exec(ctx, `DELETE FROM mtx_favourite`); err != nil {
+		b.log.Warn().Err(err).Msg("refreshing favourite mirror")
 		return
 	}
-	for roomID := range starred {
-		if _, err := b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_starred (room_id) VALUES (?)`, roomID); err != nil {
-			b.log.Warn().Err(err).Str("room_id", string(roomID)).Msg("persisting starred mirror")
+	for mxRoomID := range favourite {
+		if _, err := b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_favourite (room_id) VALUES (?)`, mxRoomID); err != nil {
+			b.log.Warn().Err(err).Str("room_id", string(mxRoomID)).Msg("persisting favourite mirror")
 		}
 	}
 }
 
-func (b *Backend) setStarredRoom(ctx context.Context, roomID id.RoomID, starred bool) error {
+func (b *Backend) setFavouriteRoom(ctx context.Context, mxRoomID id.RoomID, favourite bool) error {
 	var err error
-	if starred {
-		err = b.cli.Client.AddTag(ctx, roomID, event.RoomTagFavourite, 0.5)
+	if favourite {
+		err = b.cli.Client.AddTag(ctx, mxRoomID, event.RoomTagFavourite, 0.5)
 	} else {
-		err = b.cli.Client.RemoveTag(ctx, roomID, event.RoomTagFavourite)
+		err = b.cli.Client.RemoveTag(ctx, mxRoomID, event.RoomTagFavourite)
 	}
 	if err != nil {
 		return err
 	}
 	// Keep a local mirror for fast startup/display.
 	var dbErr error
-	if starred {
-		_, dbErr = b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_starred (room_id) VALUES (?)`, roomID)
+	if favourite {
+		_, dbErr = b.cli.DB.Exec(ctx, `INSERT OR IGNORE INTO mtx_favourite (room_id) VALUES (?)`, mxRoomID)
 	} else {
-		_, dbErr = b.cli.DB.Exec(ctx, `DELETE FROM mtx_starred WHERE room_id = ?`, roomID)
+		_, dbErr = b.cli.DB.Exec(ctx, `DELETE FROM mtx_favourite WHERE room_id = ?`, mxRoomID)
 	}
 	if dbErr != nil {
-		b.log.Warn().Err(dbErr).Str("room_id", string(roomID)).Msg("failed to persist starred mirror")
+		b.log.Warn().Err(dbErr).Str("room_id", string(mxRoomID)).Msg("failed to persist favourite mirror")
 	}
 	b.mu.Lock()
-	if starred {
-		b.starred[roomID] = true
+	if favourite {
+		b.favourite[mxRoomID] = true
 	} else {
-		delete(b.starred, roomID)
+		delete(b.favourite, mxRoomID)
 	}
 	b.mu.Unlock()
 	return nil
 }
 
-func (b *Backend) isStarred(roomID id.RoomID) bool {
+func (b *Backend) isStarred(mxRoomID id.RoomID) bool {
 	b.mu.Lock()
-	v := b.starred[roomID]
+	v := b.favourite[mxRoomID]
 	b.mu.Unlock()
 	return v
 }
 
-func (b *Backend) channelItem(r *database.Room) (sidebar.ChannelItem, bool) {
+func (b *Backend) roomItem(r *database.Room) (sidebar.RoomItem, bool) {
 	b.mu.Lock()
-	starred := b.starred[r.ID]
+	favourite := b.favourite[r.ID]
 	b.mu.Unlock()
-	return b.channelItemWith(r, starred)
+	return b.roomItemWith(r, favourite)
 }
 
-func (b *Backend) channelItemLocked(r *database.Room) (sidebar.ChannelItem, bool) {
-	return b.channelItemWith(r, b.starred[r.ID])
+func (b *Backend) roomItemLocked(r *database.Room) (sidebar.RoomItem, bool) {
+	return b.roomItemWith(r, b.favourite[r.ID])
 }
 
-func (b *Backend) channelItemWith(r *database.Room, starred bool) (sidebar.ChannelItem, bool) {
+func (b *Backend) roomItemWith(r *database.Room, favourite bool) (sidebar.RoomItem, bool) {
 	if isSpace(r) || r.Tombstone != nil {
-		return sidebar.ChannelItem{}, false
+		return sidebar.RoomItem{}, false
 	}
-	item := sidebar.ChannelItem{
-		ID:        string(r.ID),
-		Name:      roomName(r),
-		Type:      roomType(r),
-		IsStarred: starred,
+	item := sidebar.RoomItem{
+		ID:          string(r.ID),
+		Name:        roomName(r),
+		Type:        roomType(r),
+		IsFavourite: favourite,
 	}
 	if r.DMUserID != nil {
 		item.DMUserID = string(*r.DMUserID)
@@ -1001,17 +1001,17 @@ func (b *Backend) channelItemWith(r *database.Room, starred bool) (sidebar.Chann
 	return item, true
 }
 
-func finderItem(item sidebar.ChannelItem, joined bool) core.ChannelFinderItem {
-	return core.ChannelFinderItem{ID: item.ID, Name: item.Name, Type: item.Type, Joined: joined}
+func finderItem(item sidebar.RoomItem, joined bool) core.RoomFinderItem {
+	return core.RoomFinderItem{ID: item.ID, Name: item.Name, Type: item.Type, Joined: joined}
 }
 
 // loadRooms reads every joined room and member name from the database.
 func (b *Backend) loadRooms(ctx context.Context) error {
 	rooms := map[id.RoomID]*database.Room{}
 	for sc := range b.cli.GetInitialSync(ctx, 100, 0) {
-		for roomID, sr := range sc.Rooms {
+		for mxRoomID, sr := range sc.Rooms {
 			if sr.Meta != nil {
-				rooms[roomID] = sr.Meta
+				rooms[mxRoomID] = sr.Meta
 			}
 		}
 	}
@@ -1064,15 +1064,15 @@ func (b *Backend) loadRooms(ctx context.Context) error {
 	return nil
 }
 
-// channelList returns workspace ws's sidebar rows, most recently active
+// roomList returns workspace ws's sidebar rows, most recently active
 // first. ws "" lists every room.
-func (b *Backend) channelList(ws string) []sidebar.ChannelItem {
+func (b *Backend) roomList(ws string) []sidebar.RoomItem {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.channelListLocked(ws)
+	return b.roomListLocked(ws)
 }
 
-func (b *Backend) channelListLocked(ws string) []sidebar.ChannelItem {
+func (b *Backend) roomListLocked(ws string) []sidebar.RoomItem {
 	rooms := make([]*database.Room, 0, len(b.rooms))
 	for _, r := range b.rooms {
 		if ws == "" || b.inWorkspaceLocked(r.ID, ws) {
@@ -1083,9 +1083,9 @@ func (b *Backend) channelListLocked(ws string) []sidebar.ChannelItem {
 		return rooms[i].SortingTimestamp.After(rooms[j].SortingTimestamp.Time)
 	})
 	now := time.Now()
-	var items []sidebar.ChannelItem
+	var items []sidebar.RoomItem
 	for _, r := range rooms {
-		if item, ok := b.channelItemLocked(r); ok {
+		if item, ok := b.roomItemLocked(r); ok {
 			item.IsMuted = b.mutedLocked(r.ID, now)
 			items = append(items, item)
 		}
@@ -1111,15 +1111,15 @@ func (b *Backend) Workspace(ctx context.Context) (ui.WorkspaceReadyMsg, error) {
 	if _, _, err := b.loadSpaces(ctx); err != nil {
 		return ui.WorkspaceReadyMsg{}, fmt.Errorf("loading spaces: %w", err)
 	}
-	b.loadStarredFromTags(ctx)
+	b.loadFavouritesFromTags(ctx)
 	ws := b.initialWorkspace()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.activeWS = ws
-	channels := b.channelListLocked(ws)
-	var lastChannel string
-	if len(channels) > 0 {
-		lastChannel = channels[0].ID
+	rooms := b.roomListLocked(ws)
+	var lastRoom string
+	if len(rooms) > 0 {
+		lastRoom = rooms[0].ID
 	}
 	_, server, _ := b.UserID().Parse()
 	return ui.WorkspaceReadyMsg{
@@ -1127,12 +1127,12 @@ func (b *Backend) Workspace(ctx context.Context) (ui.WorkspaceReadyMsg, error) {
 		// TeamName names the startup overlay's entry, which is the
 		// homeserver whichever workspace opens first.
 		TeamName:      server,
-		Channels:      channels,
+		Rooms:         rooms,
 		FinderItems:   b.finderItemsLocked(),
 		UserNames:     b.userNamesLocked(),
 		UserID:        string(b.UserID()),
 		InitialActive: true,
-		LastChannelID: lastChannel,
+		LastRoomID:    lastRoom,
 	}, nil
 }
 
@@ -1142,9 +1142,9 @@ func (b *Backend) ReadStates() map[string]core.ReadState {
 	defer b.mu.Unlock()
 	out := make(map[string]core.ReadState, len(b.rooms))
 	now := time.Now()
-	for roomID, r := range b.rooms {
+	for mxRoomID, r := range b.rooms {
 		mentions := r.UnreadHighlights
-		if r.DMUserID != nil && !b.mutedLocked(roomID, now) {
+		if r.DMUserID != nil && !b.mutedLocked(mxRoomID, now) {
 			// Every message in a DM is for the user, unless it is
 			// muted.
 			mentions = r.UnreadNotifications
@@ -1158,7 +1158,7 @@ func (b *Backend) ReadStates() map[string]core.ReadState {
 		if r.SortingTimestamp.UnixMilli() <= 0 {
 			last = now // no events yet: a new room, not an abandoned one
 		}
-		out[string(roomID)] = core.ReadState{
+		out[string(mxRoomID)] = core.ReadState{
 			HasUnread:    roomUnread(r),
 			MentionCount: mentions,
 			LastReadTS:   fmt.Sprintf("%d.000000", last.Unix()),
@@ -1172,11 +1172,11 @@ func roomUnread(r *database.Room) bool {
 	return r.UnreadMessages > 0 || (r.MarkedUnread != nil && *r.MarkedUnread)
 }
 
-// directInviter returns who invited the user to roomID if the invite is
+// directInviter returns who invited the user to mxRoomID if the invite is
 // marked as a direct chat.
-func (b *Backend) directInviter(roomID id.RoomID) (id.UserID, bool) {
+func (b *Backend) directInviter(mxRoomID id.RoomID) (id.UserID, bool) {
 	b.mu.Lock()
-	inv := b.invites[roomID]
+	inv := b.invites[mxRoomID]
 	b.mu.Unlock()
 	if inv == nil {
 		return "", false
@@ -1229,17 +1229,17 @@ func (b *Backend) inviteInfo(inv *database.InvitedRoom) (name, inviter string) {
 	return name, inviter
 }
 
-func (b *Backend) inviteFinderItem(inv *database.InvitedRoom) core.ChannelFinderItem {
+func (b *Backend) inviteFinderItem(inv *database.InvitedRoom) core.RoomFinderItem {
 	name, inviter := b.inviteInfo(inv)
-	return core.ChannelFinderItem{ID: string(inv.ID), Name: name + " (invite from " + inviter + ")", Type: "channel"}
+	return core.RoomFinderItem{ID: string(inv.ID), Name: name + " (invite from " + inviter + ")", Type: "room"}
 }
 
 // pendingInvites returns finder items for invites matching query.
-func (b *Backend) pendingInvites(query string) []core.ChannelFinderItem {
+func (b *Backend) pendingInvites(query string) []core.RoomFinderItem {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	q := strings.ToLower(query)
-	var out []core.ChannelFinderItem
+	var out []core.RoomFinderItem
 	for _, inv := range b.invites {
 		item := b.inviteFinderItem(inv)
 		if q == "" || strings.Contains(strings.ToLower(item.Name), q) {
@@ -1249,27 +1249,27 @@ func (b *Backend) pendingInvites(query string) []core.ChannelFinderItem {
 	return out
 }
 
-func (b *Backend) hasInvite(roomID id.RoomID) bool {
+func (b *Backend) hasInvite(mxRoomID id.RoomID) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	_, ok := b.invites[roomID]
+	_, ok := b.invites[mxRoomID]
 	return ok
 }
 
 // memberJoined reports whether the local state shows userID joined.
-func (b *Backend) memberJoined(ctx context.Context, roomID id.RoomID, userID id.UserID) bool {
+func (b *Backend) memberJoined(ctx context.Context, mxRoomID id.RoomID, userID id.UserID) bool {
 	var n int
 	err := b.cli.DB.QueryRow(ctx, `
 		SELECT COUNT(*) FROM current_state
 		WHERE room_id = $1 AND event_type = 'm.room.member' AND state_key = $2 AND membership = 'join'`,
-		roomID, userID).Scan(&n)
+		mxRoomID, userID).Scan(&n)
 	return err == nil && n > 0
 }
 
-func (b *Backend) room(roomID id.RoomID) *database.Room {
+func (b *Backend) room(mxRoomID id.RoomID) *database.Room {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.rooms[roomID]
+	return b.rooms[mxRoomID]
 }
 
 // ---------------------------------------------------------------------------

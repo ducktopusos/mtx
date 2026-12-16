@@ -38,7 +38,7 @@ type Model struct {
 	hide             func(messages.MessageItem) bool
 	parent           messages.MessageItem
 	replies          []messages.MessageItem
-	channelID        string
+	roomID           string
 	threadTS         string
 	selected         int
 	focused          bool
@@ -52,7 +52,7 @@ type Model struct {
 	sixelAvatarFn    messages.SixelAvatarFunc
 	userNames        map[string]string
 	userStatuses     map[string]peerstatus.Status
-	channelNames     map[string]string
+	roomNames        map[string]string
 	nav              messages.ReactionNav
 	// currentUserID is the authenticated user; UpdateReaction uses it to
 	// set HasReacted only for the current user's own reactions.
@@ -65,7 +65,7 @@ type Model struct {
 	// index-aligned with m.replies, rebuilt when the replies or the width
 	// change. nil means the cache was discarded and the next View
 	// rebuilds it. Each payload carries its reply's sixel images, which
-	// View places with messages.PlaceSixel as the channel pane does.
+	// View places with messages.PlaceSixel as the room pane does.
 	cache         []messages.EntryPayload
 	replyEntries  []entrylist.Entry
 	cacheWidth    int
@@ -93,29 +93,29 @@ type Model struct {
 
 	// chromeCache holds the rendered "header + separator" prefix that
 	// View() prepends to the reply area. Rebuilt only when its inputs
-	// (width, replyCount, userNames, channelNames, breadcrumb) change.
-	chromeCache         string
-	chromeCacheValid    bool
-	chromeWidth         int
-	chromeReplyCount    int
-	chromeUserNamesV    uint64 // version of the userNames map at build time
-	chromeChannelNamesV uint64 // version of the channelNames map at build time
+	// (width, replyCount, userNames, roomNames, breadcrumb) change.
+	chromeCache      string
+	chromeCacheValid bool
+	chromeWidth      int
+	chromeReplyCount int
+	chromeUserNamesV uint64 // version of the userNames map at build time
+	chromeRoomNamesV uint64 // version of the roomNames map at build time
 
 	// Breadcrumb inputs (SetBreadcrumb), and the values the chrome
 	// cache was last built from.
-	crumbChannel       string
-	crumbType          string
-	chromeCrumbChannel string
-	chromeCrumbType    string
-	chromeAuthor       string
-	crumbChannelCols   int
+	crumbRoom       string
+	crumbType       string
+	chromeCrumbRoom string
+	chromeCrumbType string
+	chromeAuthor    string
+	crumbRoomCols   int
 
-	// userNamesV / channelNamesV are bumped every time SetUserNames /
-	// SetChannelNames replaces the map. Used by chromeCache (and any other
+	// userNamesV / roomNamesV are bumped every time SetUserNames /
+	// SetRoomNames replaces the map. Used by chromeCache (and any other
 	// cache that depends on these maps) to detect changes without hashing.
-	userNamesV    uint64
-	channelNamesV uint64
-	userGroups    map[string]string
+	userNamesV uint64
+	roomNamesV uint64
+	userGroups map[string]string
 
 	// replyIDToIdx maps reply TS -> reply index; rebuilt with the reply
 	// cache. HasReply reads it.
@@ -129,7 +129,7 @@ type Model struct {
 	// to in this thread. Replies whose TS > unreadBoundaryTS are considered
 	// new; a "── new ──" landmark is inserted between the last read reply
 	// and the first new one. Empty string disables the landmark. Set via
-	// SetLastReadTS, typically with the parent channel's last_read_ts
+	// SetLastReadTS, typically with the parent room's last_read_ts
 	// at the moment the thread is opened.
 	unreadBoundaryTS string
 
@@ -250,7 +250,7 @@ func (m *Model) InvalidateCache() {
 // View() picks up the now-rendered avatar for userID. Mirrors
 // messages.Model.HandleAvatarReady. Empty UserID is a no-op.
 //
-// Workspace-coarse: we don't try to scope by channel/thread identity
+// Workspace-coarse: we don't try to scope by room/thread identity
 // because (a) avatar arrivals are rare and (b) the thread panel only
 // renders if it's visible, so an invalidation while hidden is a noop
 // at next View() time anyway.
@@ -262,19 +262,19 @@ func (m *Model) HandleAvatarReady(userID string) {
 }
 
 // SetThread populates the thread panel with a parent message and replies.
-// The cursor starts at the bottom (newest reply). When the channel/thread
+// The cursor starts at the bottom (newest reply). When the room/thread
 // identity changes (i.e. the user is opening a different thread, not just
 // receiving a refresh of the current one), the unread boundary is cleared
 // so a fresh boundary can be set by the caller via SetLastReadTS.
-func (m *Model) SetThread(parent messages.MessageItem, replies []messages.MessageItem, channelID, threadTS string) {
-	sameThread := channelID == m.channelID && threadTS == m.threadTS
+func (m *Model) SetThread(parent messages.MessageItem, replies []messages.MessageItem, roomID, threadTS string) {
+	sameThread := roomID == m.roomID && threadTS == m.threadTS
 	if !sameThread {
 		m.unreadBoundaryTS = ""
 	}
 	m.ClearSelection()
 	m.parent = parent
-	// channelID first: the App's hide predicate reads the pane's channel.
-	m.channelID = channelID
+	// roomID first: the App's hide predicate reads the pane's room.
+	m.roomID = roomID
 	m.threadTS = threadTS
 	replies, _, _ = messages.Visible(m.hide, replies)
 	// The fetch that follows a cached open often returns the replies
@@ -329,14 +329,14 @@ func (m *Model) SetLastReadTS(ts string) {
 	m.dirty()
 }
 
-// SetBreadcrumb sets the channel the header breadcrumb names.
-// channelType picks the glyph (see messages.ChannelGlyph); an empty
-// channelName omits the channel segment.
-func (m *Model) SetBreadcrumb(channelName, channelType string) {
-	if m.crumbChannel == channelName && m.crumbType == channelType {
+// SetBreadcrumb sets the room the header breadcrumb names.
+// roomType picks the glyph (see messages.RoomGlyph); an empty
+// roomName omits the room segment.
+func (m *Model) SetBreadcrumb(roomName, roomType string) {
+	if m.crumbRoom == roomName && m.crumbType == roomType {
 		return
 	}
-	m.crumbChannel, m.crumbType = channelName, channelType
+	m.crumbRoom, m.crumbType = roomName, roomType
 	m.dirty()
 }
 
@@ -455,7 +455,7 @@ func (m *Model) Clear() {
 	m.ClearSelection()
 	m.parent = messages.MessageItem{}
 	m.replies = nil
-	m.channelID = ""
+	m.roomID = ""
 	m.threadTS = ""
 	m.selected = parentSelected
 	m.InvalidateCache()
@@ -466,9 +466,9 @@ func (m *Model) ThreadTS() string {
 	return m.threadTS
 }
 
-// ChannelID returns the channel ID this thread belongs to.
-func (m *Model) ChannelID() string {
-	return m.channelID
+// RoomID returns the room ID this thread belongs to.
+func (m *Model) RoomID() string {
+	return m.roomID
 }
 
 // IsEmpty returns true if no thread is loaded.
@@ -529,8 +529,8 @@ func (m *Model) Replies() []messages.MessageItem {
 // UserNames returns the user-ID-to-display-name map used for rendering mentions.
 func (m *Model) UserNames() map[string]string { return m.userNames }
 
-// ChannelNames returns the channel-ID-to-name map used for rendering channel mentions.
-func (m *Model) ChannelNames() map[string]string { return m.channelNames }
+// RoomNames returns the room-ID-to-name map used for rendering room mentions.
+func (m *Model) RoomNames() map[string]string { return m.roomNames }
 
 // UpdateMessageInPlace finds the reply with item's TS and applies a
 // message_changed echo to it (MessageItem.ApplyChange: text, edited
@@ -589,7 +589,7 @@ func (m *Model) UpdateParentInPlace(item messages.MessageItem) bool {
 // SetFocused sets whether the thread panel has focus. The selected
 // reply's bar is baked into the reply cache, so a flip drops that cache.
 // Otherwise an unfocused thread keeps the color from when it last had
-// focus, and never shows the shadow the channel pane shows.
+// focus, and never shows the shadow the room pane shows.
 func (m *Model) SetFocused(focused bool) {
 	if m.focused == focused {
 		return
@@ -805,12 +805,12 @@ func (m *Model) PatchUserName(userID, displayName string) {
 	m.dirty()
 }
 
-// SetChannelNames sets the channel ID -> name map used to resolve bare
-// <#CHANNELID> mentions in thread replies. Bumps channelNamesV
+// SetRoomNames sets the room ID -> name map used to resolve bare
+// <#CHANNELID> mentions in thread replies. Bumps roomNamesV
 // unconditionally; see SetUserNames for the rationale.
-func (m *Model) SetChannelNames(names map[string]string) {
-	m.channelNames = names
-	m.channelNamesV++
+func (m *Model) SetRoomNames(names map[string]string) {
+	m.roomNames = names
+	m.roomNamesV++
 	m.InvalidateCache()
 }
 
@@ -829,7 +829,7 @@ func (m *Model) SelectedReply() *messages.MessageItem {
 }
 
 // SelectedMessage returns the message under the cursor (the parent when
-// it is selected), the channel pane's accessor.
+// it is selected), the room pane's accessor.
 func (m *Model) SelectedMessage() (messages.MessageItem, bool) {
 	if r := m.SelectedReply(); r != nil {
 		return *r, true
@@ -1148,11 +1148,11 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	// chromeCache.
 	//
 	// Invariant: any mutation of m.parent.TS, m.parent.Text, m.userNames
-	// (which bumps userNamesV), m.channelNames (which bumps channelNamesV),
+	// (which bumps userNamesV), m.roomNames (which bumps roomNamesV),
 	// or len(m.replies) MUST be paired with InvalidateCache() or a bump of
 	// the relevant version counter — otherwise the chrome will go stale.
 	// Today SetThread, AddReply, UpdateMessageInPlace, UpdateParentInPlace,
-	// SetUserNames, and SetChannelNames all honor this. If you add a new
+	// SetUserNames, and SetRoomNames all honor this. If you add a new
 	// visual element to the chrome (e.g. parent reactions, parent edited
 	// marker, attachments rendered above the separator), either add its
 	// state to the predicate below or invalidate on its mutation path.
@@ -1177,11 +1177,11 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 		m.chromeWidth != width ||
 		m.chromeReplyCount != chromeReplyCount ||
 		m.chromeUserNamesV != m.userNamesV ||
-		m.chromeChannelNamesV != m.channelNamesV ||
-		m.chromeCrumbChannel != m.crumbChannel ||
+		m.chromeRoomNamesV != m.roomNamesV ||
+		m.chromeCrumbRoom != m.crumbRoom ||
 		m.chromeCrumbType != m.crumbType ||
 		m.chromeAuthor != author {
-		header, channelCols := renderBreadcrumb(width, m.crumbChannel, m.crumbType, author, chromeReplyCount)
+		header, roomCols := renderBreadcrumb(width, m.crumbRoom, m.crumbType, author, chromeReplyCount)
 		separator := lipgloss.NewStyle().
 			Width(width).
 			Background(styles.Background).
@@ -1193,11 +1193,11 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 		m.chromeWidth = width
 		m.chromeReplyCount = chromeReplyCount
 		m.chromeUserNamesV = m.userNamesV
-		m.chromeChannelNamesV = m.channelNamesV
-		m.chromeCrumbChannel = m.crumbChannel
+		m.chromeRoomNamesV = m.roomNamesV
+		m.chromeCrumbRoom = m.crumbRoom
 		m.chromeCrumbType = m.crumbType
 		m.chromeAuthor = author
-		m.crumbChannelCols = channelCols
+		m.crumbRoomCols = roomCols
 	}
 	chrome := m.chromeCache
 	chromeHeight := m.chromeHeight
@@ -1418,7 +1418,7 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	// its local day differs from the previous one, seeded with the
 	// parent's), the "── new ──" landmark before the first reply past
 	// the unread boundary, the reply, and a blank row between replies
-	// (the channel pane's spacing). Dividers, landmark and spacers are
+	// (the room pane's spacing). Dividers, landmark and spacers are
 	// decorations: not selectable, not text-selectable.
 	replySeparator := lipgloss.NewStyle().
 		Width(width).
@@ -1509,13 +1509,13 @@ func (m *Model) viewInternal(height, width int, applySelection bool) string {
 	return fitHeight(chrome+"\n"+strings.Join(rows, "\n"), height)
 }
 
-// HitTestBreadcrumbChannel reports whether pane-local (row, col) lands on
-// the breadcrumb's channel label - the span the click router turns into
-// closing the thread and returning to the channel, the mouse equivalent
+// HitTestBreadcrumbRoom reports whether pane-local (row, col) lands on
+// the breadcrumb's room label - the span the click router turns into
+// closing the thread and returning to the room, the mouse equivalent
 // of the hint's esc. Row 0 is the breadcrumb row, the first row under the
 // pane's top border; the span covers the label only, not the separator.
-func (m *Model) HitTestBreadcrumbChannel(row, col int) bool {
-	return row == 0 && col >= 0 && m.crumbChannelCols > 0 && col < m.crumbChannelCols
+func (m *Model) HitTestBreadcrumbRoom(row, col int) bool {
+	return row == 0 && col >= 0 && m.crumbRoomCols > 0 && col < m.crumbRoomCols
 }
 
 // HitTestReaction returns the (reply index, reaction emoji name) at
@@ -1609,8 +1609,8 @@ func fitHeight(s string, height int) string {
 }
 
 // renderContext is what messages.RenderMessage reads from the thread
-// pane. ImageChannel is the channel ID, where the channel pane uses the
-// channel name (plan decision P3).
+// pane. ImageRoom is the room ID, where the room pane uses the
+// room name (plan decision P3).
 func (m *Model) renderContext() *messages.RenderContext {
 	if m.imgRenderer == nil {
 		m.imgRenderer = imgrender.NewRenderer()
@@ -1620,12 +1620,12 @@ func (m *Model) renderContext() *messages.RenderContext {
 		Compact:          m.compact,
 		UserStatuses:     m.userStatuses,
 		UserNames:        m.userNames,
-		ChannelNames:     m.channelNames,
+		RoomNames:        m.roomNames,
 		UserGroups:       m.userGroups,
 		Self:             messages.SelfMentions{UserID: m.currentUserID, Groups: m.selfGroups},
 		Emoji:            m.emojiCtx,
 		Images:           m.imgRenderer,
-		ImageChannel:     m.channelID,
+		ImageRoom:        m.roomID,
 		Nav:              m.nav,
 	}
 }
@@ -1655,7 +1655,7 @@ func (m *Model) DraftRenderOptions(userID string) messages.RenderOptions {
 // only with SetShowAvatars, no "(edited)", no broadcast label and no
 // reply affordance. Image hits are recorded so a click opens the
 // preview, and sixel rows so View can paint sixel images, as in the
-// channel pane.
+// room pane.
 func (m *Model) renderMessage(msg messages.MessageItem, width int, isSelected bool) messages.RenderedMessage {
 	opt := messages.RenderOptions{IsSelected: isSelected, ImageHits: true, SixelRows: true}
 	if !m.compact && m.showAvatars && m.avatarFn != nil {
@@ -1668,5 +1668,5 @@ func (m *Model) renderMessage(msg messages.MessageItem, width int, isSelected bo
 // SixelPlacements returns the placements the most recent View wants
 // painted, in the pane's local frame (row 0 is the first row under the
 // chrome; see imgpkg.SixelPaint), as messages.(*Model).SixelPlacements
-// does for the channel pane. Valid until the next View call.
+// does for the room pane. Valid until the next View call.
 func (m *Model) SixelPlacements() []imgpkg.SixelPaint { return m.sixelPaints }

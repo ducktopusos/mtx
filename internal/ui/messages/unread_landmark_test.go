@@ -8,7 +8,7 @@ import (
 	"mtx/internal/ui/styles"
 )
 
-// The "── new ──" landmark: the channel pane draws it as a decoration row
+// The "── new ──" landmark: the room pane draws it as a decoration row
 // between the last read message and the first unread one. Nothing else
 // asserts the rendered row (App tests check only the boundary state).
 func TestUnreadLandmark_RendersBetweenReadAndUnread(t *testing.T) {

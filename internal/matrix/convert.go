@@ -141,7 +141,7 @@ func memberNotice(evt *database.Event) (string, string, bool) {
 			}
 			return "", "", false
 		}
-		return name + " joined the room", "channel_join", true
+		return name + " joined the room", "room_join", true
 	}
 	return "", "", false
 }

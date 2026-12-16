@@ -13,13 +13,13 @@ import (
 func sampleSummaries() []cache.ThreadSummary {
 	return []cache.ThreadSummary{
 		{
-			ChannelID: "C1", ChannelName: "general", ChannelType: "channel",
+			RoomID: "C1", RoomName: "general", RoomType: "room",
 			ThreadTS: "1.000000", ParentUserID: "U1", ParentText: "hello world",
 			ParentTS: "1.000000", ReplyCount: 3, LastReplyTS: "5.000000", LastReplyBy: "U2",
 			Unread: true,
 		},
 		{
-			ChannelID: "C2", ChannelName: "design", ChannelType: "channel",
+			RoomID: "C2", RoomName: "design", RoomType: "room",
 			ThreadTS: "2.000000", ParentUserID: "U2", ParentText: "spec review",
 			ParentTS: "2.000000", ReplyCount: 1, LastReplyTS: "4.000000", LastReplyBy: "USELF",
 			Unread: false,
@@ -48,7 +48,7 @@ func TestMoveDown_ClampsAtBottom(t *testing.T) {
 	}
 }
 
-func TestSelected_ReturnsChannelAndThread(t *testing.T) {
+func TestSelected_ReturnsRoomAndThread(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries(sampleSummaries())
 	m.MoveDown()
@@ -72,7 +72,7 @@ func TestSetSummaries_PreservesSelectionByThreadTS(t *testing.T) {
 	}
 	chID, _, _ := m.Selected()
 	if chID != "C2" {
-		t.Errorf("Selected channel should still be C2, got %s", chID)
+		t.Errorf("Selected room should still be C2, got %s", chID)
 	}
 }
 
@@ -91,13 +91,13 @@ func TestVersion_BumpsOnMutation(t *testing.T) {
 	}
 }
 
-func TestView_RendersChannelAndPreview(t *testing.T) {
+func TestView_RendersRoomAndPreview(t *testing.T) {
 	m := New(map[string]string{"U1": "alice", "U2": "bob"}, "USELF")
 	m.SetSummaries(sampleSummaries())
 	// Args: height=40, width=60.
 	out := m.View(40, 60)
 	if !strings.Contains(out, "general") {
-		t.Errorf("View output missing channel name 'general':\n%s", out)
+		t.Errorf("View output missing room name 'general':\n%s", out)
 	}
 	if !strings.Contains(out, "hello world") {
 		t.Errorf("View output missing parent preview 'hello world':\n%s", out)
@@ -128,7 +128,7 @@ func TestUnreadCount(t *testing.T) {
 func TestView_ParentNotLoadedFallback(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{{
-		ChannelID: "C1", ChannelName: "general", ChannelType: "channel",
+		RoomID: "C1", RoomName: "general", RoomType: "room",
 		ThreadTS: "1.000000", ParentUserID: "", ParentText: "",
 		ParentTS: "1.000000", ReplyCount: 0, LastReplyTS: "1.000000", LastReplyBy: "",
 		Unread: false,
@@ -156,14 +156,14 @@ func TestView_SelectionChangesOutput(t *testing.T) {
 // window must snap-to-selected so the active card stays on screen.
 func TestView_SnapsToSelectedOnOverflow(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
-	// 10 summaries with distinct channel names so we can spot which one
+	// 10 summaries with distinct room names so we can spot which one
 	// is on-screen.
 	var summaries []cache.ThreadSummary
 	for i := 0; i < 10; i++ {
 		summaries = append(summaries, cache.ThreadSummary{
-			ChannelID:    "C" + string(rune('0'+i)),
-			ChannelName:  "ch-" + string(rune('a'+i)),
-			ChannelType:  "channel",
+			RoomID:       "C" + string(rune('0'+i)),
+			RoomName:     "ch-" + string(rune('a'+i)),
+			RoomType:     "room",
 			ThreadTS:     "1.00000" + string(rune('0'+i)),
 			ParentUserID: "U1",
 			ParentText:   "msg-" + string(rune('a'+i)),
@@ -203,7 +203,7 @@ func TestView_SelectedRowHasGreenLeftBorder(t *testing.T) {
 	m.SetSummaries(sampleSummaries())
 	out := m.View(40, 60)
 
-	// Find the line containing the first card's channel name. That line's
+	// Find the line containing the first card's room name. That line's
 	// first column should be the ▌ glyph styled in Accent.
 	var line string
 	for _, l := range strings.Split(out, "\n") {
@@ -280,8 +280,8 @@ func TestVersion_StableAcrossIdenticalSetCalls(t *testing.T) {
 func TestMarkByThreadTSUnread_FlipsFlagAndReturnsTrue(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", Unread: false},
-		{ChannelID: "C1", ThreadTS: "P2", Unread: false},
+		{RoomID: "C1", ThreadTS: "P1", Unread: false},
+		{RoomID: "C1", ThreadTS: "P2", Unread: false},
 	})
 
 	if !m.MarkByThreadTSUnread("C1", "P2") {
@@ -300,7 +300,7 @@ func TestMarkByThreadTSUnread_FlipsFlagAndReturnsTrue(t *testing.T) {
 
 func TestMarkByThreadTSUnread_AlreadyUnread_ReturnsFalse(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "P1", Unread: true}})
+	m.SetSummaries([]cache.ThreadSummary{{RoomID: "C1", ThreadTS: "P1", Unread: true}})
 
 	if m.MarkByThreadTSUnread("C1", "P1") {
 		t.Error("expected false when flag was already true")
@@ -309,19 +309,19 @@ func TestMarkByThreadTSUnread_AlreadyUnread_ReturnsFalse(t *testing.T) {
 
 func TestMarkByThreadTSUnread_NotFound_ReturnsFalse(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "P1", Unread: false}})
+	m.SetSummaries([]cache.ThreadSummary{{RoomID: "C1", ThreadTS: "P1", Unread: false}})
 
 	if m.MarkByThreadTSUnread("C2", "P9") {
-		t.Error("expected false when (channel, thread) not in summaries")
+		t.Error("expected false when (room, thread) not in summaries")
 	}
 }
 
 func TestMarkByThreadTSUnread_EmptyArgs_ReturnsFalse(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "P1", Unread: false}})
+	m.SetSummaries([]cache.ThreadSummary{{RoomID: "C1", ThreadTS: "P1", Unread: false}})
 
 	if m.MarkByThreadTSUnread("", "P1") {
-		t.Error("expected false for empty channelID")
+		t.Error("expected false for empty roomID")
 	}
 	if m.MarkByThreadTSUnread("C1", "") {
 		t.Error("expected false for empty threadTS")
@@ -418,7 +418,7 @@ func TestView_BannerVisibleWithEmptySummaries(t *testing.T) {
 func TestView_BannerVisibleWithSummaries(t *testing.T) {
 	m := New(map[string]string{"U2": "alice"}, "U1")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ChannelName: "general", ThreadTS: "1.0", ParentText: "hi", LastReplyTS: "2.0", LastReplyBy: "U2"},
+		{RoomID: "C1", RoomName: "general", ThreadTS: "1.0", ParentText: "hi", LastReplyTS: "2.0", LastReplyBy: "U2"},
 	})
 	m.SetSubscriptionsAvailable(false)
 	out := m.View(20, 80)
@@ -525,9 +525,9 @@ func TestClickAt_AccountsForBannerRow(t *testing.T) {
 func TestClickAt_AccountsForYOffset(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	sums := []cache.ThreadSummary{
-		{ChannelID: "C1", ChannelName: "g1", ThreadTS: "1.0", ParentText: "a", LastReplyTS: "2.0", LastReplyBy: "U2"},
-		{ChannelID: "C2", ChannelName: "g2", ThreadTS: "2.0", ParentText: "b", LastReplyTS: "3.0", LastReplyBy: "U2"},
-		{ChannelID: "C3", ChannelName: "g3", ThreadTS: "3.0", ParentText: "c", LastReplyTS: "4.0", LastReplyBy: "U2"},
+		{RoomID: "C1", RoomName: "g1", ThreadTS: "1.0", ParentText: "a", LastReplyTS: "2.0", LastReplyBy: "U2"},
+		{RoomID: "C2", RoomName: "g2", ThreadTS: "2.0", ParentText: "b", LastReplyTS: "3.0", LastReplyBy: "U2"},
+		{RoomID: "C3", RoomName: "g3", ThreadTS: "3.0", ParentText: "c", LastReplyTS: "4.0", LastReplyBy: "U2"},
 	}
 	m.SetSummaries(sums)
 	// 3 cards = 11 flat lines; viewport height = 5 forces snap to
@@ -568,7 +568,7 @@ func TestClickAt_AccountsForYOffset(t *testing.T) {
 func TestMarkByThreadTSReadAt_CursorBehindLatestSetsUnread(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
 	})
 
 	if !m.MarkByThreadTSReadAt("C1", "P1", "4.000000") {
@@ -582,7 +582,7 @@ func TestMarkByThreadTSReadAt_CursorBehindLatestSetsUnread(t *testing.T) {
 func TestMarkByThreadTSReadAt_CursorAtLatestClearsUnread(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
 	if !m.MarkByThreadTSReadAt("C1", "P1", "5.000000") {
@@ -596,7 +596,7 @@ func TestMarkByThreadTSReadAt_CursorAtLatestClearsUnread(t *testing.T) {
 func TestMarkByThreadTSReadAt_NoChangeReturnsFalse(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
 	if m.MarkByThreadTSReadAt("C1", "P1", "4.000000") {
@@ -607,21 +607,21 @@ func TestMarkByThreadTSReadAt_NoChangeReturnsFalse(t *testing.T) {
 func TestMarkByThreadTSReadAt_UnknownThreadReturnsFalse(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
 	if m.MarkByThreadTSReadAt("C1", "P_MISSING", "9.000000") {
 		t.Error("want false for a thread not in the list")
 	}
 	if m.MarkByThreadTSReadAt("", "P1", "9.000000") {
-		t.Error("want false for an empty channelID")
+		t.Error("want false for an empty roomID")
 	}
 }
 
 func TestMarkByThreadTSReadAt_BumpsVersionOnlyOnChange(t *testing.T) {
 	m := New(map[string]string{}, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: false},
 	})
 
 	before := m.Version()
@@ -648,8 +648,8 @@ func TestPatchUserName_BumpsVersionOnlyWhenListReferencesUser(t *testing.T) {
 	shared := map[string]string{}
 	m := New(shared, "USELF")
 	m.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "1.0", ParentUserID: "U1", LastReplyBy: "U2", ParentText: "hi"},
-		{ChannelID: "C2", ThreadTS: "2.0", ParentUserID: "U2", LastReplyBy: "U2", ParentText: "ping <@U3>"},
+		{RoomID: "C1", ThreadTS: "1.0", ParentUserID: "U1", LastReplyBy: "U2", ParentText: "hi"},
+		{RoomID: "C2", ThreadTS: "2.0", ParentUserID: "U2", LastReplyBy: "U2", ParentText: "ping <@U3>"},
 	})
 	for _, c := range []struct {
 		uid  string
@@ -671,7 +671,7 @@ func TestPatchUserName_BumpsVersionOnlyWhenListReferencesUser(t *testing.T) {
 // land in the model's own map.
 func TestPatchUserName_RecordsNameInOwnMap(t *testing.T) {
 	m := New(nil, "USELF")
-	m.SetSummaries([]cache.ThreadSummary{{ChannelID: "C1", ThreadTS: "1.0", ParentUserID: "U1", ParentText: "hi"}})
+	m.SetSummaries([]cache.ThreadSummary{{RoomID: "C1", ThreadTS: "1.0", ParentUserID: "U1", ParentText: "hi"}})
 	m.PatchUserName("U1", "alice")
 	if !strings.Contains(m.View(20, 60), "alice") {
 		t.Error("View does not show the patched name")

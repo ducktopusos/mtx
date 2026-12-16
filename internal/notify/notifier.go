@@ -56,20 +56,20 @@ func (n *Notifier) runCommand(title, body string) error {
 // NotifyContext holds the state needed to evaluate notification triggers.
 type NotifyContext struct {
 	CurrentUserID      string
-	ActiveChannelID    string
+	ActiveRoomID       string
 	IsActiveWS         bool
 	OnMention          bool
 	OnDM               bool
 	OnKeyword          []string
 	OnThreadReply      bool
-	OnActiveChannel    bool // when true, the active channel is not exempt from notifications
+	OnActiveRoom       bool // when true, the active room is not exempt from notifications
 	IsDND              bool // when true, ShouldNotify always returns false
 	IsMuted            bool // when true (conversation is muted), ShouldNotify always returns false
 	InSubscribedThread bool // when true, will notify for subscribed threads as well
 }
 
 // ShouldNotify returns true if a message should trigger a desktop notification.
-func ShouldNotify(ctx NotifyContext, channelID, userID, text, channelType string) bool {
+func ShouldNotify(ctx NotifyContext, roomID, userID, text, roomType string) bool {
 	// Never notify for own messages
 	if userID == ctx.CurrentUserID {
 		return false
@@ -80,19 +80,19 @@ func ShouldNotify(ctx NotifyContext, channelID, userID, text, channelType string
 		return false
 	}
 
-	// Suppress notifications from a muted conversation — a muted channel or DM
+	// Suppress notifications from a muted conversation — a muted room or DM
 	// is silent, matching Matrix.
 	if ctx.IsMuted {
 		return false
 	}
 
-	// Suppress if viewing this channel on the active workspace
-	if !ctx.OnActiveChannel && ctx.IsActiveWS && channelID == ctx.ActiveChannelID {
+	// Suppress if viewing this room on the active workspace
+	if !ctx.OnActiveRoom && ctx.IsActiveWS && roomID == ctx.ActiveRoomID {
 		return false
 	}
 
 	// Check DM trigger
-	if ctx.OnDM && (channelType == "dm" || channelType == "group_dm") {
+	if ctx.OnDM && (roomType == "dm" || roomType == "group_dm") {
 		return true
 	}
 
@@ -102,7 +102,7 @@ func ShouldNotify(ctx NotifyContext, channelID, userID, text, channelType string
 
 	// Check mention trigger. The predicate lives in internal/mention so
 	// the sidebar's mention badge applies the same rule; the policy
-	// around it (OnMention, DND, mute, active channel) stays here.
+	// around it (OnMention, DND, mute, active room) stays here.
 	if ctx.OnMention && mention.InText(text, ctx.CurrentUserID) {
 		return true
 	}

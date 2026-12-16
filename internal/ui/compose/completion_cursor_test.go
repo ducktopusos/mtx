@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/emoji"
 	"mtx/internal/ui/mentionpicker"
 )
@@ -70,19 +70,19 @@ func assertCursorAt(t *testing.T, m Model, bytePos int) {
 func TestTabCompletionLeavesCursorAfterInsertion(t *testing.T) {
 	alice := []mentionpicker.User{{ID: "U1", DisplayName: "Alice", Username: "alice"}}
 	jose := []mentionpicker.User{{ID: "U2", DisplayName: "José", Username: "jose"}}
-	channels := []channelpicker.Channel{{ID: "C1", Name: "engineering", Type: "channel"}}
+	rooms := []roompicker.Room{{ID: "C1", Name: "engineering", Type: "room"}}
 	emojis := []emoji.EmojiEntry{{Name: "tada", Display: "🎉"}}
 
 	tests := []struct {
-		name     string
-		draft    string
-		at       int
-		query    string
-		users    []mentionpicker.User
-		channels []channelpicker.Channel
-		emoji    []emoji.EmojiEntry
-		want     string
-		cursor   int
+		name   string
+		draft  string
+		at     int
+		query  string
+		users  []mentionpicker.User
+		rooms  []roompicker.Room
+		emoji  []emoji.EmojiEntry
+		want   string
+		cursor int
 	}{
 		{
 			name:   "mention at start of a multi-line draft",
@@ -121,22 +121,22 @@ func TestTabCompletionLeavesCursorAfterInsertion(t *testing.T) {
 			cursor: len("ping @José "),
 		},
 		{
-			name:     "channel at the start",
-			draft:    "please",
-			at:       0,
-			query:    "#eng",
-			channels: channels,
-			want:     "#engineering please",
-			cursor:   len("#engineering "),
+			name:   "room at the start",
+			draft:  "please",
+			at:     0,
+			query:  "#eng",
+			rooms:  rooms,
+			want:   "#engineering please",
+			cursor: len("#engineering "),
 		},
 		{
-			name:     "channel in the middle of a later line",
-			draft:    "look\nin today",
-			at:       len("look\nin "),
-			query:    "#eng",
-			channels: channels,
-			want:     "look\nin #engineering today",
-			cursor:   len("look\nin #engineering "),
+			name:   "room in the middle of a later line",
+			draft:  "look\nin today",
+			at:     len("look\nin "),
+			query:  "#eng",
+			rooms:  rooms,
+			want:   "look\nin #engineering today",
+			cursor: len("look\nin #engineering "),
 		},
 		{
 			name:   "emoji in the middle of a line",
@@ -191,8 +191,8 @@ func TestTabCompletionLeavesCursorAfterInsertion(t *testing.T) {
 			if tt.users != nil {
 				m.SetUsers(tt.users)
 			}
-			if tt.channels != nil {
-				m.SetChannels(tt.channels)
+			if tt.rooms != nil {
+				m.SetRooms(tt.rooms)
 			}
 			if tt.emoji != nil {
 				m.SetEmojiEntries(tt.emoji)

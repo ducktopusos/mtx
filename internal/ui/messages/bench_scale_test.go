@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// BenchmarkViewScrollScale extends BenchmarkViewScroll to larger channels to
+// BenchmarkViewScrollScale extends BenchmarkViewScroll to larger rooms to
 // show whether per-frame cost stays proportional to the window or grows
 // with the number of loaded messages. Each op is one j/k step plus View.
 func BenchmarkViewScrollScale(b *testing.B) {

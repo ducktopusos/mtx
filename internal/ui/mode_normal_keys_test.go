@@ -52,18 +52,18 @@ func normalMessages() []messages.MessageItem {
 	return msgs
 }
 
-// normalOpts is the shared construction bundle: two sidebar channels,
+// normalOpts is the shared construction bundle: two sidebar rooms,
 // the fixture messages, C1 active, and a render so a.layout's page
 // bands are populated (pageSize/halfPageSize read them --
 // app.go:1428).
 func normalOpts() []testOpt {
 	return []testOpt{
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"},
 		),
 		withMessages(normalMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withRender(),
 	}
 }
@@ -74,13 +74,13 @@ func normalOpts() []testOpt {
 // Those two arms differ solely in the direction they pass to
 // jumpToUnread (mode_normal.go:285 / :288), so distinguishing them
 // requires a sidebar where forward and backward land on *different*
-// channels. normalOpts' two channels cannot do that: from C1 the
+// rooms. normalOpts' two rooms cannot do that: from C1 the
 // forward and backward walks both reach C2 (sidebar/model.go:377-385
 // wraps modulo n, and with n==2 both offsets are the same row).
 //
-// Adding channels and unread state to normalOpts instead would push
+// Adding rooms and unread state to normalOpts instead would push
 // them into the ~85 rows that share it -- the sidebar nav, section
-// header, enter-select and render-dependent rows all read the channel
+// header, enter-select and render-dependent rows all read the room
 // list, and unread state additionally changes what View() draws. A
 // dedicated bundle keeps the blast radius at two rows.
 //
@@ -90,14 +90,14 @@ func normalOpts() []testOpt {
 // and cannot drift with the clock.
 func unreadOpts() []testOpt {
 	return []testOpt{
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel", Section: "Eng"},
-			sidebar.ChannelItem{ID: "C2", Name: "ops", Type: "channel", Section: "Eng"},
-			sidebar.ChannelItem{ID: "C3", Name: "design", Type: "channel", Section: "Eng"},
-			sidebar.ChannelItem{ID: "C4", Name: "random", Type: "channel", Section: "Eng"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room", Section: "Eng"},
+			sidebar.RoomItem{ID: "C2", Name: "ops", Type: "room", Section: "Eng"},
+			sidebar.RoomItem{ID: "C3", Name: "design", Type: "room", Section: "Eng"},
+			sidebar.RoomItem{ID: "C4", Name: "random", Type: "room", Section: "Eng"},
 		),
 		withMessages(normalMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withRender(),
 	}
 }
@@ -115,16 +115,16 @@ func seedMentions(t *testing.T, a *App) {
 	})
 }
 
-// seedUnreads marks C2 and C4 (the active channel's forward and
+// seedUnreads marks C2 and C4 (the active room's forward and
 // backward neighbours in unreadOpts' walk order) unread, then asserts
-// the two directions really do resolve to different channels. Without
+// the two directions really do resolve to different rooms. Without
 // that assertion the a/A rows could both be green against a handler
 // that passed the same direction twice, which is precisely the mutation
 // they exist to catch.
 //
 // SetReadStateReader does not rebuild the sidebar's filtered list
 // (sidebar/model.go:301-305), which is fine here: unreadOpts' items are
-// sectioned, so the list built at SetChannels time already contains all
+// sectioned, so the list built at SetRooms time already contains all
 // four in alphabetical order.
 func seedUnreads(t *testing.T, a *App) {
 	t.Helper()
@@ -144,7 +144,7 @@ func seedUnreads(t *testing.T, a *App) {
 	}
 }
 
-// focusMessages puts focus on the channel message pane and asserts a
+// focusMessages puts focus on the room message pane and asserts a
 // message is actually selected. Most message-op arms return nil
 // silently when selectedMessageContext fails (app.go:2960), so without
 // this check a "cmd != nil" row would report a handler bug when the
@@ -193,12 +193,12 @@ func focusThreadPanel(t *testing.T, a *App) {
 
 // selectSidebarSectionHeader walks the sidebar nav from the top until
 // the cursor lands on a section header, returning its key. The section
-// set is derived from the seeded channels, so hard-coding a name here
+// set is derived from the seeded rooms, so hard-coding a name here
 // would silently stop matching if that derivation changed; scanning and
 // failing loudly is the durable form.
 // sidebarRowKey names the sidebar's selected row well enough to tell
 // two rows apart: the synthetic Threads row, a section header, or a
-// channel. The sidebar exposes no cursor index, so navigation tests
+// room. The sidebar exposes no cursor index, so navigation tests
 // compare these keys instead.
 func sidebarRowKey(a *App) string {
 	if a.sidebar.IsThreadsSelected() {
@@ -207,7 +207,7 @@ func sidebarRowKey(a *App) string {
 	if name, ok := a.sidebar.IsSectionHeaderSelected(); ok {
 		return "section:" + name
 	}
-	return "channel:" + a.sidebar.SelectedID()
+	return "room:" + a.sidebar.SelectedID()
 }
 
 func selectSidebarSectionHeader(t *testing.T, a *App) string {
@@ -223,9 +223,9 @@ func selectSidebarSectionHeader(t *testing.T, a *App) string {
 	return ""
 }
 
-// seedActiveSearch installs an in-channel `/` search with two matches
+// seedActiveSearch installs an in-room `/` search with two matches
 // positioned at index 0, so `n` steps forward without wrapping and `N`
-// wraps. Mirrors what reduceChannelSearchResults builds.
+// wraps. Mirrors what reduceRoomSearchResults builds.
 func seedActiveSearch(t *testing.T, a *App) {
 	t.Helper()
 	msgs := a.messagepane.Messages()
@@ -362,7 +362,7 @@ func TestNormalModeKeys(t *testing.T) {
 		// Arm 1: InsertMode `i` (mode_normal.go:57)
 		// -------------------------------------------------------------
 		{
-			name:     "i enters insert mode and focuses the channel compose",
+			name:     "i enters insert mode and focuses the room compose",
 			opts:     normalOpts(),
 			key:      keyPress('i'),
 			wantMode: ModeInsert,
@@ -399,7 +399,7 @@ func TestNormalModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "i on a channel with compose disabled toasts instead of entering insert mode",
+			name: "i on a room with compose disabled toasts instead of entering insert mode",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.composeDisabled = true
@@ -413,10 +413,10 @@ func TestNormalModeKeys(t *testing.T) {
 			},
 		},
 		{
-			// composeDisabled reflects the active channel, not the
+			// composeDisabled reflects the active room, not the
 			// thread panel -- a thread reply targets a possibly
-			// different channel's thread and must not be blocked.
-			name: "i on a channel with compose disabled still opens the thread compose",
+			// different room's thread and must not be blocked.
+			name: "i on a room with compose disabled still opens the thread compose",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.composeDisabled = true
@@ -577,7 +577,7 @@ func TestNormalModeKeys(t *testing.T) {
 			},
 		},
 		{
-			// mode_normal.go:100 -- v1 scopes `/` to the channel pane.
+			// mode_normal.go:100 -- v1 scopes `/` to the room pane.
 			name:     "/ with the thread panel focused is a no-op",
 			opts:     normalOpts(),
 			setup:    focusThreadPanel,
@@ -838,11 +838,11 @@ func TestNormalModeKeys(t *testing.T) {
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				msg, ok := cmd().(ChannelSelectedMsg)
+				msg, ok := cmd().(RoomSelectedMsg)
 				if !ok {
-					t.Fatalf("cmd() = %#v, want ChannelSelectedMsg", cmd())
+					t.Fatalf("cmd() = %#v, want RoomSelectedMsg", cmd())
 				}
 				if msg.ID != "C1" || !msg.FromHistory {
 					t.Errorf("cmd() = %+v, want {ID:C1 FromHistory:true}", msg)
@@ -879,7 +879,7 @@ func TestNormalModeKeys(t *testing.T) {
 			name: "j moves the sidebar cursor down",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
-				a.sidebar.ToggleCollapse("Channels") // expand: rows below C1
+				a.sidebar.ToggleCollapse("Rooms") // expand: rows below C1
 				a.sidebar.SelectByID("C1")
 				if got := a.sidebar.SelectedID(); got != "C1" {
 					t.Fatalf("precondition: sidebar SelectedID = %q, want %q", got, "C1")
@@ -979,7 +979,7 @@ func TestNormalModeKeys(t *testing.T) {
 		// Arm 21: Enter (mode_normal.go:171)
 		// -------------------------------------------------------------
 		{
-			name: "enter on a sidebar channel emits ChannelSelectedMsg",
+			name: "enter on a sidebar room emits RoomSelectedMsg",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
 				a.sidebar.SelectByID("C2")
@@ -987,18 +987,18 @@ func TestNormalModeKeys(t *testing.T) {
 					t.Fatalf("precondition: sidebar SelectedID = %q, want %q", got, "C2")
 				}
 				if _, ok := a.sidebar.IsSectionHeaderSelected(); ok {
-					t.Fatal("precondition: cursor is on a header, not a channel")
+					t.Fatal("precondition: cursor is on a header, not a room")
 				}
 			},
 			key:      keyCode(tea.KeyEnter),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				msg, ok := cmd().(ChannelSelectedMsg)
+				msg, ok := cmd().(RoomSelectedMsg)
 				if !ok {
-					t.Fatalf("cmd() = %#v, want ChannelSelectedMsg", cmd())
+					t.Fatalf("cmd() = %#v, want RoomSelectedMsg", cmd())
 				}
 				if msg.ID != "C2" || msg.Name != "random" {
 					t.Errorf("cmd() = %+v, want {ID:C2 Name:random}", msg)
@@ -1051,7 +1051,7 @@ func TestNormalModeKeys(t *testing.T) {
 		{
 			// The reachable half of the same feature, via the Enter arm
 			// (mode_normal.go:171 -> app.go:1549). Also pins that Enter
-			// on a header returns nil rather than a ChannelSelectedMsg.
+			// on a header returns nil rather than a RoomSelectedMsg.
 			name: "enter on a sidebar section header toggles its collapse state",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
@@ -1065,7 +1065,7 @@ func TestNormalModeKeys(t *testing.T) {
 					t.Errorf("section %q collapsed = %v, want %v", toggledSection, got, wantCollapsed)
 				}
 				if cmd != nil {
-					t.Errorf("cmd = %#v, want nil: a header toggle must not emit a channel selection", cmd())
+					t.Errorf("cmd = %#v, want nil: a header toggle must not emit a room selection", cmd())
 				}
 			},
 		},
@@ -1086,7 +1086,7 @@ func TestNormalModeKeys(t *testing.T) {
 					t.Errorf("selected index = %d, want 4", got)
 				}
 				if cmd != nil {
-					t.Errorf("cmd = %#v, want nil in the channel view", cmd())
+					t.Errorf("cmd = %#v, want nil in the room view", cmd())
 				}
 			},
 		},
@@ -1099,8 +1099,8 @@ func TestNormalModeKeys(t *testing.T) {
 			opts: append(normalOpts(),
 				withView(ViewThreads),
 				withThreadsView([]cache.ThreadSummary{
-					{ChannelID: "C1", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "first", ReplyCount: 1},
-					{ChannelID: "C1", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "second", ReplyCount: 2},
+					{RoomID: "C1", ThreadTS: "1.0", ParentTS: "1.0", ParentText: "first", ReplyCount: 1},
+					{RoomID: "C1", ThreadTS: "2.0", ParentTS: "2.0", ParentText: "second", ReplyCount: 2},
 				})),
 			setup: func(t *testing.T, a *App) {
 				a.focusedPanel = PanelMessages
@@ -1341,24 +1341,24 @@ func TestNormalModeKeys(t *testing.T) {
 		// Arm 32: FuzzyFinder / FuzzyFinderAlt (mode_normal.go:233)
 		// -------------------------------------------------------------
 		{
-			name:     "ctrl+t opens the channel finder",
+			name:     "ctrl+t opens the room finder",
 			opts:     normalOpts(),
 			key:      keyMod('t', tea.ModCtrl),
-			wantMode: ModeChannelFinder,
+			wantMode: ModeRoomFinder,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if !a.channelFinder.IsVisible() {
-					t.Error("channel finder not visible")
+				if !a.roomFinder.IsVisible() {
+					t.Error("room finder not visible")
 				}
 			},
 		},
 		{
-			name:     "ctrl+p is the alternate channel-finder binding",
+			name:     "ctrl+p is the alternate room-finder binding",
 			opts:     normalOpts(),
 			key:      keyMod('p', tea.ModCtrl),
-			wantMode: ModeChannelFinder,
+			wantMode: ModeRoomFinder,
 			assert: func(t *testing.T, a *App, _ tea.Cmd) {
-				if !a.channelFinder.IsVisible() {
-					t.Error("channel finder not visible")
+				if !a.roomFinder.IsVisible() {
+					t.Error("room finder not visible")
 				}
 			},
 		},
@@ -1740,8 +1740,8 @@ func TestNormalModeKeys(t *testing.T) {
 				}
 				// AttIdx 1: the file attachment is index 0, the image
 				// index 1 (app.go:3334 scans in order).
-				if msg.Channel != "C1" || msg.TS != "5.0" || msg.AttIdx != 1 {
-					t.Errorf("cmd() = %+v, want {Channel:C1 TS:5.0 AttIdx:1}", msg)
+				if msg.Room != "C1" || msg.TS != "5.0" || msg.AttIdx != 1 {
+					t.Errorf("cmd() = %+v, want {Room:C1 TS:5.0 AttIdx:1}", msg)
 				}
 			},
 		},
@@ -1877,7 +1877,7 @@ func TestNormalModeKeys(t *testing.T) {
 				if !ok {
 					t.Fatalf("cmd() = %#v, want MarkUnreadMsg", cmd())
 				}
-				want := MarkUnreadMsg{ChannelID: "C1", ThreadTS: "", BoundaryTS: "2.0", UnreadCount: 3}
+				want := MarkUnreadMsg{RoomID: "C1", ThreadTS: "", BoundaryTS: "2.0", UnreadCount: 3}
 				if msg != want {
 					t.Errorf("cmd() = %+v, want %+v", msg, want)
 				}
@@ -1892,22 +1892,22 @@ func TestNormalModeKeys(t *testing.T) {
 			// The direction argument is the whole content of these two
 			// arms (mode_normal.go:285 passes 1, :288 passes -1), so
 			// the fixture has to make the two directions land on
-			// DIFFERENT channels. unreadOpts/seedUnreads do that: from
+			// DIFFERENT rooms. unreadOpts/seedUnreads do that: from
 			// C1, forward is C2 and backward wraps to C4.
-			name:     "a opens the next unread channel below the active one",
+			name:     "a opens the next unread room below the active one",
 			opts:     unreadOpts(),
 			setup:    seedUnreads,
 			key:      keyPress('a'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				msg, ok := cmd().(ChannelSelectedMsg)
+				msg, ok := cmd().(RoomSelectedMsg)
 				if !ok {
-					t.Fatalf("cmd() = %#v, want ChannelSelectedMsg", cmd())
+					t.Fatalf("cmd() = %#v, want RoomSelectedMsg", cmd())
 				}
-				want := ChannelSelectedMsg{ID: "C2", Name: "ops", Type: "channel"}
+				want := RoomSelectedMsg{ID: "C2", Name: "ops", Type: "room"}
 				if msg != want {
 					t.Errorf("cmd() = %+v, want %+v", msg, want)
 				}
@@ -1919,20 +1919,20 @@ func TestNormalModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name:     "A opens the previous unread channel, wrapping to the bottom",
+			name:     "A opens the previous unread room, wrapping to the bottom",
 			opts:     unreadOpts(),
 			setup:    seedUnreads,
 			key:      keyPress('A'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				msg, ok := cmd().(ChannelSelectedMsg)
+				msg, ok := cmd().(RoomSelectedMsg)
 				if !ok {
-					t.Fatalf("cmd() = %#v, want ChannelSelectedMsg", cmd())
+					t.Fatalf("cmd() = %#v, want RoomSelectedMsg", cmd())
 				}
-				want := ChannelSelectedMsg{ID: "C4", Name: "random", Type: "channel"}
+				want := RoomSelectedMsg{ID: "C4", Name: "random", Type: "room"}
 				if msg != want {
 					t.Errorf("cmd() = %+v, want %+v", msg, want)
 				}
@@ -1945,16 +1945,16 @@ func TestNormalModeKeys(t *testing.T) {
 			// The walk is alphabetical: design (C3), general (C1),
 			// ops (C2), random (C4). C2 is plain unread, so z must skip
 			// it and land on C4.
-			name:     "z opens the next channel with mentions, skipping plain unreads",
+			name:     "z opens the next room with mentions, skipping plain unreads",
 			opts:     unreadOpts(),
 			setup:    seedMentions,
 			key:      keyPress('z'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				want := ChannelSelectedMsg{ID: "C4", Name: "random", Type: "channel"}
+				want := RoomSelectedMsg{ID: "C4", Name: "random", Type: "room"}
 				if msg := cmd(); msg != want {
 					t.Errorf("cmd() = %+v, want %+v", msg, want)
 				}
@@ -1964,16 +1964,16 @@ func TestNormalModeKeys(t *testing.T) {
 			},
 		},
 		{
-			name:     "Z opens the previous channel with mentions",
+			name:     "Z opens the previous room with mentions",
 			opts:     unreadOpts(),
 			setup:    seedMentions,
 			key:      keyPress('Z'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 				if cmd == nil {
-					t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+					t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 				}
-				want := ChannelSelectedMsg{ID: "C3", Name: "design", Type: "channel"}
+				want := RoomSelectedMsg{ID: "C3", Name: "design", Type: "room"}
 				if msg := cmd(); msg != want {
 					t.Errorf("cmd() = %+v, want %+v", msg, want)
 				}
@@ -1986,7 +1986,7 @@ func TestNormalModeKeys(t *testing.T) {
 			key:      keyPress('z'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
-				if got := statusbarText(a); !strings.Contains(got, "No other channels with mentions") {
+				if got := statusbarText(a); !strings.Contains(got, "No other rooms with mentions") {
 					t.Errorf("statusbar = %q, want the no-mentions toast", got)
 				}
 				if cmd == nil {
@@ -2002,13 +2002,13 @@ func TestNormalModeKeys(t *testing.T) {
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
 				if _, _, _, ok := a.sidebar.NextUnread("C1", 1); ok {
-					t.Fatal("precondition: fixture channels should have no unreads")
+					t.Fatal("precondition: fixture rooms should have no unreads")
 				}
 			},
 			key:      keyPress('a'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
-				if got := statusbarText(a); !strings.Contains(got, "No other unread channels") {
+				if got := statusbarText(a); !strings.Contains(got, "No other unread rooms") {
 					t.Errorf("statusbar = %q, want the no-unreads toast", got)
 				}
 				if cmd == nil {
@@ -2021,13 +2021,13 @@ func TestNormalModeKeys(t *testing.T) {
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
 				if _, _, _, ok := a.sidebar.NextUnread("C1", -1); ok {
-					t.Fatal("precondition: fixture channels should have no unreads")
+					t.Fatal("precondition: fixture rooms should have no unreads")
 				}
 			},
 			key:      keyPress('A'),
 			wantMode: ModeNormal,
 			assert: func(t *testing.T, a *App, cmd tea.Cmd) {
-				if got := statusbarText(a); !strings.Contains(got, "No other unread channels") {
+				if got := statusbarText(a); !strings.Contains(got, "No other unread rooms") {
 					t.Errorf("statusbar = %q, want the no-unreads toast", got)
 				}
 				if cmd == nil {
@@ -2246,7 +2246,7 @@ func TestNormalModeKeys(t *testing.T) {
 		},
 		{
 			// The sidebar exposes no cursor index, so the row is identified
-			// by what it selects (threads row / section header / channel).
+			// by what it selects (threads row / section header / room).
 			name: "gg jumps the sidebar to its first row",
 			opts: normalOpts(),
 			setup: func(t *testing.T, a *App) {
@@ -2446,18 +2446,18 @@ func wireSwitcher(t *testing.T, a *App) {
 	}
 }
 
-// navLookupOpt wires a ChannelService whose Lookup resolves the two
-// fixture channels. navHistoryStore.Walk drops entries whose lookup
+// navLookupOpt wires a RoomService whose Lookup resolves the two
+// fixture rooms. navHistoryStore.Walk drops entries whose lookup
 // fails (navhistory.go:116-122), so without this every nav-history row
 // would silently report "no valid earlier entry".
 func navLookupOpt() testOpt {
-	return withChannelService(core.ChannelServiceFuncs{
-		Lookup: func(id ids.ChannelID) (string, string, bool) {
+	return withRoomService(core.RoomServiceFuncs{
+		Lookup: func(id ids.RoomID) (string, string, bool) {
 			switch string(id) {
 			case "C1":
-				return "general", "channel", true
+				return "general", "room", true
 			case "C2":
-				return "random", "channel", true
+				return "random", "room", true
 			}
 			return "", "", false
 		},
@@ -2472,7 +2472,7 @@ func navForwardCase(name string, r rune) keyCase {
 		opts: append(normalOpts(), withActiveTeam("T1"), navLookupOpt()),
 		setup: func(t *testing.T, a *App) {
 			seedNavHistory(t, a)
-			if _, ok := a.navHistory.Walk("T1", -1, a.channels.Lookup); !ok {
+			if _, ok := a.navHistory.Walk("T1", -1, a.rooms.Lookup); !ok {
 				t.Fatal("precondition: could not step back before stepping forward")
 			}
 		},
@@ -2480,11 +2480,11 @@ func navForwardCase(name string, r rune) keyCase {
 		wantMode: ModeNormal,
 		assert: func(t *testing.T, a *App, cmd tea.Cmd) {
 			if cmd == nil {
-				t.Fatal("cmd = nil, want a ChannelSelectedMsg cmd")
+				t.Fatal("cmd = nil, want a RoomSelectedMsg cmd")
 			}
-			msg, ok := cmd().(ChannelSelectedMsg)
+			msg, ok := cmd().(RoomSelectedMsg)
 			if !ok {
-				t.Fatalf("cmd() = %#v, want ChannelSelectedMsg", cmd())
+				t.Fatalf("cmd() = %#v, want RoomSelectedMsg", cmd())
 			}
 			if msg.ID != "C2" || !msg.FromHistory {
 				t.Errorf("cmd() = %+v, want {ID:C2 FromHistory:true}", msg)
@@ -2497,8 +2497,8 @@ func navForwardCase(name string, r rune) keyCase {
 // C2 so one step back lands on C1.
 func seedNavHistory(t *testing.T, a *App) {
 	t.Helper()
-	a.navHistory.Push("T1", Location{TeamID: "T1", ChannelID: "C1"})
-	a.navHistory.Push("T1", Location{TeamID: "T1", ChannelID: "C2"})
+	a.navHistory.Push("T1", Location{TeamID: "T1", RoomID: "C1"})
+	a.navHistory.Push("T1", Location{TeamID: "T1", RoomID: "C2"})
 	stack := a.navHistory.Stack("T1")
 	if stack == nil {
 		t.Fatal("precondition: nav stack was not created")
@@ -2518,9 +2518,9 @@ func TestChord_GGActivityViewJumpsToTop(t *testing.T) {
 	a := newTestApp(t, withSize(120, 30), withActiveTeam("T1"), withView(ViewActivity))
 	a.Update(ActivityViewActivatedMsg{})
 	a.Update(ActivityListLoadedMsg{TeamID: "T1", Items: []core.ActivityItem{
-		{Key: "k1", Type: "message_reaction", ChannelID: "C1", TS: "1.1"},
-		{Key: "k2", Type: "message_reaction", ChannelID: "C1", TS: "2.2"},
-		{Key: "k3", Type: "message_reaction", ChannelID: "C1", TS: "3.3"},
+		{Key: "k1", Type: "message_reaction", RoomID: "C1", TS: "1.1"},
+		{Key: "k2", Type: "message_reaction", RoomID: "C1", TS: "2.2"},
+		{Key: "k3", Type: "message_reaction", RoomID: "C1", TS: "3.3"},
 	}})
 
 	// G lands on the last (oldest) row — the working half of the pair.

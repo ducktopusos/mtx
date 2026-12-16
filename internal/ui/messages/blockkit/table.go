@@ -59,8 +59,8 @@ func inlineToPlain(e RichTextSectionElement) string {
 		return v.URL
 	case *RichTextSectionUserElement:
 		return "@" + v.UserID
-	case *RichTextSectionChannelElement:
-		return "#" + v.ChannelID
+	case *RichTextSectionRoomElement:
+		return "#" + v.RoomID
 	case *RichTextSectionUserGroupElement:
 		return "@" + v.UsergroupID
 	case *RichTextSectionBroadcastElement:

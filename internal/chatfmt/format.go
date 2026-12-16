@@ -1,7 +1,7 @@
 package chatfmt
 
 // StripMarkup (below) converts Matrix-formatted message text ("mrkdwn") to
-// plain text: it resolves user/channel/subteam mentions and broadcast
+// plain text: it resolves user/room/subteam mentions and broadcast
 // tokens, unwraps links, and drops emphasis punctuation, applying no length
 // limit (callers clip to whatever width they render at). It lives here so
 // OS-notification bodies (internal/notify) and in-app previews (the Activity
@@ -19,13 +19,13 @@ import (
 
 var (
 	userMentionRe = regexp.MustCompile(`<@([A-Z0-9]+)>`)
-	// Group 1 is the channel ID, group 2 its optional embedded label.
-	channelMentionRe = regexp.MustCompile(`<#([A-Z0-9]+)(?:\|([^>]+))?>`)
+	// Group 1 is the room ID, group 2 its optional embedded label.
+	roomMentionRe = regexp.MustCompile(`<#([A-Z0-9]+)(?:\|([^>]+))?>`)
 	// Group 1 is the usergroup ID; group 2 the optional embedded label.
 	// Labeled forms normalize to "@label"; bare forms resolve through the
 	// caller's workspace-scoped usergroup map.
 	subteamMentionRe = regexp.MustCompile(`<!subteam\^([A-Z0-9]+)(?:\|([^>]+))?>`)
-	broadcastRe      = regexp.MustCompile(`<!(here|channel|everyone)>`)
+	broadcastRe      = regexp.MustCompile(`<!(here|room|everyone)>`)
 	// Match URLs with an allowed scheme (linkscheme) including mailto:
 	// addresses; Matrix auto-linkifies typed emails into <mailto:X|X>.
 	// Bare-link substitution keeps the URL as-is but strips the mailto:
@@ -45,10 +45,10 @@ func MentionedUserIDs(text string) []string {
 	return ids
 }
 
-// MentionedChannelIDs returns the channel IDs of every <#C…> or <#C…|name>
+// MentionedRoomIDs returns the room IDs of every <#C…> or <#C…|name>
 // mention in text, in order, duplicates included.
-func MentionedChannelIDs(text string) []string {
-	mentions := MentionedChannels(text)
+func MentionedRoomIDs(text string) []string {
+	mentions := MentionedRooms(text)
 	ids := make([]string, 0, len(mentions))
 	for _, m := range mentions {
 		ids = append(ids, m.ID)
@@ -56,19 +56,19 @@ func MentionedChannelIDs(text string) []string {
 	return ids
 }
 
-// ChannelMention is one <#C…> or <#C…|label> mention: the channel's ID and
+// RoomMention is one <#C…> or <#C…|label> mention: the room's ID and
 // optional name carried by the text.
-type ChannelMention struct {
+type RoomMention struct {
 	ID, Label string
 }
 
-// MentionedChannels returns every <#C…> or <#C…|label> mention in text,
+// MentionedRooms returns every <#C…> or <#C…|label> mention in text,
 // in order, duplicates included.
-func MentionedChannels(text string) []ChannelMention {
-	matches := channelMentionRe.FindAllStringSubmatch(text, -1)
-	mentions := make([]ChannelMention, 0, len(matches))
+func MentionedRooms(text string) []RoomMention {
+	matches := roomMentionRe.FindAllStringSubmatch(text, -1)
+	mentions := make([]RoomMention, 0, len(matches))
 	for _, m := range matches {
-		mentions = append(mentions, ChannelMention{ID: m[1], Label: m[2]})
+		mentions = append(mentions, RoomMention{ID: m[1], Label: m[2]})
 	}
 	return mentions
 }
@@ -84,8 +84,8 @@ func StripMarkup(text string, userNames map[string]string) string {
 // StripMarkupWithUserGroups is StripMarkup with a workspace-scoped Matrix
 // usergroup map (ID -> handle) for resolving bare <!subteam^ID> tokens.
 func StripMarkupWithUserGroups(text string, userNames, userGroups map[string]string) string {
-	text = channelMentionRe.ReplaceAllStringFunc(text, func(match string) string {
-		if label := channelMentionRe.FindStringSubmatch(match)[2]; label != "" {
+	text = roomMentionRe.ReplaceAllStringFunc(text, func(match string) string {
+		if label := roomMentionRe.FindStringSubmatch(match)[2]; label != "" {
 			return "#" + label
 		}
 		return match

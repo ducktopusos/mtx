@@ -7,8 +7,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Broadcast mentions (<!here>, <!channel>, <!everyone>, optionally
-// labeled <!channel|@channel>) must render as @here/@channel/@everyone
+// Broadcast mentions (<!here>, <!room>, <!everyone>, optionally
+// labeled <!room|@room>) must render as @here/@room/@everyone
 // in the styled message view and the CommonMark export — the snippet
 // flattener and notifications already handle them; the raw wire token
 // must never leak into the message pane.
@@ -18,10 +18,10 @@ func TestRenderBroadcastMentions(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"<!channel> Team support this week", "@channel Team support this week"},
+		{"<!room> Team support this week", "@room Team support this week"},
 		{"heads up <!here> now", "heads up @here now"},
 		{"<!everyone> announcement", "@everyone announcement"},
-		{"labeled <!channel|@channel> form", "labeled @channel form"},
+		{"labeled <!room|@room> form", "labeled @room form"},
 	}
 	for _, tc := range cases {
 		out := ansi.Strip(RenderMatrixMarkdown(tc.in, nil, nil))
@@ -35,8 +35,8 @@ func TestRenderBroadcastMentions(t *testing.T) {
 }
 
 func TestCommonMarkBroadcastMentions(t *testing.T) {
-	out := MatrixMrkdwnToCommonMark("<!channel> support this week by <!here>", nil, nil)
-	if out != "@channel support this week by @here" {
-		t.Errorf("MatrixMrkdwnToCommonMark = %q, want %q", out, "@channel support this week by @here")
+	out := MatrixMrkdwnToCommonMark("<!room> support this week by <!here>", nil, nil)
+	if out != "@room support this week by @here" {
+		t.Errorf("MatrixMrkdwnToCommonMark = %q, want %q", out, "@room support this week by @here")
 	}
 }

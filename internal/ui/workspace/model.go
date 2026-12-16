@@ -30,7 +30,7 @@ type Model struct {
 	height int
 	offset int
 	// unreadReader returns the set of workspace IDs whose dot should
-	// be lit: those with at least one channel their own sidebar would
+	// be lit: those with at least one room their own sidebar would
 	// show as unread (mute-filtered) or one unread subscribed thread
 	// (what the sidebar's Threads badge counts); see
 	// railUnreadWorkspaces in cmd/mtx. Set by App via SetUnreadReader;
@@ -79,7 +79,7 @@ func (m *Model) NameByID(id string) string {
 // per workspace and asks the same thread query the Threads badge uses,
 // so the title's "+N" and the rail dots agree with each workspace's
 // own sidebar. Note the active workspace's "(N)" and $MTX_UNREAD count
-// channels only; "+N" counts workspaces, and a workspace whose only
+// rooms only; "+N" counts workspaces, and a workspace whose only
 // unread is a thread counts.
 func (m *Model) OtherUnreadCount(activeID string) int {
 	count := 0

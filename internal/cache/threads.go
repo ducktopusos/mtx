@@ -15,39 +15,39 @@ type ThreadSummary = core.ThreadSummary
 // package-level constant so a test can ask SQLite for its plan.
 const listSubscribedThreadsSQL = `
 SELECT
-    s.channel_id,
+    s.room_id,
     s.thread_ts,
     COALESCE(c.name, ''),
     COALESCE(c.type, ''),
     s.last_read,
     s.latest_reply,
     COALESCE((SELECT user_id FROM messages
-              WHERE channel_id = s.channel_id AND ts = s.thread_ts AND is_deleted = 0), ''),
+              WHERE room_id = s.room_id AND ts = s.thread_ts AND is_deleted = 0), ''),
     COALESCE((SELECT text FROM messages
-              WHERE channel_id = s.channel_id AND ts = s.thread_ts AND is_deleted = 0), ''),
+              WHERE room_id = s.room_id AND ts = s.thread_ts AND is_deleted = 0), ''),
     (SELECT COUNT(*) FROM messages
-     WHERE channel_id = s.channel_id AND thread_ts = s.thread_ts
+     WHERE room_id = s.room_id AND thread_ts = s.thread_ts
        AND ts != s.thread_ts AND is_deleted = 0)
         AS reply_count,
     COALESCE(
         (SELECT MAX(ts) FROM messages
-         WHERE channel_id = s.channel_id AND thread_ts = s.thread_ts AND is_deleted = 0),
+         WHERE room_id = s.room_id AND thread_ts = s.thread_ts AND is_deleted = 0),
         ''
     ) AS cached_max_ts,
     COALESCE(
         (SELECT user_id FROM messages
-         WHERE channel_id = s.channel_id AND thread_ts = s.thread_ts AND is_deleted = 0
+         WHERE room_id = s.room_id AND thread_ts = s.thread_ts AND is_deleted = 0
          ORDER BY ts DESC LIMIT 1),
         ''
     ) AS last_reply_by
 FROM thread_subscriptions s
-LEFT JOIN channels c ON c.id = s.channel_id
+LEFT JOIN rooms c ON c.id = s.room_id
 WHERE s.workspace_id = ? AND s.active = 1
 `
 
 // ListSubscribedThreads returns the workspace's subscribed-threads
 // list — the authoritative set from thread_subscriptions joined
-// against cached message/channel data for display. Replaces the v1
+// against cached message/room data for display. Replaces the v1
 // "involved threads" heuristic with Matrix-side subscription state.
 //
 // Threads with no cached messages still appear; their parent
@@ -57,7 +57,7 @@ WHERE s.workspace_id = ? AND s.active = 1
 // Ordering: newest LastReplyTS first.
 //
 // Unread is computed from the subscription's per-thread LastRead
-// (not the per-channel channels.last_read_ts): unread iff the newest
+// (not the per-room rooms.last_read_ts): unread iff the newest
 // activity is later than LastRead. "Newest activity" is the max of the
 // authoritative latest_reply watermark (from subscriptions.thread.getView)
 // and the newest locally-cached reply — so a subscribed thread with
@@ -77,10 +77,10 @@ func (db *DB) ListSubscribedThreads(workspaceID, selfUserID string) ([]ThreadSum
 		var s ThreadSummary
 		var lastRead, latestReply, cachedMaxTS string
 		if err := rows.Scan(
-			&s.ChannelID,
+			&s.RoomID,
 			&s.ThreadTS,
-			&s.ChannelName,
-			&s.ChannelType,
+			&s.RoomName,
+			&s.RoomType,
 			&lastRead,
 			&latestReply,
 			&s.ParentUserID,
@@ -132,21 +132,21 @@ func (db *DB) ListSubscribedThreads(workspaceID, selfUserID string) ([]ThreadSum
 }
 
 // ThreadInvolvesUser reports whether the given thread (identified by
-// workspaceID, channelID, threadTS) has any cached message authored
+// workspaceID, roomID, threadTS) has any cached message authored
 // by selfUserID or containing the angle-bracketed mention "<@selfUserID>".
 // Used by the reconnect backfill to filter which threads warrant a
 // conversations.replies catch-up call.
-func (db *DB) ThreadInvolvesUser(workspaceID, channelID, threadTS, selfUserID string) (bool, error) {
+func (db *DB) ThreadInvolvesUser(workspaceID, roomID, threadTS, selfUserID string) (bool, error) {
 	mention := "%<@" + selfUserID + ">%"
 	const q = `
 SELECT 1 FROM messages
-WHERE workspace_id = ? AND channel_id = ? AND thread_ts = ?
+WHERE workspace_id = ? AND room_id = ? AND thread_ts = ?
   AND is_deleted = 0
   AND (user_id = ? OR text LIKE ?)
 LIMIT 1
 `
 	var one int
-	err := db.conn.QueryRow(q, workspaceID, channelID, threadTS, selfUserID, mention).Scan(&one)
+	err := db.conn.QueryRow(q, workspaceID, roomID, threadTS, selfUserID, mention).Scan(&one)
 	if err == sql.ErrNoRows {
 		return false, nil
 	}

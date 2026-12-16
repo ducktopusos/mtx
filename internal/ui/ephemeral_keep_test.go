@@ -37,15 +37,15 @@ func TestKeepEphemerals(t *testing.T) {
 	}
 }
 
-// A private message that arrives while the channel on screen is being
+// A private message that arrives while the room on screen is being
 // refetched (e.g. the reconnect refresh) must survive the fetch: Matrix
 // never returns it, so replacing the list would erase it unseen.
-func TestEphemeralSurvivesChannelRefetch(t *testing.T) {
-	app := newTestApp(t, withActiveChannel("C1"), withMessages(messages.MessageItem{TS: "1.000000", UserID: "U1"}))
-	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+func TestEphemeralSurvivesRoomRefetch(t *testing.T) {
+	app := newTestApp(t, withActiveRoom("C1"), withMessages(messages.MessageItem{TS: "1.000000", UserID: "U1"}))
+	app.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "2.000000", UserID: "UMATRIXBOT", Ephemeral: true,
 	}})
-	app.Update(MessagesLoadedMsg{ChannelID: "C1", Messages: []messages.MessageItem{
+	app.Update(MessagesLoadedMsg{RoomID: "C1", Messages: []messages.MessageItem{
 		{TS: "1.000000", UserID: "U1"}, {TS: "3.000000", UserID: "U2"},
 	}})
 
@@ -55,9 +55,9 @@ func TestEphemeralSurvivesChannelRefetch(t *testing.T) {
 }
 
 func TestEphemeralReplySurvivesThreadFetch(t *testing.T) {
-	app := newTestApp(t, withActiveChannel("C1"))
+	app := newTestApp(t, withActiveRoom("C1"))
 	openThreadPanel(app, "C1", "100.000000")
-	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	app.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "102.000000", ThreadTS: "100.000000", UserID: "UMATRIXBOT", Ephemeral: true,
 	}})
 	app.Update(ThreadRepliesLoadedMsg{ThreadTS: "100.000000", Replies: []messages.MessageItem{

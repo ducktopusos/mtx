@@ -31,13 +31,13 @@ func findThreadReactionHit(t *testing.T, a *App, wantEmoji string) (x, y int) {
 // TestApp_ClickOnThreadReactionPillTogglesReaction pins the thread
 // half of the pill click: a left click on a reply's pill, through the
 // real Update/reduceMouseClick path, toggles that reaction on that
-// reply in the thread's channel (not the active channel), and does not
+// reply in the thread's room (not the active room), and does not
 // begin a drag selection.
 func TestApp_ClickOnThreadReactionPillTogglesReaction(t *testing.T) {
 	a := NewApp()
-	a.width = 200 // wide enough that the thread sits beside the channel, not stacked
+	a.width = 200 // wide enough that the thread sits beside the room, not stacked
 	a.height = 30
-	a.activeChannelID = "C-active"
+	a.activeRoomID = "C-active"
 	a.currentUserID = "U-self"
 	a.threadPanel.SetThread(
 		messages.MessageItem{TS: "1700000000.000000", UserID: "U1", UserName: "alice", Text: "parent", Timestamp: "10:00 AM"},
@@ -58,15 +58,15 @@ func TestApp_ClickOnThreadReactionPillTogglesReaction(t *testing.T) {
 		t.Fatalf("precondition: thread pane not drawn (bands %+v)", *a.layout)
 	}
 
-	type call struct{ channelID, ts, emoji string }
+	type call struct{ roomID, ts, emoji string }
 	var added, removed []call
 	a.SetReactionService(core.NewReactionService(
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
-			added = append(added, call{string(channelID), string(ts), emoji})
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
+			added = append(added, call{string(roomID), string(ts), emoji})
 			return nil
 		},
-		func(channelID ids.ChannelID, ts ids.MessageTS, emoji string) error {
-			removed = append(removed, call{string(channelID), string(ts), emoji})
+		func(roomID ids.RoomID, ts ids.MessageTS, emoji string) error {
+			removed = append(removed, call{string(roomID), string(ts), emoji})
 			return nil
 		},
 		nil, nil,

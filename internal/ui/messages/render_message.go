@@ -44,12 +44,12 @@ type RenderContext struct {
 	Compact          bool
 	UserStatuses     map[string]peerstatus.Status
 	UserNames        map[string]string
-	ChannelNames     map[string]string
+	RoomNames        map[string]string
 	UserGroups       map[string]string
 	Self             SelfMentions // messages mentioning the user are highlighted
 	Emoji            EmojiContext
 	Images           *imgrender.Renderer // non-nil; the pane creates it
-	ImageChannel     string              // the key image fetches and ImageReadyMsg use (P3)
+	ImageRoom        string              // the key image fetches and ImageReadyMsg use (P3)
 	SearchTerms      []string
 	Nav              ReactionNav // drawn only when RenderOptions.IsSelected
 	ReplyAvatar      AvatarFunc  // Matrix-style reply row when non-nil
@@ -66,9 +66,9 @@ type RenderOptions struct {
 	AvatarSixel     []byte
 	AvatarSixelKey  string
 	IsSelected      bool // the cursor is on this message (reaction-nav highlight)
-	ReplyAffordance bool // "[N replies ->]" under a parent (channel pane)
-	EditedMark      bool // "(edited)" after the timestamp (channel pane)
-	BroadcastLabel  bool // "↳ replied to a thread" label (channel pane)
+	ReplyAffordance bool // "[N replies ->]" under a parent (room pane)
+	EditedMark      bool // "(edited)" after the timestamp (room pane)
+	BroadcastLabel  bool // "↳ replied to a thread" label (room pane)
 	ImageHits       bool // record image and file hit rects (both panes)
 	SixelRows       bool // record sixel rows (both panes)
 	stats           *entryPerfStats
@@ -129,7 +129,7 @@ func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io
 	send := imgCtx.SendMsg
 	textOpts := RenderMatrixMarkdownOpts{
 		UserNames:    rc.UserNames,
-		ChannelNames: rc.ChannelNames,
+		RoomNames:    rc.RoomNames,
 		UserGroups:   rc.UserGroups,
 		Self:         rc.Self,
 		PlaceCtx:     rc.Emoji.PlaceCtx,
@@ -148,7 +148,7 @@ func blockkitContext(msg MessageItem, rc *RenderContext, emojiFlushes *[]func(io
 		Policy:      imgCtx.Policy,
 		UserNames:   rc.UserNames,
 		MessageTS:   msg.TS,
-		Channel:     rc.ImageChannel,
+		Room:        rc.ImageRoom,
 		// Tables Block Kit draws in place get the body's code-block
 		// look.
 		RenderCode: renderCodeBlock,
@@ -213,10 +213,10 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 			noticeWidth = 20
 		}
 		body := RenderMatrixMarkdownWith(MessageTextSource(msg), RenderMatrixMarkdownOpts{
-			UserNames:    rc.UserNames,
-			ChannelNames: rc.ChannelNames,
-			UserGroups:   rc.UserGroups,
-			Width:        noticeWidth,
+			UserNames:  rc.UserNames,
+			RoomNames:  rc.RoomNames,
+			UserGroups: rc.UserGroups,
+			Width:      noticeWidth,
 		})
 		// Stripped to plain text before styling: RenderMatrixMarkdownWith
 		// re-applies TextPrimary after a mention/link span, and every
@@ -230,7 +230,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		if plain == "" {
 			plain = noticeFallbackText(msg.Subtype)
 		}
-		// Channel search still matches a notice's text, so highlight it
+		// Room search still matches a notice's text, so highlight it
 		// the way a message body is (the timestamp is left alone).
 		if len(rc.SearchTerms) > 0 {
 			// The close re-asserts the notice's own style (bold, muted,
@@ -243,7 +243,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 		// width-1 wide: WrapRows adds the one-column border after it.
 		rowWidth := width - 1
 		out.Content = DividerStyle(rowWidth).Render(WordWrap(msg.Timestamp+"  "+plain, noticeWidth))
-		// (the channel pane's affordance) so the thread stays reachable.
+		// (the room pane's affordance) so the thread stays reachable.
 		if opt.ReplyAffordance && msg.ReplyCount > 0 {
 			word := "replies"
 			if msg.ReplyCount == 1 {
@@ -253,7 +253,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 				Width(rowWidth).Align(lipgloss.Center).Render(styles.ThreadIndicator.Render(
 				fmt.Sprintf("[%d %s ->]", msg.ReplyCount, word)))
 		}
-		// Reactions on a notice (people do react to "joined the channel"):
+		// Reactions on a notice (people do react to "joined the room"):
 		// the same pills and hit rects as a chat message, left-aligned
 		// under the notice, whose rows start at column 1 (after the border).
 		// No sink: the notice branch returns before the shared resolve
@@ -331,7 +331,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 	// emoji flushes land in out.BodyFlushes.
 	bodyOpts := RenderMatrixMarkdownOpts{
 		UserNames:    rc.UserNames,
-		ChannelNames: rc.ChannelNames,
+		RoomNames:    rc.RoomNames,
 		UserGroups:   rc.UserGroups,
 		Self:         rc.Self,
 		PlaceCtx:     rc.Emoji.PlaceCtx,
@@ -715,7 +715,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 			// block on the RenderBlock path below.
 			blocks := inlineRun(rc.Images, msg.Attachments, attIdx, contentWidth)
 			if len(blocks) > 1 {
-				run := rc.Images.RenderImageRun(blocks, rc.ImageChannel, msg.TS, contentWidth, attIdx)
+				run := rc.Images.RenderImageRun(blocks, rc.ImageRoom, msg.TS, contentWidth, attIdx)
 				// joinImageLines returns its own slice, so splicing the
 				// half-block fallback here does not rewrite a cached render.
 				lines := run.Lines
@@ -764,7 +764,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 			} else {
 				block = attachmentBlock(msg.Attachments[attIdx])
 			}
-			res := rc.Images.RenderBlock(block, rc.ImageChannel, msg.TS, contentWidth, rowCursor, attIdx, contentColBase)
+			res := rc.Images.RenderBlock(block, rc.ImageRoom, msg.TS, contentWidth, rowCursor, attIdx, contentColBase)
 			if !opt.SixelRows {
 				// Same treatment as the block branches above: a pane
 				// without the sixel pipeline keeps the image visible
@@ -777,7 +777,7 @@ func RenderMessage(msg MessageItem, width int, rc *RenderContext, opt RenderOpti
 				// fetcher's cached Render, and writing through it
 				// would replace the cache's blank reserved rows with
 				// halfblock for every later render, including the
-				// channel pane's.
+				// room pane's.
 				shifted := make(map[int]blockkit.SixelEntry, len(res.SixelRows))
 				for k, v := range res.SixelRows {
 					shifted[k-rowCursor] = blockkit.SixelEntry{

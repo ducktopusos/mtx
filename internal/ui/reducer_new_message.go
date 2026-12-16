@@ -8,7 +8,7 @@
 //	NewMessageOpenedMsg    - conversations.open succeeded: validate
 //	                         RequestID against the in-flight counter
 //	                         and the cancelled flag, then close the
-//	                         modal, switch to the opened channel,
+//	                         modal, switch to the opened room,
 //	                         and enter ModeInsert (so the cursor
 //	                         lands in compose ready to type).
 //	NewMessageFailedMsg    - conversations.open failed: log and
@@ -16,8 +16,8 @@
 //	                         retry or cancel.
 //
 // Cache hydration for AlreadyOpen=false is implemented in Task 12;
-// this task emits ChannelSelectedMsg directly without inserting a
-// channel record. Task 12 adds that insert.
+// this task emits RoomSelectedMsg directly without inserting a
+// room record. Task 12 adds that insert.
 //
 // Named reduceNewMessagePicker to avoid colliding with
 // reduceNewMessage in reducer_send.go (which handles the WS
@@ -60,7 +60,7 @@ var reduceNewMessagePicker reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, boo
 		stayNormal := a.newMessagePrefill.stayNormal
 		a.newMessagePrefill = msgPrefill{}
 		var keptDraft tea.Cmd
-		if prefill != "" && !a.compose.OfferDraft(a.activeTeamID, m.ChannelID, "", prefill) {
+		if prefill != "" && !a.compose.OfferDraft(a.activeTeamID, m.RoomID, "", prefill) {
 			keptDraft = func() tea.Msg {
 				return ToastMsg{Text: "Kept your existing draft there; the /msg text was not added"}
 			}
@@ -71,7 +71,7 @@ var reduceNewMessagePicker reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, boo
 		// closes.
 		var focus tea.Cmd
 		switch {
-		case stayNormal: // a link opens it like a channel: no focused composer
+		case stayNormal: // a link opens it like a room: no focused composer
 		case a.shownPrompt != nil:
 			a.shownPromptInsert, a.shownPromptThread = true, false
 		default:
@@ -79,17 +79,17 @@ var reduceNewMessagePicker reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, boo
 			focus = a.compose.Focus()
 		}
 
-		channelType := "dm"
+		roomType := "dm"
 		if len(m.UserIDs) > 1 {
-			channelType = "group_dm"
+			roomType = "group_dm"
 		}
 		if !m.AlreadyOpen {
-			a.hydrateNewConversation(m.ChannelID, channelType, m.UserIDs)
+			a.hydrateNewConversation(m.RoomID, roomType, m.UserIDs)
 		}
 
-		channelID := m.ChannelID
+		roomID := m.RoomID
 		emitSelected := func() tea.Msg {
-			return ChannelSelectedMsg{ID: channelID, Type: channelType}
+			return RoomSelectedMsg{ID: roomID, Type: roomType}
 		}
 		return tea.Batch(emitSelected, focus, keptDraft), true
 
@@ -102,7 +102,7 @@ var reduceNewMessagePicker reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, boo
 		// From the picker, stay in ModeNewMessage with the modal
 		// visible; from /msg there is no modal, so give the typed
 		// command back to its composer. Surface the error via a toast
-		// (the existing app-wide notification channel) so the user
+		// (the existing app-wide notification room) so the user
 		// knows the submit didn't go through.
 		a.newMessageInFlightID = 0
 		a.abandonMsgPrefill()
@@ -112,18 +112,18 @@ var reduceNewMessagePicker reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, boo
 	return nil, false
 }
 
-// hydrateNewConversation inserts a minimal sidebar.ChannelItem for a
-// freshly-opened DM or MPIM so the channel-switch path has a record
-// to render against. The full channel metadata is filled in by the
+// hydrateNewConversation inserts a minimal sidebar.RoomItem for a
+// freshly-opened DM or MPIM so the room-switch path has a record
+// to render against. The full room metadata is filled in by the
 // existing RTM event handlers (mpim_open / im_created) and the
 // membership.Manager.
-func (a *App) hydrateNewConversation(channelID, channelType string, userIDs []string) {
-	item := sidebar.ChannelItem{
-		ID:   channelID,
-		Type: channelType,
-		Name: a.deriveConversationName(channelType, userIDs),
+func (a *App) hydrateNewConversation(roomID, roomType string, userIDs []string) {
+	item := sidebar.RoomItem{
+		ID:   roomID,
+		Type: roomType,
+		Name: a.deriveConversationName(roomType, userIDs),
 	}
-	if channelType == "dm" && len(userIDs) == 1 {
+	if roomType == "dm" && len(userIDs) == 1 {
 		item.DMUserID = userIDs[0]
 	}
 	a.sidebar.UpsertItem(item)
@@ -132,7 +132,7 @@ func (a *App) hydrateNewConversation(channelID, channelType string, userIDs []st
 // deriveConversationName builds a display name for a freshly-opened
 // DM/MPIM. For DMs we use the peer's display name. For MPIMs we
 // join up to 3 names with ", " and append "+N" for the rest.
-func (a *App) deriveConversationName(channelType string, userIDs []string) string {
+func (a *App) deriveConversationName(roomType string, userIDs []string) string {
 	const previewLimit = 3
 	names := make([]string, 0, len(userIDs))
 	for _, id := range userIDs {
@@ -142,7 +142,7 @@ func (a *App) deriveConversationName(channelType string, userIDs []string) strin
 			names = append(names, id)
 		}
 	}
-	if channelType == "dm" {
+	if roomType == "dm" {
 		return names[0]
 	}
 	if len(names) <= previewLimit {

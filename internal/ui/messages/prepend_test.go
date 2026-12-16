@@ -1,7 +1,7 @@
 // internal/ui/messages/prepend_test.go
 //
 // PrependMessages boundary guard: an older-history backfill that
-// raced a channel re-select (the re-select replaced the buffer while
+// raced a room re-select (the re-select replaced the buffer while
 // the backfill was in flight) can deliver items the buffer already
 // contains. Items not strictly older than the buffer head are
 // overlap/duplicates and must be dropped.

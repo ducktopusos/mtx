@@ -67,10 +67,10 @@ func TestApp_WorkspaceReadyAndActivationBothEnsureSubscriptions(t *testing.T) {
 func TestThreadMarkedLocalMsg_SuccessAppliesCursor(t *testing.T) {
 	app := NewApp()
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
-	_, _ = app.Update(ThreadMarkedLocalMsg{ChannelID: "C1", ThreadTS: "P1", TS: "5.000000"})
+	_, _ = app.Update(ThreadMarkedLocalMsg{RoomID: "C1", ThreadTS: "P1", TS: "5.000000"})
 
 	for _, s := range app.threadsView.Summaries() {
 		if s.ThreadTS == "P1" && s.Unread {
@@ -82,11 +82,11 @@ func TestThreadMarkedLocalMsg_SuccessAppliesCursor(t *testing.T) {
 func TestThreadMarkedLocalMsg_FailureLeavesFlagAlone(t *testing.T) {
 	app := NewApp()
 	app.threadsView.SetSummaries([]cache.ThreadSummary{
-		{ChannelID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
+		{RoomID: "C1", ThreadTS: "P1", LastReplyTS: "5.000000", Unread: true},
 	})
 
 	_, _ = app.Update(ThreadMarkedLocalMsg{
-		ChannelID: "C1", ThreadTS: "P1", TS: "5.000000",
+		RoomID: "C1", ThreadTS: "P1", TS: "5.000000",
 		Err: errors.New("subscriptions.thread.mark: thread_not_found"),
 	})
 
@@ -113,8 +113,8 @@ func TestThreadRepliesLoaded_ReturnsMarkCmd(t *testing.T) {
 	app := NewApp()
 	var got []string
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		Mark: func(channelID ids.ChannelID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
-			got = append(got, string(channelID)+"/"+string(threadTS)+"/"+string(ts))
+		Mark: func(roomID ids.RoomID, threadTS ids.ThreadTS, ts ids.MessageTS) core.Cmd {
+			got = append(got, string(roomID)+"/"+string(threadTS)+"/"+string(ts))
 			return func() core.Msg { return markSentinelMsg{} }
 		},
 	}))
@@ -154,12 +154,12 @@ func TestThreadRepliesLoaded_BackfillsParentTimestampFromCache(t *testing.T) {
 
 	app := newTestApp(t,
 		withThreadsView([]cache.ThreadSummary{{
-			ChannelID: "C1", ThreadTS: threadTS, ParentTS: threadTS, ParentUserID: "U1", ParentText: "summary text",
+			RoomID: "C1", ThreadTS: threadTS, ParentTS: threadTS, ParentUserID: "U1", ParentText: "summary text",
 		}}),
 		withView(ViewThreads),
 	)
 	app.SetThreadService(core.NewThreadService(core.ThreadServiceFuncs{
-		CacheRead: func(ids.ChannelID, ids.ThreadTS) []messages.MessageItem {
+		CacheRead: func(ids.RoomID, ids.ThreadTS) []messages.MessageItem {
 			return []messages.MessageItem{cachedParent, reply}
 		},
 	}))

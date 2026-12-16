@@ -3,7 +3,7 @@ package compose
 import (
 	"testing"
 
-	"mtx/internal/bubbles/channelpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/ui/mentionpicker"
 )
 
@@ -13,7 +13,7 @@ func editModel() Model {
 		{ID: "U1", DisplayName: "Alice", Username: "alice"},
 		{ID: "U2", DisplayName: "design", Username: "design"},
 	})
-	m.SetChannels(append(chans(), channelpicker.Channel{ID: "C555", Name: "general.old", Type: "channel"}))
+	m.SetRooms(append(chans(), roompicker.Room{ID: "C555", Name: "general.old", Type: "room"}))
 	m.SetUserGroups(map[string]string{"S1": "platform-team", "S2": "design"})
 	return m
 }
@@ -22,17 +22,17 @@ func TestMentionsForEdit(t *testing.T) {
 	cases := []struct {
 		name, in, want string
 	}{
-		{"bare channel", "see <#C111>", "see #general"},
-		{"labeled channel", "see <#C111|general>.", "see #general."},
+		{"bare room", "see <#C111>", "see #general"},
+		{"labeled room", "see <#C111|general>.", "see #general."},
 		{"stale label uses the known name", "see <#C111|old-name>", "see #general"},
 		{"longer name sharing a prefix", "ping <#C222> please", "ping #general-help please"},
 		{"user", "hey <@U1>, see <#C333>", "hey @Alice, see #engineering"},
 		{"special", "<!here> lunch", "@here lunch"},
-		{"labeled special", "<!channel|@channel> lunch", "@channel lunch"},
+		{"labeled special", "<!room|@room> lunch", "@room lunch"},
 		{"usergroup", "cc <!subteam^S1|@platform-team>", "cc @platform-team"},
 		{"plain text untouched", "a <b> &amp; c", "a <b> &amp; c"},
 		// Each of these would not translate back to the same mention.
-		{"unknown channel", "see <#C999>", "see <#C999>"},
+		{"unknown room", "see <#C999>", "see <#C999>"},
 		{"unknown user", "hey <@U9>", "hey <@U9>"},
 		{"usergroup a user's name wins", "cc <!subteam^S2|@design>", "cc <!subteam^S2|@design>"},
 		{"glued to the next word", "<#C111>-ish", "<#C111>-ish"},

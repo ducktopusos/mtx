@@ -10,7 +10,7 @@ import tea "charm.land/bubbletea/v2"
 // conversation's draft once it opens, and origin is where /msg was typed,
 // so a failed open can give the command back. stayNormal opens the
 // conversation without focusing its composer (an @mention link, like a
-// #channel link). The zero value, which the new-message picker passes,
+// #room link). The zero value, which the new-message picker passes,
 // asks for none of these.
 type msgPrefill struct {
 	text       string
@@ -28,7 +28,7 @@ func (a *App) openConversation(userIDs []string, prefill msgPrefill) tea.Cmd {
 	a.newMessageInFlightID = a.newMessageSeq
 	a.newMessageCancelled = false
 	a.newMessagePrefill = prefill
-	return teaCmd(a.channels.OpenConversation(userIDs, a.newMessageInFlightID))
+	return teaCmd(a.rooms.OpenConversation(userIDs, a.newMessageInFlightID))
 }
 
 // openingConversation reports whether an open is in flight and not

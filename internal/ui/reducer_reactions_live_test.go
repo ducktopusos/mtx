@@ -23,15 +23,15 @@ func TestLiveOwnReactionStyledViaWorkspaceReady(t *testing.T) {
 		TeamID:        "T1",
 		InitialActive: true,
 		UserID:        "ME",
-		Channels:      []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		Rooms:         []sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 	})
 	// Phase 3 routes reaction events to the windows viewing the
-	// channel; apply the queued selection so the pane views C1.
+	// room; apply the queued selection so the pane views C1.
 	// (WorkspaceReadyMsg queues it as a cmd the test never runs.)
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.messagepane.SetMessages([]messages.MessageItem{{TS: "100.0", Text: "hi"}})
 
-	a.Update(ReactionAddedMsg{ChannelID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "tada"})
+	a.Update(ReactionAddedMsg{RoomID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "tada"})
 	msg, _ := a.messagepane.SelectedMessage()
 	if len(msg.Reactions) != 1 {
 		t.Fatalf("expected 1 reaction, got %+v", msg.Reactions)
@@ -50,12 +50,12 @@ func TestReactionAddedAppliesOwnUserLive(t *testing.T) {
 	_, _ = a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
 	a.SetCurrentUserID("ME")
 	// Phase 3: the pane must view C1 for C1 reaction events to route.
-	_, _ = a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	_, _ = a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.messagepane.SetMessages([]messages.MessageItem{{TS: "100.0", Text: "hi"}})
 
 	// No optimistic update here — this is purely the WS echo of a reaction
 	// we made elsewhere. It must show live.
-	a.Update(ReactionAddedMsg{ChannelID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "tada"})
+	a.Update(ReactionAddedMsg{RoomID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "tada"})
 	msg, _ := a.messagepane.SelectedMessage()
 	if len(msg.Reactions) != 1 || msg.Reactions[0].Count != 1 {
 		t.Fatalf("own-device reaction must show live, got %+v", msg.Reactions)
@@ -64,7 +64,7 @@ func TestReactionAddedAppliesOwnUserLive(t *testing.T) {
 	// Optimistic add + its own WS echo must collapse to one count —
 	// idempotency is what makes dropping the self-filter safe.
 	a.updateReactionOnMessage("C1", "100.0", "rocket", "ME", false) // optimistic
-	a.Update(ReactionAddedMsg{ChannelID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "rocket"})
+	a.Update(ReactionAddedMsg{RoomID: "C1", MessageTS: "100.0", UserID: "ME", Emoji: "rocket"})
 	msg, _ = a.messagepane.SelectedMessage()
 	var rocketCount int
 	found := false

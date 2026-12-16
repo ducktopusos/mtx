@@ -23,9 +23,9 @@ import (
 // Default section names used when an item has no custom Section assigned.
 // These always sort after any user-defined custom sections.
 const (
-	defaultUnreadsSection  = "Unreads"
-	defaultChannelsSection = "Channels"
-	defaultDMSection       = "Direct Messages"
+	defaultUnreadsSection = "Unreads"
+	defaultRoomsSection   = "Rooms"
+	defaultDMSection      = "People"
 	// defaultAppsSection groups DMs whose peer is an app or bot.
 	defaultAppsSection = "Apps"
 )
@@ -50,26 +50,26 @@ func formatMentionBadge(n int) string {
 	}
 }
 
-type ChannelItem struct {
+type RoomItem struct {
 	ID           string
 	Name         string
-	Type         string // channel, dm, group_dm, private, app
-	Section      string // section name for grouping (e.g. "Engineering", "Starred")
+	Type         string // room, dm, group_dm, private, app
+	Section      string // section name for grouping (e.g. "Engineering", "Favourites")
 	SectionOrder int    // sort order from config; lower = higher in sidebar (custom sections only)
-	// ChannelOrder is the per-channel sort position within a section,
+	// RoomOrder is the per-room sort position within a section,
 	// sourced from the SectionDef "<pattern>:<N>" suffix syntax. >0
-	// means the channel sorts ahead of un-annotated peers (which fall
-	// back to alphabetical order); among annotated channels, lower wins.
+	// means the room sorts ahead of un-annotated peers (which fall
+	// back to alphabetical order); among annotated rooms, lower wins.
 	// Always 0 in Matrix-native sections mode (config-glob feature only).
-	ChannelOrder int
-	IsStarred    bool
-	Presence     string // for DMs: active, away, dnd
-	DMUserID     string // for DMs: the user ID of the other party
+	RoomOrder   int
+	IsFavourite bool
+	Presence    string // for DMs: active, away, dnd
+	DMUserID    string // for DMs: the user ID of the other party
 	// Status is the DM peer's custom status and DND state, kept current
 	// by UpdateStatusByUser / UpdateDNDByUser the same way Presence is.
 	Status peerstatus.Status
-	// IsMuted reports whether the user has muted this channel (via
-	// Matrix's muted_channels user pref). Muted channels render with a
+	// IsMuted reports whether the user has muted this room (via
+	// Matrix's muted_rooms user pref). Muted rooms render with a
 	// dimmer foreground and suppress their unread dot; they also do
 	// not contribute to the unread half of a collapsed section
 	// header's aggregate.
@@ -78,18 +78,18 @@ type ChannelItem struct {
 	// header: muting silences chatter, not someone naming you. See
 	// MentionBadge, which deliberately does not consult this field.
 	//
-	// Sourced from service.MuteStore in buildChannelItem.
+	// Sourced from service.MuteStore in buildRoomItem.
 	IsMuted bool
 }
 
-// IsVisiblyUnread reports whether this channel should render the unread
+// IsVisiblyUnread reports whether this room should render the unread
 // DOT -- DB-level HasUnread AND the user hasn't muted it. This is the
 // single source of truth for the "unread dot" predicate; the sidebar
 // View, section aggregates, and the App's tab-title counter MUST consult
 // this helper rather than re-deriving the rule.
 //
 // Scoped to the dot deliberately: mentions pierce mute. See MentionBadge.
-func (item ChannelItem) IsVisiblyUnread(state core.ReadState) bool {
+func (item RoomItem) IsVisiblyUnread(state core.ReadState) bool {
 	return state.HasUnread && !item.IsMuted
 }
 
@@ -99,15 +99,15 @@ func (item ChannelItem) IsVisiblyUnread(state core.ReadState) bool {
 //
 // Two differences from IsVisiblyUnread:
 //
-//   - It ignores IsMuted. Matrix keeps a muted channel grey and unbolded
+//   - It ignores IsMuted. Matrix keeps a muted room grey and unbolded
 //     for ordinary traffic but still badges an explicit @-mention; that
-//     escape hatch is what makes muting safe on a busy channel.
+//     escape hatch is what makes muting safe on a busy room.
 //   - It requires HasUnread, so a stale non-zero mention_count cannot
 //     outlive the unread flag that justifies it.
 //
 // The 99+ cap is applied by the renderer, not here: the DB keeps the true
 // count so a later refresh below 100 shows the real number.
-func (item ChannelItem) MentionBadge(state core.ReadState) int {
+func (item RoomItem) MentionBadge(state core.ReadState) int {
 	if !state.HasUnread {
 		return 0
 	}
@@ -125,15 +125,15 @@ func (item ChannelItem) MentionBadge(state core.ReadState) int {
 // provider is wired.
 // isDMRow reports whether item is a one-to-one or group DM, the rows
 // whose order follows activity rather than name.
-func isDMRow(item ChannelItem) bool {
+func isDMRow(item RoomItem) bool {
 	return item.Type == "dm" || item.Type == "group_dm"
 }
 
-func isChannelRow(item ChannelItem) bool {
-	return item.Type == "channel" || item.Type == "private"
+func isRoomRow(item RoomItem) bool {
+	return item.Type == "room" || item.Type == "channel" || item.Type == "private"
 }
 
-func sectionForLegacy(item ChannelItem) string {
+func sectionForLegacy(item RoomItem) string {
 	if item.Section != "" {
 		return item.Section
 	}
@@ -143,20 +143,20 @@ func sectionForLegacy(item ChannelItem) string {
 	if item.Type == "dm" || item.Type == "group_dm" {
 		return defaultDMSection
 	}
-	return defaultChannelsSection
+	return defaultRoomsSection
 }
 
 // orderedSections is the package-level back-compat shim. Tests and
 // other call sites that don't have a *Model continue to use this; it
 // always uses config-mode logic. The Matrix-mode dispatcher is
 // *Model.modelOrderedSections.
-func orderedSections(items []ChannelItem, filtered []int) []string {
+func orderedSections(items []RoomItem, filtered []int) []string {
 	return orderedSectionsLegacy(items, filtered, nil)
 }
 
 // SectionDefault is what a [sections."<name>"] entry says about a
 // config-mode section beyond its patterns. A built-in section
-// ("Channels", "Direct Messages", "Apps") with an Order is placed among
+// ("Rooms", "Direct Messages", "Apps") with an Order is placed among
 // the custom ones; without one it stays at the end. Collapsed, when set,
 // is the section's state until the user toggles it.
 type SectionDefault struct {
@@ -170,8 +170,8 @@ type SectionDefault struct {
 // ascending then by first-appearance for ties. The remaining built-in
 // fallback sections are appended at the end in this order: "Direct
 // Messages" (humans you talk to one-on-one), "Apps" (Matrix apps and bots),
-// then "Channels" (the firehose).
-func orderedSectionsLegacy(items []ChannelItem, filtered []int, defaults map[string]SectionDefault) []string {
+// then "Rooms" (the firehose).
+func orderedSectionsLegacy(items []RoomItem, filtered []int, defaults map[string]SectionDefault) []string {
 	type placedInfo struct {
 		name      string
 		order     int
@@ -214,7 +214,7 @@ func orderedSectionsLegacy(items []ChannelItem, filtered []int, defaults map[str
 	for _, p := range placed {
 		out = append(out, p.name)
 	}
-	for _, name := range []string{defaultDMSection, defaultAppsSection, defaultChannelsSection} {
+	for _, name := range []string{defaultDMSection, defaultAppsSection, defaultRoomsSection} {
 		if _, isPlaced := placedSeen[name]; trailing[name] && !isPlaced {
 			out = append(out, name)
 		}
@@ -222,7 +222,7 @@ func orderedSectionsLegacy(items []ChannelItem, filtered []int, defaults map[str
 	return out
 }
 
-// syntheticView is a destination of the message pane that is not a channel.
+// syntheticView is a destination of the message pane that is not a room.
 type syntheticView int
 
 const (
@@ -231,12 +231,12 @@ const (
 
 // navKind identifies the type of stop the cursor is sitting on. The
 // sidebar is a flat list of stops (threads row, section headers, and
-// channel rows), and the cursor is just an index into that list.
+// room rows), and the cursor is just an index into that list.
 type navKind int
 
 const (
 	navHeader navKind = iota
-	navChannel
+	navRoom
 )
 
 // navItem is one selectable stop in the sidebar. Inter-section blank
@@ -244,11 +244,11 @@ const (
 type navItem struct {
 	kind   navKind
 	header string // section name when kind == navHeader
-	fi     int    // index into m.filtered when kind == navChannel
+	fi     int    // index into m.filtered when kind == navRoom
 }
 
 type Model struct {
-	items    []ChannelItem
+	items    []RoomItem
 	width    int // configurable panel width; 0 means defaultWidth
 	yOffset  int // own scroll state -- replaces bubbles/viewport
 	filter   string
@@ -259,7 +259,7 @@ type Model struct {
 	// WS events (UpdatePresenceByUser) and re-applied onto items on every
 	// SetItems, so a sidebar rebuild (sections refresh, DM-name resolution,
 	// workspace-ready) can't wipe live presence back to the "away" default
-	// that freshly-built ChannelItems carry. Cleared on workspace switch
+	// that freshly-built RoomItems carry. Cleared on workspace switch
 	// via ResetPresence. Also remembers events that arrive before their DM
 	// item exists (startup race) so they apply once the item is set.
 	presenceByUser map[string]string
@@ -268,7 +268,7 @@ type Model struct {
 	statusByUser map[string]peerstatus.Status
 
 	// Flat list of navigable stops in display order: threads row,
-	// section headers, and channel rows belonging to expanded sections.
+	// section headers, and room rows belonging to expanded sections.
 	// cursor indexes into nav and is the single source of truth for what
 	// is currently selected. nav is rebuilt by rebuildNav() any time
 	// items, filter, or collapse state changes.
@@ -287,8 +287,8 @@ type Model struct {
 	// orderedSections function returns the provider's verbatim order
 	// and headers are keyed by section ID instead of name.
 	sectionsProvider SectionsProvider
-	// readStateReader returns the per-channel read state map for the
-	// active workspace, keyed by channel ID. Set by App via
+	// readStateReader returns the per-room read state map for the
+	// active workspace, keyed by room ID. Set by App via
 	// SetReadStateReader. May be nil — nil means "treat everything as
 	// no-unread" (used during early construction).
 	readStateReader func() map[string]core.ReadState
@@ -304,23 +304,23 @@ type Model struct {
 	// startCollapsed is the state of a section never toggled
 	// ([sidebar] start_collapsed).
 	startCollapsed bool
-	// showUnreadInCollapsed keeps unread rows (and the active channel)
+	// showUnreadInCollapsed keeps unread rows (and the active room)
 	// of a collapsed section visible ([sidebar] show_unread_in_collapsed).
 	showUnreadInCollapsed bool
-	// revealID is a channel SelectByID showed inside a collapsed
-	// section before it became active; SetActiveChannelID clears it.
+	// revealID is a room SelectByID showed inside a collapsed
+	// section before it became active; SetActiveRoomID clears it.
 	revealID string
 
 	// rightAlignBadges puts mention badges at the row's right end
 	// ([sidebar] right_align_badges).
 	rightAlignBadges bool
-	// channelIndent shifts rows under a section header right by that
-	// many cells ([sidebar] channel_indent).
-	channelIndent int
+	// roomIndent shifts rows under a section header right by that
+	// many cells ([sidebar] room_indent).
+	roomIndent int
 	// matrixStyle draws headers and rows as Matrix does and sorts names
 	// ignoring punctuation ([sidebar] matrix_style).
 	matrixStyle bool
-	// privateGlyph replaces "◆" before private channels when set
+	// privateGlyph replaces "◆" before private rooms when set
 	// ([sidebar] private_glyph).
 	privateGlyph string
 	// activeOnly hides conversations inactive for activeOnlyWindow in
@@ -330,17 +330,17 @@ type Model struct {
 	// by name, as Matrix does ([sidebar] sort_dms_by_recency). The
 	// Direct Messages header's control toggles it at runtime.
 	sortDMsByRecency bool
-	// sortChannelsByRecency orders channel/private rows by activity
-	// ([sidebar] sort_channels, or Matrix's channel_sort pref), and
+	// sortRoomsByRecency orders room/private rows by activity
+	// ([sidebar] sort_rooms, or Matrix's room_sort pref), and
 	// boostUnreads puts the unread ones first (Matrix's boost_unreads).
-	sortChannelsByRecency bool
-	boostUnreads          bool
+	sortRoomsByRecency bool
+	boostUnreads       bool
 
 	// Staleness filter: items whose last_read_ts (from the read-state
 	// DB, fetched via readStateReader in rebuildFilter) is older than
 	// staleThreshold are dropped from `filtered` (i.e. hidden from the
 	// rendered sidebar). 0 disables the feature. activeID names the
-	// channel currently displayed in the message pane and is always
+	// room currently displayed in the message pane and is always
 	// exempt from staleness so the user doesn't lose track of it. nowFn
 	// is injectable for deterministic tests; defaults to time.Now.
 	staleThreshold time.Duration
@@ -353,7 +353,7 @@ type Model struct {
 	// activeView is the synthetic view currently displayed in the message
 	// pane, if any. While the cursor is on a different row, its row
 	// renders with the same orange "active" indicator used for active
-	// channels, and no channel row does.
+	// rooms, and no room row does.
 	activeView syntheticView
 	nowFn      func() time.Time
 
@@ -494,7 +494,7 @@ func (m *Model) SetSectionsProvider(p SectionsProvider) {
 	m.dirty()
 }
 
-// SetReadStateReader installs a callback that returns the per-channel
+// SetReadStateReader installs a callback that returns the per-room
 // read state map for the workspace currently presented by this sidebar.
 // Called by View() at render time. Setting it invalidates the row cache
 // so the next render reflects the new source.
@@ -504,12 +504,12 @@ func (m *Model) SetReadStateReader(f func() map[string]core.ReadState) {
 	m.dirty()
 }
 
-// UnreadChannelIDs returns the IDs of the channels currently in the
+// UnreadRoomIDs returns the IDs of the rooms currently in the
 // sidebar that render as unread (HasUnread && !IsMuted, via
-// ChannelItem.IsVisiblyUnread), leaving out hidden deactivated DMs.
-// Empty when no reader is installed. The channel finder's unread group
+// RoomItem.IsVisiblyUnread), leaving out hidden deactivated DMs.
+// Empty when no reader is installed. The room finder's unread group
 // uses it, so the finder matches the dots exactly.
-func (m *Model) UnreadChannelIDs() map[string]bool {
+func (m *Model) UnreadRoomIDs() map[string]bool {
 	ids := map[string]bool{}
 	if m.readStateReader == nil {
 		return ids
@@ -524,16 +524,16 @@ func (m *Model) UnreadChannelIDs() map[string]bool {
 	return ids
 }
 
-// UnreadChannelCount is the number of UnreadChannelIDs. Used by the App
+// UnreadRoomCount is the number of UnreadRoomIDs. Used by the App
 // to compute the window title's active-workspace count, so it matches
 // the dot population exactly.
-func (m *Model) UnreadChannelCount() int {
-	return len(m.UnreadChannelIDs())
+func (m *Model) UnreadRoomCount() int {
+	return len(m.UnreadRoomIDs())
 }
 
 // MentionTotal is the sum of the mention badges in the sidebar
-// (ChannelItem.MentionBadge): @-mentions, broadcasts and unread DMs,
-// muted channels included, hidden deactivated DMs left out. 0 when no
+// (RoomItem.MentionBadge): @-mentions, broadcasts and unread DMs,
+// muted rooms included, hidden deactivated DMs left out. 0 when no
 // reader is installed. status_command gets it as $MTX_MENTIONS.
 func (m *Model) MentionTotal() int {
 	if m.readStateReader == nil {
@@ -552,51 +552,51 @@ func (m *Model) MentionTotal() int {
 // hidesPeer reports whether item is a DM or app row whose peer is
 // deactivated and so stays hidden, whatever its read state. The active
 // conversation is the one exemption.
-func (m *Model) hidesPeer(item ChannelItem) bool {
+func (m *Model) hidesPeer(item RoomItem) bool {
 	return item.ID != m.activeID && core.IsHiddenPeerConversation(item.Type, item.DMUserID, m.deactivated)
 }
 
-// NextUnread returns the visibly-unread channel (HasUnread && !IsMuted)
+// NextUnread returns the visibly-unread room (HasUnread && !IsMuted)
 // that follows afterID, wrapping around, and the fields the App needs to
-// raise a ChannelSelectedMsg. afterID itself is always skipped so
+// raise a RoomSelectedMsg. afterID itself is always skipped so
 // repeated calls advance through the unread set; pass the currently-open
-// channel ID. dir > 0 walks forward (next), dir < 0 walks backward
-// (previous). ok is false when no *other* channel is unread (an empty
+// room ID. dir > 0 walks forward (next), dir < 0 walks backward
+// (previous). ok is false when no *other* room is unread (an empty
 // inbox, or afterID is the only unread one).
 //
 // Walk order is m.filtered -- the section-sorted order the sidebar renders
-// in -- so a/A traverse unread channels top-to-bottom rather than raw feed
-// order. Unread channels are never removed by the staleness filter
-// (IsStale returns false whenever hasUnread), so every unread channel is
+// in -- so a/A traverse unread rooms top-to-bottom rather than raw feed
+// order. Unread rooms are never removed by the staleness filter
+// (IsStale returns false whenever hasUnread), so every unread room is
 // reachable.
 //
 // m.filtered is built by rebuildFilter, which does NOT apply collapse
 // state (collapse is handled later, in rebuildNav). So the walk deliberately
-// includes unread channels inside collapsed sections, even though those
+// includes unread rooms inside collapsed sections, even though those
 // rows aren't currently visible -- and since the default layout collapses
-// the "Channels" firehose, a/A will jump into it and the caller's
+// the "Rooms" firehose, a/A will jump into it and the caller's
 // SelectByID shows the target under the collapsed header. This matches the
-// desktop client, which also surfaces unread channels regardless of
+// desktop client, which also surfaces unread rooms regardless of
 // section collapse; it's an intentional "catch up on all unreads" skim,
 // not just "what's on screen".
 func (m *Model) NextUnread(afterID string, dir int) (id, name, chType string, ok bool) {
-	return m.nextMatching(afterID, dir, ChannelItem.IsVisiblyUnread)
+	return m.nextMatching(afterID, dir, RoomItem.IsVisiblyUnread)
 }
 
 // NextMention is NextUnread restricted to rows that show a mention badge
-// (ChannelItem.MentionBadge > 0): @-mentions, broadcasts and unread DMs.
-// Like the badge, it ignores mute, so a muted channel that named you is
+// (RoomItem.MentionBadge > 0): @-mentions, broadcasts and unread DMs.
+// Like the badge, it ignores mute, so a muted room that named you is
 // still reachable. Walk order, wrapping and the afterID skip match
 // NextUnread.
 func (m *Model) NextMention(afterID string, dir int) (id, name, chType string, ok bool) {
-	return m.nextMatching(afterID, dir, func(item ChannelItem, state core.ReadState) bool {
+	return m.nextMatching(afterID, dir, func(item RoomItem, state core.ReadState) bool {
 		return item.MentionBadge(state) > 0
 	})
 }
 
 // nextMatching walks m.filtered from afterID in direction dir, wrapping
 // around, and returns the first other row that match accepts.
-func (m *Model) nextMatching(afterID string, dir int, match func(ChannelItem, core.ReadState) bool) (id, name, chType string, ok bool) {
+func (m *Model) nextMatching(afterID string, dir int, match func(RoomItem, core.ReadState) bool) (id, name, chType string, ok bool) {
 	if m.readStateReader == nil {
 		return "", "", "", false
 	}
@@ -641,7 +641,7 @@ func (m *Model) nextMatching(afterID string, dir int, match func(ChannelItem, co
 //
 // It also reveals hidden items that have turned unread. The staleness
 // filter otherwise runs only when items, settings, the name filter or
-// the active channel change, so a DM that arrived hidden -- e.g. upserted
+// the active room change, so a DM that arrived hidden -- e.g. upserted
 // by im_created before its first message, with no last_read yet --
 // stayed hidden after that message made it unread. The reveal only adds
 // rows: an item that has gone stale stays put until the next full
@@ -654,9 +654,9 @@ func (m *Model) Invalidate() {
 		if len(m.filtered) < len(m.items) {
 			revealed = m.revealUnreadHidden(state)
 		}
-		// A read mark changes DM and channel recency, so the order has
+		// A read mark changes DM and room recency, so the order has
 		// to follow even when no hidden row was revealed.
-		if revealed || m.sortDMsByRecency || m.sortChannelsByRecency {
+		if revealed || m.sortDMsByRecency || m.sortRoomsByRecency {
 			m.sortFiltered(state)
 			m.rebuildNavWithCursor(key, hadKey)
 		}
@@ -667,7 +667,7 @@ func (m *Model) Invalidate() {
 	}
 	m.cacheValid = false
 	m.dirty()
-	// active_only: a dormant channel that gets a new message comes back.
+	// active_only: a dormant room that gets a new message comes back.
 	if m.activeOnly {
 		m.refilter()
 	}
@@ -707,7 +707,7 @@ func (m *Model) revealUnreadHidden(state map[string]core.ReadState) bool {
 }
 
 // SetShowUnreadInCollapsed sets whether a collapsed section still shows
-// its unread channels and the active channel.
+// its unread rooms and the active room.
 func (m *Model) SetShowUnreadInCollapsed(on bool) {
 	if m.showUnreadInCollapsed == on {
 		return
@@ -720,7 +720,7 @@ func (m *Model) SetShowUnreadInCollapsed(on bool) {
 
 // hiddenByCollapse reports whether item's row is left out of nav because
 // its section is collapsed. buildCache draws what nav holds.
-func (m *Model) hiddenByCollapse(section string, item ChannelItem, readState map[string]core.ReadState) bool {
+func (m *Model) hiddenByCollapse(section string, item RoomItem, readState map[string]core.ReadState) bool {
 	// A name filter shows every match: a collapsed section must not hide
 	// the row the user typed for.
 	if m.filter != "" || !m.IsCollapsed(section) || item.ID == m.activeID || item.ID == m.revealID {
@@ -743,15 +743,15 @@ func (m *Model) useMatrixSections() bool {
 // section name in config mode) an item belongs to. Items without an
 // explicit Section get a default based on type: in Matrix mode, the
 // default is whichever provider-returned section has the matching
-// type (direct_messages / recent_apps / channels). In config mode,
+// type (direct_messages / recent_apps / rooms). In config mode,
 // the existing string constants apply.
-func (m *Model) sectionFor(item ChannelItem) string {
+func (m *Model) sectionFor(item RoomItem) string {
 	if item.Section != "" {
 		return item.Section
 	}
 	if m.useMatrixSections() {
 		// Find the appropriate default-type section in the provider.
-		var dmID, appsID, channelsID string
+		var dmID, appsID, roomsID string
 		for _, meta := range m.sectionsProvider.OrderedMatrixSections() {
 			switch meta.Type {
 			case "direct_messages":
@@ -762,9 +762,9 @@ func (m *Model) sectionFor(item ChannelItem) string {
 				if appsID == "" {
 					appsID = meta.ID
 				}
-			case "channels":
-				if channelsID == "" {
-					channelsID = meta.ID
+			case "rooms":
+				if roomsID == "" {
+					roomsID = meta.ID
 				}
 			}
 		}
@@ -778,7 +778,7 @@ func (m *Model) sectionFor(item ChannelItem) string {
 				return dmID
 			}
 		}
-		return channelsID // may be ""; rare edge case
+		return roomsID // may be ""; rare edge case
 	}
 	return sectionForLegacy(item)
 }
@@ -854,8 +854,8 @@ func (m *Model) SetMentionPills(enabled bool) {
 	m.dirty()
 }
 
-// SetStaleThreshold sets the maximum age for a channel's LastReadTS
-// before the channel is auto-hidden from the sidebar. Pass 0 (or
+// SetStaleThreshold sets the maximum age for a room's LastReadTS
+// before the room is auto-hidden from the sidebar. Pass 0 (or
 // negative) to disable. Re-runs the filter immediately so the change
 // is reflected on the next View().
 func (m *Model) SetStaleThreshold(d time.Duration) {
@@ -877,17 +877,17 @@ func (m *Model) SetRightAlignBadges(enabled bool) {
 	m.dirty()
 }
 
-// SetChannelIndent indents the rows under each section header by n
-// cells, clamped to [0, maxChannelIndent].
-func (m *Model) SetChannelIndent(n int) {
-	m.channelIndent = min(max(n, 0), maxChannelIndent)
+// SetRoomIndent indents the rows under each section header by n
+// cells, clamped to [0, maxRoomIndent].
+func (m *Model) SetRoomIndent(n int) {
+	m.roomIndent = min(max(n, 0), maxRoomIndent)
 	m.cacheValid = false
 	m.dirty()
 }
 
-// maxChannelIndent keeps an indented name readable in the narrowest
+// maxRoomIndent keeps an indented name readable in the narrowest
 // sidebar.
-const maxChannelIndent = 6
+const maxRoomIndent = 6
 
 // SetMatrixStyle turns on Matrix's sidebar look: no "▾" on expanded
 // headers, regular-weight headers, no unread dot (bold is enough), and
@@ -897,7 +897,7 @@ func (m *Model) SetMatrixStyle(enabled bool) {
 	m.refilter()
 }
 
-// SetPrivateGlyph sets the glyph drawn before private channels; ""
+// SetPrivateGlyph sets the glyph drawn before private rooms; ""
 // keeps "◆".
 func (m *Model) SetPrivateGlyph(glyph string) {
 	m.privateGlyph = glyph
@@ -923,14 +923,14 @@ func (m *Model) SetSortDMsByRecency(enabled bool) {
 	m.refilter()
 }
 
-// SetChannelSort orders channels and private channels by recent
+// SetRoomSort orders rooms and private rooms by recent
 // activity instead of by name, with unread ones first when boostUnreads
 // is set.
-func (m *Model) SetChannelSort(recent, boostUnreads bool) {
-	if m.sortChannelsByRecency == recent && m.boostUnreads == boostUnreads {
+func (m *Model) SetRoomSort(recent, boostUnreads bool) {
+	if m.sortRoomsByRecency == recent && m.boostUnreads == boostUnreads {
 		return
 	}
-	m.sortChannelsByRecency = recent
+	m.sortRoomsByRecency = recent
 	m.boostUnreads = boostUnreads
 	m.refilter()
 }
@@ -959,24 +959,24 @@ func (m *Model) refilter() {
 	m.dirty()
 }
 
-// SetActiveChannelID names the channel currently shown in the message
-// pane. The active channel is always exempt from staleness hiding so
+// SetActiveRoomID names the room currently shown in the message
+// pane. The active room is always exempt from staleness hiding so
 // the user can never have the visible chat disappear from the sidebar
 // while they're reading it.
-func (m *Model) SetActiveChannelID(id string) {
+func (m *Model) SetActiveRoomID(id string) {
 	if m.activeID == id {
 		return
 	}
 	key, hadKey := m.currentCursorKey()
 	m.activeID = id
-	m.revealID = "" // the active channel shows itself now
+	m.revealID = "" // the active room shows itself now
 	m.rebuildFilter()
 	m.rebuildNavWithCursor(key, hadKey)
 	m.cacheValid = false
 	m.dirty()
 }
 
-// ClearActiveView hands the active marker back to the active channel.
+// ClearActiveView hands the active marker back to the active room.
 func (m *Model) ClearActiveView() { m.activeView = viewNone; m.dirty() }
 
 // isActiveRow reports whether r is the destination the message pane shows.
@@ -984,7 +984,7 @@ func (m *Model) isActiveRow(r renderRow) bool {
 	if r.active == "" {
 		return false
 	}
-	return r.channelID != "" && r.channelID == m.activeID
+	return r.roomID != "" && r.roomID == m.activeID
 }
 
 // Version returns a counter that increments any time the View() output could
@@ -995,7 +995,7 @@ func (m *Model) Version() int64 { return m.version }
 // dirty bumps the version. Called from every state-mutating method.
 func (m *Model) dirty() { m.version++ }
 
-func New(items []ChannelItem) Model {
+func New(items []RoomItem) Model {
 	m := Model{items: items, mentionAbove: -1, mentionBelow: -1}
 	m.rebuildFilter()
 	m.rebuildNav()
@@ -1020,7 +1020,7 @@ func New(items []ChannelItem) Model {
 // SelectActivityRow moves the cursor to the synthetic Activity row.
 
 // IsSectionHeaderSelected reports whether the cursor is on a section
-// header. When ok is true, name is the section name (e.g. "Channels",
+// header. When ok is true, name is the section name (e.g. "Rooms",
 // "Direct Messages", or a custom section name).
 func (m *Model) IsSectionHeaderSelected() (name string, ok bool) {
 	if m.cursor < 0 || m.cursor >= len(m.nav) {
@@ -1038,7 +1038,7 @@ func (m *Model) IsSectionHeaderSelected() (name string, ok bool) {
 // collapseByID (so renames preserve state). In config mode, it's a
 // section name and lookup uses collapsed. A config-mode section never
 // toggled takes its [sections] entry's collapsed value when set. Failing
-// that, the firehose "Channels" and the "Apps" sections are collapsed so
+// that, the firehose "Rooms" and the "Apps" sections are collapsed so
 // the sidebar opens on pinned sections and human DMs, and any other
 // section is collapsed iff [sidebar] start_collapsed is on.
 func (m *Model) IsCollapsed(section string) bool {
@@ -1050,7 +1050,7 @@ func (m *Model) IsCollapsed(section string) bool {
 		if c := m.sectionDefaults[section].Collapsed; c != nil {
 			return *c
 		}
-		if section == defaultChannelsSection || section == defaultAppsSection {
+		if section == defaultRoomsSection || section == defaultAppsSection {
 			return true
 		}
 	}
@@ -1062,6 +1062,24 @@ func (m *Model) IsCollapsed(section string) bool {
 // afterwards.
 func (m *Model) SetSectionDefaults(defaults map[string]SectionDefault) {
 	key, hadKey := m.currentCursorKey()
+	// Backward compat: older configs used "Rooms"/"Direct Messages".
+	if defaults != nil {
+		mapped := make(map[string]SectionDefault, len(defaults))
+		for k, v := range defaults {
+			switch k {
+			case "Rooms":
+				if _, exists := defaults[defaultRoomsSection]; !exists {
+					k = defaultRoomsSection
+				}
+			case "Direct Messages":
+				if _, exists := defaults[defaultDMSection]; !exists {
+					k = defaultDMSection
+				}
+			}
+			mapped[k] = v
+		}
+		defaults = mapped
+	}
 	m.sectionDefaults = defaults
 	m.rebuildFilter()
 	m.rebuildNavWithCursor(key, hadKey)
@@ -1103,7 +1121,7 @@ func (m *Model) ToggleCollapse(section string) {
 	collapsed := m.IsCollapsed(section)
 	m.collapseState()[section] = !collapsed
 	// Rebuild nav since the set of selectable rows changed. Preserve
-	// the cursor's logical target (header / threads / channel ID) so
+	// the cursor's logical target (header / threads / room ID) so
 	// the user keeps their place.
 	m.rebuildNavPreserveCursor()
 	m.cacheValid = false
@@ -1136,14 +1154,14 @@ func (m *Model) ToggleCollapseSelected() bool {
 
 // ActivityUnreadCount returns the current Activity-row unread badge count.
 
-// SetItems replaces the sidebar's channel list. It does NOT reset the
+// SetItems replaces the sidebar's room list. It does NOT reset the
 // cursor to the Threads row — SetItems is called on every routine
-// refresh (presence updates, unread changes, channel-list resync, etc.)
+// refresh (presence updates, unread changes, room-list resync, etc.)
 // and clobbering selection on those refreshes would be wrong. Callers
 // that want to reset selection to the default Threads row on a major
 // context change (e.g. workspace switch) should explicitly call
 // SelectThreadsRow() after SetItems.
-func (m *Model) SetItems(items []ChannelItem) {
+func (m *Model) SetItems(items []RoomItem) {
 	// Capture identity before replacing either items or filtered indices.
 	// Looking it up after a reorder can silently select a different peer.
 	key, hadKey := m.currentCursorKey()
@@ -1186,17 +1204,17 @@ func (m *Model) ResetPresence() {
 	m.statusByUser = nil
 }
 
-// UpsertItem inserts a new ChannelItem keyed by ID, or updates an existing
+// UpsertItem inserts a new RoomItem keyed by ID, or updates an existing
 // item in place if the ID is already present. On update, all descriptive
 // fields are overwritten from the supplied item. Read state (HasUnread,
-// LastReadTS) is no longer mirrored on ChannelItem -- it lives exclusively
+// LastReadTS) is no longer mirrored on RoomItem -- it lives exclusively
 // in the read-state DB and is read at render time via the readStateReader
 // callback, so there's nothing to preserve here.
 //
 // Re-runs the staleness filter so a freshly-added item (or one whose
 // staleness state may have changed) is reflected in the visible list
 // immediately.
-func (m *Model) UpsertItem(item ChannelItem) {
+func (m *Model) UpsertItem(item RoomItem) {
 	key, hadKey := m.currentCursorKey()
 	// Seed the incoming item with known live presence so a DM opened at
 	// runtime shows the right dot immediately instead of the "away"
@@ -1226,31 +1244,31 @@ func (m *Model) UpsertItem(item ChannelItem) {
 	m.dirty()
 }
 
-// SetItemStarred moves channelID's row into or out of the Starred
+// SetItemFavourite moves roomID's row into or out of the Starred
 // section: the optimistic half of /star and /unstar, applied before
-// Matrix answers and reverted by the ChannelStarSetMsg arm when it
+// Matrix answers and reverted by the RoomFavouriteSetMsg arm when it
 // refuses. Starring sets the item's Section to the provider's stars
 // section (Matrix-native sections mode; the engine side updates the
 // same membership in its SectionStore). Un-starring clears the
 // Section, which drops the row into its type's default section — a
-// channel that was in a custom section before it was starred lands
+// room that was in a custom section before it was favourite lands
 // there instead, until the next section refresh re-resolves it.
 // Without a stars section (config-glob sections, or a workspace whose
 // Matrix sections have not loaded) the Section is left alone: there is
 // no Starred group to move the row into, and erasing a configured
 // section would silently ungroup it. Reports whether the item was
 // found.
-func (m *Model) SetItemStarred(channelID string, starred bool) bool {
+func (m *Model) SetItemFavourite(roomID string, favourite bool) bool {
 	found := false
 	key, hadKey := m.currentCursorKey()
 	starsID := m.starsSectionID()
 	for i := range m.items {
-		if m.items[i].ID != channelID {
+		if m.items[i].ID != roomID {
 			continue
 		}
-		m.items[i].IsStarred = starred
+		m.items[i].IsFavourite = favourite
 		if starsID != "" {
-			if starred {
+			if favourite {
 				m.items[i].Section = starsID
 			} else {
 				m.items[i].Section = ""
@@ -1269,29 +1287,29 @@ func (m *Model) SetItemStarred(channelID string, starred bool) bool {
 	return true
 }
 
-// ItemStarState returns channelID's starred flag and section, for the
+// ItemFavouriteState returns roomID's favourite flag and section, for the
 // star paths that snapshot a row before an optimistic move and restore
 // it when Matrix refuses.
-func (m *Model) ItemStarState(channelID string) (starred bool, section string, ok bool) {
+func (m *Model) ItemFavouriteState(roomID string) (favourite bool, section string, ok bool) {
 	for i := range m.items {
-		if m.items[i].ID == channelID {
-			return m.items[i].IsStarred, m.items[i].Section, true
+		if m.items[i].ID == roomID {
+			return m.items[i].IsFavourite, m.items[i].Section, true
 		}
 	}
 	return false, "", false
 }
 
-// SetItemStarState restores channelID's starred flag and section in
-// one step, rebuilding the nav like SetItemStarred. Reports whether
+// SetItemFavouriteState restores roomID's favourite flag and section in
+// one step, rebuilding the nav like SetItemFavourite. Reports whether
 // the item was found.
-func (m *Model) SetItemStarState(channelID string, starred bool, section string) bool {
+func (m *Model) SetItemFavouriteState(roomID string, favourite bool, section string) bool {
 	found := false
 	key, hadKey := m.currentCursorKey()
 	for i := range m.items {
-		if m.items[i].ID != channelID {
+		if m.items[i].ID != roomID {
 			continue
 		}
-		m.items[i].IsStarred = starred
+		m.items[i].IsFavourite = favourite
 		m.items[i].Section = section
 		found = true
 		break
@@ -1323,13 +1341,13 @@ func (m *Model) starsSectionID() string {
 	return ""
 }
 
-// IsItemStarred reports channelID's starred flag, and whether the
+// IsItemFavourite reports roomID's favourite flag, and whether the
 // item was found at all. The toggle paths read it to decide which way
 // to flip.
-func (m *Model) IsItemStarred(channelID string) (starred, ok bool) {
+func (m *Model) IsItemFavourite(roomID string) (favourite, ok bool) {
 	for i := range m.items {
-		if m.items[i].ID == channelID {
-			return m.items[i].IsStarred, true
+		if m.items[i].ID == roomID {
+			return m.items[i].IsFavourite, true
 		}
 	}
 	return false, false
@@ -1342,8 +1360,8 @@ func (m *Model) IsItemStarred(channelID string) (starred, ok bool) {
 // rendered. The returned slice is a defensive copy — mutations do not
 // affect the model. Items() (uncopied) is the cheaper read-only choice
 // on hot production paths.
-func (m *Model) AllItems() []ChannelItem {
-	out := make([]ChannelItem, len(m.items))
+func (m *Model) AllItems() []RoomItem {
+	out := make([]RoomItem, len(m.items))
 	copy(out, m.items)
 	return out
 }
@@ -1353,7 +1371,7 @@ func (m *Model) SelectedID() string {
 		return ""
 	}
 	n := m.nav[m.cursor]
-	if n.kind != navChannel {
+	if n.kind != navRoom {
 		return ""
 	}
 	if n.fi < 0 || n.fi >= len(m.filtered) {
@@ -1362,16 +1380,16 @@ func (m *Model) SelectedID() string {
 	return m.items[m.filtered[n.fi]].ID
 }
 
-func (m *Model) SelectedItem() (ChannelItem, bool) {
+func (m *Model) SelectedItem() (RoomItem, bool) {
 	if m.cursor < 0 || m.cursor >= len(m.nav) {
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	n := m.nav[m.cursor]
-	if n.kind != navChannel {
-		return ChannelItem{}, false
+	if n.kind != navRoom {
+		return RoomItem{}, false
 	}
 	if n.fi < 0 || n.fi >= len(m.filtered) {
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	return m.items[m.filtered[n.fi]], true
 }
@@ -1538,14 +1556,14 @@ func (m *Model) GoToBottom() {
 	}
 }
 
-// Items returns all channel items.
-func (m *Model) Items() []ChannelItem {
+// Items returns all room items.
+func (m *Model) Items() []RoomItem {
 	return m.items
 }
 
 // SetFilter narrows the list to items whose folded name contains the
 // folded filter (text.Fold: case- and accent-insensitive). While a
-// filter is set the cursor goes to the first matching channel, so Enter
+// filter is set the cursor goes to the first matching room, so Enter
 // opens it; clearing the filter keeps the cursor on the row it was on, revealing
 // it when its section is collapsed.
 func (m *Model) SetFilter(filter string) {
@@ -1554,7 +1572,7 @@ func (m *Model) SetFilter(filter string) {
 	m.rebuildFilter()
 	if filter == "" {
 		m.rebuildNavWithCursor(key, hadKey)
-		if hadKey && key.kind == navChannel {
+		if hadKey && key.kind == navRoom {
 			// A match inside a collapsed section drops out of nav now;
 			// reveal it so the cursor stays on it, not the header.
 			m.SelectByID(key.id)
@@ -1563,7 +1581,7 @@ func (m *Model) SetFilter(filter string) {
 		m.rebuildNav()
 		m.cursor = 0
 		for i, n := range m.nav {
-			if n.kind == navChannel {
+			if n.kind == navRoom {
 				m.cursor = i
 				break
 			}
@@ -1576,8 +1594,8 @@ func (m *Model) SetFilter(filter string) {
 // Filter returns the name filter SetFilter last set.
 func (m *Model) Filter() string { return m.filter }
 
-func (m *Model) VisibleItems() []ChannelItem {
-	var result []ChannelItem
+func (m *Model) VisibleItems() []RoomItem {
+	var result []RoomItem
 	for _, idx := range m.filtered {
 		result = append(result, m.items[idx])
 	}
@@ -1689,9 +1707,9 @@ func (m *Model) ExpireStatuses(now time.Time) bool {
 }
 
 func (m *Model) SelectByID(id string) {
-	// Fast path: the channel is already in nav (its section is expanded).
+	// Fast path: the room is already in nav (its section is expanded).
 	for i, n := range m.nav {
-		if n.kind != navChannel {
+		if n.kind != navRoom {
 			continue
 		}
 		if m.items[m.filtered[n.fi]].ID == id {
@@ -1702,7 +1720,7 @@ func (m *Model) SelectByID(id string) {
 			return
 		}
 	}
-	// Slow path: the channel is in m.filtered but its section is
+	// Slow path: the room is in m.filtered but its section is
 	// collapsed and was therefore omitted from nav. Reveal just that
 	// row under the header (the rest stays collapsed) and re-select.
 	for fi, idx := range m.filtered {
@@ -1715,9 +1733,9 @@ func (m *Model) SelectByID(id string) {
 			m.cacheValid = false
 			m.dirty()
 		}
-		// Now find the channel in the freshly-rebuilt nav.
+		// Now find the room in the freshly-rebuilt nav.
 		for i, n := range m.nav {
-			if n.kind == navChannel && n.fi == fi {
+			if n.kind == navRoom && n.fi == fi {
 				if m.cursor != i {
 					m.cursor = i
 					m.dirty()
@@ -1732,8 +1750,8 @@ func (m *Model) SelectByID(id string) {
 func (m *Model) rebuildFilter() {
 	// Perf instrumentation: rebuildFilter calls readStateReader (a
 	// synchronous SQLite GetWorkspaceReadState) and runs a sort over the
-	// channel list. It's called on every channel switch via
-	// SetActiveChannelID -- one of two readStateReader hits per switch
+	// room list. It's called on every room switch via
+	// SetActiveRoomID -- one of two readStateReader hits per switch
 	// (the other is inside buildCache). MTX_DEBUG-gated.
 	var perfStart time.Time
 	if debuglog.Enabled() {
@@ -1760,13 +1778,13 @@ func (m *Model) rebuildFilter() {
 			continue
 		}
 		// Deactivated peers are hidden before staleness so they stay
-		// hidden whatever their read state, starred or not. The active
+		// hidden whatever their read state, favourite or not. The active
 		// conversation is the only exemption.
 		if m.hidesPeer(item) {
 			continue
 		}
 		// Staleness filter: drop items the user hasn't read in a long
-		// time, with the active channel always exempt so it can't
+		// time, with the active room always exempt so it can't
 		// disappear out from under them.
 		state := readState[item.ID]
 		if item.ID != m.activeID && IsStale(item, state.HasUnread, state.LastReadTS, m.staleThreshold, now) {
@@ -1784,14 +1802,14 @@ func (m *Model) rebuildFilter() {
 func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 	// Sort filtered indices to match the visual section display order so that
 	// j/k navigation traverses items in the same order they're rendered.
-	// Within the real Matrix stars section, channels form one block before
+	// Within the real Matrix stars section, rooms form one block before
 	// people/app/group conversations. Within each block (and other sections):
-	//   1. Channels with ChannelOrder > 0 come first, sorted ascending
+	//   1. Rooms with RoomOrder > 0 come first, sorted ascending
 	//      (from SectionDef "<pattern>:<N>" suffixes; config-mode only).
-	//   2. Channels with equal ChannelOrder sort alphabetically by name.
+	//   2. Rooms with equal RoomOrder sort alphabetically by name.
 	//      A second pass (sortRecentInSections) then reorders the unpinned
 	//      DM slots by activity when sortDMsByRecency is on, and the
-	//      unpinned channel slots when sortChannelsByRecency is on.
+	//      unpinned room slots when sortRoomsByRecency is on.
 	//      Section order is preserved.
 	// Snapshot star identities once per rebuild, not inside the comparator.
 	// Names are presentation only: a custom section named Starred is ordinary.
@@ -1816,15 +1834,15 @@ func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 			return ra < rb
 		}
 		if sa == sb && stars[sa] {
-			ca := m.items[ia].Type == "channel" || m.items[ia].Type == "private"
-			cb := m.items[ib].Type == "channel" || m.items[ib].Type == "private"
+			ca := m.items[ia].Type == "room" || m.items[ia].Type == "channel" || m.items[ia].Type == "private"
+			cb := m.items[ib].Type == "room" || m.items[ib].Type == "channel" || m.items[ib].Type == "private"
 			if ca != cb {
 				return ca
 			}
 		}
-		// Within a section: annotated (ChannelOrder > 0) before
+		// Within a section: annotated (RoomOrder > 0) before
 		// un-annotated; among annotated, lower wins.
-		oa, ob := m.items[ia].ChannelOrder, m.items[ib].ChannelOrder
+		oa, ob := m.items[ia].RoomOrder, m.items[ib].RoomOrder
 		if (oa > 0) != (ob > 0) {
 			return oa > 0
 		}
@@ -1843,15 +1861,15 @@ func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 }
 
 // sortRecentInSections reorders only the unpinned DM slots of each
-// section when sortDMsByRecency is on, and the unpinned channel slots
-// when sortChannelsByRecency is on, leaving every other row where the
+// section when sortDMsByRecency is on, and the unpinned room slots
+// when sortRoomsByRecency is on, leaving every other row where the
 // alphabetical sort put it.
 // Sorting DMs inside the main comparator would make the order
-// intransitive in a section mixing DMs with channels or apps: the
+// intransitive in a section mixing DMs with rooms or apps: the
 // name comparisons around the DM would contradict its recency
 // comparison with another DM.
 func (m *Model) sortRecentInSections(readState map[string]core.ReadState) {
-	if !m.sortDMsByRecency && !m.sortChannelsByRecency {
+	if !m.sortDMsByRecency && !m.sortRoomsByRecency {
 		return
 	}
 	for start := 0; start < len(m.filtered); {
@@ -1863,8 +1881,8 @@ func (m *Model) sortRecentInSections(readState map[string]core.ReadState) {
 		if m.sortDMsByRecency {
 			m.sortRecentSlots(m.filtered[start:end], isDMRow, true, readState)
 		}
-		if m.sortChannelsByRecency {
-			m.sortRecentSlots(m.filtered[start:end], isChannelRow, m.boostUnreads, readState)
+		if m.sortRoomsByRecency {
+			m.sortRecentSlots(m.filtered[start:end], isRoomRow, m.boostUnreads, readState)
 		}
 		start = end
 	}
@@ -1873,11 +1891,11 @@ func (m *Model) sortRecentInSections(readState map[string]core.ReadState) {
 // sortRecentSlots sorts the unpinned rows matching match in slots (a
 // contiguous slice of m.filtered belonging to one section) by
 // recentBefore, writing the result back into the same slots. Pinned
-// rows keep the position the ChannelOrder sort gave them.
-func (m *Model) sortRecentSlots(slots []int, match func(ChannelItem) bool, unreadFirst bool, readState map[string]core.ReadState) {
+// rows keep the position the RoomOrder sort gave them.
+func (m *Model) sortRecentSlots(slots []int, match func(RoomItem) bool, unreadFirst bool, readState map[string]core.ReadState) {
 	var at []int
 	for i, idx := range slots {
-		if match(m.items[idx]) && m.items[idx].ChannelOrder == 0 {
+		if match(m.items[idx]) && m.items[idx].RoomOrder == 0 {
 			at = append(at, i)
 		}
 	}
@@ -1899,7 +1917,7 @@ func (m *Model) sortRecentSlots(slots []int, match func(ChannelItem) bool, unrea
 // recentBefore orders two rows by activity: unread first when
 // unreadFirst is set, then the newest recorded message (LatestTS),
 // falling back to LastReadTS, then name.
-func (m *Model) recentBefore(a, b ChannelItem, unreadFirst bool, readState map[string]core.ReadState) bool {
+func (m *Model) recentBefore(a, b RoomItem, unreadFirst bool, readState map[string]core.ReadState) bool {
 	da, db := readState[a.ID], readState[b.ID]
 	if unreadFirst && da.HasUnread != db.HasUnread {
 		return da.HasUnread
@@ -1938,7 +1956,7 @@ func dmActivityTS(state core.ReadState) string {
 type cursorKey struct {
 	kind   navKind
 	header string // for navHeader
-	id     string // channel ID for navChannel
+	id     string // room ID for navRoom
 }
 
 func (m *Model) currentCursorKey() (cursorKey, bool) {
@@ -1949,11 +1967,11 @@ func (m *Model) currentCursorKey() (cursorKey, bool) {
 	switch n.kind {
 	case navHeader:
 		return cursorKey{kind: navHeader, header: n.header}, true
-	case navChannel:
+	case navRoom:
 		if n.fi < 0 || n.fi >= len(m.filtered) {
 			return cursorKey{}, false
 		}
-		return cursorKey{kind: navChannel, id: m.items[m.filtered[n.fi]].ID}, true
+		return cursorKey{kind: navRoom, id: m.items[m.filtered[n.fi]].ID}, true
 	}
 	return cursorKey{}, false
 }
@@ -2007,7 +2025,7 @@ func (m *Model) rebuildNav() {
 			if m.hiddenByCollapse(name, m.items[m.filtered[fi]], readState) {
 				continue
 			}
-			nav = append(nav, navItem{kind: navChannel, fi: fi})
+			nav = append(nav, navItem{kind: navRoom, fi: fi})
 		}
 	}
 	m.nav = nav
@@ -2018,7 +2036,7 @@ func (m *Model) rebuildNav() {
 
 // rebuildNavPreserveCursor rebuilds m.nav and tries to keep the cursor
 // pointing at the same logical target (Threads / a section header / a
-// specific channel). Falls back to the Threads row when the previous
+// specific room). Falls back to the Threads row when the previous
 // target no longer exists.
 func (m *Model) rebuildNavPreserveCursor() {
 	key, hadKey := m.currentCursorKey()
@@ -2039,18 +2057,18 @@ func (m *Model) rebuildNavWithCursor(key cursorKey, hadKey bool) {
 		case key.kind == navHeader && n.kind == navHeader && n.header == key.header:
 			m.cursor = i
 			return
-		case key.kind == navChannel && n.kind == navChannel:
+		case key.kind == navRoom && n.kind == navRoom:
 			if n.fi >= 0 && n.fi < len(m.filtered) && m.items[m.filtered[n.fi]].ID == key.id {
 				m.cursor = i
 				return
 			}
 		}
 	}
-	// Previous target gone. A channel still in m.filtered was hidden by
+	// Previous target gone. A room still in m.filtered was hidden by
 	// its collapsed section: fall back to that section's header. Anything
 	// else (e.g. filtered out) falls back to the Threads row.
 	m.cursor = 0
-	if key.kind != navChannel {
+	if key.kind != navRoom {
 		return
 	}
 	for _, idx := range m.filtered {
@@ -2071,29 +2089,29 @@ func (m *Model) rebuildNavWithCursor(key cursorKey, hadKey bool) {
 // aggregateForSection returns the two figures a collapsed section
 // header displays for the named section, over the items currently in
 // m.filtered. Both come from one walk of the same read state, so they
-// cannot disagree about which channels the section contains.
+// cannot disagree about which rooms the section contains.
 //
-// unread is the count of channels-with-unreads. Muted channels are
+// unread is the count of rooms-with-unreads. Muted rooms are
 // excluded so the aggregate matches the per-row treatment (no dot, dim
 // foreground) — the user has explicitly asked Matrix to ignore those
-// channels' unread activity. After the read-state sync rewrite, integer
+// rooms' unread activity. After the read-state sync rewrite, integer
 // unread counts are abandoned in favor of a boolean has_unread per
-// channel; this aggregate counts channels-with-unreads instead of
-// summing per-channel counts. The DB (read via readStateReader) is the
+// room; this aggregate counts rooms-with-unreads instead of
+// summing per-room counts. The DB (read via readStateReader) is the
 // source of truth.
 //
-// mentions is the SUM of per-channel MentionBadge values, not a count
-// of channels with mentions. The row-level badge answers "how many
+// mentions is the SUM of per-room MentionBadge values, not a count
+// of rooms with mentions. The row-level badge answers "how many
 // times was I named here"; a header answering a different question with
 // the same glyph would teach the user the wrong thing.
 //
 // The two deliberately disagree about mute: MentionBadge ignores
-// IsMuted, so a muted channel feeds mentions but not unread. That is
+// IsMuted, so a muted room feeds mentions but not unread. That is
 // the same asymmetry the rows already show — muting silences chatter,
 // not someone naming you.
 // allMuted reports whether every mention counted came from a muted
-// channel. A collapsed header dims its badge only in that case: if any
-// unmuted channel in the section is holding a mention, the header must
+// room. A collapsed header dims its badge only in that case: if any
+// unmuted room in the section is holding a mention, the header must
 // shout as loudly as that row would.
 func (m *Model) aggregateForSection(section string) (unread, mentions int, allMuted bool) {
 	var readState map[string]core.ReadState
@@ -2132,25 +2150,25 @@ func mentionBadgeStyleFor(muted bool) lipgloss.Style {
 
 // renderRow describes a single rendered row in the sidebar.
 //
-// For navigable rows (Threads, section headers, channel items) we
+// For navigable rows (Threads, section headers, room items) we
 // pre-render BOTH the selected and unselected variants in buildCache
 // so that selection movement (j/k) needs no lipgloss work in View().
 // For inter-section blank rows the two variants are identical.
 //
 // navIdx links the row back to its entry in m.nav so View() can find
 // the selected row in O(1) using the cursor. -1 means "not navigable"
-// (blank separators, the optional 'No channels' placeholder).
+// (blank separators, the optional 'No rooms' placeholder).
 type renderRow struct {
 	normal   string // rendered as a non-selected row
 	selected string // rendered with the selection cursor + selected style
 	active   string // rendered with the orange "currently-entered" indicator; empty when not applicable
 	height   int    // rendered terminal height (always 1 for headers/blanks)
 	navIdx   int    // index into m.nav, or -1
-	// channelID is set on channel rows and used by View() to swap in the
+	// roomID is set on room rows and used by View() to swap in the
 	// `active` variant when the row matches m.activeID. Empty for headers,
 	// blanks, and the Threads row.
-	channelID string
-	// mention marks a row carrying an unread-mention badge (a channel,
+	roomID string
+	// mention marks a row carrying an unread-mention badge (a room,
 	// or a collapsed header summing them), for the "Unread mentions"
 	// pills View() floats over the edges when one is scrolled away.
 	mention bool
@@ -2167,10 +2185,10 @@ type renderRow struct {
 // and to substitute the "selected" variant in O(1).
 func (m *Model) buildCache(width int) {
 	// Perf instrumentation: buildCache walks m.nav, calls readStateReader
-	// (second SQLite GetWorkspaceReadState per channel switch), and
-	// produces a styled row per visible item. Called on every channel
+	// (second SQLite GetWorkspaceReadState per room switch), and
+	// produces a styled row per visible item. Called on every room
 	// switch via View() after the cache is invalidated by
-	// SetActiveChannelID. MTX_DEBUG-gated.
+	// SetActiveRoomID. MTX_DEBUG-gated.
 	var perfStart time.Time
 	if debuglog.Enabled() {
 		perfStart = time.Now()
@@ -2186,8 +2204,8 @@ func (m *Model) buildCache(width int) {
 	m.emojiCold = false
 	m.cacheFiller = lipgloss.NewStyle().Width(width).Background(styles.SidebarBackground).Render("")
 
-	// Per-channel read state for the active workspace. The DB is the
-	// source of truth for unread indicators; ChannelItem.UnreadCount
+	// Per-room read state for the active workspace. The DB is the
+	// source of truth for unread indicators; RoomItem.UnreadCount
 	// is no longer consulted by rendering. A nil reader (early
 	// construction, tests without wiring) means "treat everything as
 	// no-unread" — lookups on a nil map return the zero ReadState.
@@ -2198,15 +2216,15 @@ func (m *Model) buildCache(width int) {
 
 	// Reverse-index nav by section name and by filter idx so we can map
 	// each rendered row back to its nav index. Headers are uniquely
-	// keyed by section name; channels by their filter idx.
+	// keyed by section name; rooms by their filter idx.
 	headerNavIdx := map[string]int{}
-	channelNavIdx := map[int]int{} // filter idx -> nav idx
+	roomNavIdx := map[int]int{} // filter idx -> nav idx
 	for i, n := range m.nav {
 		switch n.kind {
 		case navHeader:
 			headerNavIdx[n.header] = i
-		case navChannel:
-			channelNavIdx[n.fi] = i
+		case navRoom:
+			roomNavIdx[n.fi] = i
 		}
 	}
 
@@ -2234,12 +2252,12 @@ func (m *Model) buildCache(width int) {
 		privateGlyph = m.privateGlyph
 	}
 	privatePrefix := privateStyle.Render(privateGlyph + " ")
-	// Read private channels use a *plain* "◆ " glyph (no inline ANSI
+	// Read private rooms use a *plain* "◆ " glyph (no inline ANSI
 	// styling) so the prefix inherits the surrounding row style the
-	// same way the public-channel "# " does. Inline-styled prefixes
+	// same way the public-room "# " does. Inline-styled prefixes
 	// emit an ANSI reset; ReapplyBgAfterResets then re-injects the
 	// brighter SidebarFgANSI for everything after the reset, which
-	// overrides ChannelNormal's TextMuted foreground and made read
+	// overrides RoomNormal's TextMuted foreground and made read
 	// private rows appear lighter than read public rows.
 	privatePrefixMuted := privateGlyph + " "
 	if m.matrixStyle {
@@ -2252,18 +2270,18 @@ func (m *Model) buildCache(width int) {
 	statusNow := time.Now()
 	// Apps use a filled square glyph to visually distinguish them from
 	// human DMs (which use a circle). No presence concept for apps --
-	// they're always "available". Two variants mirror the private-channel
+	// they're always "available". Two variants mirror the private-room
 	// treatment: a styled (warning-colored) glyph for unread rows that
 	// pop, and a plain glyph for read rows so they inherit
-	// ChannelNormal's muted foreground without the SidebarFgANSI
+	// RoomNormal's muted foreground without the SidebarFgANSI
 	// reset-and-reinject bumping the row text brighter than read
 	// public/dm rows.
 	appPrefix := lipgloss.NewStyle().Foreground(styles.Warning).Render("▣ ")
 	appPrefixMuted := "▣ "
 	groupDMPrefix := styles.PresenceAway.Render("● ")
 
-	// Pre-build the per-section channel rows so we can flatten with
-	// section headers below. Channels in a collapsed section are still
+	// Pre-build the per-section room rows so we can flatten with
+	// section headers below. Rooms in a collapsed section are still
 	// pre-rendered? No — they're not in nav, so we skip them entirely
 	// here to avoid wasted work.
 	type sectionGroup struct {
@@ -2279,7 +2297,7 @@ func (m *Model) buildCache(width int) {
 		item := m.items[idx]
 		sectionName := m.sectionFor(item)
 		// Draw only what nav holds, so a row is never shown unselectable.
-		if _, inNav := channelNavIdx[fi]; m.IsCollapsed(sectionName) && !inNav {
+		if _, inNav := roomNavIdx[fi]; m.IsCollapsed(sectionName) && !inNav {
 			continue
 		}
 		// Defense-in-depth: if sectionFor returns a section name that
@@ -2287,7 +2305,7 @@ func (m *Model) buildCache(width int) {
 		// stale Section ID for a section that has been deleted or
 		// filtered out as non-renderable), skip it rather than
 		// nil-dereferencing sectionMap[sectionName] below. The user
-		// will see the channel reappear once the next refresh cycle
+		// will see the room reappear once the next refresh cycle
 		// (WS event or workspace switch) re-resolves its Section.
 		if _, ok := sectionMap[sectionName]; !ok {
 			continue
@@ -2295,22 +2313,22 @@ func (m *Model) buildCache(width int) {
 
 		// hasUnread is the rendering-facing boolean: "should this row
 		// pop visually?" It's a function of the DB's has_unread for
-		// this channel AND the user's mute pref. Muted channels never
+		// this room AND the user's mute pref. Muted rooms never
 		// pop, even when they have new messages — Matrix's contract is
-		// "muted = no notification surface". The dimmer ChannelMuted
+		// "muted = no notification surface". The dimmer RoomMuted
 		// style below distinguishes muted-with-unreads from a fully
-		// read row visually. Predicate lives on ChannelItem so the
+		// read row visually. Predicate lives on RoomItem so the
 		// App's tab-title counter and section aggregates agree.
 		hasUnread := item.IsVisiblyUnread(readState[item.ID])
 
-		// Trailing indicator: a mention badge when the channel has
+		// Trailing indicator: a mention badge when the room has
 		// unread direct mentions, otherwise the unread dot, otherwise
 		// blank. Never both -- the badge subsumes the dot, matching
 		// Matrix and costing no extra glyph slot.
 		//
 		// badgeText is computed from item.MentionBadge rather than
 		// hasUnread because the two predicates disagree on muted rows
-		// by design: a muted channel suppresses the dot but keeps the
+		// by design: a muted room suppresses the dot but keeps the
 		// badge.
 		//
 		// The badge text is rendered by ONE Render call so no ANSI
@@ -2352,7 +2370,7 @@ func (m *Model) buildCache(width int) {
 		case "group_dm":
 			prefix = groupDMPrefix
 		case "private":
-			// Muted channels use the plain glyph regardless of unread
+			// Muted rooms use the plain glyph regardless of unread
 			// state so the row reads as quiet across all of its parts.
 			if hasUnread {
 				prefix = privatePrefix
@@ -2403,25 +2421,30 @@ func (m *Model) buildCache(width int) {
 				statusCells = 1 + m.emojiCells()
 			}
 		}
+		mutedPrefix := ""
+		if item.IsMuted {
+			mutedPrefix = "⊗ "
+		}
 		// The indent and a prefix wider than the default 2 cells (a custom
 		// private_glyph) come out of the name's budget, so the prefix's
 		// 3-cell charge keeps its ambiguous-width hedge; the indent shrinks
 		// first so the 5-cell floor never overflows the row.
-		budget := (width - 2) - rowChromeExcludingTrailer - trailerCells - statusCells - max(lipgloss.Width(prefix)-2, 0)
-		indent := min(m.channelIndent, max(budget-5, 0))
+		budget := (width - 2) - rowChromeExcludingTrailer - trailerCells - statusCells - lipgloss.Width(mutedPrefix) - max(lipgloss.Width(prefix)-2, 0)
+		indent := min(m.roomIndent, max(budget-5, 0))
 		prefix = strings.Repeat(" ", indent) + prefix
 		maxNameLen := max(budget-indent, 5)
 		if lipgloss.Width(name) > maxNameLen {
 			name = truncate.StringWithTail(name, uint(maxNameLen), "…")
 		}
+		name = mutedPrefix + name
 		if statusGlyph != "" {
 			name += " " + statusGlyph
 		}
 
 		// Three label variants: selected (cursor, green ▌), active
-		// (entered/open channel, orange ▌), and normal (just a space).
+		// (entered/open room, orange ▌), and normal (just a space).
 		// View() picks: selected if cursor is on this row, else active
-		// if this row's channelID matches activeID, else normal. The
+		// if this row's roomID matches activeID, else normal. The
 		// cursor takes precedence so j/k feedback stays unambiguous.
 		gap := " "
 		if hasBadge && m.rightAlignBadges {
@@ -2438,10 +2461,10 @@ func (m *Model) buildCache(width int) {
 		// uses a different outer style and therefore a different
 		// foreground:
 		//
-		//   labelNormal   → ChannelNormal (muted fg) / ChannelUnread
-		//                   (bright fg + bold) / ChannelMuted (muted)
-		//   labelSelected → ChannelSelected (bright fg + bold)
-		//   labelActive   → ChannelSelected (bright fg + bold)
+		//   labelNormal   → RoomNormal (muted fg) / RoomUnread
+		//                   (bright fg + bold) / RoomMuted (muted)
+		//   labelSelected → RoomSelected (bright fg + bold)
+		//   labelActive   → RoomSelected (bright fg + bold)
 		//
 		// The loop-invariant `bgAnsi` carries the bright SidebarFgANSI
 		// (suitable for the Selected/Active variants), so we override
@@ -2449,7 +2472,7 @@ func (m *Model) buildCache(width int) {
 		// base style is muted (read or globally-muted rows). Without
 		// this override, styled DM presence prefixes like green ●
 		// reset the bright sidebar fg back in and the trailing name
-		// renders visibly brighter than read public channels which
+		// renders visibly brighter than read public rooms which
 		// have no inline ANSI in their prefix at all.
 		boldAttr := ""
 		if hasUnread {
@@ -2472,43 +2495,43 @@ func (m *Model) buildCache(width int) {
 		var baseStyle lipgloss.Style
 		switch {
 		case item.IsMuted:
-			baseStyle = styles.ChannelMuted
+			baseStyle = styles.RoomMuted
 		case hasUnread:
-			baseStyle = styles.ChannelUnread
+			baseStyle = styles.RoomUnread
 		default:
-			baseStyle = styles.ChannelNormal
+			baseStyle = styles.RoomNormal
 		}
 
 		rowNormal := baseStyle.Width(width - 2).Render(labelNormal)
-		rowSelected := styles.ChannelSelected.Width(width - 2).Render(labelSelected)
+		rowSelected := styles.RoomSelected.Width(width - 2).Render(labelSelected)
 		if pillAttrs != "" {
 			rowSelected = pillRow(" "+prefix+name+gap+unreadDot, width, pillAttrs)
 		}
 		// Active uses the same bright/bold treatment as Selected so the
-		// entered channel reads as "current" even when its unread count
-		// is zero (which is the common case after MarkChannel runs).
-		rowActive := styles.ChannelSelected.Width(width - 2).Render(labelActive)
+		// entered room reads as "current" even when its unread count
+		// is zero (which is the common case after MarkRoom runs).
+		rowActive := styles.RoomSelected.Width(width - 2).Render(labelActive)
 
-		ni, ok := channelNavIdx[fi]
+		ni, ok := roomNavIdx[fi]
 		if !ok {
 			ni = -1
 		}
 		sectionMap[sectionName].rows = append(sectionMap[sectionName].rows, renderRow{
-			normal:    rowNormal,
-			selected:  rowSelected,
-			active:    rowActive,
-			height:    1, // every channel row is exactly one line
-			navIdx:    ni,
-			channelID: item.ID,
-			mention:   item.MentionBadge(readState[item.ID]) > 0,
+			normal:   rowNormal,
+			selected: rowSelected,
+			active:   rowActive,
+			height:   1, // every room row is exactly one line
+			navIdx:   ni,
+			roomID:   item.ID,
+			mention:  item.MentionBadge(readState[item.ID]) > 0,
 		})
 	}
 
-	// When there are no channel items at all, render a single muted
-	// "No channels" placeholder below the Threads row + separator so the
+	// When there are no room items at all, render a single muted
+	// "No rooms" placeholder below the Threads row + separator so the
 	// Threads row remains globally visible even on an empty workspace.
 	if len(m.items) == 0 {
-		placeholder := styles.SectionHeader.Render("No channels")
+		placeholder := styles.SectionHeader.Render("No rooms")
 		m.cacheRows = append(m.cacheRows, renderRow{
 			normal:   placeholder,
 			selected: placeholder,
@@ -2561,7 +2584,7 @@ func (m *Model) sectionDisplayMeta(sectionKey string) (name, emoji string) {
 					// reaches this branch (other unnamed system types
 					// are filtered by SectionStore.includeInSidebar).
 					if meta.Type == "stars" {
-						name = "Starred"
+						name = "Favourites"
 					} else {
 						name = "(unnamed)"
 					}
@@ -2578,7 +2601,7 @@ func (m *Model) sectionDisplayMeta(sectionKey string) (name, emoji string) {
 // renderSectionHeaderLabel returns the (normal, selected) label
 // strings for a section header. Headers show a triangle indicating
 // expand/collapse state and, when collapsed, the two aggregates
-// described on aggregateForSection: channels-with-unreads and summed
+// described on aggregateForSection: rooms-with-unreads and summed
 // direct mentions, both sourced from the read-state DB via
 // readStateReader.
 //
@@ -2635,7 +2658,7 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 	}
 
 	// A collapsed header carries two independent figures, never merged:
-	// "•N" channels-with-unreads, and a mention badge summing the
+	// "•N" rooms-with-unreads, and a mention badge summing the
 	// section's direct mentions. Either may be absent; zero renders
 	// nothing rather than an empty pill.
 	//
@@ -2654,7 +2677,7 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 		}
 		if badgeText := formatMentionBadge(mentions); badgeText != "" {
 			// One Render call so no ANSI reset lands between the
-			// digits, matching the channel rows and the Threads row --
+			// digits, matching the room rows and the Threads row --
 			// tests find the badge as a literal substring of View().
 			// The explicit separator space mirrors the rows' trailer
 			// (`name + " " + unreadDot`); the pill's own Padding(0, 1)
@@ -2709,7 +2732,7 @@ func (m *Model) renderSectionHeaderLabel(name string, width int, cursor string, 
 		}
 	}
 	// The selected variant re-applies bold after the cursor glyph's
-	// reset, as the channel rows do: SectionHeader is bold, and bgAnsi
+	// reset, as the room rows do: SectionHeader is bold, and bgAnsi
 	// alone would draw the rest of the header regular. Not on the normal
 	// variant: there it would also land inside the mention badge's
 	// padding resets and make its digits bold. Matrix style headers are
@@ -2742,7 +2765,7 @@ var headerSpaceReplacer = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ",
 
 // sectionHeaderChromeCells is what a header label spends before the
 // emoji: the cursor "▌" or a space (2, since "▌" is East Asian
-// Ambiguous and may draw 2 wide, hedged as the channel rows hedge it),
+// Ambiguous and may draw 2 wide, hedged as the room rows hedge it),
 // then the triangle and its space (2).
 const sectionHeaderChromeCells = 4
 
@@ -2804,7 +2827,7 @@ func (m *Model) View(height, width int) string {
 	// Note: we no longer early-return on len(m.items)==0. The synthetic
 	// Threads row is globally present (even on an empty workspace), so we
 	// always go through buildCache, which handles the empty-items case by
-	// emitting a muted "No channels" placeholder below the Threads row.
+	// emitting a muted "No rooms" placeholder below the Threads row.
 	if !m.cacheValid || m.cacheWidth != width {
 		m.buildCache(width)
 		m.flushEmojiUploads()
@@ -2853,7 +2876,7 @@ func (m *Model) View(height, width int) string {
 	// went above the window, bottommost when it went below. No-op when
 	// the selected row is already on screen, so the j/k snap path above
 	// is unaffected. Rows with navIdx < 0 (blank separators, the "No
-	// channels" placeholder) are never selectable and are skipped.
+	// rooms" placeholder) are never selectable and are skipped.
 	if selectedLine >= 0 {
 		visibleTop := m.yOffset
 		visibleBottom := m.yOffset + height
@@ -2945,7 +2968,7 @@ func (m *Model) View(height, width int) string {
 }
 
 // mentionPill is Matrix's "Unread mentions" pill, centred on a sidebar row,
-// pointing at a mentioned channel scrolled out of view.
+// pointing at a mentioned room scrolled out of view.
 func mentionPill(arrow string, width int) string {
 	badge := styles.MentionBadgeStyle().Bold(true)
 	pill := badge.Render(arrow + " Unread mentions")
@@ -2974,11 +2997,11 @@ func (m *Model) HitTestSectionSort(y, x int) bool {
 
 // ClickAt handles a mouse click at the given y-coordinate (relative to
 // sidebar content top). Updates the cursor to whatever sits at that
-// position. Returns the channel item and true ONLY when the click
-// landed on a channel row; section-header / threads-row / blank clicks
+// position. Returns the room item and true ONLY when the click
+// landed on a room row; section-header / threads-row / blank clicks
 // return (zero, false). Callers consult IsThreadsSelected /
 // IsSectionHeaderSelected after this call when ok == false.
-func (m *Model) ClickAt(y int) (ChannelItem, bool) {
+func (m *Model) ClickAt(y int) (RoomItem, bool) {
 	// A click on an "Unread mentions" pill selects the nearest mentioned
 	// row that way; View() scrolls it into sight.
 	target := -1
@@ -2993,29 +3016,29 @@ func (m *Model) ClickAt(y int) (ChannelItem, bool) {
 			m.cursor = ni
 			m.dirty()
 		}
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	absoluteY := y + m.yOffset
 	if absoluteY < 0 || absoluteY >= len(m.cacheRows) {
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	r := m.cacheRows[absoluteY]
 	if r.navIdx < 0 || r.navIdx >= len(m.nav) {
-		// Inter-section blank or "No channels" placeholder.
-		return ChannelItem{}, false
+		// Inter-section blank or "No rooms" placeholder.
+		return RoomItem{}, false
 	}
 	if m.cursor != r.navIdx {
 		m.cursor = r.navIdx
 		m.dirty()
 	}
 	n := m.nav[r.navIdx]
-	if n.kind != navChannel {
+	if n.kind != navRoom {
 		// Threads row or section header — nothing to return; caller
 		// inspects IsThreadsSelected / IsSectionHeaderSelected.
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	if n.fi < 0 || n.fi >= len(m.filtered) {
-		return ChannelItem{}, false
+		return RoomItem{}, false
 	}
 	return m.items[m.filtered[n.fi]], true
 }

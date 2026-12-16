@@ -13,7 +13,7 @@ func TestIsHiddenPeerConversation(t *testing.T) {
 		{"app dm with a hidden user", "app", "U1", hidden, true},
 		{"dm with someone else", "dm", "U2", hidden, false},
 		{"group dm has no single peer", "group_dm", "U1", hidden, false},
-		{"channel", "channel", "U1", hidden, false},
+		{"room", "room", "U1", hidden, false},
 		{"no peer", "dm", "", map[string]bool{"": true}, false},
 		{"nothing hidden", "dm", "U1", nil, false},
 	} {

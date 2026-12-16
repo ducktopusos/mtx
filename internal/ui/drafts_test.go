@@ -24,7 +24,7 @@ type draftCall struct {
 // T1's drafts have been listed (empty), so the comparison runs.
 func draftSyncApp(t *testing.T, saveErr error) (*App, *[]draftCall, *time.Time) {
 	t.Helper()
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 	a.compose.SetDraftContext("T1", "C1", "")
 	clock := time.Unix(1_800_000_000, 0)
 	a.now = func() time.Time { return clock }
@@ -35,7 +35,7 @@ func draftSyncApp(t *testing.T, saveErr error) (*App, *[]draftCall, *time.Time) 
 			if saveErr != nil {
 				return core.DraftSaveResult{}, saveErr
 			}
-			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.ChannelID, Key: k, Text: text}}, nil
+			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.RoomID, Key: k, Text: text}}, nil
 		},
 		Discard: func(k core.DraftKey) error {
 			calls = append(calls, draftCall{op: "discard", key: k})
@@ -62,7 +62,7 @@ func tick(t *testing.T, a *App) {
 func ops(calls []draftCall) string {
 	var s []string
 	for _, c := range calls {
-		s = append(s, fmt.Sprintf("%s %s/%s %q", c.op, c.key.ChannelID, c.key.ThreadTS, c.text))
+		s = append(s, fmt.Sprintf("%s %s/%s %q", c.op, c.key.RoomID, c.key.ThreadTS, c.text))
 	}
 	return strings.Join(s, "; ")
 }
@@ -174,7 +174,7 @@ func TestDraftSync_LateSaveAnswerAfterSendIsIgnored(t *testing.T) {
 	a.compose.SetValue("hello")
 	tick(t, a)
 	saves := a.syncDrafts(a.now()) // in flight
-	a.noteDraftSent(core.DraftKey{TeamID: "T1", ChannelID: "C1"})
+	a.noteDraftSent(core.DraftKey{TeamID: "T1", RoomID: "C1"})
 	a.compose.Reset()
 	for _, c := range saves {
 		a.Update(c())
@@ -215,7 +215,7 @@ func TestDraftSync_HandsOffResumesOnceTheBlockerIsGone(t *testing.T) {
 			if saveErr != nil {
 				return core.DraftSaveResult{}, saveErr
 			}
-			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.ChannelID, Key: k, Text: text}}, nil
+			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.RoomID, Key: k, Text: text}}, nil
 		},
 		Discard: func(k core.DraftKey) error {
 			*calls = append(*calls, draftCall{op: "discard", key: k})
@@ -225,7 +225,7 @@ func TestDraftSync_HandsOffResumesOnceTheBlockerIsGone(t *testing.T) {
 	a.compose.SetValue("one")
 	a.compose.SetDraftContext("T1", "C2", "")
 	tick(t, a)
-	c1 := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	c1 := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	if !a.drafts.handsOff[c1] {
 		t.Fatalf("setup: C1 is not hands-off (toast=%q)", statusbarText(a))
 	}
@@ -266,10 +266,10 @@ func TestDraftSync_TransientErrorBacksOff(t *testing.T) {
 func TestDraftsLoaded_RestoresWhereNothingWasTyped(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
 	a.Update(draftsLoadedMsg{teamID: "T1", drafts: []core.Draft{
-		{ID: "Dr1", Key: core.DraftKey{TeamID: "T1", ChannelID: "C1"}, Text: "one"},
-		{ID: "Dr2", Key: core.DraftKey{TeamID: "T1", ChannelID: "C2"}, Text: "two"},
-		{ID: "Dr3", Key: core.DraftKey{TeamID: "T1", ChannelID: "C1", ThreadTS: "10.0"}, Text: "three"},
-		{ID: "Dr4", Key: core.DraftKey{TeamID: "T1", ChannelID: "C3"}, Text: "saved", Saved: true},
+		{ID: "Dr1", Key: core.DraftKey{TeamID: "T1", RoomID: "C1"}, Text: "one"},
+		{ID: "Dr2", Key: core.DraftKey{TeamID: "T1", RoomID: "C2"}, Text: "two"},
+		{ID: "Dr3", Key: core.DraftKey{TeamID: "T1", RoomID: "C1", ThreadTS: "10.0"}, Text: "three"},
+		{ID: "Dr4", Key: core.DraftKey{TeamID: "T1", RoomID: "C3"}, Text: "saved", Saved: true},
 	}})
 	if a.compose.Value() != "one" {
 		t.Errorf("visible = %q", a.compose.Value())
@@ -296,8 +296,8 @@ func TestDraftsLoaded_NeverReplacesTypedText(t *testing.T) {
 	a.compose.SetDraftContext("T1", "C2", "")
 	a.compose.SetValue("mine too")
 	a.Update(draftsLoadedMsg{teamID: "T1", drafts: []core.Draft{
-		{ID: "Dr1", Key: core.DraftKey{TeamID: "T1", ChannelID: "C1"}, Text: "theirs"},
-		{ID: "Dr2", Key: core.DraftKey{TeamID: "T1", ChannelID: "C2"}, Text: "theirs"},
+		{ID: "Dr1", Key: core.DraftKey{TeamID: "T1", RoomID: "C1"}, Text: "theirs"},
+		{ID: "Dr2", Key: core.DraftKey{TeamID: "T1", RoomID: "C2"}, Text: "theirs"},
 	}})
 	if txt, _ := a.compose.SlotText("T1", "C1", ""); txt != "mine" {
 		t.Errorf("C1 = %q", txt)
@@ -309,7 +309,7 @@ func TestDraftsLoaded_NeverReplacesTypedText(t *testing.T) {
 
 func TestDraftsLoaded_VanishedDraftClearsAnUnchangedStoredSlot(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	k := core.DraftKey{TeamID: "T1", ChannelID: "C2"}
+	k := core.DraftKey{TeamID: "T1", RoomID: "C2"}
 	a.Update(draftsLoadedMsg{teamID: "T1", drafts: []core.Draft{{ID: "Dr2", Key: k, Text: "two"}}})
 	a.Update(draftsLoadedMsg{teamID: "T1"}) // sent from the phone
 	if txt, _ := a.compose.SlotText("T1", "C2", ""); txt != "" {
@@ -322,7 +322,7 @@ func TestDraftsLoaded_VanishedDraftClearsAnUnchangedStoredSlot(t *testing.T) {
 // text into the now-empty slot, and must not bring its row back.
 func TestDraftsLoaded_StaleListDoesNotRestoreOrRowbackASentDraft(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.drafts.synced[key] = "hello"
 	a.drafts.upsertRow(core.Draft{ID: "Dr1", Key: key, Text: "hello"})
 	a.compose.SetValue("hello")
@@ -349,7 +349,7 @@ func TestDraftsLoaded_StaleListDoesNotRestoreOrRowbackASentDraft(t *testing.T) {
 // save -- does not mention the key yet.
 func TestDraftsLoaded_StaleListDoesNotClearASlotSavedDuringTheRequest(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C2"} // not the visible slot (C1)
+	key := core.DraftKey{TeamID: "T1", RoomID: "C2"} // not the visible slot (C1)
 	a.compose.SetValue("left behind")
 	a.compose.SetDraftContext("T1", "C2", "")
 	a.compose.SetValue("left behind")
@@ -380,7 +380,7 @@ func TestDraftsLoaded_StaleListDoesNotClearASlotSavedDuringTheRequest(t *testing
 // key regardless of kind, not just a writable one.
 func TestDraftsLoaded_StaleListDoesNotDuplicateARowAfterHandsOff(t *testing.T) {
 	a, _, _ := draftSyncApp(t, core.ErrDraftHandsOff)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	// A prior save had created a writable row at this key.
 	a.drafts.upsertRow(core.Draft{ID: "Dr1", Key: key, Text: "old"})
 
@@ -409,7 +409,7 @@ func TestDraftsLoaded_StaleListDoesNotDuplicateARowAfterHandsOff(t *testing.T) {
 // showing the deleted draft, does not bring its row back.
 func TestDraftsLoaded_StaleListDoesNotReviveADeletedNonWritableDraft(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C9"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C9"}
 	blocker := core.Draft{ID: "DrBlock", Key: key, Scheduled: time.Unix(1_900_000_000, 0)}
 	a.drafts.rows["T1"] = []core.Draft{blocker}
 
@@ -424,7 +424,7 @@ func TestDraftsLoaded_StaleListDoesNotReviveADeletedNonWritableDraft(t *testing.
 	}
 }
 
-// An unaddressed draft (Key.ChannelID == "") has no real conversation
+// An unaddressed draft (Key.RoomID == "") has no real conversation
 // key: deleting it must still keep a stale list from bringing it back,
 // via deletedAt (by draft ID), since several unaddressed drafts would
 // otherwise share the same degenerate key.
@@ -451,7 +451,7 @@ func TestDraftsLoaded_StaleListDoesNotReviveADeletedUnaddressedDraft(t *testing.
 // nothing changes except inflight being cleared.
 func TestDraftSync_ErrDraftStaleAnswerChangesNothingButInflight(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.drafts.inflight[key] = "pending"
 	a.drafts.synced[key] = "synced text"
 	a.drafts.rows["T1"] = []core.Draft{{ID: "Dr1", Key: key, Text: "synced text"}}
@@ -497,7 +497,7 @@ func TestUnsyncedDrafts_IncludesAKeyWithARacingInflightSave(t *testing.T) {
 	a.compose.SetValue("A") // changed back before quitting
 
 	got := a.UnsyncedDrafts()
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	if len(got) != 1 || got[0].Key != key || got[0].Text != "A" {
 		t.Errorf("UnsyncedDrafts = %+v, want one change for %v with text %q", got, key, "A")
 	}
@@ -507,7 +507,7 @@ func TestUnsyncedDrafts(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
 	a.compose.SetValue("typed just before quitting")
 	got := a.UnsyncedDrafts()
-	if len(got) != 1 || got[0].Key != (core.DraftKey{TeamID: "T1", ChannelID: "C1"}) || got[0].Text != "typed just before quitting" {
+	if len(got) != 1 || got[0].Key != (core.DraftKey{TeamID: "T1", RoomID: "C1"}) || got[0].Text != "typed just before quitting" {
 		t.Errorf("UnsyncedDrafts = %+v", got)
 	}
 }
@@ -538,7 +538,7 @@ func TestDraftSync_MentionsTranslatedWithTheirOwnWorkspacesNames(t *testing.T) {
 func TestDraftsLoaded_InactiveWorkspaceListIsNotRestored(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
 	a.Update(draftsLoadedMsg{teamID: "T2", drafts: []core.Draft{
-		{ID: "Dr9", Key: core.DraftKey{TeamID: "T2", ChannelID: "C9"}, Text: "hello"},
+		{ID: "Dr9", Key: core.DraftKey{TeamID: "T2", RoomID: "C9"}, Text: "hello"},
 	}})
 	if txt, _ := a.compose.SlotText("T2", "C9", ""); txt != "" {
 		t.Errorf("T2 draft restored into a composer while T1 was active: %q", txt)
@@ -563,7 +563,7 @@ func TestDraftsLoaded_InactiveWorkspaceListIsNotRestored(t *testing.T) {
 // nor replace the newer list's rows.
 func TestDraftsLoaded_OlderLoadDoesNotReplaceANewerOne(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C2"} // inactive: the visible slot is C1
+	key := core.DraftKey{TeamID: "T1", RoomID: "C2"} // inactive: the visible slot is C1
 
 	a.loadDraftsCmd("T1") // issued first: ordinal 1 (older)
 	a.loadDraftsCmd("T1") // issued second: ordinal 2 (newer)
@@ -596,7 +596,7 @@ func TestDraftsLoaded_OlderLoadDoesNotReplaceANewerOne(t *testing.T) {
 // through from saveDraftCmd, the way the engine checks it under its
 // lock) must see that bump and refuse before any API call is made.
 func TestDraftSync_SaveBuiltBeforeSendDoesNotRecreateIt(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 	a.compose.SetDraftContext("T1", "C1", "")
 	clock := time.Unix(1_800_000_000, 0)
 	a.now = func() time.Time { return clock }
@@ -607,7 +607,7 @@ func TestDraftSync_SaveBuiltBeforeSendDoesNotRecreateIt(t *testing.T) {
 				return core.DraftSaveResult{}, core.ErrDraftStale
 			}
 			saveCalls++
-			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.ChannelID, Key: k, Text: text}}, nil
+			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.RoomID, Key: k, Text: text}}, nil
 		},
 		Discard: func(k core.DraftKey) error { return nil },
 	})
@@ -623,7 +623,7 @@ func TestDraftSync_SaveBuiltBeforeSendDoesNotRecreateIt(t *testing.T) {
 
 	// The send: marks the slot sent and bumps gen before the save
 	// command built above has run its service call.
-	a.noteDraftSent(core.DraftKey{TeamID: "T1", ChannelID: "C1"})
+	a.noteDraftSent(core.DraftKey{TeamID: "T1", RoomID: "C1"})
 
 	for _, c := range cmds {
 		c()
@@ -640,7 +640,7 @@ func TestDraftSync_SaveBuiltBeforeSendDoesNotRecreateIt(t *testing.T) {
 // own current (passed through the way the engine checks it under its
 // lock) must see that bump and refuse before any API call is made.
 func TestDraftDelete_QueuedSaveDoesNotRecreateIt(t *testing.T) {
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"))
 	a.compose.SetDraftContext("T1", "C1", "")
 	var saveCalls int
 	a.setDraftServiceForTest(core.DraftServiceFuncs{
@@ -649,7 +649,7 @@ func TestDraftDelete_QueuedSaveDoesNotRecreateIt(t *testing.T) {
 				return core.DraftSaveResult{}, core.ErrDraftStale
 			}
 			saveCalls++
-			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.ChannelID, Key: k, Text: text}}, nil
+			return core.DraftSaveResult{Draft: core.Draft{ID: "Dr-" + k.RoomID, Key: k, Text: text}}, nil
 		},
 		Discard: func(k core.DraftKey) error { return nil },
 	})
@@ -663,7 +663,7 @@ func TestDraftDelete_QueuedSaveDoesNotRecreateIt(t *testing.T) {
 		t.Fatalf("cmds = %d, want 1 (the save built before the delete)", len(cmds))
 	}
 
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.Update(draftDeleteConfirmedMsg{teamID: "T1", draft: core.Draft{ID: "Dr1", Key: key, Text: "hello"}})
 
 	for _, c := range cmds {
@@ -681,7 +681,7 @@ func TestDraftDelete_QueuedSaveDoesNotRecreateIt(t *testing.T) {
 // ErrDraftStale (or undone once the delete lands), for no benefit.
 func TestDraftDelete_TicksIssueNoSaveWhileInFlight(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.Update(draftDeleteConfirmedMsg{teamID: "T1", draft: core.Draft{ID: "Dr1", Key: key, Text: "hello"}})
 
 	a.compose.SetValue("typed while the delete is in flight")
@@ -697,7 +697,7 @@ func TestDraftDelete_TicksIssueNoSaveWhileInFlight(t *testing.T) {
 // resyncs it instead of leaving the key stuck "deleting" forever.
 func TestDraftDelete_FailureResumesSyncing(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	draft := core.Draft{ID: "Dr1", Key: key, Text: "hello"}
 	a.Update(draftDeleteConfirmedMsg{teamID: "T1", draft: draft})
 
@@ -723,7 +723,7 @@ func TestDraftDelete_FailureResumesSyncing(t *testing.T) {
 // includes it, while that unrelated delete is notionally in flight.
 func TestDraftDelete_NonWritableDeleteDoesNotPauseComposerSync(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	blocker := core.Draft{ID: "DrBlock", Key: key, Scheduled: time.Unix(1_900_000_000, 0)}
 
 	a.compose.SetValue("hello")
@@ -749,7 +749,7 @@ func TestDraftDelete_NonWritableDeleteDoesNotPauseComposerSync(t *testing.T) {
 // attached draft's own delete bumps the gen.
 func TestDraftDelete_NonWritableDeleteDoesNotStaleASaveInFlight(t *testing.T) {
 	a, _, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	blocker := core.Draft{ID: "DrBlock", Key: key, Scheduled: time.Unix(1_900_000_000, 0)}
 
 	a.compose.SetValue("hello")
@@ -779,7 +779,7 @@ func TestDraftDelete_NonWritableDeleteDoesNotStaleASaveInFlight(t *testing.T) {
 // whatever Matrix actually holds (B).
 func TestDraftDelete_FailedAttachedDeleteResyncsAfterStaleSaveDropped(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.drafts.synced[key] = "A"
 	a.compose.SetValue("A")
 
@@ -822,7 +822,7 @@ func TestDraftDelete_FailedAttachedDeleteResyncsAfterStaleSaveDropped(t *testing
 // would skip the reconciling save this key still owes.
 func TestDraftDelete_UnrelatedDeleteSuccessDoesNotClearUnknown(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 	a.drafts.synced[key] = "A"
 	a.compose.SetValue("A")
 
@@ -875,7 +875,7 @@ func TestDraftDelete_UnrelatedDeleteSuccessDoesNotClearUnknown(t *testing.T) {
 // (the now-untrusted) synced text.
 func TestDraftDelete_FailedAttachedDeleteWithEmptySlotDiscards(t *testing.T) {
 	a, calls, _ := draftSyncApp(t, nil)
-	key := core.DraftKey{TeamID: "T1", ChannelID: "C1"}
+	key := core.DraftKey{TeamID: "T1", RoomID: "C1"}
 
 	attached := core.Draft{ID: "Dr1", Key: key, Text: ""}
 	a.Update(draftDeleteConfirmedMsg{teamID: "T1", draft: attached})

@@ -4,8 +4,8 @@ import "testing"
 
 func TestIsSystemNoticeSubtype(t *testing.T) {
 	cases := map[string]bool{
-		"channel_join":          true,
-		"channel_leave":         true,
+		"room_join":             true,
+		"room_leave":            true,
 		"group_join":            true,
 		"group_leave":           true,
 		"tabbed_canvas_updated": true,

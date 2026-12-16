@@ -88,13 +88,13 @@ func (a *App) draftRowPreview(d core.Draft) string {
 
 // draftLabel names a draft's conversation.
 func (a *App) draftLabel(k core.DraftKey) string {
-	if k.ChannelID == "" {
+	if k.RoomID == "" {
 		return "(no recipient)"
 	}
-	label := k.ChannelID
-	if name, typ, ok := a.channels.Lookup(ids.ChannelID(k.ChannelID)); ok {
+	label := k.RoomID
+	if name, typ, ok := a.rooms.Lookup(ids.RoomID(k.RoomID)); ok {
 		label = name
-		if typ == "channel" || typ == "private" {
+		if typ == "room" || typ == "channel" || typ == "private" {
 			label = "#" + name
 		}
 	}
@@ -120,17 +120,17 @@ func draftMarker(d core.Draft) string {
 		return "1 file"
 	case d.FileCount > 1:
 		return fmt.Sprintf("%d files", d.FileCount)
-	case d.Saved && d.Key.ChannelID != "":
+	case d.Saved && d.Key.RoomID != "":
 		return "saved"
 	}
 	return ""
 }
 
 func (a *App) jumpToDraft(d core.Draft) tea.Cmd {
-	if d.Key.ChannelID == "" {
+	if d.Key.RoomID == "" {
 		return toastWithClear(a, "This draft has no recipient", 2*time.Second)
 	}
-	loc := Location{TeamID: ids.TeamID(d.Key.TeamID), ChannelID: ids.ChannelID(d.Key.ChannelID)}
+	loc := Location{TeamID: ids.TeamID(d.Key.TeamID), RoomID: ids.RoomID(d.Key.RoomID)}
 	if d.Key.ThreadTS != "" {
 		loc.MessageTS = ids.MessageTS(d.Key.ThreadTS)
 		loc.ThreadTS = ids.ThreadTS(d.Key.ThreadTS)
@@ -167,9 +167,9 @@ func (a *App) confirmDeleteDraft(d core.Draft) {
 // has released that lock and forgotten it; the UI would then have no
 // way to tell that save's answer was stale, so Matrix would be left
 // holding an untracked draft while the user saw "Draft deleted". An
-// unaddressed draft (Key.ChannelID == "") has no slot at all.
+// unaddressed draft (Key.RoomID == "") has no slot at all.
 func (a *App) reduceDraftDeleteConfirmed(m draftDeleteConfirmedMsg) tea.Cmd {
-	if k := m.draft.Key; k.ChannelID != "" {
+	if k := m.draft.Key; k.RoomID != "" {
 		d := a.drafts
 		d.touch(k)
 		if m.draft.Writable() {
@@ -231,7 +231,7 @@ func (a *App) reduceDraftDeleted(m draftDeletedMsg) tea.Cmd {
 	}
 	// Freshness, any kind: the key (for a list issued earlier that
 	// still shows this conversation's draft) and the id itself (for an
-	// unaddressed draft, Key.ChannelID == "", whose key several
+	// unaddressed draft, Key.RoomID == "", whose key several
 	// distinct drafts share -- see deletedAt).
 	d.touch(m.draft.Key)
 	d.deletedAt[m.draft.ID] = d.seq
@@ -240,7 +240,7 @@ func (a *App) reduceDraftDeleted(m draftDeletedMsg) tea.Cmd {
 		// No second gen bump here: reduceDraftDeleteConfirmed already
 		// bumped it (and set deleting[k], which syncable excludes),
 		// so no save built since could still be holding the old one.
-		a.composerFor(k.ThreadTS).ClearSlot(k.TeamID, k.ChannelID, k.ThreadTS)
+		a.composerFor(k.ThreadTS).ClearSlot(k.TeamID, k.RoomID, k.ThreadTS)
 		delete(d.synced, k)
 		delete(d.observed, k)
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 func TestDraftWritable(t *testing.T) {
-	base := Draft{ID: "Dr1", Key: DraftKey{TeamID: "T1", ChannelID: "C1"}}
+	base := Draft{ID: "Dr1", Key: DraftKey{TeamID: "T1", RoomID: "C1"}}
 	cases := []struct {
 		name string
 		mut  func(*Draft)
@@ -16,7 +16,7 @@ func TestDraftWritable(t *testing.T) {
 		{"attached", func(*Draft) {}, true},
 		{"thread", func(d *Draft) { d.Key.ThreadTS = "1.0" }, true},
 		{"saved", func(d *Draft) { d.Saved = true }, false},
-		{"no recipient", func(d *Draft) { d.Key.ChannelID = "" }, false},
+		{"no recipient", func(d *Draft) { d.Key.RoomID = "" }, false},
 		{"scheduled", func(d *Draft) { d.Scheduled = time.Unix(1, 0) }, false},
 		{"files", func(d *Draft) { d.FileCount = 2 }, false},
 	}
@@ -46,7 +46,7 @@ func TestDraftServiceNilFuncsAreUnsupported(t *testing.T) {
 }
 
 func TestDraftServicePassesArguments(t *testing.T) {
-	key := DraftKey{TeamID: "T1", ChannelID: "C1", ThreadTS: "1.0"}
+	key := DraftKey{TeamID: "T1", RoomID: "C1", ThreadTS: "1.0"}
 	at := time.Unix(100, 0)
 	errDiscardSentinel := errors.New("discard sentinel")
 	errDeleteSentinel := errors.New("delete sentinel")

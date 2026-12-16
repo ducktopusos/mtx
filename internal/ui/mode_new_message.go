@@ -2,7 +2,7 @@
 //
 // New-message mode key handler. Forwards normalised keys to the
 // newmessagepicker overlay. When the picker returns a Result, the
-// handler dispatches a new submit via ChannelService.OpenConversation
+// handler dispatches a new submit via RoomService.OpenConversation
 // (with a monotonic RequestID) and tracks the in-flight state on App.
 // Leaving the mode (Esc, ctrl+c) marks the in-flight as cancelled so a
 // late result is dropped (see closeModal in app.go, and

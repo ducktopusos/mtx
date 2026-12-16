@@ -6,7 +6,7 @@ import "testing"
 func grid3(t *testing.T) (*Tree, LeafID, LeafID, LeafID, Rect) {
 	t.Helper()
 	bounds := Rect{X: 0, Y: 0, W: 180, H: 48}
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, err := tr.Split(a, SplitSideBySide, bounds)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestNavigateDir_PicksLargestOverlap(t *testing.T) {
 	// b over c. From b going left, a (top row) overlaps b's Y-range
 	// more than d does.
 	bounds := Rect{X: 0, Y: 0, W: 180, H: 48}
-	tr, a := New(Channel{})
+	tr, a := New(Room{})
 	b, _ := tr.Split(a, SplitSideBySide, bounds)
 	c, _ := tr.Split(b, SplitStacked, bounds)
 	d, _ := tr.Split(a, SplitStacked, bounds)

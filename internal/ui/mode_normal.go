@@ -72,8 +72,8 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	}
 
 	// Reaction-nav sub-state (intercept before normal keys).
-	if p, channelID, ok := a.focusedContentPane(); ok && p.ReactionNavActive() {
-		return a.handleReactionNav(p, channelID, msg)
+	if p, roomID, ok := a.focusedContentPane(); ok && p.ReactionNavActive() {
+		return a.handleReactionNav(p, roomID, msg)
 	}
 
 	if a.isMessageOpKey(msg) {
@@ -93,7 +93,7 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		// itself was the focused panel. Same for a stacked, narrow
 		// layout where the thread is the only content pane drawn
 		// (e.g. focus on the sidebar): typing must land where the
-		// user can see it, not in a channel compose hidden behind
+		// user can see it, not in a room compose hidden behind
 		// the thread.
 		toThread := a.focusedPanel == PanelThread || (a.view == ViewThreads && a.threadVisible) || a.threadDrawnAlone()
 		return a.beginInsertMode(toThread)
@@ -105,7 +105,7 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		// An active `/` search absorbs the first Esc: clear it and
 		// stop, leaving thread panels / edits untouched. v1
 		// limitation: Esc during the in-flight window doesn't cancel
-		// a local channel search; acceptable because local FTS is
+		// a local room search; acceptable because local FTS is
 		// ms-fast — workspace search cancels via modal close instead.
 		// The statusbar check covers the no-active-state case where
 		// only the "/foo  no matches" segment lingers.
@@ -126,12 +126,12 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return nil
 
 	case key.Matches(msg, a.keys.SearchMode):
-		// With the channel list focused, `/` filters it by name (#410).
+		// With the room list focused, `/` filters it by name (#410).
 		if a.focusedPanel == PanelSidebar && a.sidebarVisible {
 			a.beginSidebarFilter()
 			return nil
 		}
-		// Spec scopes `/` to the channel message pane in v1: no-op
+		// Spec scopes `/` to the room message pane in v1: no-op
 		// while the thread panel has focus.
 		if a.focusedPanel == PanelThread {
 			return nil
@@ -141,7 +141,7 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		a.SetMode(ModeSearch)
 		return nil
 
-	// n/N match navigation: like `/`, scoped to the channel message
+	// n/N match navigation: like `/`, scoped to the room message
 	// pane in v1 — a no-op while the thread panel has focus.
 	case key.Matches(msg, a.keys.SearchNext) && a.search != nil && a.focusedPanel != PanelThread:
 		return a.searchStep(1)
@@ -158,13 +158,13 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, a.keys.ActivityView):
 		// Global toggle for the Activity feed (the desktop client's
 		// Cmd+Shift+A). Pressing it in the Activity view returns to the
-		// channel view you came from; pressing it anywhere else opens
+		// room view you came from; pressing it anywhere else opens
 		// Activity. Mirrors :activity and clicking the sidebar row.
 		if a.view == ViewActivity {
-			a.view = ViewChannels
+			a.view = ViewRooms
 			a.sidebar.ClearActiveView()
-			if a.activeChannelID != "" {
-				a.sidebar.SelectByID(a.activeChannelID)
+			if a.activeRoomID != "" {
+				a.sidebar.SelectByID(a.activeRoomID)
 			}
 			a.focusedPanel = PanelMessages
 			return nil
@@ -237,13 +237,13 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		a.FocusNext()
 
 	case msg.String() == "alt+enter":
-		if a.focusedPanel == PanelMessages && a.view == ViewChannels {
+		if a.focusedPanel == PanelMessages && a.view == ViewRooms {
 			return a.openThreadForSelectedMessage()
 		}
 		return nil
 
 	case key.Matches(msg, a.keys.Enter):
-		if a.focusedPanel == PanelMessages && a.view == ViewChannels {
+		if a.focusedPanel == PanelMessages && a.view == ViewRooms {
 			return a.startDirectReply()
 		}
 		return a.handleEnter()
@@ -314,16 +314,16 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		return a.fetchRecentStatuses()
 
 	case key.Matches(msg, a.keys.FuzzyFinder) || key.Matches(msg, a.keys.FuzzyFinderAlt):
-		a.channelFinder.SetUnread(a.sidebar.UnreadChannelIDs())
-		a.channelFinder.Open()
-		a.SetMode(ModeChannelFinder)
+		a.roomFinder.SetUnread(a.sidebar.UnreadRoomIDs())
+		a.roomFinder.Open()
+		a.SetMode(ModeRoomFinder)
 
 	case key.Matches(msg, a.keys.NewMessage):
 		return func() tea.Msg { return EnterNewMessageMsg{} }
 
 	case key.Matches(msg, a.keys.Reaction):
-		if p, channelID, ok := a.focusedContentPane(); ok {
-			return a.openReactionPicker(p, channelID)
+		if p, roomID, ok := a.focusedContentPane(); ok {
+			return a.openReactionPicker(p, roomID)
 		}
 
 	case key.Matches(msg, a.keys.ReactionNav):
@@ -378,7 +378,7 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 
 	case a.view == ViewDrafts && a.focusedPanel == PanelMessages && key.Matches(msg, a.keys.DownloadFile):
 		// d deletes the highlighted draft, as it does in :drafts. The
-		// channel pane's "download file" binding is the same key, and
+		// room pane's "download file" binding is the same key, and
 		// that pane is not on screen.
 		return a.deleteSelectedDraft()
 
@@ -387,7 +387,7 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 
 	case a.view == ViewActivity && a.focusedPanel == PanelMessages && key.Matches(msg, a.keys.MarkUnread):
 		// In the Activity view U toggles the selected item's read
-		// state. The channel pane is hidden behind the view, so the
+		// state. The room pane is hidden behind the view, so the
 		// arm below would mark a message nobody can see.
 		it, ok := a.activityView.SelectedItem()
 		if !ok {
@@ -470,35 +470,35 @@ func handleNormalMode(a *App, msg tea.KeyMsg) tea.Cmd {
 }
 
 // jumpToUnread selects and opens the next (dir>0) or previous (dir<0)
-// visibly-unread channel relative to the one currently open, wrapping
-// around the sidebar. Opening a channel marks it read (ChannelSelectedMsg
-// tier logic in reducer_channels), so repeated presses walk-and-clear the
+// visibly-unread room relative to the one currently open, wrapping
+// around the sidebar. Opening a room marks it read (RoomSelectedMsg
+// tier logic in reducer_rooms), so repeated presses walk-and-clear the
 // unread set -- the TUI analogue of the native "all unreads" skim: glance,
 // press again, the previous one is already marked read. A no-op with a
 // transient status toast when nothing else is unread.
 func (a *App) jumpToUnread(dir int) tea.Cmd {
-	id, name, chType, ok := a.sidebar.NextUnread(a.activeChannelID, dir)
+	id, name, chType, ok := a.sidebar.NextUnread(a.activeRoomID, dir)
 	if !ok {
-		return toastWithClear(a, "No other unread channels", 2*time.Second)
+		return toastWithClear(a, "No other unread rooms", 2*time.Second)
 	}
-	return a.openSidebarChannel(id, name, chType)
+	return a.openSidebarRoom(id, name, chType)
 }
 
-// jumpToMention is jumpToUnread for channels with a mention badge
+// jumpToMention is jumpToUnread for rooms with a mention badge
 // (@-mentions, broadcasts and unread DMs), so z/Z skip ordinary unread
 // traffic.
 func (a *App) jumpToMention(dir int) tea.Cmd {
-	id, name, chType, ok := a.sidebar.NextMention(a.activeChannelID, dir)
+	id, name, chType, ok := a.sidebar.NextMention(a.activeRoomID, dir)
 	if !ok {
-		return toastWithClear(a, "No other channels with mentions", 2*time.Second)
+		return toastWithClear(a, "No other rooms with mentions", 2*time.Second)
 	}
-	return a.openSidebarChannel(id, name, chType)
+	return a.openSidebarRoom(id, name, chType)
 }
 
-// openSidebarChannel selects id in the sidebar and opens it.
-func (a *App) openSidebarChannel(id, name, chType string) tea.Cmd {
+// openSidebarRoom selects id in the sidebar and opens it.
+func (a *App) openSidebarRoom(id, name, chType string) tea.Cmd {
 	a.sidebar.SelectByID(id)
 	return func() tea.Msg {
-		return ChannelSelectedMsg{ID: id, Name: name, Type: chType}
+		return RoomSelectedMsg{ID: id, Name: name, Type: chType}
 	}
 }

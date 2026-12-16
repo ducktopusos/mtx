@@ -75,7 +75,7 @@ type panelLayout struct {
 
 // ResetComposeRegions clears both compose-region tops and the focused
 // window's rect. App.View calls it before rendering so a pane that
-// stops drawing its compose (the threads view replaces the channel
+// stops drawing its compose (the threads view replaces the room
 // pane) or a closed split leaves no stale region behind.
 func (l *panelLayout) ResetComposeRegions() {
 	l.msgComposeTop, l.threadComposeTop = 0, 0
@@ -85,20 +85,20 @@ func (l *panelLayout) ResetComposeRegions() {
 }
 
 // SetMsgPopup records the composer popup's first row and height for
-// the channel pane, in pane rows.
+// the room pane, in pane rows.
 func (l *panelLayout) SetMsgPopup(top, rows int) { l.msgPopupTop, l.msgPopupRows = top, rows }
 
 // SetThreadPopup records the composer popup's first row and height for
 // the thread pane.
 func (l *panelLayout) SetThreadPopup(top, rows int) { l.threadPopupTop, l.threadPopupRows = top, rows }
 
-// MsgPopup returns the channel composer popup's first row and height.
+// MsgPopup returns the room composer popup's first row and height.
 func (l *panelLayout) MsgPopup() (top, rows int) { return l.msgPopupTop, l.msgPopupRows }
 
 // ThreadPopup returns the thread composer popup's first row and height.
 func (l *panelLayout) ThreadPopup() (top, rows int) { return l.threadPopupTop, l.threadPopupRows }
 
-// SetMsgComposeTop records where the channel pane's compose region
+// SetMsgComposeTop records where the room pane's compose region
 // begins this frame. row is in pane rows, 1-based past the top border.
 func (l *panelLayout) SetMsgComposeTop(row int) { l.msgComposeTop = row }
 

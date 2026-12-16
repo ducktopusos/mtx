@@ -10,11 +10,11 @@ import (
 	"mtx/internal/ui/mentionpicker"
 )
 
-// Draft ownership lives in SetDraftContext, keyed by (team, channel,
+// Draft ownership lives in SetDraftContext, keyed by (team, room,
 // thread). These tests pin the model-level invariants; the App-level
 // wiring is covered separately in internal/ui.
 
-func TestSetDraftContextKeepsIndependentChannelDrafts(t *testing.T) {
+func TestSetDraftContextKeepsIndependentRoomDrafts(t *testing.T) {
 	m := New("general")
 	m.SetDraftContext("T1", "C1", "")
 	m.SetValue("draft one")
@@ -59,10 +59,10 @@ func TestSetDraftContextSameKeyIsNoOp(t *testing.T) {
 	}
 }
 
-func TestSetDraftContextEmptyChannelDetachesAndClears(t *testing.T) {
+func TestSetDraftContextEmptyRoomDetachesAndClears(t *testing.T) {
 	m := New("general")
 	m.SetDraftContext("T1", "C1", "")
-	m.SetValue("channel draft")
+	m.SetValue("room draft")
 	m.AddAttachment(core.PendingAttachment{Filename: "a.png", Size: 3})
 
 	m.SetDraftContext("", "", "") // detached composer
@@ -74,13 +74,13 @@ func TestSetDraftContextEmptyChannelDetachesAndClears(t *testing.T) {
 		t.Errorf("detach should clear visible attachments, got %d", n)
 	}
 	if _, ok := m.drafts[draftKey{}]; ok {
-		t.Error("a detached composer must not persist a draft under an empty channel")
+		t.Error("a detached composer must not persist a draft under an empty room")
 	}
 
 	// The prior valid conversation still owns its saved draft.
 	m.SetDraftContext("T1", "C1", "")
-	if got := m.Value(); got != "channel draft" {
-		t.Errorf("returning after detach: value = %q, want %q", got, "channel draft")
+	if got := m.Value(); got != "room draft" {
+		t.Errorf("returning after detach: value = %q, want %q", got, "room draft")
 	}
 	if n := len(m.Attachments()); n != 1 {
 		t.Errorf("returning after detach: attachments = %d, want 1", n)
@@ -112,24 +112,24 @@ func TestSetDraftContextMovesAttachmentOwnership(t *testing.T) {
 
 func TestSetDraftContextClosesAllPickersOnSwap(t *testing.T) {
 	m := New("general")
-	m.SetChannels(chans())
+	m.SetRooms(chans())
 	m.SetEmojiEntries(sampleEmojiEntries())
 	m.SetUsers([]mentionpicker.User{{ID: "U1", DisplayName: "Alice"}})
 	m.SetWidth(80)
 	m.Focus()
 	m.SetDraftContext("T1", "C1", "")
 
-	// Channel picker left open mid-query, the state that produced a
-	// stale start-offset and a slice-bounds panic in insertChannel.
+	// Room picker left open mid-query, the state that produced a
+	// stale start-offset and a slice-bounds panic in insertRoom.
 	m = typeText(m, "hi #")
-	if !m.IsChannelActive() {
-		t.Fatal("precondition: channel picker open")
+	if !m.IsRoomActive() {
+		t.Fatal("precondition: room picker open")
 	}
 
 	m.SetDraftContext("T1", "C2", "")
 
-	if m.IsChannelActive() {
-		t.Error("channel picker survived a draft swap")
+	if m.IsRoomActive() {
+		t.Error("room picker survived a draft swap")
 	}
 	if m.IsMentionActive() {
 		t.Error("mention picker survived a draft swap")
@@ -141,7 +141,7 @@ func TestSetDraftContextClosesAllPickersOnSwap(t *testing.T) {
 	// old offset (the pre-fix panic).
 	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if strings.Contains(m.Value(), "general") {
-		t.Errorf("stale channel completion leaked into the new draft: %q", m.Value())
+		t.Errorf("stale room completion leaked into the new draft: %q", m.Value())
 	}
 
 	// Emoji and mention sessions are closed too.
@@ -180,14 +180,14 @@ func TestSetDraftContextRestoreRecomputesHeightAndVersion(t *testing.T) {
 	}
 }
 
-func TestSetDraftContextIsolatesSameChannelAcrossTeams(t *testing.T) {
+func TestSetDraftContextIsolatesSameRoomAcrossTeams(t *testing.T) {
 	m := New("general")
 	m.SetDraftContext("T1", "C1", "")
 	m.SetValue("team one")
 
 	m.SetDraftContext("T2", "C1", "")
 	if got := m.Value(); got != "" {
-		t.Errorf("same channel ID in another workspace leaked: %q", got)
+		t.Errorf("same room ID in another workspace leaked: %q", got)
 	}
 	m.SetValue("team two")
 
@@ -216,7 +216,7 @@ func TestSetDraftContextRebindsUnknownTeamStartup(t *testing.T) {
 	// Known teams stay isolated after the rebind.
 	m.SetDraftContext("T2", "C1", "")
 	if got := m.Value(); got != "" {
-		t.Errorf("same channel in another workspace leaked: %q", got)
+		t.Errorf("same room in another workspace leaked: %q", got)
 	}
 	m.SetDraftContext("T1", "C1", "")
 	if got := m.Value(); got != "hello" {
@@ -228,7 +228,7 @@ func TestSetDraftContextRebindsUnknownTeamStartup(t *testing.T) {
 	if got := m.Value(); got != "" {
 		t.Errorf("known team migrated to empty team instead of detaching: %q", got)
 	}
-	if got := m.drafts[draftKey{teamID: "T1", channelID: "C1"}].text; got != "hello" {
+	if got := m.drafts[draftKey{teamID: "T1", roomID: "C1"}].text; got != "hello" {
 		t.Errorf("T1/C1 draft not saved on detach: %q", got)
 	}
 }
@@ -248,10 +248,10 @@ func TestSetDraftContextKeepsThreadDraftsSeparate(t *testing.T) {
 	if got := m.Value(); got != "thread two" {
 		t.Errorf("thread 200.0 draft = %q, want %q", got, "thread two")
 	}
-	// A channel-level draft (empty threadTS) is distinct from its threads.
+	// A room-level draft (empty threadTS) is distinct from its threads.
 	m.SetDraftContext("T1", "C1", "")
 	if got := m.Value(); got != "" {
-		t.Errorf("channel-level draft should be empty, got %q", got)
+		t.Errorf("room-level draft should be empty, got %q", got)
 	}
 }
 
@@ -289,18 +289,18 @@ func TestSentDraftDoesNotResurrect(t *testing.T) {
 	}
 }
 
-func TestSetActiveChannelDoesNotTouchDrafts(t *testing.T) {
+func TestSetActiveRoomDoesNotTouchDrafts(t *testing.T) {
 	m := New("general")
 	m.SetDraftContext("T1", "C1", "")
 	m.SetValue("live draft")
 
 	// Mention-membership context moves independently of draft ownership.
-	m.SetActiveChannel("C1")
-	m.SetActiveChannel("COTHER")
-	m.SetActiveChannel("C1")
+	m.SetActiveRoom("C1")
+	m.SetActiveRoom("COTHER")
+	m.SetActiveRoom("C1")
 
 	if got := m.Value(); got != "live draft" {
-		t.Errorf("SetActiveChannel altered the visible draft: %q", got)
+		t.Errorf("SetActiveRoom altered the visible draft: %q", got)
 	}
 }
 
@@ -380,6 +380,6 @@ func TestOfferDraftRejectsEmpty(t *testing.T) {
 	m := New("general")
 	m.SetDraftContext("T1", "C1", "")
 	if m.OfferDraft("T1", "C1", "", "") || m.OfferDraft("T1", "", "", "x") {
-		t.Fatal("OfferDraft = true for empty text or channel, want false")
+		t.Fatal("OfferDraft = true for empty text or room, want false")
 	}
 }

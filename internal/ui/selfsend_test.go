@@ -29,7 +29,7 @@ func TestSelfSendDedup_MarkInFlightLastsTheWindow(t *testing.T) {
 }
 
 // A send that is still waiting (link chip lookups delay chat.postMessage)
-// keeps its channel in flight past the window until it answers, and no
+// keeps its room in flight past the window until it answers, and no
 // longer: after that, the same user's messages from another client show.
 func TestSelfSendDedup_PendingSendOutlastsTheWindowUntilItAnswers(t *testing.T) {
 	d, now := clockedSelfSend()
@@ -39,7 +39,7 @@ func TestSelfSendDedup_PendingSendOutlastsTheWindowUntilItAnswers(t *testing.T) 
 		t.Error("pending send not in flight past the window")
 	}
 	if d.InFlight("C2") {
-		t.Error("another channel is in flight")
+		t.Error("another room is in flight")
 	}
 	d.EndSend("C1")
 	if d.InFlight("C1") {
@@ -63,7 +63,7 @@ func TestSelfSendDedup_TwoPendingSendsNeedTwoAnswers(t *testing.T) {
 	}
 }
 
-// A send whose answer never comes stops hiding the channel's messages.
+// A send whose answer never comes stops hiding the room's messages.
 func TestSelfSendDedup_PendingSendIsBounded(t *testing.T) {
 	d, now := clockedSelfSend()
 	d.BeginSend("C1")
@@ -75,27 +75,27 @@ func TestSelfSendDedup_PendingSendIsBounded(t *testing.T) {
 
 // Through Update: a self-user echo 4s after a send that has not answered
 // is still dropped; once it answers, the user's message from another
-// client in that channel shows.
+// client in that room shows.
 func TestSelfSendInFlight_SlowSendKeepsSuppressingUntilAnswered(t *testing.T) {
 	app := NewApp()
 	app.SetCurrentUserID("USELF")
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	now := time.Now()
 	app.selfSend.now = func() time.Time { return now }
 
-	app.Update(SendMessageMsg{ChannelID: "C1", Text: "see https://linear.app/x"})
+	app.Update(SendMessageMsg{RoomID: "C1", Text: "see https://linear.app/x"})
 	now = now.Add(4 * time.Second)
-	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	app.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "1700000999.000001", UserID: "USELF", Text: "see <https://linear.app/x|X>",
 	}})
 	if got := len(app.messagepane.Messages()); got != 1 {
 		t.Fatalf("echo of a pending send rendered; %d messages, want the placeholder only", got)
 	}
 	localTS := app.messagepane.Messages()[0].TS
-	app.Update(MessageSentMsg{ChannelID: "C1", LocalTS: localTS, Message: messages.MessageItem{
+	app.Update(MessageSentMsg{RoomID: "C1", LocalTS: localTS, Message: messages.MessageItem{
 		TS: "1700000999.000001", UserID: "USELF", Text: "see <https://linear.app/x|X>",
 	}})
-	app.Update(NewMessageMsg{ChannelID: "C1", Message: messages.MessageItem{
+	app.Update(NewMessageMsg{RoomID: "C1", Message: messages.MessageItem{
 		TS: "1700001000.000001", UserID: "USELF", Text: "from my phone",
 	}})
 	got := app.messagepane.Messages()

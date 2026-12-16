@@ -154,7 +154,7 @@ others) capture keys until they close.
 | `ctrl+u` | Clear the composer |
 | `ctrl+e` | Edit the draft in `$VISUAL`, `$EDITOR`, or `compose.editor` |
 | `ctrl+r` | Show or hide the draft preview |
-| `ctrl+o` | Toggle “also send to channel” in the thread composer (UI toggle) |
+| `ctrl+o` | Toggle “also send to room” in the thread composer (UI toggle) |
 | `Up` / `Down` | Move in the picker when one is open; otherwise move in the text, or jump to start/end at the first/last line |
 
 While an upload is in progress, insert-mode keys are blocked until the upload

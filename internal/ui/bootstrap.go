@@ -158,8 +158,8 @@ func spinnerTickCmd() tea.Cmd {
 // WorkspaceReadyMsg deliberately does NOT route through here even
 // though it calls bootstrap.MarkReady / ClaimInitialActive: that
 // arm is a 60-line workspace-activation orchestrator (sidebar,
-// threadsView, messagepane, threadPanel, compose, channelFinder,
-// statusbar, workspaceRail, themes, presence, channels) whose
+// threadsView, messagepane, threadPanel, compose, roomFinder,
+// statusbar, workspaceRail, themes, presence, rooms) whose
 // bootstrap-related side effects are a small fraction of what it
 // does. It belongs in reducer_workspace.go (Phase 4k).
 //

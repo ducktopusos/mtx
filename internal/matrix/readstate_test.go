@@ -19,8 +19,8 @@ import (
 func TestReadStatesKeepActiveDMsVisible(t *testing.T) {
 	now := time.Now()
 	peer := id.UserID("@beth:example.com")
-	dm := func(roomID id.RoomID, last time.Time) *database.Room {
-		return &database.Room{ID: roomID, DMUserID: &peer, SortingTimestamp: jsontime.UM(last)}
+	dm := func(mxRoomID id.RoomID, last time.Time) *database.Room {
+		return &database.Room{ID: mxRoomID, DMUserID: &peer, SortingTimestamp: jsontime.UM(last)}
 	}
 	b := &Backend{rooms: map[id.RoomID]*database.Room{
 		"!recent": dm("!recent", now.Add(-48*time.Hour)),
@@ -28,11 +28,11 @@ func TestReadStatesKeepActiveDMsVisible(t *testing.T) {
 		"!empty":  dm("!empty", time.UnixMilli(0)),
 	}}
 	states := b.ReadStates()
-	for roomID, wantStale := range map[string]bool{"!recent": false, "!old": true, "!empty": false} {
-		item := sidebar.ChannelItem{ID: roomID, Type: "dm"}
-		st := states[roomID]
+	for mxRoomID, wantStale := range map[string]bool{"!recent": false, "!old": true, "!empty": false} {
+		item := sidebar.RoomItem{ID: mxRoomID, Type: "dm"}
+		st := states[mxRoomID]
 		if got := sidebar.IsStale(item, st.HasUnread, st.LastReadTS, 30*24*time.Hour, now); got != wantStale {
-			t.Errorf("%s: stale = %v, want %v (LastReadTS %q)", roomID, got, wantStale, st.LastReadTS)
+			t.Errorf("%s: stale = %v, want %v (LastReadTS %q)", mxRoomID, got, wantStale, st.LastReadTS)
 		}
 	}
 }

@@ -2,7 +2,7 @@
 //
 // Overlay stack + final-screen wrapper for App.View (Phase 6c).
 //
-// applyOverlays stacks the seven full-screen overlays (channel
+// applyOverlays stacks the seven full-screen overlays (room
 // finder, reaction picker, confirm prompt, workspace finder,
 // theme switcher, presence menu, help) plus the presence
 // custom-snooze numeric prompt and the bootstrap loading overlay
@@ -39,8 +39,8 @@ import (
 // applyOverlays composes any active overlays onto screen and
 // returns the result.
 func (a *App) applyOverlays(screen string) string {
-	if a.channelFinder.IsVisible() {
-		screen = a.channelFinder.ViewOverlay(a.width, a.height, screen)
+	if a.roomFinder.IsVisible() {
+		screen = a.roomFinder.ViewOverlay(a.width, a.height, screen)
 	}
 	if a.searchResults.IsVisible() {
 		screen = a.searchResults.ViewOverlay(a.width, a.height, screen)
@@ -107,7 +107,7 @@ func (a *App) applyOverlays(screen string) string {
 // Used by maybeWrapFinalScreen to decide whether the conservative
 // re-wrap is needed.
 func (a *App) overlayActive() bool {
-	return a.channelFinder.IsVisible() ||
+	return a.roomFinder.IsVisible() ||
 		a.searchResults.IsVisible() ||
 		a.newMessagePicker.IsVisible() ||
 		a.reactionPicker.IsVisible() ||

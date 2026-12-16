@@ -6,25 +6,25 @@ import (
 	"unicode/utf8"
 )
 
-func TestMentionedChannelIDs(t *testing.T) {
-	got := MentionedChannelIDs("see <#C0EXAMPLE01|general>, <#C0BARE01> and <#G0EXAMPLE02|secret>, then <#C0BARE01> again; not <#bad>, &lt;#C0ESCAPED&gt; or <@U1>")
+func TestMentionedRoomIDs(t *testing.T) {
+	got := MentionedRoomIDs("see <#C0EXAMPLE01|general>, <#C0BARE01> and <#G0EXAMPLE02|secret>, then <#C0BARE01> again; not <#bad>, &lt;#C0ESCAPED&gt; or <@U1>")
 	want := []string{"C0EXAMPLE01", "C0BARE01", "G0EXAMPLE02", "C0BARE01"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Errorf("MentionedChannelIDs = %v, want %v", got, want)
+		t.Errorf("MentionedRoomIDs = %v, want %v", got, want)
 	}
-	if got := MentionedChannelIDs("no mentions"); len(got) != 0 {
-		t.Errorf("MentionedChannelIDs(no mentions) = %v, want empty", got)
+	if got := MentionedRoomIDs("no mentions"); len(got) != 0 {
+		t.Errorf("MentionedRoomIDs(no mentions) = %v, want empty", got)
 	}
 }
 
-func TestMentionedChannels(t *testing.T) {
-	got := MentionedChannels("see <#C0EXAMPLE01|general>, <#C0BARE01> and <#G0EXAMPLE02|secret>, not <#bad> or <@U1>")
-	want := []ChannelMention{{ID: "C0EXAMPLE01", Label: "general"}, {ID: "C0BARE01"}, {ID: "G0EXAMPLE02", Label: "secret"}}
+func TestMentionedRooms(t *testing.T) {
+	got := MentionedRooms("see <#C0EXAMPLE01|general>, <#C0BARE01> and <#G0EXAMPLE02|secret>, not <#bad> or <@U1>")
+	want := []RoomMention{{ID: "C0EXAMPLE01", Label: "general"}, {ID: "C0BARE01"}, {ID: "G0EXAMPLE02", Label: "secret"}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
-		t.Errorf("MentionedChannels = %v, want %v", got, want)
+		t.Errorf("MentionedRooms = %v, want %v", got, want)
 	}
-	if got := MentionedChannels("no mentions"); len(got) != 0 {
-		t.Errorf("MentionedChannels(no mentions) = %v, want empty", got)
+	if got := MentionedRooms("no mentions"); len(got) != 0 {
+		t.Errorf("MentionedRooms(no mentions) = %v, want empty", got)
 	}
 }
 

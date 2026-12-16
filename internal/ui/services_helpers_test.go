@@ -7,7 +7,7 @@
 // polluting the production API.
 //
 // For services where tests routinely chain multiple SetXxx calls
-// (notably ChannelService — many tests wire ReadCache + SyncedAt +
+// (notably RoomService — many tests wire ReadCache + SyncedAt +
 // Fetch + MarkRead together), the helpers remember the closures each
 // App was last wired with, so each helper call preserves previously-set
 // funcs.
@@ -43,86 +43,86 @@ func (a *App) setPermalinkFetcherForTest(fn core.PermalinkFetchFunc) {
 }
 
 var (
-	channelFuncsMu sync.Mutex
-	channelFuncs   = map[*App]core.ChannelServiceFuncs{}
+	roomFuncsMu sync.Mutex
+	roomFuncs   = map[*App]core.RoomServiceFuncs{}
 )
 
-// setChannelFuncsForTest installs a ChannelService built from fns and
+// setRoomFuncsForTest installs a RoomService built from fns and
 // remembers fns, so the per-method helpers below can add one closure at
 // a time without dropping the others.
-func setChannelFuncsForTest(a *App, fns core.ChannelServiceFuncs) {
-	channelFuncsMu.Lock()
-	channelFuncs[a] = fns
-	channelFuncsMu.Unlock()
-	a.SetChannelService(core.NewChannelService(fns))
+func setRoomFuncsForTest(a *App, fns core.RoomServiceFuncs) {
+	roomFuncsMu.Lock()
+	roomFuncs[a] = fns
+	roomFuncsMu.Unlock()
+	a.SetRoomService(core.NewRoomService(fns))
 }
 
-// channelFuncsForTest returns the closures a's ChannelService was last
-// built from via setChannelFuncsForTest.
-func channelFuncsForTest(a *App) core.ChannelServiceFuncs {
-	channelFuncsMu.Lock()
-	defer channelFuncsMu.Unlock()
-	return channelFuncs[a]
+// roomFuncsForTest returns the closures a's RoomService was last
+// built from via setRoomFuncsForTest.
+func roomFuncsForTest(a *App) core.RoomServiceFuncs {
+	roomFuncsMu.Lock()
+	defer roomFuncsMu.Unlock()
+	return roomFuncs[a]
 }
 
-func (a *App) setChannelFetcherForTest(fn core.ChannelFetchFunc) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomFetcherForTest(fn core.RoomFetchFunc) {
+	fns := roomFuncsForTest(a)
 	fns.Fetch = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelReadMarkerForTest(fn func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomReadMarkerForTest(fn func(roomID ids.RoomID, ts ids.MessageTS) core.Msg) {
+	fns := roomFuncsForTest(a)
 	fns.MarkRead = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelCacheReaderForTest(fn core.ChannelCacheReadFunc) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomCacheReaderForTest(fn core.RoomCacheReadFunc) {
+	fns := roomFuncsForTest(a)
 	fns.ReadCache = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelSyncedAtReaderForTest(fn func(channelID ids.ChannelID) int64) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomSyncedAtReaderForTest(fn func(roomID ids.RoomID) int64) {
+	fns := roomFuncsForTest(a)
 	fns.SyncedAt = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
 func (a *App) setOlderMessagesFetcherForTest(fn core.OlderMessagesFetchFunc) {
-	fns := channelFuncsForTest(a)
+	fns := roomFuncsForTest(a)
 	fns.FetchOlder = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func setChannelFetchAroundForTest(a *App, fn func(channelID ids.ChannelID, ts ids.MessageTS) core.Msg) {
-	fns := channelFuncsForTest(a)
+func setRoomFetchAroundForTest(a *App, fn func(roomID ids.RoomID, ts ids.MessageTS) core.Msg) {
+	fns := roomFuncsForTest(a)
 	fns.FetchAround = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelLookupFuncForTest(fn core.ChannelLookupFunc) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomLookupFuncForTest(fn core.RoomLookupFunc) {
+	fns := roomFuncsForTest(a)
 	fns.Lookup = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelVisitRecorderForTest(fn core.ChannelVisitRecorder) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomVisitRecorderForTest(fn core.RoomVisitRecorder) {
+	fns := roomFuncsForTest(a)
 	fns.RecordVisit = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
-func (a *App) setChannelMembershipFetcherForTest(fn func(channelID ids.ChannelID)) {
-	fns := channelFuncsForTest(a)
+func (a *App) setRoomMembershipFetcherForTest(fn func(roomID ids.RoomID)) {
+	fns := roomFuncsForTest(a)
 	fns.MembershipFetch = fn
-	setChannelFuncsForTest(a, fns)
+	setRoomFuncsForTest(a, fns)
 }
 
 // wiring holds the closures a test App's single-closure-built services
 // were given, so helpers for sibling methods don't drop each other.
 type wiring struct {
-	upload           func(channelID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd
+	upload           func(roomID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd
 	desktop          core.DesktopServiceFuncs
 	saveTheme        func(teamID, name string, scope core.ThemeScope)
 	saveSidebarWidth func(width int)
@@ -156,10 +156,10 @@ func coreCmd(c tea.Cmd) core.Cmd {
 	return func() core.Msg { return c() }
 }
 
-func (a *App) setUploaderForTest(fn func(channelID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd) {
+func (a *App) setUploaderForTest(fn func(roomID, threadTS, caption string, attachments []core.PendingAttachment) tea.Cmd) {
 	w := rewire(a, func(w *wiring) {
-		w.upload = func(channelID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd {
-			return coreCmd(fn(channelID, threadTS, caption, attachments))
+		w.upload = func(roomID, threadTS, caption string, attachments []core.PendingAttachment) core.Cmd {
+			return coreCmd(fn(roomID, threadTS, caption, attachments))
 		}
 	})
 	a.SetFileService(core.NewFileService(w.upload, nil))
@@ -237,11 +237,11 @@ func (a *App) setAttachmentRemoverForTest(fn core.MessageRemoveAttachmentFunc) {
 	a.SetMessageService(core.NewMessageService(core.MessageServiceFuncs{RemoveAttachment: fn}))
 }
 
-func (a *App) setInteractionPressForTest(fn func(ids.ChannelID, ids.MessageTS, int, string, string, blocks.LegacyAction, bool) error) {
+func (a *App) setInteractionPressForTest(fn func(ids.RoomID, ids.MessageTS, int, string, string, blocks.LegacyAction, bool) error) {
 	a.SetInteractionService(core.NewInteractionService(core.InteractionServiceFuncs{PressAttachmentAction: fn}))
 }
 
-func (a *App) setCommandRunnerForTest(fn func(string, ids.ChannelID, ids.ThreadTS, string, string) error) {
+func (a *App) setCommandRunnerForTest(fn func(string, ids.RoomID, ids.ThreadTS, string, string) error) {
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{Run: fn}))
 }
 

@@ -3,7 +3,7 @@ package cache
 import "fmt"
 
 // Mark is one row in the marks table: the location a mark names plus
-// the preview snapshot taken at mark time (channel name, author
+// the preview snapshot taken at mark time (room name, author
 // display name, message excerpt). The snapshot exists so the marks
 // overlay can render offline and immediately after a restart, with no
 // network round trip; the jump resolves live and may land on newer
@@ -11,11 +11,11 @@ import "fmt"
 type Mark struct {
 	WorkspaceID string
 	Letter      string
-	ChannelID   string
+	RoomID      string
 	MessageTS   string
 	ThreadTS    string
-	ChannelName string
-	ChannelType string
+	RoomName    string
+	RoomType    string
 	AuthorName  string
 	Excerpt     string
 }
@@ -30,19 +30,19 @@ func (db *DB) UpsertMark(workspaceID, letter string, m Mark) error {
 	}
 	const q = `
 INSERT INTO marks
-    (workspace_id, letter, channel_id, message_ts, thread_ts, channel_name, channel_type, author_name, excerpt)
+    (workspace_id, letter, room_id, message_ts, thread_ts, room_name, room_type, author_name, excerpt)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(workspace_id, letter) DO UPDATE SET
-    channel_id   = excluded.channel_id,
+    room_id   = excluded.room_id,
     message_ts   = excluded.message_ts,
     thread_ts    = excluded.thread_ts,
-    channel_name = excluded.channel_name,
-    channel_type = excluded.channel_type,
+    room_name = excluded.room_name,
+    room_type = excluded.room_type,
     author_name  = excluded.author_name,
     excerpt      = excluded.excerpt
 `
 	_, err := db.conn.Exec(q, workspaceID, letter,
-		m.ChannelID, m.MessageTS, m.ThreadTS, m.ChannelName, m.ChannelType, m.AuthorName, m.Excerpt)
+		m.RoomID, m.MessageTS, m.ThreadTS, m.RoomName, m.RoomType, m.AuthorName, m.Excerpt)
 	if err != nil {
 		return fmt.Errorf("upserting mark %s/%s: %w", workspaceID, letter, err)
 	}
@@ -52,7 +52,7 @@ ON CONFLICT(workspace_id, letter) DO UPDATE SET
 // ListMarks returns every mark row for the workspace, in letter order.
 func (db *DB) ListMarks(workspaceID string) ([]Mark, error) {
 	const q = `
-SELECT workspace_id, letter, channel_id, message_ts, thread_ts, channel_name, channel_type, author_name, excerpt
+SELECT workspace_id, letter, room_id, message_ts, thread_ts, room_name, room_type, author_name, excerpt
 FROM marks
 WHERE workspace_id = ?
 ORDER BY letter
@@ -66,8 +66,8 @@ ORDER BY letter
 	var out []Mark
 	for rows.Next() {
 		var m Mark
-		if err := rows.Scan(&m.WorkspaceID, &m.Letter, &m.ChannelID, &m.MessageTS,
-			&m.ThreadTS, &m.ChannelName, &m.ChannelType, &m.AuthorName, &m.Excerpt); err != nil {
+		if err := rows.Scan(&m.WorkspaceID, &m.Letter, &m.RoomID, &m.MessageTS,
+			&m.ThreadTS, &m.RoomName, &m.RoomType, &m.AuthorName, &m.Excerpt); err != nil {
 			return nil, fmt.Errorf("scanning mark: %w", err)
 		}
 		out = append(out, m)

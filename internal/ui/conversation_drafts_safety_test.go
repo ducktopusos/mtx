@@ -13,18 +13,18 @@ import (
 	"mtx/internal/ui/workspace"
 )
 
-// TestDraftSafety_ChannelPickerSwitchKeepsDraft pins that an open
-// channel picker cannot smuggle text into a channel the user switched
+// TestDraftSafety_RoomPickerSwitchKeepsDraft pins that an open
+// room picker cannot smuggle text into a room the user switched
 // to: switching away mid-query saves the draft under the original
-// channel (not the destination), sends nothing, and restores the
+// room (not the destination), sends nothing, and restores the
 // original draft on return.
-func TestDraftSafety_ChannelPickerSwitchKeepsDraft(t *testing.T) {
+func TestDraftSafety_RoomPickerSwitchKeepsDraft(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
 
-	a.SetInitialChannel("C1", "alpha", nil)
-	a.SetChannels([]sidebar.ChannelItem{
-		{ID: "C1", Name: "alpha", Type: "channel"},
-		{ID: "C2", Name: "beta", Type: "channel"},
+	a.SetInitialRoom("C1", "alpha", nil)
+	a.SetRooms([]sidebar.RoomItem{
+		{ID: "C1", Name: "alpha", Type: "room"},
+		{ID: "C2", Name: "beta", Type: "room"},
 	})
 
 	_, _ = a.Update(keyPress('i'))
@@ -32,44 +32,44 @@ func TestDraftSafety_ChannelPickerSwitchKeepsDraft(t *testing.T) {
 		a.Update(keyPress(r))
 	}
 
-	if !a.compose.IsChannelActive() {
-		t.Fatal("precondition: typing '#' did not open the channel picker")
+	if !a.compose.IsRoomActive() {
+		t.Fatal("precondition: typing '#' did not open the room picker")
 	}
 
 	// Switch to C2 while the picker is open. The draft must not follow.
-	a.Update(ChannelSelectedMsg{ID: "C2", Name: "beta", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C2", Name: "beta", Type: "room"})
 
 	// Enter on the (empty) destination sends nothing and the picker is gone.
 	a.Update(keyCode(tea.KeyEnter))
 	if got := a.compose.Value(); got != "" {
 		t.Errorf("destination C2 draft = %q, want empty", got)
 	}
-	if a.compose.IsChannelActive() {
-		t.Error("channel picker survived the channel switch")
+	if a.compose.IsRoomActive() {
+		t.Error("room picker survived the room switch")
 	}
 
 	// Returning to C1 restores the pre-switch draft.
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 	if got := a.compose.Value(); got != "hello #" {
 		t.Errorf("returning to C1: draft = %q, want %q", got, "hello #")
 	}
 }
 
 // TestDraftSafety_UploadInFlightBlocksWindowOps pins that an in-flight
-// upload freezes window management (a no-op, not a channel switch), so
+// upload freezes window management (a no-op, not a room switch), so
 // the uploading window's caption cannot be stranded or resurrected,
 // and a failed upload preserves the source text + attachments.
 func TestDraftSafety_UploadInFlightBlocksWindowOps(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
 
-	a.SetInitialChannel("C1", "alpha", nil)
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	a.SetInitialRoom("C1", "alpha", nil)
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 
 	first := a.focusedWin
 
 	// Split off a second window and bind it to C2 with its own draft.
 	a.splitWindow(wintree.SplitSideBySide)
-	a.Update(ChannelSelectedMsg{ID: "C2", Name: "beta", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C2", Name: "beta", Type: "room"})
 	a.compose.SetValue("other draft")
 	second := a.focusedWin
 
@@ -82,7 +82,7 @@ func TestDraftSafety_UploadInFlightBlocksWindowOps(t *testing.T) {
 	// An unrelated thread draft that must not be disturbed.
 	a.threadCompose.SetValue("thread keep")
 
-	a.setUploaderForTest(func(channelID, threadTS, captionText string, attachments []core.PendingAttachment) tea.Cmd {
+	a.setUploaderForTest(func(roomID, threadTS, captionText string, attachments []core.PendingAttachment) tea.Cmd {
 		return nil
 	})
 	a.submitWithAttachments(&a.compose)
@@ -148,15 +148,15 @@ func TestDraftSafety_UploadInFlightBlocksWindowOps(t *testing.T) {
 	}
 }
 
-// TestDraftSafety_SendTargetsCaptureChannel pins that a queued send
-// resolves to the channel it was composed in, even if the active
-// channel switches before the command runs, and that clearing the
+// TestDraftSafety_SendTargetsCaptureRoom pins that a queued send
+// resolves to the room it was composed in, even if the active
+// room switches before the command runs, and that clearing the
 // composer is durable across a switch away and back.
-func TestDraftSafety_SendTargetsCaptureChannel(t *testing.T) {
+func TestDraftSafety_SendTargetsCaptureRoom(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
 
-	a.SetInitialChannel("C1", "alpha", nil)
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	a.SetInitialRoom("C1", "alpha", nil)
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 
 	a.compose.SetValue("send me")
 	a.SetMode(ModeInsert)
@@ -165,22 +165,22 @@ func TestDraftSafety_SendTargetsCaptureChannel(t *testing.T) {
 		t.Fatal("Enter with text produced no send command")
 	}
 
-	// The channel changes before the send command is executed.
-	a.Update(ChannelSelectedMsg{ID: "C2", Name: "beta", Type: "channel"})
+	// The room changes before the send command is executed.
+	a.Update(RoomSelectedMsg{ID: "C2", Name: "beta", Type: "room"})
 
 	msg, ok := cmd().(SendMessageMsg)
 	if !ok {
 		t.Fatalf("send command returned %T, want SendMessageMsg", cmd())
 	}
-	if msg.ChannelID != "C1" {
-		t.Errorf("send target = %q, want %q (composed-in channel)", msg.ChannelID, "C1")
+	if msg.RoomID != "C1" {
+		t.Errorf("send target = %q, want %q (composed-in room)", msg.RoomID, "C1")
 	}
 	if msg.Text != "send me" {
 		t.Errorf("send text = %q, want %q", msg.Text, "send me")
 	}
 
 	// Back on C1 the composer is empty: the send consumed the draft.
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 	if got := a.compose.Value(); got != "" {
 		t.Errorf("C1 draft after send = %q, want empty", got)
 	}
@@ -190,8 +190,8 @@ func TestDraftSafety_SendTargetsCaptureChannel(t *testing.T) {
 	a.compose.SetValue("clear me")
 	a.SetMode(ModeInsert)
 	a.Update(keyMod('u', tea.ModCtrl))
-	a.Update(ChannelSelectedMsg{ID: "C2", Name: "beta", Type: "channel"})
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "alpha", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C2", Name: "beta", Type: "room"})
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "alpha", Type: "room"})
 	if got := a.compose.Value(); got != "" {
 		t.Errorf("cleared draft resurrected after round trip: got %q, want empty", got)
 	}
@@ -211,7 +211,7 @@ func TestDraftSafety_ParentDeletedDuringUploadClosesThreadAfter(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
-			a.SetInitialChannel("C1", "alpha", nil)
+			a.SetInitialRoom("C1", "alpha", nil)
 			a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")
 
 			a.threadCompose.SetValue("caption")
@@ -222,7 +222,7 @@ func TestDraftSafety_ParentDeletedDuringUploadClosesThreadAfter(t *testing.T) {
 				t.Fatal("precondition: thread compose did not enter the uploading state")
 			}
 
-			a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "100.0"})
+			a.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "100.0"})
 			if !a.threadVisible {
 				t.Fatal("thread closed mid-upload; the uploading caption would be detached")
 			}
@@ -235,7 +235,7 @@ func TestDraftSafety_ParentDeletedDuringUploadClosesThreadAfter(t *testing.T) {
 	}
 }
 
-// uploadGuardApp builds an App with workspaces T1/T2, channel C1, a
+// uploadGuardApp builds an App with workspaces T1/T2, room C1, a
 // thread open on parent 100.0, and the main composer mid-upload. The
 // thread composer holds an unrelated draft. It returns the number of
 // uploader calls and the team IDs the workspace switcher was asked for.
@@ -249,7 +249,7 @@ func uploadGuardApp(t *testing.T) (a *App, uploads *int, switched *[]string) {
 			workspace.WorkspaceItem{ID: "T2", Name: "Beta", Initials: "BE"},
 		),
 	)
-	a.SetInitialChannel("C1", "alpha", []messages.MessageItem{
+	a.SetInitialRoom("C1", "alpha", []messages.MessageItem{
 		{TS: "100.0", Text: "parent"},
 		{TS: "200.0", Text: "other"},
 	})
@@ -302,7 +302,7 @@ func TestDraftSafety_SubmitWithAttachmentsRefusesDuringUpload(t *testing.T) {
 // another thread must leave that thread open.
 func TestDraftSafety_DeferredThreadCloseFiresOnce(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withWindowSize(200, 60))
-	a.SetInitialChannel("C1", "alpha", nil)
+	a.SetInitialRoom("C1", "alpha", nil)
 	a.setUploaderForTest(func(_, _, _ string, _ []core.PendingAttachment) tea.Cmd { return nil })
 
 	upload := func() {
@@ -317,7 +317,7 @@ func TestDraftSafety_DeferredThreadCloseFiresOnce(t *testing.T) {
 
 	a.openThreadPanel(messages.MessageItem{TS: "100.0"}, "C1", "100.0")
 	upload()
-	a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "100.0"})
+	a.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "100.0"})
 	a.Update(UploadResultMsg{})
 	if a.threadVisible {
 		t.Fatal("precondition: deleted thread still open after its upload ended")

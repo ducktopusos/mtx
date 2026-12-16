@@ -7,7 +7,7 @@ import (
 )
 
 // vimApp is an App with compose.vim_mode on, in insert mode on the
-// channel composer.
+// room composer.
 func vimApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, insertOpts()...)
@@ -110,7 +110,7 @@ func TestComposeNormal_EnterSends(t *testing.T) {
 		t.Fatal("Enter: cmd = nil, want a send")
 	}
 	msg, ok := cmd().(SendMessageMsg)
-	if !ok || msg.Text != "hello" || msg.ChannelID != "C1" {
+	if !ok || msg.Text != "hello" || msg.RoomID != "C1" {
 		t.Fatalf("Enter sent %#v", cmd())
 	}
 	if a.mode != ModeNormal || a.compose.Value() != "" {
@@ -141,13 +141,13 @@ func TestComposeNormal_TargetsThreadComposer(t *testing.T) {
 	a.focusedPanel = PanelThread
 	a.threadVisible = true
 	_ = a.threadCompose.Focus()
-	a.compose.SetValue("channel")
+	a.compose.SetValue("room")
 	vimTypeKeys(a, "reply", "<esc>", "x")
 	if got := a.threadCompose.Value(); got != "repl" {
 		t.Fatalf("thread compose = %q, want repl", got)
 	}
-	if got := a.compose.Value(); got != "channel" {
-		t.Fatalf("channel compose touched: %q", got)
+	if got := a.compose.Value(); got != "room" {
+		t.Fatalf("room compose touched: %q", got)
 	}
 }
 

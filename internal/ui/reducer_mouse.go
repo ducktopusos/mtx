@@ -12,7 +12,7 @@
 //	                     on the messages pane when the viewport
 //	                     hits the top.
 //	tea.MouseClickMsg  - panel-router: workspace rail (switch
-//	                     workspace), sidebar (channel select /
+//	                     workspace), sidebar (room select /
 //	                     threads view), messages pane (threads
 //	                     click / reaction hit-test / image hit-test
 //	                     / drag begin), thread panel (reaction
@@ -76,7 +76,7 @@ func reduceMiddleClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 	var toThread bool
 	switch panel {
 	case PanelMessages:
-		if a.view != ViewChannels || a.layout.msgComposeTop <= 0 || py < a.layout.msgComposeTop {
+		if a.view != ViewRooms || a.layout.msgComposeTop <= 0 || py < a.layout.msgComposeTop {
 			return nil
 		}
 		// With splits, PanelAt maps the whole region to the focused
@@ -97,7 +97,7 @@ func reduceMiddleClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 	if toThread {
 		want = PanelThread
 	}
-	// A read-only channel composer refuses focus; do not fall through
+	// A read-only room composer refuses focus; do not fall through
 	// and paste into the thread composer the user was already in.
 	if !toThread && a.composeDisabled {
 		return toastWithClear(a, a.composeBlockedText(), 2*time.Second)
@@ -285,13 +285,13 @@ func (a *App) composerPopupRow(panel Panel, px, py int) (*compose.Model, int, bo
 	return c, py - top - 1, true
 }
 
-// headerStarClick resolves a click against the header's star glyph,
+// headerFavouriteClick resolves a click against the header's star glyph,
 // split-aware. With one window the glyph hit-tests against the pane's
 // chrome directly; with splits, only a click inside the FOCUSED
 // window's rect - translated into that window's own chrome - counts,
 // so a placeholder window PanelAt maps onto the live pane cannot fire
 // it. A hit toggles the star through the same path /fav uses.
-func (a *App) headerStarClick(screenX, screenY int) (tea.Cmd, bool) {
+func (a *App) headerFavouriteClick(screenX, screenY int) (tea.Cmd, bool) {
 	if a.preview.Active() || a.view == ViewThreads || a.view == ViewDrafts || a.view == ViewActivity {
 		return nil, false
 	}
@@ -317,8 +317,8 @@ func (a *App) headerStarClick(screenX, screenY int) (tea.Cmd, bool) {
 	} else if !a.messagepane.HitTestHeaderStar(px, py) {
 		return nil, false
 	}
-	starred, _ := a.sidebar.IsItemStarred(a.activeChannelID)
-	if cmd := a.setStarredChannel(a.activeChannelID, !starred); cmd != nil {
+	favourite, _ := a.sidebar.IsItemFavourite(a.activeRoomID)
+	if cmd := a.setFavouriteRoom(a.activeRoomID, !favourite); cmd != nil {
 		return cmd, true
 	}
 	return toastWithClear(a, "That conversation isn't in the sidebar", 3*time.Second), true
@@ -381,11 +381,11 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		}
 		if item, ok := a.sidebar.ClickAt(sidebarY); ok {
 			return func() tea.Msg {
-				return ChannelSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type}
+				return RoomSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type}
 			}
 		}
 		// ClickAt returns ok=false for every row that is not a
-		// channel: the synthetic Threads and Activity rows and section
+		// room: the synthetic Threads and Activity rows and section
 		// headers. It has still moved the sidebar's own selection to the
 		// clicked row, so dispatch on that -- in the same order as
 		// handleEnter, which is the keyboard half of this decision.
@@ -410,20 +410,20 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 
 	case x < a.layout.MsgEnd():
 		// The header's star glyph: clicking it toggles the star of the
-		// channel on screen, the mouse equivalent of /fav and /unfav
+		// room on screen, the mouse equivalent of /fav and /unfav
 		// (star-conversations design §Mouse). Runs before the split
 		// guard below: the focused window's header is real content even
 		// with splits open, and the hit test is split-aware - it only
 		// fires inside the focused window's rect, never on a placeholder
 		// window PanelAt would map onto the live pane.
-		if cmd, hit := a.headerStarClick(m.X, m.Y); hit {
+		if cmd, hit := a.headerFavouriteClick(m.X, m.Y); hit {
 			return cmd
 		}
 		// Interim Phase 2 guard: per-window mouse routing lands in
 		// Phase 4 (window-management design §6). With splits active,
 		// PanelAt still maps the entire messages region to the single
 		// live pane, so a click on a placeholder window would start a
-		// drag selection in the live channel at bogus coordinates.
+		// drag selection in the live room at bogus coordinates.
 		// Swallow clicks (and therefore drags — they can only begin
 		// here); mouse-wheel scrolling of the live pane stays enabled.
 		if a.wins.Len() > 1 {
@@ -440,13 +440,13 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		}
 		a.focusedPanel = PanelMessages
 		// In the threads-list view, the messages-pane region
-		// renders threadsView, not the channel messages. Route
+		// renders threadsView, not the room messages. Route
 		// the click through threadsView.ClickAt so the cursor
 		// follows the click, then open the highlighted thread
 		// (mirrors the mouse-wheel branch above and the j/k/Enter
 		// paths). The messagepane drag-selection / reaction /
 		// image-hit-test code below operates on the (hidden)
-		// channel pane and must not run here.
+		// room pane and must not run here.
 		if a.view == ViewThreads {
 			panel, _, py, ok := a.panelAt(m.X, m.Y)
 			if ok && panel == PanelMessages && py >= 0 && a.threadsView.ClickAt(py) {
@@ -507,16 +507,16 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		// keyed in pane-local content coordinates (chrome already
 		// stripped), so we subtract chromeHeight here, mirroring
 		// the convention used by ClickAt / BeginSelectionAt.
-		if cmd, hit := a.toggleReactionAt(a.messagepane, a.activeChannelID, a.messagepane.Messages(), px, py); hit {
+		if cmd, hit := a.toggleReactionAt(a.messagepane, a.activeRoomID, a.messagepane.Messages(), px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.openImagePreviewAt(a.messagepane, a.activeChannelID, px, py); hit {
+		if cmd, hit := a.openImagePreviewAt(a.messagepane, a.activeRoomID, px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.downloadFileAt(a.messagepane, a.activeChannelID, px, py); hit {
+		if cmd, hit := a.downloadFileAt(a.messagepane, a.activeRoomID, px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.pressButtonClickAt(a.messagepane, a.activeChannelID, "", px, py); hit {
+		if cmd, hit := a.pressButtonClickAt(a.messagepane, a.activeRoomID, "", px, py); hit {
 			return cmd
 		}
 		if cmd, hit := a.openLinkAt(a.messagepane, px, py); hit {
@@ -543,11 +543,11 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		if !ok || panel != PanelThread || py < 0 {
 			return nil
 		}
-		// The breadcrumb's channel label: clicking it closes the thread and
-		// returns to the channel, the mouse equivalent of the hint's esc and
+		// The breadcrumb's room label: clicking it closes the thread and
+		// returns to the room, the mouse equivalent of the hint's esc and
 		// the up-level navigation the breadcrumb names. Checked before the
 		// content hit tests: the breadcrumb row is chrome above every reply.
-		if a.threadPanel.HitTestBreadcrumbChannel(py, px) {
+		if a.threadPanel.HitTestBreadcrumbRoom(py, px) {
 			// An upload in flight refuses the close (CloseThread drops
 			// it), so refuse the whole sequence: switching mode first
 			// would drop the user out of insert mode with the thread
@@ -566,7 +566,7 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		}
 
 		// The thread pane's emoji popup and compose region, same as the
-		// channel pane's above but targeting the thread compose.
+		// room pane's above but targeting the thread compose.
 		if c, row, ok := a.composerPopupRow(PanelThread, px, py); ok && c.ClickEmojiRow(row) {
 			return nil
 		}
@@ -575,16 +575,16 @@ func reduceMouseClick(a *App, m tea.MouseClickMsg) tea.Cmd {
 		}
 		// Hit-test reactions and inline images first on the thread
 		// pane too.
-		if cmd, hit := a.toggleReactionAt(a.threadPanel, a.threadPanel.ChannelID(), a.threadPanel.Replies(), px, py); hit {
+		if cmd, hit := a.toggleReactionAt(a.threadPanel, a.threadPanel.RoomID(), a.threadPanel.Replies(), px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.openImagePreviewAt(a.threadPanel, a.threadPanel.ChannelID(), px, py); hit {
+		if cmd, hit := a.openImagePreviewAt(a.threadPanel, a.threadPanel.RoomID(), px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.downloadFileAt(a.threadPanel, a.threadPanel.ChannelID(), px, py); hit {
+		if cmd, hit := a.downloadFileAt(a.threadPanel, a.threadPanel.RoomID(), px, py); hit {
 			return cmd
 		}
-		if cmd, hit := a.pressButtonClickAt(a.threadPanel, a.threadPanel.ChannelID(), a.threadPanel.ThreadTS(), px, py); hit {
+		if cmd, hit := a.pressButtonClickAt(a.threadPanel, a.threadPanel.RoomID(), a.threadPanel.ThreadTS(), px, py); hit {
 			return cmd
 		}
 		if cmd, hit := a.openLinkAt(a.threadPanel, px, py); hit {
@@ -616,8 +616,8 @@ func (a *App) openLinkAt(p contentPane, px, py int) (tea.Cmd, bool) {
 
 // pressButtonClickAt presses the Block Kit button at pane-local (px, py)
 // in p, if there is one: the click form of b and the button's number.
-// threadTS is the thread pane's thread, "" in the channel pane.
-func (a *App) pressButtonClickAt(p contentPane, channelID, threadTS string, px, py int) (tea.Cmd, bool) {
+// threadTS is the thread pane's thread, "" in the room pane.
+func (a *App) pressButtonClickAt(p contentPane, roomID, threadTS string, px, py int) (tea.Cmd, bool) {
 	contentY := py - p.ChromeHeight()
 	if contentY < 0 {
 		return nil, false
@@ -626,18 +626,18 @@ func (a *App) pressButtonClickAt(p contentPane, channelID, threadTS string, px, 
 	if !hit {
 		return nil, false
 	}
-	ref := actionPromptRef{channelID: channelID, ts: msg.TS, threadTS: threadTS}
+	ref := actionPromptRef{roomID: roomID, ts: msg.TS, threadTS: threadTS}
 	return a.pressButtonAt(ref, msg, idx), true
 }
 
 // toggleReactionAt toggles the reaction whose pill is at pane-local
 // (px, py) in p, if there is one. items are the pane's messages as
 // HitTestReaction indexes them (Messages() or Replies()).
-func (a *App) toggleReactionAt(p contentPane, channelID string, items []messages.MessageItem, px, py int) (tea.Cmd, bool) {
+func (a *App) toggleReactionAt(p contentPane, roomID string, items []messages.MessageItem, px, py int) (tea.Cmd, bool) {
 	if contentY := py - p.ChromeHeight(); contentY >= 0 {
 		if idx, emojiName, hit := p.HitTestReaction(contentY, px); hit && emojiName != "" {
 			if idx >= 0 && idx < len(items) {
-				return a.toggleReactionOnMessageItem(channelID, items[idx], emojiName), true
+				return a.toggleReactionOnMessageItem(roomID, items[idx], emojiName), true
 			}
 		}
 	}
@@ -646,7 +646,7 @@ func (a *App) toggleReactionAt(p contentPane, channelID string, items []messages
 
 // openImagePreviewAt opens the full-screen preview of the inline image
 // at pane-local (px, py) in p, if there is one.
-func (a *App) openImagePreviewAt(p contentPane, channelID string, px, py int) (tea.Cmd, bool) {
+func (a *App) openImagePreviewAt(p contentPane, roomID string, px, py int) (tea.Cmd, bool) {
 	contentY := py - p.ChromeHeight()
 	if contentY < 0 {
 		return nil, false
@@ -656,13 +656,13 @@ func (a *App) openImagePreviewAt(p contentPane, channelID string, px, py int) (t
 		return nil, false
 	}
 	return func() tea.Msg {
-		return messages.OpenImagePreviewMsg{Channel: channelID, TS: ts, AttIdx: attIdx}
+		return messages.OpenImagePreviewMsg{Room: roomID, TS: ts, AttIdx: attIdx}
 	}, true
 }
 
 // downloadFileAt downloads and opens the file whose "[File]" line is
 // at pane-local (px, py) in p, if there is one: the click form of `d`.
-func (a *App) downloadFileAt(p contentPane, channelID string, px, py int) (tea.Cmd, bool) {
+func (a *App) downloadFileAt(p contentPane, roomID string, px, py int) (tea.Cmd, bool) {
 	contentY := py - p.ChromeHeight()
 	if contentY < 0 {
 		return nil, false
@@ -671,7 +671,7 @@ func (a *App) downloadFileAt(p contentPane, channelID string, px, py int) (tea.C
 	if !hit {
 		return nil, false
 	}
-	msg, ok := a.findMessageInActiveChannel(channelID, ts)
+	msg, ok := a.findMessageInActiveRoom(roomID, ts)
 	if !ok || attIdx < 0 || attIdx >= len(msg.Attachments) {
 		return nil, false
 	}

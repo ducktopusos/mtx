@@ -64,8 +64,8 @@ var slashCommands = map[string]commandFunc{
 	"/status": slashStatus,
 	"/open":   slashOpen("/open"),
 	"/msg":    slashMsg("/msg"),
-	"/fav":    slashStar,
-	"/unfav":  slashUnstar,
+	"/fav":    slashFav,
+	"/unfav":  slashUnfav,
 	"/leave":  slashLeave,
 }
 
@@ -77,11 +77,11 @@ func builtinSlashCommands() []core.SlashCommand {
 		{Name: "/away", Desc: `Toggle your "away" status`},
 		{Name: "/active", Desc: "Mark yourself as active"},
 		{Name: "/status", Usage: "away | active", Desc: "Set your presence"},
-		{Name: "/open", Usage: "[channel]", Desc: "Open a channel"},
+		{Name: "/open", Usage: "[room]", Desc: "Open a room"},
 		{Name: "/msg", Usage: "@user [message]", Desc: "Open a DM"},
 		{Name: "/fav", Desc: "Favourite this conversation"},
 		{Name: "/unfav", Desc: "Unfavourite this conversation"},
-		{Name: "/leave", Desc: "Leave the current channel"},
+		{Name: "/leave", Desc: "Leave the current room"},
 	}
 }
 
@@ -135,22 +135,22 @@ func (a *App) wireSlashCompletion() {
 }
 
 // commandOrigin says where a slash command was typed: the conversation
-// (workspace, channel, and thread if it was the thread composer) and the
+// (workspace, room, and thread if it was the thread composer) and the
 // composer text as typed, which a command that does not run gives back.
 type commandOrigin struct {
-	teamID, channelID, threadTS string
-	typed                       string
+	teamID, roomID, threadTS string
+	typed                    string
 }
 
 // commandRanMsg is the result of running a slash command through
 // CommandService. text is the composer text as typed, kept so a failure
-// can put it back; teamID/channelID/threadTS identify the conversation
+// can put it back; teamID/roomID/threadTS identify the conversation
 // it was typed in.
 type commandRanMsg struct {
-	teamID, channelID, threadTS string
-	name                        string
-	text                        string
-	err                         error
+	teamID, roomID, threadTS string
+	name                     string
+	text                     string
+	err                      error
 }
 
 // trySlashCommand runs c's text as a slash command when it is one,
@@ -159,7 +159,7 @@ type commandRanMsg struct {
 // a message (an edit is saved as written), and the caller's send path
 // runs unchanged. With files attached nothing is sent: a command cannot
 // carry them.
-func (a *App) trySlashCommand(panel Panel, c *compose.Model, channelID, threadTS string) (tea.Cmd, bool) {
+func (a *App) trySlashCommand(panel Panel, c *compose.Model, roomID, threadTS string) (tea.Cmd, bool) {
 	if a.editing.IsActive() && a.editing.Panel() == panel {
 		return nil, false
 	}
@@ -177,9 +177,9 @@ func (a *App) trySlashCommand(panel Panel, c *compose.Model, channelID, threadTS
 	c.Reset()
 	a.exitInsertAfterSend()
 	_, cargs, _ := splitCommandLine(name + " " + args)
-	cargs.Origin = commandOrigin{teamID: a.activeTeamID, channelID: channelID, threadTS: threadTS, typed: raw}
+	cargs.Origin = commandOrigin{teamID: a.activeTeamID, roomID: roomID, threadTS: threadTS, typed: raw}
 	run := runCommand(a, slashCommands, name, cargs, func(a *App, name string, args commandArgs) tea.Cmd {
-		return a.runRemoteCommand(channelID, threadTS, name, args.Rest, raw)
+		return a.runRemoteCommand(roomID, threadTS, name, args.Rest, raw)
 	})
 	return tea.Batch(run, a.tryOpenActionPrompt()), true
 }
@@ -187,13 +187,13 @@ func (a *App) trySlashCommand(panel Panel, c *compose.Model, channelID, threadTS
 // offerTypedBack puts the command as typed back into the composer it
 // came from, unless that conversation has a draft by now. A thread
 // command goes back to the thread composer, keyed by its thread;
-// anything else to the channel composer. Reports whether it wrote.
+// anything else to the room composer. Reports whether it wrote.
 func (a *App) offerTypedBack(o commandOrigin) bool {
 	c := &a.compose
 	if o.threadTS != "" {
 		c = &a.threadCompose
 	}
-	return c.OfferDraft(o.teamID, o.channelID, o.threadTS, o.typed)
+	return c.OfferDraft(o.teamID, o.roomID, o.threadTS, o.typed)
 }
 
 // refuseCommand is a slash command that did not run: it gives the typed
@@ -206,10 +206,10 @@ func (a *App) refuseCommand(o commandOrigin, text string) tea.Cmd {
 // runRemoteCommand runs name through CommandService off the Update
 // goroutine. What the command produces arrives over the WebSocket; only
 // the error comes back, in commandRanMsg.
-func (a *App) runRemoteCommand(channelID, threadTS, name, args, text string) tea.Cmd {
+func (a *App) runRemoteCommand(roomID, threadTS, name, args, text string) tea.Cmd {
 	svc, teamID := a.commandSvc, a.activeTeamID
 	return func() tea.Msg {
-		err := svc.Run(teamID, ids.ChannelID(channelID), ids.ThreadTS(threadTS), name, args)
-		return commandRanMsg{teamID: teamID, channelID: channelID, threadTS: threadTS, name: name, text: text, err: err}
+		err := svc.Run(teamID, ids.RoomID(roomID), ids.ThreadTS(threadTS), name, args)
+		return commandRanMsg{teamID: teamID, roomID: roomID, threadTS: threadTS, name: name, text: text, err: err}
 	}
 }

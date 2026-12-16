@@ -28,7 +28,7 @@ func TestTransparentStatusBarPaintsNoSurfaceDark(t *testing.T) {
 	bars := func() map[string]string {
 		dnd := New()
 		dnd.SetMode(testMode("NORMAL"))
-		dnd.SetChannel("general")
+		dnd.SetRoom("general")
 		dnd.SetWorkspace("Acme")
 		dnd.SetSyncing(true)
 		dnd.SetToast("Copied")

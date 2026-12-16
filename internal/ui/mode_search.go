@@ -1,11 +1,11 @@
 // internal/ui/mode_search.go
 //
-// Search-mode key handler: the in-channel `/` prompt.
+// Search-mode key handler: the in-room `/` prompt.
 //
 // The prompt is an input buffer rendered in the status line's search
-// segment. Enter executes the FTS query for the active channel (via
+// segment. Enter executes the FTS query for the active room (via
 // the SearchService) and returns to Normal mode; the results land as
-// a ChannelSearchResultsMsg (see reducer_search.go). Esc cancels.
+// a RoomSearchResultsMsg (see reducer_search.go). Esc cancels.
 package ui
 
 import (
@@ -51,10 +51,10 @@ func handleSearchMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		a.searchGen++
 		gen := a.searchGen
 		search := a.searchSvc
-		chID := a.activeChannelID
+		chID := a.activeRoomID
 		return func() tea.Msg {
-			msg := search.SearchChannel(ids.ChannelID(chID), query)
-			if r, ok := msg.(ChannelSearchResultsMsg); ok {
+			msg := search.SearchRoom(ids.RoomID(chID), query)
+			if r, ok := msg.(RoomSearchResultsMsg); ok {
 				r.Gen = gen
 				return r
 			}

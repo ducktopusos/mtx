@@ -15,15 +15,15 @@ import (
 func TestWorkspaceSwitched_RefreshesPeerDNDAfterSwitchApplies(t *testing.T) {
 	app := NewApp()
 	_, cmd := app.Update(WorkspaceSwitchedMsg{
-		TeamID:   "T2",
-		Channels: []sidebar.ChannelItem{{ID: "D1", Name: "alice", Type: "dm", DMUserID: "U1"}},
+		TeamID: "T2",
+		Rooms:  []sidebar.RoomItem{{ID: "D1", Name: "alice", Type: "dm", DMUserID: "U1"}},
 		RefreshPeerDND: func() tea.Msg {
 			return UserDNDChangeMsg{TeamID: "T2", UserID: "U1", Enabled: true}
 		},
 	})
 
 	// Find the DND result among the batch's leaf messages (which also
-	// include ChannelSelectedMsg / ThreadsListLoadedMsg) and deliver it
+	// include RoomSelectedMsg / ThreadsListLoadedMsg) and deliver it
 	// the way bubbletea would once the cmd resolves.
 	var dnd UserDNDChangeMsg
 	found := false

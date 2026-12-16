@@ -17,7 +17,7 @@ func presenceOf(m *Model, userID string) string {
 // Presence is the stale "away" default; without authoritative presence
 // state that rebuild wipes the live dots (the "everyone offline" bug).
 func TestSetItemsPreservesLivePresence(t *testing.T) {
-	m := New([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
+	m := New([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
 
 	m.UpdatePresenceByUser("U1", "active")
 	if got := presenceOf(&m, "U1"); got != "active" {
@@ -25,7 +25,7 @@ func TestSetItemsPreservesLivePresence(t *testing.T) {
 	}
 
 	// Simulate a sidebar rebuild (e.g. sections refresh) carrying stale presence.
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
 	if got := presenceOf(&m, "U1"); got != "active" {
 		t.Errorf("after SetItems rebuild: presence = %q, want active (live presence must survive)", got)
 	}
@@ -39,7 +39,7 @@ func TestUpdatePresenceBeforeItemsIsAppliedOnSetItems(t *testing.T) {
 
 	m.UpdatePresenceByUser("U1", "active") // no items yet
 
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
 	if got := presenceOf(&m, "U1"); got != "active" {
 		t.Errorf("presence = %q, want active (early event must be remembered)", got)
 	}
@@ -52,7 +52,7 @@ func TestResetPresenceClearsRememberedState(t *testing.T) {
 	m.UpdatePresenceByUser("U1", "active")
 	m.ResetPresence()
 
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Presence: "away"}})
 	if got := presenceOf(&m, "U1"); got != "away" {
 		t.Errorf("presence = %q, want away (reset must forget prior presence)", got)
 	}

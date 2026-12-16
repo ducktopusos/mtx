@@ -1,5 +1,5 @@
 // Package peerstatus holds a user's custom status and DND state and
-// decides how they render. The sidebar, message headers, channel finder
+// decides how they render. The sidebar, message headers, room finder
 // and DM header all show the same state, so expiry and glyph resolution
 // are decided here once.
 package peerstatus

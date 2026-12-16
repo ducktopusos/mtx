@@ -8,29 +8,29 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"mtx/internal/core"
-	"mtx/internal/ui/channelfinder"
+	"mtx/internal/ui/roomfinder"
 	"mtx/internal/ui/sidebar"
 	"mtx/internal/ui/workspace"
 )
 
 // deactivatedApp is an App in workspace T1 holding a person (U1), a
 // deactivated person (U2) with a DM, a deactivated app (U3), a group DM
-// and a channel.
+// and a room.
 func deactivatedApp(t *testing.T, opts ...testOpt) *App {
 	t.Helper()
 	a := newTestApp(t, append([]testOpt{
 		withActiveTeam("T1"),
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1"},
-			sidebar.ChannelItem{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2"},
-			sidebar.ChannelItem{ID: "A1", Name: "Gonebot", Type: "app", DMUserID: "U3"},
-			sidebar.ChannelItem{ID: "G1", Name: "gone, alice", Type: "group_dm"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1"},
+			sidebar.RoomItem{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2"},
+			sidebar.RoomItem{ID: "A1", Name: "Gonebot", Type: "app", DMUserID: "U3"},
+			sidebar.RoomItem{ID: "G1", Name: "gone, alice", Type: "group_dm"},
 		),
 	}, opts...)...)
 	a.currentUserID = "USELF"
-	a.channelFinder.SetItems([]core.ChannelFinderItem{
-		{ID: "C1", Name: "general", Type: "channel", Joined: true},
+	a.roomFinder.SetItems([]core.RoomFinderItem{
+		{ID: "C1", Name: "general", Type: "room", Joined: true},
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1", Joined: true},
 		{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2", Joined: true},
 	})
@@ -48,12 +48,12 @@ func offered(a *App) surfaces {
 	for _, it := range a.sidebar.VisibleItems() {
 		s.sidebar = append(s.sidebar, it.ID)
 	}
-	a.channelFinder.Open()
-	for _, it := range a.channelFinder.FilteredItems() {
+	a.roomFinder.Open()
+	for _, it := range a.roomFinder.FilteredItems() {
 		s.finder = append(s.finder, it.ID)
 	}
-	a.channelFinder.Close()
-	for _, c := range a.compose.ChannelPicks() {
+	a.roomFinder.Close()
+	for _, c := range a.compose.RoomPicks() {
 		s.picks = append(s.picks, c.ID)
 	}
 	for _, u := range a.compose.MentionUsers() {
@@ -108,7 +108,7 @@ func TestDeactivatedUsersAreHiddenEverywhere(t *testing.T) {
 		t.Errorf("a group DM was hidden: sidebar %v picks %v", got.sidebar, got.picks)
 	}
 	// Names are kept for rendering old messages.
-	if a.userNames["U2"] != "Gone" || a.channelNames["D2"] != "Gone" {
+	if a.userNames["U2"] != "Gone" || a.roomNames["D2"] != "Gone" {
 		t.Error("the name maps lost the deactivated user")
 	}
 }
@@ -281,7 +281,7 @@ func TestUserDeactivatedMsgHidesAndReactivationRestores(t *testing.T) {
 
 func TestDeactivatedActiveConversationStaysInSidebar(t *testing.T) {
 	a := deactivatedApp(t)
-	a.sidebar.SetActiveChannelID("D2")
+	a.sidebar.SetActiveRoomID("D2")
 	a.SetDeactivatedUsers(map[string]bool{"U2": true}, 0)
 	if !slices.Contains(offered(a).sidebar, "D2") {
 		t.Fatal("the open conversation left the sidebar")
@@ -290,23 +290,23 @@ func TestDeactivatedActiveConversationStaysInSidebar(t *testing.T) {
 
 // The workspace messages carry the set into the lists they build. It does not
 // pin the order the handlers apply it in: the lists are refiltered when the
-// set is published either way, so a later SetChannels or SetUserNames would
+// set is published either way, so a later SetRooms or SetUserNames would
 // be filtered too.
 func TestWorkspaceMessagesCarryDeactivatedUsersIntoTheLists(t *testing.T) {
-	items := []sidebar.ChannelItem{
-		{ID: "C1", Name: "general", Type: "channel"},
+	items := []sidebar.RoomItem{
+		{ID: "C1", Name: "general", Type: "room"},
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1"},
 		{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2"},
 	}
-	finder := []core.ChannelFinderItem{
+	finder := []core.RoomFinderItem{
 		{ID: "D1", Name: "Alice", Type: "dm", DMUserID: "U1", Joined: true},
 		{ID: "D2", Name: "Gone", Type: "dm", DMUserID: "U2", Joined: true},
 	}
 	names := map[string]string{"U1": "Alice", "U2": "Gone"}
 	for name, msg := range map[string]any{
-		"ready": WorkspaceReadyMsg{TeamID: "T1", InitialActive: true, Channels: items, FinderItems: finder,
+		"ready": WorkspaceReadyMsg{TeamID: "T1", InitialActive: true, Rooms: items, FinderItems: finder,
 			UserNames: names, DeactivatedUsers: map[string]bool{"U2": true}},
-		"switched": WorkspaceSwitchedMsg{TeamID: "T1", Channels: items, FinderItems: finder,
+		"switched": WorkspaceSwitchedMsg{TeamID: "T1", Rooms: items, FinderItems: finder,
 			UserNames: names, DeactivatedUsers: map[string]bool{"U2": true}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestWorkspaceMessagesCarryDeactivatedUsersIntoTheLists(t *testing.T) {
 func TestOpeningFromTheFinderDuringAnUploadLeavesTheSidebar(t *testing.T) {
 	a := deactivatedApp(t)
 	a.SetDeactivatedUsers(map[string]bool{"U2": true}, 0)
-	a.Update(ChannelSelectedMsg{ID: "C1", Name: "general", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C1", Name: "general", Type: "room"})
 	a.sidebar.SelectByID("C1")
 	a.setUploaderForTest(func(_, _, _ string, _ []core.PendingAttachment) tea.Cmd { return nil })
 	a.compose.AddAttachment(core.PendingAttachment{Filename: "shot.png", Bytes: []byte("x")})
@@ -339,12 +339,12 @@ func TestOpeningFromTheFinderDuringAnUploadLeavesTheSidebar(t *testing.T) {
 		t.Fatal("precondition: compose not uploading")
 	}
 
-	cmd := a.openChannel(channelfinder.ChannelResult{ID: "D2", Name: "Gone", Type: "dm", Joined: true})
+	cmd := a.openRoom(roomfinder.RoomResult{ID: "D2", Name: "Gone", Type: "dm", Joined: true})
 	if cmd != nil {
 		a.Update(cmd())
 	}
-	if a.activeChannelID != "C1" {
-		t.Fatalf("active channel = %q, want the switch refused", a.activeChannelID)
+	if a.activeRoomID != "C1" {
+		t.Fatalf("active room = %q, want the switch refused", a.activeRoomID)
 	}
 	if got := a.sidebar.SelectedID(); got != "C1" {
 		t.Errorf("sidebar cursor on %q, want C1", got)
@@ -358,7 +358,7 @@ func TestOpeningAHiddenDMFromTheFinderSelectsItsRow(t *testing.T) {
 	a := deactivatedApp(t)
 	a.SetDeactivatedUsers(map[string]bool{"U2": true}, 0)
 	a.sidebar.SelectByID("C1")
-	cmd := a.openChannel(channelfinder.ChannelResult{ID: "D2", Name: "Gone", Type: "dm", Joined: true})
+	cmd := a.openRoom(roomfinder.RoomResult{ID: "D2", Name: "Gone", Type: "dm", Joined: true})
 	if cmd != nil {
 		a.Update(cmd())
 	}
@@ -371,11 +371,11 @@ func TestForwardPickerSkipsADeactivatedDMWithTheOptionOff(t *testing.T) {
 	a := deactivatedApp(t)
 	a.SetDeactivatedUsers(map[string]bool{"U2": true}, 0)
 	a.SetHideDeactivatedUsers(false)
-	a.channelFinder.OpenForForwarding()
+	a.roomFinder.OpenForForwarding()
 	for _, r := range "gone" {
-		a.channelFinder.HandleKey(string(r))
+		a.roomFinder.HandleKey(string(r))
 	}
-	for _, it := range a.channelFinder.FilteredItems() {
+	for _, it := range a.roomFinder.FilteredItems() {
 		if it.ID == "D2" {
 			t.Fatal("the forward picker offers a deactivated person's DM with the option off")
 		}

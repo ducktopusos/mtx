@@ -291,10 +291,10 @@ func TestANSIThemesSelectionTintPaletteInherited(t *testing.T) {
 	}
 }
 
-// --- channels-panel contrast guard ---
+// --- rooms-panel contrast guard ---
 
 // contrastAllowlist are themes intentionally exempt from the
-// channels-panel contrast requirement: the ANSI themes use palette
+// rooms-panel contrast requirement: the ANSI themes use palette
 // numbers (not hex), so a CIELAB hex computation doesn't apply to them
 // (they inherit the terminal palette). "hot dog stand" is a deliberately
 // garish novelty whose hand-picked red-on-yellow palette we never want
@@ -306,12 +306,12 @@ var contrastAllowlist = map[string]bool{
 	"hot dog stand": true,
 }
 
-// minChannelsPanelDeltaLstar is the minimum perceptual lightness
+// minRoomsPanelDeltaLstar is the minimum perceptual lightness
 // difference (CIELAB L*) between a theme's message-pane Background and
-// its channels-panel SidebarBackground. 6.0 is calibrated so the
+// its rooms-panel SidebarBackground. 6.0 is calibrated so the
 // matrix-default split (ΔL*≈72) passes easily while a 1–2% nudge
 // (ΔL*≈3) fails. See spec 2026-06-07-more-themes-design.md.
-const minChannelsPanelDeltaLstar = 6.0
+const minRoomsPanelDeltaLstar = 6.0
 
 func srgbToLinear(c float64) float64 {
 	if c <= 0.04045 {
@@ -339,11 +339,11 @@ func lstar(hex string) float64 {
 	return 903.3 * y
 }
 
-// TestChannelsPanelContrast asserts every non-allowlisted built-in
-// theme gives the channels panel a perceptibly distinct surface from
+// TestRoomsPanelContrast asserts every non-allowlisted built-in
+// theme gives the rooms panel a perceptibly distinct surface from
 // the message pane. Reports each theme's measured ΔL* on failure so the
 // retune is a deterministic adjust-and-rerun loop.
-func TestChannelsPanelContrast(t *testing.T) {
+func TestRoomsPanelContrast(t *testing.T) {
 	for key, theme := range builtinThemes {
 		if contrastAllowlist[key] {
 			continue
@@ -358,9 +358,9 @@ func TestChannelsPanelContrast(t *testing.T) {
 			continue
 		}
 		delta := math.Abs(lstar(bg) - lstar(sb))
-		if delta < minChannelsPanelDeltaLstar {
-			t.Errorf("theme %q channels-panel contrast too low: ΔL*=%.1f (bg=%s L*=%.1f, sidebar=%s L*=%.1f), want >= %.1f",
-				key, delta, bg, lstar(bg), sb, lstar(sb), minChannelsPanelDeltaLstar)
+		if delta < minRoomsPanelDeltaLstar {
+			t.Errorf("theme %q rooms-panel contrast too low: ΔL*=%.1f (bg=%s L*=%.1f, sidebar=%s L*=%.1f), want >= %.1f",
+				key, delta, bg, lstar(bg), sb, lstar(sb), minRoomsPanelDeltaLstar)
 		}
 	}
 }

@@ -18,8 +18,8 @@ import (
 )
 
 type removeCall struct {
-	team, channel, ts string
-	id                int
+	team, room, ts string
+	id             int
 }
 
 // timeoutErr is a removal that hit its deadline, wrapped as production
@@ -41,7 +41,7 @@ func ownMessage(ts string, atts ...blocks.LegacyAttachment) messages.MessageItem
 // Toast clear ticks are stopped, so a toast stays on the status bar.
 func previewApp(t *testing.T, err error, msgs ...messages.MessageItem) (*App, *[]removeCall) {
 	t.Helper()
-	a := newTestApp(t, withSize(120, 40), withActiveChannel("C1"), withMessages(msgs...))
+	a := newTestApp(t, withSize(120, 40), withActiveRoom("C1"), withMessages(msgs...))
 	a.currentUserID = "U1"
 	a.activeTeamID = "T1"
 	a.focusedPanel = PanelMessages
@@ -50,9 +50,9 @@ func previewApp(t *testing.T, err error, msgs ...messages.MessageItem) (*App, *[
 	toastTick = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
 	t.Cleanup(func() { toastTick = oldTick })
 	calls := &[]removeCall{}
-	a.setAttachmentRemoverForTest(func(team string, ch ids.ChannelID, ts ids.MessageTS, id int) core.Msg {
+	a.setAttachmentRemoverForTest(func(team string, ch ids.RoomID, ts ids.MessageTS, id int) core.Msg {
 		*calls = append(*calls, removeCall{team, string(ch), string(ts), id})
-		return AttachmentRemovedMsg{ChannelID: string(ch), TS: string(ts), Err: err}
+		return AttachmentRemovedMsg{RoomID: string(ch), TS: string(ts), Err: err}
 	})
 	return a, calls
 }
@@ -297,7 +297,7 @@ func TestRemovePreview_ConfirmedStaysUntilThePreviewIsGone(t *testing.T) {
 	if a.confirmPrompt.IsVisible() || len(*calls) != 1 {
 		t.Fatalf("prompt = %v, calls = %d; a confirmed removal must not expire", a.confirmPrompt.IsVisible(), len(*calls))
 	}
-	if !toastShows(a, "Preview removed, reload the channel to see it") {
+	if !toastShows(a, "Preview removed, reload the room to see it") {
 		t.Error("toast does not say the preview was removed")
 	}
 	if got := a.messagepane.Messages()[0].LegacyAttachments; len(got) != 2 {
@@ -324,7 +324,7 @@ func TestRemovePreview_EchoThatKeepsThePreviewLeavesItPending(t *testing.T) {
 			a, calls := previewApp(t, timeoutErr(), ownMessage("1.0", card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")))
 			pressKeyAll(t, a, keyPress('x'))
 			pressKeyAll(t, a, keyPress('1'))
-			a.Update(NewMessageMsg{ChannelID: "C1", Changed: true, Message: echo})
+			a.Update(NewMessageMsg{RoomID: "C1", Changed: true, Message: echo})
 			pressKeyAll(t, a, keyPress('x'))
 			if a.confirmPrompt.IsVisible() || len(*calls) != 1 {
 				t.Errorf("prompt = %v, calls = %d; the removal must still be pending", a.confirmPrompt.IsVisible(), len(*calls))
@@ -339,7 +339,7 @@ func TestRemovePreview_EchoEndsPending(t *testing.T) {
 	pressKeyAll(t, a, keyPress('x'))
 	pressKeyAll(t, a, keyPress('1'))
 
-	a.Update(NewMessageMsg{ChannelID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Two", "https://b.example"))})
+	a.Update(NewMessageMsg{RoomID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Two", "https://b.example"))})
 	pressKeyAll(t, a, keyPress('x'))
 	if !dialogShows(a, "Remove preview?") {
 		t.Fatal("x after the echo should prompt again")
@@ -440,7 +440,7 @@ func TestRemovePreview_ConfirmAfterTheMessageChangedIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			a, calls := previewApp(t, nil, ownMessage("1.0", card(1, "First", "https://a.example"), card(2, "Second", "https://b.example")))
 			pressKeyAll(t, a, keyPress('x'))
-			a.Update(NewMessageMsg{ChannelID: "C1", Changed: true, Message: changed})
+			a.Update(NewMessageMsg{RoomID: "C1", Changed: true, Message: changed})
 			pressKeyAll(t, a, keyPress('1')) // "First": id 1, https://a.example
 			if len(*calls) != 0 {
 				t.Errorf("calls = %+v; a stale confirm must not send", *calls)
@@ -477,12 +477,12 @@ func TestRemovePreview_ThreadReply(t *testing.T) {
 }
 
 // The thread parent is selectable in the thread pane, and its prompt must
-// work when no channel window has the parent loaded (a thread opened from
+// work when no room window has the parent loaded (a thread opened from
 // Activity, or a parent older than the loaded history).
 // The thread pane can be the only one holding the parent, also when
 // another view (Activity) fills the messages pane.
 func TestRemovePreview_ThreadParent(t *testing.T) {
-	for name, view := range map[string]View{"channels": ViewChannels, "activity": ViewActivity} {
+	for name, view := range map[string]View{"rooms": ViewRooms, "activity": ViewActivity} {
 		t.Run(name, func(t *testing.T) {
 			a, calls := previewApp(t, nil, ownMessage("9.0"))
 			a.view = view
@@ -528,7 +528,7 @@ func TestRemovePreview_TwinURLEchoEndsPending(t *testing.T) {
 	if len(*calls) != 1 {
 		t.Fatalf("calls = %+v, want one removal", *calls)
 	}
-	a.Update(NewMessageMsg{ChannelID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Same", "https://a.example"))})
+	a.Update(NewMessageMsg{RoomID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Same", "https://a.example"))})
 	pressKeyAll(t, a, keyPress('x'))
 	if !dialogShows(a, "Remove preview?") {
 		t.Fatal("x after the echo should prompt again for the remaining twin")
@@ -540,7 +540,7 @@ func TestRemovePreview_TwinURLEchoEndsPending(t *testing.T) {
 // it chooses.
 func heldRemovals(a *App) *[]removeCall {
 	calls := &[]removeCall{}
-	a.setAttachmentRemoverForTest(func(team string, ch ids.ChannelID, ts ids.MessageTS, id int) core.Msg {
+	a.setAttachmentRemoverForTest(func(team string, ch ids.RoomID, ts ids.MessageTS, id int) core.Msg {
 		*calls = append(*calls, removeCall{team, string(ch), string(ts), id})
 		return nil
 	})
@@ -564,14 +564,14 @@ func TestRemovePreview_LateResultOfAnEndedRemovalIsIgnored(t *testing.T) {
 			pressKeyAll(t, a, keyPress('x'))
 			pressKeyAll(t, a, keyPress('1')) // A
 			seqA := a.previewRemovals[previewRemovalKey("C1", "1.0")].seq
-			a.Update(NewMessageMsg{ChannelID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Two", "https://b.example"))})
+			a.Update(NewMessageMsg{RoomID: "C1", Changed: true, Message: ownMessage("1.0", card(1, "Two", "https://b.example"))})
 			pressKeyAll(t, a, keyPress('x'))
 			pressKeyAll(t, a, keyPress('y')) // B
 			if len(*calls) != 2 {
 				t.Fatalf("calls = %+v, want A and B", *calls)
 			}
 
-			a.Update(AttachmentRemovedMsg{ChannelID: "C1", TS: "1.0", Seq: seqA, Err: late})
+			a.Update(AttachmentRemovedMsg{RoomID: "C1", TS: "1.0", Seq: seqA, Err: late})
 			b, ok := a.previewRemovals[previewRemovalKey("C1", "1.0")]
 			if !ok || b.seq == seqA || b.confirmed {
 				t.Fatalf("B = %+v, pending = %v; A's answer must leave B pending and unconfirmed", b, ok)
@@ -597,14 +597,14 @@ func TestRemovePreview_ResultOfThePendingRemovalConfirmsIt(t *testing.T) {
 	pressKeyAll(t, a, keyPress('x'))
 	pressKeyAll(t, a, keyPress('y'))
 	r := a.previewRemovals[previewRemovalKey("C1", "1.0")]
-	a.Update(AttachmentRemovedMsg{ChannelID: "C1", TS: "1.0", Seq: r.seq})
+	a.Update(AttachmentRemovedMsg{RoomID: "C1", TS: "1.0", Seq: r.seq})
 	if !a.previewRemovals[previewRemovalKey("C1", "1.0")].confirmed {
 		t.Error("the pending removal's own ok must confirm it")
 	}
 }
 
 // staleParentApp is a previewApp on C1 whose own message P1 shows previews
-// One and Two both in the channel pane and as the parent of the open
+// One and Two both in the room pane and as the parent of the open
 // thread, the parent selected in the focused thread pane.
 func staleParentApp(t *testing.T) (*App, *[]removeCall) {
 	t.Helper()
@@ -627,14 +627,14 @@ func focusThreadParent(t *testing.T, a *App) {
 	}
 }
 
-// reloadChannelWithoutOne is a channel reload after One was removed: Matrix
+// reloadRoomWithoutOne is a room reload after One was removed: Matrix
 // renumbered Two into id 1. The thread's parent is not reloaded.
-func reloadChannelWithoutOne(a *App) {
+func reloadRoomWithoutOne(a *App) {
 	a.messagepane.SetMessages([]messages.MessageItem{ownMessage("P1", card(1, "Two", "https://b.example"))})
 	a.messagepane.SelectByIndex(0)
 }
 
-// Greptile's order on #349: One is removed, its echo is lost, the channel is
+// Greptile's order on #349: One is removed, its echo is lost, the room is
 // reloaded but the open thread is not. Neither copy may clear the pending
 // removal or send: the stale parent would name One's old id, which is now
 // Two's.
@@ -645,14 +645,14 @@ func TestRemovePreview_CopiesThatDisagreeAreRefused(t *testing.T) {
 	if len(*calls) != 1 || (*calls)[0].id != 1 {
 		t.Fatalf("calls = %+v, want the removal of One", *calls)
 	}
-	reloadChannelWithoutOne(a)
+	reloadRoomWithoutOne(a)
 
-	// x on the reloaded channel copy (the user would then cancel).
+	// x on the reloaded room copy (the user would then cancel).
 	a.focusedPanel = PanelMessages
 	pressKeyAll(t, a, keyPress('x'))
 	if a.confirmPrompt.IsVisible() {
 		pressKeyAll(t, a, keyPress('n'))
-		t.Error("x on the channel copy prompted while the thread's copy disagrees")
+		t.Error("x on the room copy prompted while the thread's copy disagrees")
 	}
 	if !toastShows(a, staleCopyToast) {
 		t.Errorf("toast = %q, want the refusal", statusbarText(a))
@@ -676,7 +676,7 @@ func TestRemovePreview_CopiesThatDisagreeAreRefused(t *testing.T) {
 	}
 }
 
-// The channel is reloaded while the prompt on the parent is open: the
+// The room is reloaded while the prompt on the parent is open: the
 // confirm must look at every copy again.
 func TestRemovePreview_ConfirmAfterACopyChangedIsRefused(t *testing.T) {
 	a, calls := staleParentApp(t)
@@ -684,7 +684,7 @@ func TestRemovePreview_ConfirmAfterACopyChangedIsRefused(t *testing.T) {
 	if !dialogShows(a, "Remove which preview?") {
 		t.Fatalf("no prompt:\n%s", a.confirmPrompt.View())
 	}
-	reloadChannelWithoutOne(a)
+	reloadRoomWithoutOne(a)
 	pressKeyAll(t, a, keyPress('1'))
 	if len(*calls) != 0 {
 		t.Errorf("calls = %+v; nothing may be sent while the copies disagree", *calls)
@@ -699,10 +699,10 @@ func TestRemovePreview_ConfirmAfterACopyChangedIsRefused(t *testing.T) {
 
 // Copies that agree work as one, from either pane.
 func TestRemovePreview_CopiesThatAgreeSend(t *testing.T) {
-	for _, pane := range []string{"thread", "channel"} {
+	for _, pane := range []string{"thread", "room"} {
 		t.Run(pane, func(t *testing.T) {
 			a, calls := staleParentApp(t)
-			if pane == "channel" {
+			if pane == "room" {
 				a.focusedPanel = PanelMessages
 			}
 			pressKeyAll(t, a, keyPress('x'))
@@ -719,27 +719,27 @@ func TestRemovePreview_CopiesThatAgreeSend(t *testing.T) {
 
 // Copies agree on ids and URLs in order; the title may differ.
 func TestRemovePreview_CopiesAgreeOnIDsAndURLs(t *testing.T) {
-	channel := []blocks.LegacyAttachment{card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")}
+	room := []blocks.LegacyAttachment{card(1, "One", "https://a.example"), card(2, "Two", "https://b.example")}
 	for name, tc := range map[string]struct {
 		thread []blocks.LegacyAttachment
 		agree  bool
 	}{
-		"same":                      {channel, true},
-		"retitled":                  {[]blocks.LegacyAttachment{card(1, "Uno", "https://a.example"), card(2, "Two", "https://b.example")}, true},
-		"another URL":               {[]blocks.LegacyAttachment{card(1, "One", "https://a.example"), card(2, "Two", "https://c.example")}, false},
-		"renumbered":                {[]blocks.LegacyAttachment{card(2, "One", "https://a.example"), card(1, "Two", "https://b.example")}, false},
-		"one fewer":                 {channel[1:], false},
-		"no thread parent":          {nil, true},
-		"thread of another channel": {channel[1:], true},
+		"same":                   {room, true},
+		"retitled":               {[]blocks.LegacyAttachment{card(1, "Uno", "https://a.example"), card(2, "Two", "https://b.example")}, true},
+		"another URL":            {[]blocks.LegacyAttachment{card(1, "One", "https://a.example"), card(2, "Two", "https://c.example")}, false},
+		"renumbered":             {[]blocks.LegacyAttachment{card(2, "One", "https://a.example"), card(1, "Two", "https://b.example")}, false},
+		"one fewer":              {room[1:], false},
+		"no thread parent":       {nil, true},
+		"thread of another room": {room[1:], true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, _ := previewApp(t, nil, ownMessage("P1", channel...))
+			a, _ := previewApp(t, nil, ownMessage("P1", room...))
 			if tc.thread != nil {
-				threadChannel := "C1"
-				if name == "thread of another channel" {
-					threadChannel = "C2" // same ts, another conversation: not a copy
+				threadRoom := "C1"
+				if name == "thread of another room" {
+					threadRoom = "C2" // same ts, another conversation: not a copy
 				}
-				a.threadPanel.SetThread(ownMessage("P1", tc.thread...), nil, threadChannel, "P1")
+				a.threadPanel.SetThread(ownMessage("P1", tc.thread...), nil, threadRoom, "P1")
 			}
 			if got := a.previewCopiesAgree("C1", "P1"); got != tc.agree {
 				t.Errorf("previewCopiesAgree = %v, want %v", got, tc.agree)

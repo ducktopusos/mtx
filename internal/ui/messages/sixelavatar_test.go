@@ -59,7 +59,7 @@ func TestRenderMessage_SixelAvatarNeedsCaptureAndBytes(t *testing.T) {
 	}
 }
 
-// The channel pane places the sixel avatar of a message in view, at the
+// The room pane places the sixel avatar of a message in view, at the
 // avatar's cells, through the same pipeline as its images.
 func TestView_SixelAvatarIsPlaced(t *testing.T) {
 	msg := MessageItem{TS: "1700000000.000000", UserName: "lola", UserID: "U1", Text: "hello there", Timestamp: "11:08 AM"}

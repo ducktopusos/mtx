@@ -18,8 +18,8 @@ func emojiHistoryApp(t *testing.T, opts ...testOpt) (*App, *[]string) {
 	a := newTestApp(t, opts...)
 	var history []string
 	a.SetReactionService(core.NewReactionService(
-		func(ids.ChannelID, ids.MessageTS, string) error { return nil },
-		func(ids.ChannelID, ids.MessageTS, string) error { return nil },
+		func(ids.RoomID, ids.MessageTS, string) error { return nil },
+		func(ids.RoomID, ids.MessageTS, string) error { return nil },
 		func(limit int) []core.EmojiEntry {
 			var out []core.EmojiEntry
 			for _, n := range history {
@@ -37,7 +37,7 @@ func emojiHistoryApp(t *testing.T, opts ...testOpt) (*App, *[]string) {
 	return a, &history
 }
 
-// autocompleteRows is what the channel composer's emoji autocomplete
+// autocompleteRows is what the room composer's emoji autocomplete
 // shows after typing s, one name per row in order.
 func autocompleteRows(t *testing.T, a *App, s string) []string {
 	t.Helper()
@@ -59,14 +59,14 @@ func autocompleteRows(t *testing.T, a *App, s string) []string {
 }
 
 func TestSentMessageEmojiLeadTheAutocomplete(t *testing.T) {
-	a, history := emojiHistoryApp(t, withActiveChannel("C1"))
+	a, history := emojiHistoryApp(t, withActiveRoom("C1"))
 	if rows := autocompleteRows(t, a, ":ro"); len(rows) == 0 || rows[0] == "rose" {
 		t.Fatalf("precondition: rows = %v, want an alphabetical list not led by rose", rows)
 	}
 	a.compose.SetValue("")
 	a.compose.CloseEmoji()
 
-	a.Update(SendMessageMsg{ChannelID: "C1", Text: "for you :rose: :thumbsup: 12:30:45"})
+	a.Update(SendMessageMsg{RoomID: "C1", Text: "for you :rose: :thumbsup: 12:30:45"})
 
 	if want := []string{"+1", "rose"}; !reflect.DeepEqual(*history, want) {
 		t.Errorf("history = %v, want %v (canonical names, no :30:)", *history, want)
@@ -77,15 +77,15 @@ func TestSentMessageEmojiLeadTheAutocomplete(t *testing.T) {
 }
 
 func TestSentThreadReplyEmojiAreRecorded(t *testing.T) {
-	a, history := emojiHistoryApp(t, withActiveChannel("C1"))
-	a.Update(SendThreadReplyMsg{ChannelID: "C1", ThreadTS: "1.0", Text: "done :tada:"})
+	a, history := emojiHistoryApp(t, withActiveRoom("C1"))
+	a.Update(SendThreadReplyMsg{RoomID: "C1", ThreadTS: "1.0", Text: "done :tada:"})
 	if want := []string{"tada"}; !reflect.DeepEqual(*history, want) {
 		t.Errorf("history = %v, want %v", *history, want)
 	}
 }
 
 func TestTogglingAPillOnRecordsTheEmoji(t *testing.T) {
-	a, history := emojiHistoryApp(t, withActiveChannel("C1"))
+	a, history := emojiHistoryApp(t, withActiveRoom("C1"))
 	a.SetCurrentUserID("U1")
 	msg := messages.MessageItem{TS: "1.0", Reactions: []messages.ReactionItem{
 		{Emoji: "eyes", Count: 1, UserIDs: []string{"U2"}},

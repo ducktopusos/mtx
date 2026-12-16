@@ -11,7 +11,7 @@ import (
 
 func TestView_DNDReplacesPresenceDotAndStatusEmojiFollowsName(t *testing.T) {
 	calendar := emoji.CodeMap()[":calendar:"]
-	m := New([]ChannelItem{{ID: "D1", Name: "alice", Type: "dm", DMUserID: "U1", Presence: "active"}})
+	m := New([]RoomItem{{ID: "D1", Name: "alice", Type: "dm", DMUserID: "U1", Presence: "active"}})
 	m.UpdateStatusByUser("U1", ":calendar:", "In a meeting", time.Time{})
 	m.UpdateDNDByUser("U1", true, time.Time{})
 
@@ -42,7 +42,7 @@ func TestView_DNDReplacesPresenceDotAndStatusEmojiFollowsName(t *testing.T) {
 // line.
 func TestView_StatusEmojiDoesNotWrapALongName(t *testing.T) {
 	long := "abcdefghijklmnopqrstuvwxyz"
-	m := New([]ChannelItem{{ID: "D1", Name: long, Type: "dm", DMUserID: "U1"}})
+	m := New([]RoomItem{{ID: "D1", Name: long, Type: "dm", DMUserID: "U1"}})
 	before := m.View(10, 24)
 
 	m.UpdateStatusByUser("U1", ":calendar:", "", time.Time{})

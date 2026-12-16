@@ -10,7 +10,7 @@ import (
 func benchBody(s Styles, n int, sgr bool) string {
 	lines := make([]string, n)
 	for i := range lines {
-		text := fmt.Sprintf("row %03d fake channel topic", i)
+		text := fmt.Sprintf("row %03d fake room topic", i)
 		if sgr {
 			lines[i] = s.Marker.Render("▌") + s.Row.Render(text) + s.Track.Render("│")
 		} else {

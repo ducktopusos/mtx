@@ -12,11 +12,11 @@ import (
 // finishing its connect recomputes the rail and the title. The rail
 // reader keeps a workspace's cached dot until the router knows the
 // workspace; once connected the answer can change (the cached dot was
-// held up by a muted or unlisted channel), and before this nothing
+// held up by a muted or unlisted room), and before this nothing
 // recomputed it until an unrelated read-state event.
 func TestWorkspaceReady_RefreshesRailAndTitle(t *testing.T) {
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		[]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		[]workspace.WorkspaceItem{
 			{ID: "T1", Name: "SWAP", Initials: "SW"},
 			{ID: "T2", Name: "Other", Initials: "OT"},
@@ -32,8 +32,8 @@ func TestWorkspaceReady_RefreshesRailAndTitle(t *testing.T) {
 		t.Fatalf("before T2 connects: windowTitle = %q want %q", got, want)
 	}
 
-	// T2 connects. With its channel list known, the reader no longer
-	// counts it: its only unread channel turns out to be muted.
+	// T2 connects. With its room list known, the reader no longer
+	// counts it: its only unread room turns out to be muted.
 	workspaceUnreads = []string{"T1"}
 	app.Update(WorkspaceReadyMsg{TeamID: "T2", TeamName: "Other"})
 
@@ -48,11 +48,11 @@ func TestWorkspaceReady_RefreshesRailAndTitle(t *testing.T) {
 
 // TestSectionsRefreshed_ActiveWorkspace_RefreshesTitle pins the active
 // twin of muteRefreshMsg's inactive case: a SectionsRefreshedMsg that
-// mutes an unread channel must drop it from "(N)" and $MTX_UNREAD, not
+// mutes an unread room must drop it from "(N)" and $MTX_UNREAD, not
 // only from the sidebar's dots.
 func TestSectionsRefreshed_ActiveWorkspace_RefreshesTitle(t *testing.T) {
 	app := setupAppForTitleTest(t,
-		[]sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel"}},
+		[]sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room"}},
 		[]workspace.WorkspaceItem{{ID: "T1", Name: "SWAP", Initials: "SW"}},
 		map[string]cache.ReadState{"C1": {HasUnread: true}},
 		[]string{"T1"},
@@ -64,8 +64,8 @@ func TestSectionsRefreshed_ActiveWorkspace_RefreshesTitle(t *testing.T) {
 	}
 
 	app.Update(SectionsRefreshedMsg{
-		TeamID:   "T1",
-		Channels: []sidebar.ChannelItem{{ID: "C1", Name: "general", Type: "channel", IsMuted: true}},
+		TeamID: "T1",
+		Rooms:  []sidebar.RoomItem{{ID: "C1", Name: "general", Type: "room", IsMuted: true}},
 	})
 
 	if got, want := app.windowTitle, "mtx SW"; got != want {

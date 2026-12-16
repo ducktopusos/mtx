@@ -1,7 +1,7 @@
 // Package scrollbar renders a 1-column proportional scrollbar gutter onto
 // pre-rendered visible lines, and computes its thumb (Thumb) for callers
 // that draw the gutter themselves. It is the same look used by the modal
-// overlays (channelfinder, workspacefinder, themeswitcher, reactionpicker):
+// overlays (roomfinder, workspacefinder, themeswitcher, reactionpicker):
 // a Border-colored track (│) with a Primary-colored thumb (█) sized
 // proportionally to the visible window, positioned proportionally to the
 // scroll offset.

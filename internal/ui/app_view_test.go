@@ -459,7 +459,7 @@ func TestAppViewOpenedClosesAnExistingPrompt(t *testing.T) {
 func TestAppViewOpenedForgetsTheInterruptedPrompt(t *testing.T) {
 	a := newTestApp(t, withActiveTeam("T1"), withSize(100, 30))
 	a.openQuitConfirm()
-	a.shownPrompt = &actionPromptRef{channelID: "C1", ts: "1.0"}
+	a.shownPrompt = &actionPromptRef{roomID: "C1", ts: "1.0"}
 	a.shownPromptInsert = true
 
 	a.Update(AppViewOpenedMsg{TeamID: "T1", View: appViewFixture()})

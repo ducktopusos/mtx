@@ -36,7 +36,7 @@ notify_command = 'notify-send "$MTX_TITLE" "$MTX_BODY"'
 
 [sidebar]
 sort_dms_by_recency = true
-sort_channels = "auto"
+sort_rooms = "auto"
 
 [compose]
 vim_mode = false
@@ -104,9 +104,9 @@ unless hicli marks the event as a highlight.
 | `mention_pills` | `false` | Float unread-mention pills at the top or bottom while the mentioning room is scrolled out of view. |
 | `hide_inactive_after_days` | `30` | Hide rooms whose last read time is older than this. `0` disables it. Rooms with unread messages and the open room are never hidden. |
 | `sort_dms_by_recency` | `true` | Order DMs and group DMs by recent activity and unread state, else by name. |
-| `sort_channels` | `"alphabetical"` | `recent` or `alphabetical`. |
+| `sort_rooms` | `"alphabetical"` | `recent` or `alphabetical`. |
 | `right_align_badges` | `false` | Put mention badges and the Threads and Activity counts at the right edge of their rows. |
-| `channel_indent` | `0` | Indent room rows under a section header, 0–6 cells. |
+| `room_indent` | `0` | Indent room rows under a section header, 0–6 cells. |
 | `matrix_style` | `false` | Matrix-like sidebar: no `▾` on expanded headers, regular-weight headers, no unread dot, punctuation-insensitive name order. |
 | `private_glyph` | unset | Glyph before a private room. The default is `◆`. |
 | `active_only` | `false` | Hide rooms with no activity in 30 days, in every section. |

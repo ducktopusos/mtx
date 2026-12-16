@@ -48,9 +48,9 @@ func suppressMsg(ts, user string) messages.MessageItem {
 	return messages.MessageItem{TS: ts, UserID: user, UserName: "name-" + user, Text: "text " + ts}
 }
 
-// channelHistory is C1's cached history in the suppression tests: one
+// roomHistory is C1's cached history in the suppression tests: one
 // message each from U1 (the current user), U2, bot B1 and U3.
-func channelHistory() []messages.MessageItem {
+func roomHistory() []messages.MessageItem {
 	return []messages.MessageItem{
 		suppressMsg("1.0", "U1"),
 		suppressMsg("2.0", "U2"),
@@ -60,25 +60,25 @@ func channelHistory() []messages.MessageItem {
 }
 
 // suppressApp is an App in T1 on C1, user U1, with the given rules and
-// C1's cached history as channelHistory, shown in the pane.
+// C1's cached history as roomHistory, shown in the pane.
 func suppressApp(t *testing.T, rules ...core.SuppressRule) (*App, *fakeSuppression) {
 	t.Helper()
-	return suppressAppWith(t, core.ChannelServiceFuncs{
-		ReadCache: func(ids.ChannelID) []messages.MessageItem { return channelHistory() },
-		ReadCacheRange: func(ids.ChannelID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
-			return channelHistory()
+	return suppressAppWith(t, core.RoomServiceFuncs{
+		ReadCache: func(ids.RoomID) []messages.MessageItem { return roomHistory() },
+		ReadCacheRange: func(ids.RoomID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
+			return roomHistory()
 		},
 	}, rules...)
 }
 
-// suppressAppWith is suppressApp with the given channel service.
-func suppressAppWith(t *testing.T, fns core.ChannelServiceFuncs, rules ...core.SuppressRule) (*App, *fakeSuppression) {
+// suppressAppWith is suppressApp with the given room service.
+func suppressAppWith(t *testing.T, fns core.RoomServiceFuncs, rules ...core.SuppressRule) (*App, *fakeSuppression) {
 	t.Helper()
 	fake := &fakeSuppression{set: core.NewSuppression(rules)}
-	a := newTestApp(t, withActiveTeam("T1"), withActiveChannel("C1"), withChannelService(fns))
+	a := newTestApp(t, withActiveTeam("T1"), withActiveRoom("C1"), withRoomService(fns))
 	a.currentUserID = "U1"
 	a.SetSuppressionService(fake.service())
-	a.messagepane.SetMessages(channelHistory())
+	a.messagepane.SetMessages(roomHistory())
 	return a, fake
 }
 
@@ -92,18 +92,18 @@ func shownTS(msgs []messages.MessageItem) string {
 
 func TestSuppressedAuthorsAreNotShown(t *testing.T) {
 	a, _ := suppressApp(t,
-		core.SuppressRule{AuthorID: "B1"},                  // everywhere
-		core.SuppressRule{AuthorID: "U3", ChannelID: "C1"}, // here
-		core.SuppressRule{AuthorID: "U2", ChannelID: "C9"}, // elsewhere
-		core.SuppressRule{AuthorID: "U1"},                  // the user: never
+		core.SuppressRule{AuthorID: "B1"},               // everywhere
+		core.SuppressRule{AuthorID: "U3", RoomID: "C1"}, // here
+		core.SuppressRule{AuthorID: "U2", RoomID: "C9"}, // elsewhere
+		core.SuppressRule{AuthorID: "U1"},               // the user: never
 	)
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0" {
 		t.Errorf("shown = %s, want 1.0,2.0", got)
 	}
 
 	// A live arrival by a hidden author is dropped too.
-	a.Update(NewMessageMsg{ChannelID: "C1", Message: suppressMsg("5.0", "B1")})
-	a.Update(NewMessageMsg{ChannelID: "C1", Message: suppressMsg("6.0", "U2")})
+	a.Update(NewMessageMsg{RoomID: "C1", Message: suppressMsg("5.0", "B1")})
+	a.Update(NewMessageMsg{RoomID: "C1", Message: suppressMsg("6.0", "U2")})
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0,6.0" {
 		t.Errorf("after arrivals shown = %s, want 1.0,2.0,6.0", got)
 	}
@@ -112,14 +112,14 @@ func TestSuppressedAuthorsAreNotShown(t *testing.T) {
 func TestSuppressionRulesBelongToTheirWorkspace(t *testing.T) {
 	a, _ := suppressApp(t, core.SuppressRule{AuthorID: "U2"})
 	a.activeTeamID = "T2" // the fake has rules for T1 only
-	a.messagepane.SetMessages(channelHistory())
+	a.messagepane.SetMessages(roomHistory())
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0,3.0,4.0" {
 		t.Errorf("shown = %s: T1's rule applied in T2", got)
 	}
 }
 
 func TestSuppressedRepliesAreNotShownInThread(t *testing.T) {
-	a, _ := suppressApp(t, core.SuppressRule{AuthorID: "U2", ChannelID: "C1"})
+	a, _ := suppressApp(t, core.SuppressRule{AuthorID: "U2", RoomID: "C1"})
 	parent := suppressMsg("1.0", "U2") // a suppressed author's parent still shows: the user opened it
 	parent.ThreadTS = "1.0"
 	replies := []messages.MessageItem{suppressMsg("1.1", "U3"), suppressMsg("1.2", "U2")}
@@ -135,25 +135,25 @@ func TestSuppressedRepliesAreNotShownInThread(t *testing.T) {
 	if got := shownTS(a.threadPanel.Replies()); got != "1.1,1.4" {
 		t.Errorf("after AddReply replies = %s, want 1.1,1.4", got)
 	}
-	// The same author in another channel's thread is not hidden.
+	// The same author in another room's thread is not hidden.
 	a.threadPanel.SetThread(parent, replies, "C2", "1.0")
 	if got := shownTS(a.threadPanel.Replies()); got != "1.1,1.2" {
 		t.Errorf("C2 replies = %s, want 1.1,1.2", got)
 	}
 }
 
-func TestSplitWindowFollowsItsOwnChannelRules(t *testing.T) {
-	a, _ := suppressApp(t, core.SuppressRule{AuthorID: "U2", ChannelID: "C1"})
+func TestSplitWindowFollowsItsOwnRoomRules(t *testing.T) {
+	a, _ := suppressApp(t, core.SuppressRule{AuthorID: "U2", RoomID: "C1"})
 	_ = a.splitWindow(0)
 	// The focused (new) window is now on C2; the old one stays on C1.
-	a.activeChannelID = "C2"
-	a.setFocusedWindowChannel("C2", "two", "channel")
-	a.messagepane.SetMessages(channelHistory())
+	a.activeRoomID = "C2"
+	a.setFocusedWindowRoom("C2", "two", "room")
+	a.messagepane.SetMessages(roomHistory())
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0,3.0,4.0" {
 		t.Errorf("C2 window shown = %s: C1's rule applied", got)
 	}
-	for _, m := range a.modelsForChannel("C1") {
-		m.SetMessages(channelHistory())
+	for _, m := range a.modelsForRoom("C1") {
+		m.SetMessages(roomHistory())
 		if got := shownTS(m.Messages()); got != "1.0,3.0,4.0" {
 			t.Errorf("C1 window shown = %s, want 1.0,3.0,4.0", got)
 		}
@@ -199,7 +199,7 @@ func TestSuppressCommandHereOnly(t *testing.T) {
 	for _, m := range deliveredMsgs[SuppressAuthorMsg](t, cmd) {
 		a.Update(m)
 	}
-	if r := fake.set.Rules(); len(r) != 1 || r[0].AuthorID != "U2" || r[0].ChannelID != "C1" {
+	if r := fake.set.Rules(); len(r) != 1 || r[0].AuthorID != "U2" || r[0].RoomID != "C1" {
 		t.Fatalf("rules = %+v, want U2 in C1", r)
 	}
 }
@@ -234,7 +234,7 @@ func TestSuppressAddFailureKeepsMessages(t *testing.T) {
 }
 
 func TestSuppressedListRemovesRuleAndRestoresMessages(t *testing.T) {
-	a, fake := suppressApp(t, core.SuppressRule{AuthorID: "B1"}, core.SuppressRule{AuthorID: "U3", ChannelID: "C1"})
+	a, fake := suppressApp(t, core.SuppressRule{AuthorID: "B1"}, core.SuppressRule{AuthorID: "U3", RoomID: "C1"})
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0" {
 		t.Fatalf("precondition shown = %s", got)
 	}
@@ -291,7 +291,7 @@ func TestOldestTSCountsHiddenMessages(t *testing.T) {
 }
 
 func TestVisibleNeverWritesItsInput(t *testing.T) {
-	in := channelHistory()
+	in := roomHistory()
 	out, oldest, newest := messages.Visible(func(m messages.MessageItem) bool { return m.UserID == "U2" || m.UserID == "U3" }, in)
 	if got := shownTS(in); got != "1.0,2.0,3.0,4.0" {
 		t.Errorf("input changed: %s (the mark-read target is read from it)", got)
@@ -306,10 +306,10 @@ func TestVisibleNeverWritesItsInput(t *testing.T) {
 // never fetched the older history behind it.
 func TestAllHiddenPageStillFetchesOlderHistory(t *testing.T) {
 	asked := make(chan ids.MessageTS, 1)
-	a, _ := suppressAppWith(t, core.ChannelServiceFuncs{
-		FetchOlder: func(_ ids.ChannelID, oldest ids.MessageTS) core.Msg {
+	a, _ := suppressAppWith(t, core.RoomServiceFuncs{
+		FetchOlder: func(_ ids.RoomID, oldest ids.MessageTS) core.Msg {
 			asked <- oldest
-			return OlderMessagesLoadedMsg{ChannelID: "C1", AnchorTS: string(oldest)}
+			return OlderMessagesLoadedMsg{RoomID: "C1", AnchorTS: string(oldest)}
 		},
 	}, core.SuppressRule{AuthorID: "B1"})
 	a.messagepane.SetMessages([]messages.MessageItem{suppressMsg("3.0", "B1"), suppressMsg("4.0", "B1")})
@@ -341,12 +341,12 @@ func TestAllHiddenPageStillFetchesOlderHistory(t *testing.T) {
 func TestRemovingRuleKeepsPagedBackHistory(t *testing.T) {
 	older := []messages.MessageItem{suppressMsg("0.1", "U2"), suppressMsg("0.2", "B1")}
 	var since, until ids.MessageTS
-	a, _ := suppressAppWith(t, core.ChannelServiceFuncs{
+	a, _ := suppressAppWith(t, core.RoomServiceFuncs{
 		// The newest page only, as the real cache read returns.
-		ReadCache: func(ids.ChannelID) []messages.MessageItem { return channelHistory() },
-		ReadCacheRange: func(_ ids.ChannelID, from, to ids.MessageTS) []messages.MessageItem {
+		ReadCache: func(ids.RoomID) []messages.MessageItem { return roomHistory() },
+		ReadCacheRange: func(_ ids.RoomID, from, to ids.MessageTS) []messages.MessageItem {
 			since, until = from, to
-			return append(cloneMessageItems(older), channelHistory()...)
+			return append(cloneMessageItems(older), roomHistory()...)
 		},
 	}, core.SuppressRule{AuthorID: "B1"})
 	a.messagepane.PrependMessages(cloneMessageItems(older)) // paged back
@@ -383,15 +383,15 @@ func TestRuleChangeKeepsThreadParentSelected(t *testing.T) {
 
 // Review finding (Greptile, PR #492, second round): the reload after a
 // removal read the cache on the Update goroutine. It now runs in a Cmd,
-// and its result is dropped for a window that changed channel while it
+// and its result is dropped for a window that changed room while it
 // ran.
 func TestRuleRemovalReloadsOffTheUpdateLoop(t *testing.T) {
 	reads := 0
-	a, _ := suppressAppWith(t, core.ChannelServiceFuncs{
-		ReadCache: func(ids.ChannelID) []messages.MessageItem { reads++; return channelHistory() },
-		ReadCacheRange: func(ids.ChannelID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
+	a, _ := suppressAppWith(t, core.RoomServiceFuncs{
+		ReadCache: func(ids.RoomID) []messages.MessageItem { reads++; return roomHistory() },
+		ReadCacheRange: func(ids.RoomID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
 			reads++
-			return channelHistory()
+			return roomHistory()
 		},
 	}, core.SuppressRule{AuthorID: "B1"})
 	cmdSuppressed(a, commandArgs{})
@@ -404,8 +404,8 @@ func TestRuleRemovalReloadsOffTheUpdateLoop(t *testing.T) {
 	}
 	msgs := deliveredMsgs[suppressionReloadedMsg](t, cmd)
 
-	// The window moved to another channel before the reload landed.
-	a.activeChannelID = "C2"
+	// The window moved to another room before the reload landed.
+	a.activeRoomID = "C2"
 	a.messagepane.SetMessages([]messages.MessageItem{suppressMsg("9.0", "U2")})
 	a.Update(msgs[0])
 	if got := shownTS(a.messagepane.Messages()); got != "9.0" {
@@ -418,8 +418,8 @@ func TestRuleRemovalReloadsOffTheUpdateLoop(t *testing.T) {
 // is in flight, and applies the result.
 func reloadInto(t *testing.T, shown, cached []messages.MessageItem, between func(a *App)) *App {
 	t.Helper()
-	a, _ := suppressAppWith(t, core.ChannelServiceFuncs{
-		ReadCacheRange: func(ids.ChannelID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
+	a, _ := suppressAppWith(t, core.RoomServiceFuncs{
+		ReadCacheRange: func(ids.RoomID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
 			return cloneMessageItems(cached)
 		},
 	})
@@ -436,7 +436,7 @@ func reloadInto(t *testing.T, shown, cached []messages.MessageItem, between func
 // loaded range and replaces the pane with it, selection kept by TS.
 func TestRuleRemovalReplacesPaneKeepingSelection(t *testing.T) {
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), suppressMsg("2.0", "U2"), suppressMsg("4.0", "U3")}
-	a := reloadInto(t, shown, channelHistory(), func(a *App) {
+	a := reloadInto(t, shown, roomHistory(), func(a *App) {
 		a.messagepane.SelectByTS("2.0")
 	})
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0,3.0,4.0" {
@@ -451,7 +451,7 @@ func TestRuleRemovalReplacesPaneKeepingSelection(t *testing.T) {
 // range it read, and is kept.
 func TestRuleRemovalReloadKeepsMessagesOutsideTheRange(t *testing.T) {
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), suppressMsg("4.0", "U3")}
-	a := reloadInto(t, shown, channelHistory(), func(a *App) {
+	a := reloadInto(t, shown, roomHistory(), func(a *App) {
 		a.messagepane.PrependMessages([]messages.MessageItem{suppressMsg("0.5", "U2")})
 		a.messagepane.AppendMessage(suppressMsg("5.0", "U2"))
 	})
@@ -467,7 +467,7 @@ func TestRuleRemovalReloadKeepsEphemerals(t *testing.T) {
 	eph := suppressMsg("2.5", "UMATRIXBOT")
 	eph.Ephemeral = true
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), eph, suppressMsg("4.0", "U3")}
-	a := reloadInto(t, shown, channelHistory(), nil)
+	a := reloadInto(t, shown, roomHistory(), nil)
 	if got := shownTS(a.messagepane.Messages()); got != "1.0,2.0,2.5,3.0,4.0" {
 		t.Errorf("shown = %s, want the ephemeral 2.5 kept", got)
 	}
@@ -477,7 +477,7 @@ func TestRuleRemovalReloadKeepsEphemerals(t *testing.T) {
 // while the read ran was overwritten by the read's older copy.
 func TestRuleRemovalReloadKeepsLiveEdits(t *testing.T) {
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), suppressMsg("2.0", "U2"), suppressMsg("4.0", "U3")}
-	a := reloadInto(t, shown, channelHistory(), func(a *App) {
+	a := reloadInto(t, shown, roomHistory(), func(a *App) {
 		e := suppressMsg("2.0", "U2")
 		e.Text = "edited"
 		a.messagepane.UpdateMessageInPlace(e)
@@ -489,11 +489,11 @@ func TestRuleRemovalReloadKeepsLiveEdits(t *testing.T) {
 }
 
 // Review finding (Greptile and maintainer, PR #492, on the replace): a
-// jump to other history in the same channel while the read ran had the
+// jump to other history in the same room while the read ran had the
 // stale result spliced onto the new range, leaving a gap.
 func TestRuleRemovalReloadDroppedAfterHistoryJump(t *testing.T) {
 	shown := []messages.MessageItem{suppressMsg("1.0", "U1"), suppressMsg("4.0", "U3")}
-	a := reloadInto(t, shown, channelHistory(), func(a *App) {
+	a := reloadInto(t, shown, roomHistory(), func(a *App) {
 		a.messagepane.SetMessages([]messages.MessageItem{suppressMsg("0.1", "U2"), suppressMsg("0.2", "U2")})
 	})
 	if got := shownTS(a.messagepane.Messages()); got != "0.1,0.2" {
@@ -503,9 +503,9 @@ func TestRuleRemovalReloadDroppedAfterHistoryJump(t *testing.T) {
 
 // Only the latest reload is applied.
 func TestSupersededReloadIsIgnored(t *testing.T) {
-	a, _ := suppressAppWith(t, core.ChannelServiceFuncs{
-		ReadCacheRange: func(ids.ChannelID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
-			return channelHistory()
+	a, _ := suppressAppWith(t, core.RoomServiceFuncs{
+		ReadCacheRange: func(ids.RoomID, ids.MessageTS, ids.MessageTS) []messages.MessageItem {
+			return roomHistory()
 		},
 	})
 	a.messagepane.SetMessages([]messages.MessageItem{suppressMsg("1.0", "U1"), suppressMsg("4.0", "U3")})
@@ -528,7 +528,7 @@ func TestRuleRemovalReloadsThread(t *testing.T) {
 	replies := []messages.MessageItem{suppressMsg("1.1", "U3"), suppressMsg("1.2", "B1")}
 	a, fake := suppressApp(t, core.SuppressRule{AuthorID: "B1"})
 	a.threads = core.NewThreadService(core.ThreadServiceFuncs{
-		CacheRead: func(ids.ChannelID, ids.ThreadTS) []messages.MessageItem {
+		CacheRead: func(ids.RoomID, ids.ThreadTS) []messages.MessageItem {
 			return append([]messages.MessageItem{parent}, cloneMessageItems(replies)...)
 		},
 	})

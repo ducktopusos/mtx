@@ -71,7 +71,7 @@ func BenchmarkWrapRowsLinkHeavy(b *testing.B) {
 }
 
 // BenchmarkBuildCacheLinkHeavy times a full messages.buildCache of the
-// same fixture. That is the cost of opening the channel.
+// same fixture. That is the cost of opening the room.
 func BenchmarkBuildCacheLinkHeavy(b *testing.B) {
 	pinBenchTheme(b)
 	m := New(linkHeavyMessages(), "blacklists")

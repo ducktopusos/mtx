@@ -3,10 +3,10 @@ package cache
 import "testing"
 
 // Observed version formats, taken from real Matrix captures. Keep the
-// literal shapes: channels stamp a 13-digit millisecond int, users a
+// literal shapes: rooms stamp a 13-digit millisecond int, users a
 // 10-digit second int, messages an opaque ts-like string.
 const (
-	sampleChannelVersion int64 = 1783337533019
+	sampleRoomVersion    int64 = 1783337533019
 	sampleUserVersion    int64 = 1612802061
 	sampleMessageVersion       = "1783024685.163100"
 )
@@ -28,15 +28,15 @@ func seedWorkspace(t *testing.T, db *DB, id string) {
 	}
 }
 
-func seedChannel(t *testing.T, db *DB, workspaceID, id, name string) {
+func seedRoom(t *testing.T, db *DB, workspaceID, id, name string) {
 	t.Helper()
-	if err := db.UpsertChannel(Channel{
+	if err := db.UpsertRoom(Room{
 		ID:          id,
 		WorkspaceID: workspaceID,
 		Name:        name,
-		Type:        "channel",
+		Type:        "room",
 	}); err != nil {
-		t.Fatalf("UpsertChannel(%s): %v", id, err)
+		t.Fatalf("UpsertRoom(%s): %v", id, err)
 	}
 }
 
@@ -51,78 +51,78 @@ func seedUser(t *testing.T, db *DB, workspaceID, id, name string) {
 	}
 }
 
-func seedMessage(t *testing.T, db *DB, workspaceID, channelID, ts, text string) {
+func seedMessage(t *testing.T, db *DB, workspaceID, roomID, ts, text string) {
 	t.Helper()
 	if err := db.UpsertMessage(Message{
 		TS:          ts,
-		ChannelID:   channelID,
+		RoomID:      roomID,
 		WorkspaceID: workspaceID,
 		UserID:      "U1",
 		Text:        text,
 	}); err != nil {
-		t.Fatalf("UpsertMessage(%s/%s): %v", channelID, ts, err)
+		t.Fatalf("UpsertMessage(%s/%s): %v", roomID, ts, err)
 	}
 }
 
-// A channel row with no version yet must appear with version 0 — that
+// A room row with no version yet must appear with version 0 — that
 // is how we ask Matrix for the full record. The stamped sibling in this
 // test is deliberate: without it, an implementation that returned every
 // id mapped to 0 unconditionally would still pass.
-func TestChannelVersions_ReturnsZeroForUnknown(t *testing.T) {
+func TestRoomVersions_ReturnsZeroForUnknown(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "unstamped")
-	seedChannel(t, db, "T1", "C2", "stamped")
+	seedRoom(t, db, "T1", "C1", "unstamped")
+	seedRoom(t, db, "T1", "C2", "stamped")
 
-	if err := db.SetChannelVersion("C2", sampleChannelVersion); err != nil {
-		t.Fatalf("SetChannelVersion: %v", err)
+	if err := db.SetRoomVersion("C2", sampleRoomVersion); err != nil {
+		t.Fatalf("SetRoomVersion: %v", err)
 	}
 
-	got, err := db.ChannelVersions("T1")
+	got, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
 	if v, ok := got["C1"]; !ok || v != 0 {
-		t.Errorf("ChannelVersions()[C1] = %v, ok=%v; want 0, true", v, ok)
+		t.Errorf("RoomVersions()[C1] = %v, ok=%v; want 0, true", v, ok)
 	}
-	if v, ok := got["C2"]; !ok || v != sampleChannelVersion {
-		t.Errorf("ChannelVersions()[C2] = %v, ok=%v; want %d, true", v, ok, sampleChannelVersion)
+	if v, ok := got["C2"]; !ok || v != sampleRoomVersion {
+		t.Errorf("RoomVersions()[C2] = %v, ok=%v; want %d, true", v, ok, sampleRoomVersion)
 	}
 }
 
-func TestChannelVersions_RoundTrip(t *testing.T) {
+func TestRoomVersions_RoundTrip(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "general")
+	seedRoom(t, db, "T1", "C1", "general")
 
-	if err := db.SetChannelVersion("C1", sampleChannelVersion); err != nil {
-		t.Fatalf("SetChannelVersion: %v", err)
+	if err := db.SetRoomVersion("C1", sampleRoomVersion); err != nil {
+		t.Fatalf("SetRoomVersion: %v", err)
 	}
-	got, err := db.ChannelVersions("T1")
+	got, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
-	if got["C1"] != sampleChannelVersion {
-		t.Errorf("version = %d; want %d", got["C1"], sampleChannelVersion)
+	if got["C1"] != sampleRoomVersion {
+		t.Errorf("version = %d; want %d", got["C1"], sampleRoomVersion)
 	}
 }
 
-func TestChannelVersions_ScopedToWorkspace(t *testing.T) {
+func TestRoomVersions_ScopedToWorkspace(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
 	seedWorkspace(t, db, "T2")
-	seedChannel(t, db, "T1", "C1", "here")
-	seedChannel(t, db, "T2", "C2", "elsewhere")
+	seedRoom(t, db, "T1", "C1", "here")
+	seedRoom(t, db, "T2", "C2", "elsewhere")
 
-	got, err := db.ChannelVersions("T1")
+	got, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
 	if _, leaked := got["C2"]; leaked {
-		t.Error("ChannelVersions leaked a channel from another workspace")
+		t.Error("RoomVersions leaked a room from another workspace")
 	}
 	if _, ok := got["C1"]; !ok {
-		t.Error("ChannelVersions dropped a channel from the requested workspace")
+		t.Error("RoomVersions dropped a room from the requested workspace")
 	}
 }
 
@@ -139,14 +139,14 @@ func TestChannelVersions_ScopedToWorkspace(t *testing.T) {
 func TestVersions_EmptyResultIsNonNilMap(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "general")
+	seedRoom(t, db, "T1", "C1", "general")
 
-	chans, err := db.ChannelVersions("T-none")
+	chans, err := db.RoomVersions("T-none")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
 	if chans == nil {
-		t.Error("ChannelVersions returned a nil map for a workspace with no channels; want empty, non-nil (nil marshals as JSON null)")
+		t.Error("RoomVersions returned a nil map for a workspace with no rooms; want empty, non-nil (nil marshals as JSON null)")
 	}
 
 	users, err := db.UserVersions("T-none")
@@ -162,7 +162,7 @@ func TestVersions_EmptyResultIsNonNilMap(t *testing.T) {
 		t.Fatalf("MessageVersions: %v", err)
 	}
 	if msgs == nil {
-		t.Error("MessageVersions returned a nil map for a channel with no versioned messages; want empty, non-nil (nil marshals as JSON null)")
+		t.Error("MessageVersions returned a nil map for a room with no versioned messages; want empty, non-nil (nil marshals as JSON null)")
 	}
 }
 
@@ -227,7 +227,7 @@ func TestUserVersions_ScopedToWorkspace(t *testing.T) {
 func TestMessageVersions_RoundTripAndScope(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "general")
+	seedRoom(t, db, "T1", "C1", "general")
 	seedMessage(t, db, "T1", "C1", "1700000001.000100", "one")
 	seedMessage(t, db, "T1", "C1", "1700000002.000200", "two")
 
@@ -265,7 +265,7 @@ func TestMessageVersions_RespectsTSRange(t *testing.T) {
 		latestTS = "1700000003.000000"
 	)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "general")
+	seedRoom(t, db, "T1", "C1", "general")
 	for _, ts := range []string{
 		"1700000000.000000", // below the window
 		oldestTS,            // exactly on the lower bound: inclusive
@@ -300,26 +300,26 @@ func TestMessageVersions_RespectsTSRange(t *testing.T) {
 	}
 }
 
-// Both channels hold a message at the SAME ts. That collision is the
+// Both rooms hold a message at the SAME ts. That collision is the
 // whole point of the fixture and must not be "simplified" away to
 // distinct timestamps: `messages` has the composite primary key
-// (ts, channel_id), so ts alone identifies nothing, and Matrix ts values
-// do collide across channels. With distinct ts values a channel-blind
+// (ts, room_id), so ts alone identifies nothing, and Matrix ts values
+// do collide across rooms. With distinct ts values a room-blind
 // query still returns the right rows by accident and the filter goes
 // untested.
 //
 // Only C2's copy is stamped. If MessageVersions dropped its
-// channel_id predicate it would hand C2's version back to a caller
+// room_id predicate it would hand C2's version back to a caller
 // asking about C1 — we would then assert in cached_latest_updates that
 // we hold a version of a C1 message we have never seen, and Matrix would
 // answer `unchanged_messages`. The symptom is a *missing* message, not
 // a stale one.
-func TestMessageVersions_ScopedToChannel(t *testing.T) {
+func TestMessageVersions_ScopedToRoom(t *testing.T) {
 	db := openVersionsTestDB(t)
 	const collidingTS = "1700000001.000100"
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "here")
-	seedChannel(t, db, "T1", "C2", "elsewhere")
+	seedRoom(t, db, "T1", "C1", "here")
+	seedRoom(t, db, "T1", "C2", "elsewhere")
 	seedMessage(t, db, "T1", "C1", collidingTS, "mine")
 	seedMessage(t, db, "T1", "C2", collidingTS, "theirs")
 	if err := db.SetMessageVersion("C2", collidingTS, sampleMessageVersion); err != nil {
@@ -347,19 +347,19 @@ func TestMessageVersions_ScopedToChannel(t *testing.T) {
 }
 
 // The write side of the same collision. SetMessageVersion takes a
-// channelID and must use it: `UPDATE messages SET version = ? WHERE
+// roomID and must use it: `UPDATE messages SET version = ? WHERE
 // ts = ?` compiles, passes any fixture with distinct timestamps, and
-// stamps every channel's message that happens to share the ts.
+// stamps every room's message that happens to share the ts.
 //
-// Here C1 is stamped and C2 must stay unstamped. A channel-blind
+// Here C1 is stamped and C2 must stay unstamped. A room-blind
 // UPDATE writes C1's version onto C2's row, and MessageVersions would
 // then vouch for a C2 message we never fetched.
-func TestSetMessageVersion_ScopedToChannel(t *testing.T) {
+func TestSetMessageVersion_ScopedToRoom(t *testing.T) {
 	db := openVersionsTestDB(t)
 	const collidingTS = "1700000001.000100"
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "here")
-	seedChannel(t, db, "T1", "C2", "elsewhere")
+	seedRoom(t, db, "T1", "C1", "here")
+	seedRoom(t, db, "T1", "C2", "elsewhere")
 	seedMessage(t, db, "T1", "C1", collidingTS, "mine")
 	seedMessage(t, db, "T1", "C2", collidingTS, "theirs")
 
@@ -386,46 +386,46 @@ func TestSetMessageVersion_ScopedToChannel(t *testing.T) {
 	}
 }
 
-// UpsertChannel's ON CONFLICT clause deliberately does not list
+// UpsertRoom's ON CONFLICT clause deliberately does not list
 // `version`, so a routine re-upsert (any ordinary cache write) must
 // leave a stamped version alone.
 //
-// If this test ever fails, mtx will report version 0 for every channel
+// If this test ever fails, mtx will report version 0 for every room
 // forever, Matrix will return every record in full on every boot, and we
 // will have silently reintroduced the enumeration behaviour that gets
 // Grid users signed out. It is not a style test.
-func TestChannelVersion_SurvivesReUpsert(t *testing.T) {
+func TestRoomVersion_SurvivesReUpsert(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "original")
+	seedRoom(t, db, "T1", "C1", "original")
 
-	if err := db.SetChannelVersion("C1", sampleChannelVersion); err != nil {
-		t.Fatalf("SetChannelVersion: %v", err)
+	if err := db.SetRoomVersion("C1", sampleRoomVersion); err != nil {
+		t.Fatalf("SetRoomVersion: %v", err)
 	}
 
 	// A routine cache write: same row, changed fields.
-	seedChannel(t, db, "T1", "C1", "renamed")
+	seedRoom(t, db, "T1", "C1", "renamed")
 
 	// Guard against a vacuous pass: prove the upsert really wrote.
-	ch, err := db.GetChannel("C1")
+	ch, err := db.GetRoom("C1")
 	if err != nil {
-		t.Fatalf("GetChannel: %v", err)
+		t.Fatalf("GetRoom: %v", err)
 	}
 	if ch.Name != "renamed" {
 		t.Fatalf("re-upsert did not take effect: name = %q, want renamed", ch.Name)
 	}
 
-	got, err := db.ChannelVersions("T1")
+	got, err := db.RoomVersions("T1")
 	if err != nil {
-		t.Fatalf("ChannelVersions: %v", err)
+		t.Fatalf("RoomVersions: %v", err)
 	}
-	if got["C1"] != sampleChannelVersion {
-		t.Errorf("version after re-upsert = %d; want %d (UpsertChannel must not reset version)",
-			got["C1"], sampleChannelVersion)
+	if got["C1"] != sampleRoomVersion {
+		t.Errorf("version after re-upsert = %d; want %d (UpsertRoom must not reset version)",
+			got["C1"], sampleRoomVersion)
 	}
 }
 
-// Same hazard as TestChannelVersion_SurvivesReUpsert, for users:
+// Same hazard as TestRoomVersion_SurvivesReUpsert, for users:
 // UpsertUser must not clobber a stamped version, or every user comes
 // back fully hydrated on every boot.
 func TestUserVersion_SurvivesReUpsert(t *testing.T) {
@@ -457,14 +457,14 @@ func TestUserVersion_SurvivesReUpsert(t *testing.T) {
 	}
 }
 
-// Same hazard as TestChannelVersion_SurvivesReUpsert, for messages. A
+// Same hazard as TestRoomVersion_SurvivesReUpsert, for messages. A
 // message is re-upserted on every edit and on every overlapping history
 // fetch, so clobbering here would blank versions constantly and make
 // cached_latest_updates permanently empty.
 func TestMessageVersion_SurvivesReUpsert(t *testing.T) {
 	db := openVersionsTestDB(t)
 	seedWorkspace(t, db, "T1")
-	seedChannel(t, db, "T1", "C1", "general")
+	seedRoom(t, db, "T1", "C1", "general")
 	seedMessage(t, db, "T1", "C1", "1700000001.000100", "original")
 
 	if err := db.SetMessageVersion("C1", "1700000001.000100", sampleMessageVersion); err != nil {

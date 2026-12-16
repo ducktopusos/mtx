@@ -16,7 +16,7 @@ import (
 // messages its commands produced.
 func arrive(t *testing.T, a *App, msg messages.MessageItem) []tea.Msg {
 	t.Helper()
-	_, cmd := a.Update(NewMessageMsg{ChannelID: "C1", Message: msg})
+	_, cmd := a.Update(NewMessageMsg{RoomID: "C1", Message: msg})
 	return drainBatch(cmd)
 }
 
@@ -94,9 +94,9 @@ func TestEmptyComposerModalShortcutKeepsDialogWaiting(t *testing.T) {
 	arrive(t, a, mentionEphemeral(ephTS))
 
 	pressKey(t, a, keyMod('u', tea.ModCtrl))
-	pressKey(t, a, keyMod('p', tea.ModCtrl)) // channel finder
-	if a.mode != ModeChannelFinder {
-		t.Fatalf("mode = %v, want the channel finder on top", a.mode)
+	pressKey(t, a, keyMod('p', tea.ModCtrl)) // room finder
+	if a.mode != ModeRoomFinder {
+		t.Fatalf("mode = %v, want the room finder on top", a.mode)
 	}
 	pressKey(t, a, keyCode(tea.KeyEscape))
 	if !dialogShows(a, "[2] Dismiss") {
@@ -162,10 +162,10 @@ func drainWorstOrder(cmd tea.Cmd) []tea.Msg {
 	return out
 }
 
-// A waiting dialog belongs to a channel message. Ctrl+A from an empty
-// composer swaps the channel for the Activity view, so the dialog must
+// A waiting dialog belongs to a room message. Ctrl+A from an empty
+// composer swaps the room for the Activity view, so the dialog must
 // not open over it.
-func TestEmptyComposerActivityShortcutDropsChannelDialog(t *testing.T) {
+func TestEmptyComposerActivityShortcutDropsRoomDialog(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.SetStayInInsertAfterSend(true)
 	a.SetMode(ModeInsert)
@@ -178,7 +178,7 @@ func TestEmptyComposerActivityShortcutDropsChannelDialog(t *testing.T) {
 		t.Fatalf("view = %v, want the Activity view", a.view)
 	}
 	if a.confirmPrompt.IsVisible() || a.mode == ModeConfirm {
-		t.Errorf("mode = %v; the channel's dialog opened over the Activity view", a.mode)
+		t.Errorf("mode = %v; the room's dialog opened over the Activity view", a.mode)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestQueueSkipsMessageNoLongerShown(t *testing.T) {
 func TestDeleteClosesItsDialog(t *testing.T) {
 	a, calls := actionApp(t, nil)
 	arrive(t, a, mentionEphemeral(ephTS))
-	_, _ = a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: ephTS})
+	_, _ = a.Update(WSMessageDeletedMsg{RoomID: "C1", TS: ephTS})
 	if a.confirmPrompt.IsVisible() || a.mode != ModeNormal {
 		t.Fatal("deleting the message should close its dialog")
 	}
@@ -279,7 +279,7 @@ func TestDeleteDropsQueuedMessage(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.openQuitConfirm()
 	arrive(t, a, mentionEphemeral(ephTS))
-	_, _ = a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: ephTS})
+	_, _ = a.Update(WSMessageDeletedMsg{RoomID: "C1", TS: ephTS})
 	pressKey(t, a, keyPress('n'))
 	if a.confirmPrompt.IsVisible() {
 		t.Error("a deleted message must not open once the quit prompt closes")
@@ -289,7 +289,7 @@ func TestDeleteDropsQueuedMessage(t *testing.T) {
 func TestDeleteOfOtherMessageLeavesQuitPrompt(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.openQuitConfirm()
-	_, _ = a.Update(WSMessageDeletedMsg{ChannelID: "C1", TS: "9.000000"})
+	_, _ = a.Update(WSMessageDeletedMsg{RoomID: "C1", TS: "9.000000"})
 	if !dialogShows(a, "Quit mtx?") {
 		t.Error("an unrelated delete must not close the quit prompt")
 	}
@@ -400,7 +400,7 @@ func TestToastRecordDroppedWhenMessageGone(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.SetMode(ModeCommand)
 	arrive(t, a, mentionEphemeral(ephTS))
-	ref := actionPromptRef{channelID: "C1", ts: ephTS}
+	ref := actionPromptRef{roomID: "C1", ts: ephTS}
 	if !a.promptToasted[ref.key()] {
 		t.Fatal("setup: the waiting toast should be recorded")
 	}
@@ -422,7 +422,7 @@ func TestWorkspaceSwitchDropsDialogAndQueue(t *testing.T) {
 	if !dialogShows(a, "[2] Dismiss") || len(a.actionQueue) != 1 {
 		t.Fatalf("setup: dialog up with one queued, got visible=%v queue=%d", a.confirmPrompt.IsVisible(), len(a.actionQueue))
 	}
-	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Channels: nil})
+	_, _ = a.Update(WorkspaceSwitchedMsg{TeamID: "T2", TeamName: "Other", Rooms: nil})
 	if a.confirmPrompt.IsVisible() || a.mode != ModeNormal {
 		t.Errorf("visible=%v mode=%v: the dialog should close", a.confirmPrompt.IsVisible(), a.mode)
 	}
@@ -450,19 +450,19 @@ func TestDialogOpensWhenHelpCloses(t *testing.T) {
 	}
 }
 
-// In the Activity and Threads views the channel pane is hidden though
-// activeChannelID is kept: an ephemeral for that channel opens nothing, and
+// In the Activity and Threads views the room pane is hidden though
+// activeRoomID is kept: an ephemeral for that room opens nothing, and
 // b finds nothing.
-func TestEphemeralForChannelHiddenBehindViewOpensNothing(t *testing.T) {
+func TestEphemeralForRoomHiddenBehindViewOpensNothing(t *testing.T) {
 	for name, view := range map[string]View{"activity": ViewActivity, "threads": ViewThreads} {
 		t.Run(name, func(t *testing.T) {
 			a, _ := actionApp(t, nil)
 			a.view = view
 			if got := toastText(arrive(t, a, mentionEphemeral(ephTS))); got != "" {
-				t.Errorf("toast = %q; a hidden channel's ephemeral must not announce itself", got)
+				t.Errorf("toast = %q; a hidden room's ephemeral must not announce itself", got)
 			}
 			if a.confirmPrompt.IsVisible() || a.mode == ModeConfirm {
-				t.Error("no dialog for a channel the user cannot see")
+				t.Error("no dialog for a room the user cannot see")
 			}
 			if len(a.actionQueue) != 0 {
 				t.Errorf("queue = %v, want empty", a.actionQueue)
@@ -490,12 +490,12 @@ func TestActionDialogFitsShortTerminal(t *testing.T) {
 	}
 }
 
-// An ephemeral that arrives while the channel finder is open belongs to the
-// channel being left. Picking another channel must not open its dialog over
+// An ephemeral that arrives while the room finder is open belongs to the
+// room being left. Picking another room must not open its dialog over
 // the new conversation.
-func TestEphemeralQueuedBehindFinderDoesNotOpenAfterChannelSwitch(t *testing.T) {
-	opts := append(channelFinderOpts(), withSize(120, 40), withActiveChannel("C1"),
-		withMessages(), withMode(ModeChannelFinder))
+func TestEphemeralQueuedBehindFinderDoesNotOpenAfterRoomSwitch(t *testing.T) {
+	opts := append(roomFinderOpts(), withSize(120, 40), withActiveRoom("C1"),
+		withMessages(), withMode(ModeRoomFinder))
 	a := newTestApp(t, opts...)
 	assertFinderOpen(t, a)
 
@@ -506,29 +506,29 @@ func TestEphemeralQueuedBehindFinderDoesNotOpenAfterChannelSwitch(t *testing.T) 
 		t.Fatalf("queue = %d, want 1", len(a.actionQueue))
 	}
 
-	a.channelFinder.HandleKey("down") // general
-	a.channelFinder.HandleKey("down") // random
+	a.roomFinder.HandleKey("down") // general
+	a.roomFinder.HandleKey("down") // random
 	pressKey(t, a, keyCode(tea.KeyEnter))
 
-	if a.activeChannelID != "C2" {
-		t.Fatalf("activeChannelID = %q, want C2", a.activeChannelID)
+	if a.activeRoomID != "C2" {
+		t.Fatalf("activeRoomID = %q, want C2", a.activeRoomID)
 	}
 	if a.mode == ModeConfirm || a.confirmPrompt.IsVisible() {
-		t.Errorf("mode = %v; the old channel's dialog must not open over C2", a.mode)
+		t.Errorf("mode = %v; the old room's dialog must not open over C2", a.mode)
 	}
 	if len(a.actionQueue) != 0 {
 		t.Errorf("queue = %v, want empty", a.actionQueue)
 	}
 }
 
-// A dialog never outlives its message being on screen: switching channel
+// A dialog never outlives its message being on screen: switching room
 // closes it.
-func TestChannelSwitchClosesOpenActionDialog(t *testing.T) {
+func TestRoomSwitchClosesOpenActionDialog(t *testing.T) {
 	a, _ := actionApp(t, nil, mentionEphemeral(ephTS))
-	if !a.openActionPrompt(actionPromptRef{channelID: "C1", ts: ephTS}) {
+	if !a.openActionPrompt(actionPromptRef{roomID: "C1", ts: ephTS}) {
 		t.Fatal("openActionPrompt = false")
 	}
-	_, cmd := a.Update(ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
+	_, cmd := a.Update(RoomSelectedMsg{ID: "C2", Name: "random", Type: "room"})
 	drainBatch(cmd)
 
 	if a.confirmPrompt.IsVisible() || a.mode == ModeConfirm {
@@ -540,9 +540,9 @@ func TestChannelSwitchClosesOpenActionDialog(t *testing.T) {
 }
 
 // A dialog that opened over the thread composer must not hand insert mode
-// back to it once a channel switch has closed the thread: the channel
+// back to it once a room switch has closed the thread: the room
 // composer, the one on screen, takes the keys.
-func TestDialogCloseAfterThreadClosedFocusesChannelComposer(t *testing.T) {
+func TestDialogCloseAfterThreadClosedFocusesRoomComposer(t *testing.T) {
 	a, _ := actionApp(t, nil)
 	a.SetStayInInsertAfterSend(true)
 	a.SetMode(ModeInsert)
@@ -556,15 +556,15 @@ func TestDialogCloseAfterThreadClosedFocusesChannelComposer(t *testing.T) {
 		t.Fatalf("precondition: the dialog should open over the thread composer; mode %v", a.mode)
 	}
 
-	a.Update(ChannelSelectedMsg{ID: "C2", Name: "random", Type: "channel"})
+	a.Update(RoomSelectedMsg{ID: "C2", Name: "random", Type: "room"})
 	if a.threadVisible {
-		t.Fatal("precondition: the channel switch should close the thread")
+		t.Fatal("precondition: the room switch should close the thread")
 	}
 	if a.confirmPrompt.IsVisible() {
 		pressKey(t, a, keyCode(tea.KeyEscape))
 	}
 	a.Update(keyPress('y'))
 	if a.mode != ModeInsert || a.compose.Value() != "y" {
-		t.Errorf("mode = %v, compose = %q, thread compose = %q; want the typed y in the channel composer", a.mode, a.compose.Value(), a.threadCompose.Value())
+		t.Errorf("mode = %v, compose = %q, thread compose = %q; want the typed y in the room composer", a.mode, a.compose.Value(), a.threadCompose.Value())
 	}
 }

@@ -19,9 +19,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"mtx/internal/bubbles/channelpicker"
 	"mtx/internal/bubbles/confirmprompt"
 	"mtx/internal/bubbles/linkpicker"
+	"mtx/internal/bubbles/roompicker"
 	"mtx/internal/core"
 	"mtx/internal/debuglog"
 	"mtx/internal/emoji"
@@ -29,7 +29,6 @@ import (
 	imgpkg "mtx/internal/image"
 	"mtx/internal/ui/activityview"
 	"mtx/internal/ui/appview"
-	"mtx/internal/ui/channelfinder"
 	"mtx/internal/ui/compose"
 	"mtx/internal/ui/draftlist"
 	"mtx/internal/ui/draftsview"
@@ -43,6 +42,7 @@ import (
 	"mtx/internal/ui/presencemenu"
 	"mtx/internal/ui/reactionpicker"
 	"mtx/internal/ui/reactionsview"
+	"mtx/internal/ui/roomfinder"
 	"mtx/internal/ui/searchresults"
 	"mtx/internal/ui/sidebar"
 	"mtx/internal/ui/statusbar"
@@ -68,12 +68,12 @@ const (
 )
 
 // View identifies which "page" the message pane is displaying. The default
-// is ViewChannels (a channel's message history); ViewThreads swaps the
+// is ViewRooms (a room's message history); ViewThreads swaps the
 // pane's contents for the involved-threads list.
 type View int
 
 const (
-	ViewChannels View = iota
+	ViewRooms View = iota
 	ViewThreads
 	// ViewDrafts swaps the pane's contents for the workspace's drafts.
 	ViewDrafts
@@ -84,7 +84,7 @@ const (
 
 const (
 	// cacheFreshThreshold: cache rendered as-is, no network fetch, no
-	// syncing indicator. Channel was visited or WS-updated within this
+	// syncing indicator. Room was visited or WS-updated within this
 	// window so the SQLite snapshot is provably recent.
 	cacheFreshThreshold = 30 * time.Second
 )
@@ -95,12 +95,12 @@ const (
 // finally lands on.
 const openThreadDebounceDelay = 200 * time.Millisecond
 
-// channelSearchDebounceDelay is how long the channel finder waits for
+// roomSearchDebounceDelay is how long the room finder waits for
 // typing to stop before asking the server. ~300 ms is the figure the
 // Phase 2b design fixed on from the captures, where a four-second
-// typing session produced two channels/search requests — about one per
+// typing session produced two rooms/search requests — about one per
 // pause, never one per keystroke.
-const channelSearchDebounceDelay = 300 * time.Millisecond
+const roomSearchDebounceDelay = 300 * time.Millisecond
 
 // defaultMarkFlushDebounce is the App.markFlushDebounce NewApp starts
 // with, and the fallback scheduleMarkFlush uses for a zero field.
@@ -109,7 +109,7 @@ const channelSearchDebounceDelay = 300 * time.Millisecond
 // roughly 50 requests a minute. This interval is the ceiling on how
 // often the flush spends one: 60/5 = 12 a minute, with room left for
 // the entry marks and mark-unread presses that call it on other paths. One second, the value this started at, put a
-// channel receiving about a message a second at ~60 a minute — over
+// room receiving about a message a second at ~60 a minute — over
 // the tier, and an over-tier mark is dropped rather than retried (see
 // flushPendingMarks), which is the cross-client divergence the
 // auto-marking exists to prevent.
@@ -133,7 +133,7 @@ type App struct {
 	messagepane      *messages.Model
 	compose          compose.Model
 	statusbar        statusbar.Model
-	channelFinder    channelfinder.Model
+	roomFinder       roomfinder.Model
 	pendingForward   *forwardSource
 	forwardStandIns  []string // TSes of forward stand-ins awaiting their real echo; capped
 	searchResults    searchresults.Model
@@ -148,9 +148,9 @@ type App struct {
 	draftsView       draftsview.Model
 	activityView     activityview.Model
 	// appHome is the Home tab of the app DM on screen, shown in place of
-	// the conversation it was fetched for, so a result for a channel the
+	// the conversation it was fetched for, so a result for a room the
 	// user has left is dropped.
-	// when it arrives. Set by the fetch a channel switch starts, so a
+	// when it arrives. Set by the fetch a room switch starts, so a
 	// refetch after a button press never pulls the user back from the
 	// Messages tab they chose.
 	// button, the feedback the web client gets from the app's own
@@ -249,24 +249,24 @@ type App struct {
 	renderCache *panelRenderCache
 
 	// Current context
-	activeChannelID string
-	activeTeamID    string // workspace whose data is currently loaded into the side panels
+	activeRoomID string
+	activeTeamID string // workspace whose data is currently loaded into the side panels
 
-	// composeDisabled is true while the active channel cannot be sent
+	// composeDisabled is true while the active room cannot be sent
 	// to: a MessagingCapability probe said so, or a send there was
-	// refused as read-only. Recomputed on every channel switch.
+	// refused as read-only. Recomputed on every room switch.
 	composeDisabled bool
 
-	// readOnlyChannels holds channels a send was refused in with
+	// readOnlyRooms holds rooms a send was refused in with
 	// restricted_action_read_only*. Session-lifetime, touched only on
 	// the Update goroutine (never captured by a tea.Cmd).
-	readOnlyChannels map[string]bool
+	readOnlyRooms map[string]bool
 
-	// unsendableChannels holds the latest MessagingCapability probe
-	// verdict per channel (true = the app DM cannot be messaged), so a
+	// unsendableRooms holds the latest MessagingCapability probe
+	// verdict per room (true = the app DM cannot be messaged), so a
 	// thread reply is refused there too. Touched only on the Update
 	// goroutine.
-	unsendableChannels map[string]bool
+	unsendableRooms map[string]bool
 
 	// windowTitle is the cached terminal-window-title string, recomputed
 	// by notifyReadStateChanged on every read-state mutation and read by
@@ -275,11 +275,11 @@ type App struct {
 	// See docs/superpowers/specs/2026-05-21-tab-title-unread-indicator-design.md.
 	windowTitle string
 	// Callbacks
-	// channels is the App's ChannelService collaborator (Matrix
-	// channels API + local cache + session bookkeeping). See
+	// rooms is the App's RoomService collaborator (Matrix
+	// rooms API + local cache + session bookkeeping). See
 	// internal/ui/services.go. Defaulted to a no-op adapter in
 	// NewApp so call sites can dispatch without nil-checks.
-	channels core.ChannelService
+	rooms core.RoomService
 	// messages is the App's MessageService collaborator (send / edit /
 	// delete / mark-unread / permalink). See internal/ui/services.go.
 	// Defaulted to a no-op adapter in NewApp so call sites can dispatch
@@ -317,7 +317,7 @@ type App struct {
 	clipboardWrite clipboardWriter
 
 	// threads is the App's ThreadService collaborator (fetch / mark /
-	// reply / list-fetch + parent-channel last-read lookup for the
+	// reply / list-fetch + parent-room last-read lookup for the
 	// unread boundary). See internal/ui/services.go. Defaulted to a
 	// no-op adapter in NewApp so call sites can dispatch without
 	// nil-checks.
@@ -334,13 +334,13 @@ type App struct {
 	// only.
 	activityReads map[string]*activityRead
 
-	// starSnapshots holds the sidebar row state (starred flag and
+	// favouriteSnapshots holds the sidebar row state (favourite flag and
 	// section) from BEFORE a star request's optimistic move, keyed by
-	// channel; starSeqs is the per-channel request number the reply
+	// room; favouriteSeqs is the per-room request number the reply
 	// must match to still apply (a stale reply was superseded by a
 	// newer request). Update goroutine only.
-	starSnapshots map[string]starSnapshot
-	starSeqs      map[string]int
+	favouriteSnapshots map[string]favouriteSnapshot
+	favouriteSeqs      map[string]int
 
 	// activityBadgeTotals holds each workspace's total unread activity
 	// (from client.counts at boot and badge_counts_updated events
@@ -401,9 +401,9 @@ type App struct {
 	// A blur is as much proof that reporting works as a focus is.
 	focusEverReported bool
 
-	// pendingChannelMark / pendingThreadMark stage a read-cursor
+	// pendingRoomMark / pendingThreadMark stage a read-cursor
 	// advance for a message that arrived in what is currently on
-	// screen — the selected channel, or the open thread panel —
+	// screen — the selected room, or the open thread panel —
 	// whether or not the user is looking at it. Staging is not
 	// focus-gated; only the flush is, so a slot staged while blurred
 	// waits for the next FocusMsg. A slot staged while FOCUSED waits
@@ -413,14 +413,14 @@ type App struct {
 	//
 	// Single-slot and newest-wins: a burst coalesces into one request,
 	// and a slot can never issue a ts older than one it already holds
-	// FOR THE SAME TARGET. Switching target (another channel, another
+	// FOR THE SAME TARGET. Switching target (another room, another
 	// thread) replaces the slot outright, so a staged advance the
 	// flush has not yet issued is dropped. Accepted: that advance is
 	// reconciled by the target's next entry mark or by reconnect sync.
-	pendingChannelMark pendingChannelMarkState
-	pendingThreadMark  pendingThreadMarkState
+	pendingRoomMark   pendingRoomMarkState
+	pendingThreadMark pendingThreadMarkState
 
-	// selfMarks and selfThreadMarks record the channel and thread marks
+	// selfMarks and selfThreadMarks record the room and thread marks
 	// mtx issued itself so their Matrix-broadcast echoes can be told
 	// apart from a mark made in another client. Two sets rather than
 	// one so a burst on either side cannot evict the other's records.
@@ -443,17 +443,17 @@ type App struct {
 	markFlushDebounce time.Duration
 
 	// fetchingOlder tracks in-flight older-history backfills per
-	// channel ID (Phase 3: a global bool would let one window's
-	// backfill block another channel's, and a fetch completing for
-	// a no-longer-viewed channel must still clear its own flag).
+	// room ID (Phase 3: a global bool would let one window's
+	// backfill block another room's, and a fetch completing for
+	// a no-longer-viewed room must still clear its own flag).
 	fetchingOlder map[string]bool
 
-	// channelFetchInFlight names the channel whose MessagesLoadedMsg
-	// is still expected after a channel switch fired a fetch (cache
-	// tiers 2 and 3). An in-place jump into that channel must not
+	// roomFetchInFlight names the room whose MessagesLoadedMsg
+	// is still expected after a room switch fired a fetch (cache
+	// tiers 2 and 3). An in-place jump into that room must not
 	// complete authoritatively against the cached buffer: the load
 	// replaces it and would reset the selection to the newest message.
-	channelFetchInFlight string
+	roomFetchInFlight string
 
 	// Cached user-id -> display-name map (mirror of what SetUserNames
 	// last received). Used by openSelectedThreadCmd to populate the
@@ -476,7 +476,7 @@ type App struct {
 	imageCtx         imgrender.ImageContext
 	emojiCtx         messages.EmojiContext
 	emojiCustoms     map[string]string
-	channelNames     map[string]string // UI-owned mention names, independent of sidebar membership
+	roomNames        map[string]string // UI-owned mention names, independent of sidebar membership
 	userGroups       map[string]string
 	selfGroups       map[string]bool // usergroups the current user is in
 
@@ -484,7 +484,7 @@ type App struct {
 	// commit (version.Short). Set once at startup by main.
 	buildInfo string
 
-	// externalUsers tracks which user IDs are Matrix Connect / shared-channel
+	// externalUsers tracks which user IDs are Matrix Connect / shared-room
 	// guests. Populated by main.go via SetExternalUsers as users are
 	// resolved. Read by SetUserNames when building the mention-picker User
 	// slice so IsExternal is set on each entry.
@@ -501,18 +501,18 @@ type App struct {
 	// hideDeactivatedUsers is general.hide_deactivated_users. With it off
 	// the set is kept but no surface is filtered by it.
 	hideDeactivatedUsers bool
-	// channelPickItems is the last channel list SetChannels saw, so the
+	// roomPickItems is the last room list SetRooms saw, so the
 	// "#" autocomplete can be rebuilt when the deactivated set changes.
-	channelPickItems []sidebar.ChannelItem
-	// Last (channelID, threadTS) auto-opened from the threads view.
+	roomPickItems []sidebar.RoomItem
+	// Last (roomID, threadTS) auto-opened from the threads view.
 	// openSelectedThreadCmd compares against these to dedup repeat calls
 	// (j/k keystrokes and ThreadsListLoadedMsg refreshes both fire
 	// openSelectedThreadCmd; without dedup we'd hammer the Matrix API and
 	// clobber the right thread panel mid-read). Cleared whenever the
-	// user leaves the threads view (ChannelSelectedMsg, CloseThread,
+	// user leaves the threads view (RoomSelectedMsg, CloseThread,
 	// workspace switch).
-	lastOpenedChannelID string
-	lastOpenedThreadTS  string
+	lastOpenedRoomID   string
+	lastOpenedThreadTS string
 
 	// pendingThreadFetchGen is bumped by every debounced openSelectedThreadCmd
 	// call (j/k path). The threadFetchDebounceMsg handler only runs the network
@@ -522,21 +522,21 @@ type App struct {
 	// would needlessly invalidate any in-flight debounced fetch about to land.
 	pendingThreadFetchGen uint64
 
-	// pendingChannelSearchGen is bumped by every channel-finder
+	// pendingRoomSearchGen is bumped by every room-finder
 	// keystroke that changes the query, including the one that empties
-	// it. channelSearchDebounceMsg runs the search only when its gen
+	// it. roomSearchDebounceMsg runs the search only when its gen
 	// still matches, so a burst of keystrokes issues one request for
 	// the query the user stopped on — and deleting back to empty
 	// cancels the request that was about to go out.
-	pendingChannelSearchGen uint64
+	pendingRoomSearchGen uint64
 
-	// channelSearchDebounce is the finder's debounce window. A field
+	// roomSearchDebounce is the finder's debounce window. A field
 	// rather than the constant so tests can collapse it.
-	channelSearchDebounce time.Duration
+	roomSearchDebounce time.Duration
 
 	// emojiInvalidatePending guards against scheduling multiple tick
 	// callbacks when many EmojiImageReadyMsg arrive in rapid succession
-	// (e.g., a fresh channel with 50+ cold-cache emoji whose fetches all
+	// (e.g., a fresh room with 50+ cold-cache emoji whose fetches all
 	// complete in a burst). Coalesces every arrival within the debounce
 	// window into a single cache invalidation when the emojiInvalidateMsg
 	// tick fires. emojiInvalidateURLs is the set of URLs in that window;
@@ -559,11 +559,11 @@ type App struct {
 	reactionsView  *reactionsview.Model
 	confirmPrompt  confirmprompt.Model
 	// confirmPromptSeq numbers each opening of confirmPrompt, so a late
-	// ChannelInfoLoadedMsg cannot overwrite a different prompt.
+	// RoomInfoLoadedMsg cannot overwrite a different prompt.
 	confirmPromptSeq uint64
-	// channelInfoSeq is the confirmPromptSeq the channel info prompt was
+	// roomInfoSeq is the confirmPromptSeq the room info prompt was
 	// opened at, so a workspace switch can tell it is the prompt showing.
-	channelInfoSeq uint64
+	roomInfoSeq uint64
 	// shownPrompt is the ephemeral message whose buttons the confirm
 	// prompt is showing; nil when it shows anything else, or nothing.
 	shownPrompt *actionPromptRef
@@ -593,7 +593,7 @@ type App struct {
 	actionQueue   []actionPromptRef
 	promptToasted map[string]bool
 	// previewRemovals holds the link-preview removals in flight, by
-	// channel and ts (see remove_preview.go). Written on the Update
+	// room and ts (see remove_preview.go). Written on the Update
 	// goroutine only. Each removal's seq comes from previewRemovalSeq,
 	// which never resets.
 	previewRemovals   map[string]previewRemoval
@@ -639,7 +639,7 @@ type App struct {
 	// newMessageCancelled is set to true when the user Escs the
 	// modal while a submit is in flight. A subsequent
 	// NewMessageOpenedMsg with the matching RequestID is dropped
-	// rather than switching channels behind the user's back.
+	// rather than switching rooms behind the user's back.
 	newMessageCancelled bool
 	// newMessagePrefill is what /msg asked of the in-flight open: the
 	// text to offer as the opened conversation's draft and where /msg
@@ -650,15 +650,15 @@ type App struct {
 	// Workspace switching
 	workspaceSvc   core.WorkspaceService
 	workspaceItems []workspace.WorkspaceItem // cached for lookup
-	// lastChannelByTeam remembers the active channel ID per workspace so
-	// that switching back to a workspace returns to the same channel the
+	// lastRoomByTeam remembers the active room ID per workspace so
+	// that switching back to a workspace returns to the same room the
 	// user was last viewing there. Saved at the start of every workspace
 	// switch (the workspace being left), consulted when applying the
 	// switch (the workspace being entered). Falls back to the
-	// workspace's default_channel, then to the first channel in the
-	// sidebar, when there is no saved entry or the saved channel is no
+	// workspace's default_room, then to the first room in the
+	// sidebar, when there is no saved entry or the saved room is no
 	// longer in the list.
-	lastChannelByTeam map[string]string
+	lastRoomByTeam map[string]string
 
 	// workspaceDomains maps teamID -> auth.test's matrix.com subdomain.
 	// permalinkDomains adds configured aliases for Enterprise Grid archive
@@ -668,8 +668,8 @@ type App struct {
 	permalinkDomains map[string][]string
 
 	// pendingLinkNav tracks an in-flight permalink navigation: the
-	// channel was (or is being) opened and the message-select /
-	// thread-open completes when that channel's messages land. See
+	// room was (or is being) opened and the message-select /
+	// thread-open completes when that room's messages land. See
 	// reducer_links.go. Every in-app jump (permalinks, marks, history
 	// walks) records its target here via applyLocation.
 	pendingLinkNav *pendingLinkNav
@@ -719,10 +719,10 @@ type App struct {
 	// see SetClickOpensThread. On by default.
 	clickOpensThread bool
 
-	// search is the active in-channel search (nil = none).
+	// search is the active in-room search (nil = none).
 	// searchInput is the prompt buffer while in ModeSearch.
 	// searchGen is a monotonic generation counter: bumped on every
-	// dispatch and clear, echoed through ChannelSearchResultsMsg.Gen
+	// dispatch and clear, echoed through RoomSearchResultsMsg.Gen
 	// so stale in-flight results are dropped (see reducer_search.go).
 	search      *activeSearch
 	searchInput string
@@ -743,8 +743,8 @@ type App struct {
 	// sidebarResizeFrom is the width a drag started at, 0 when none is on.
 	sidebarMouseResize bool
 	sidebarResizeFrom  int
-	// sortChannels is [sidebar] sort_channels (see applyChannelSort).
-	sortChannels string
+	// sortRooms is [sidebar] sort_rooms (see applyRoomSort).
+	sortRooms string
 
 	// settings persists the theme choice and sidebar width. Nil until wired.
 	settings core.SettingsService
@@ -779,7 +779,7 @@ type App struct {
 	presenceSvc core.PresenceService
 
 	// typing owns both inbound typing-indicator state (other users
-	// typing in channels) and outbound typing-send throttle. See
+	// typing in rooms) and outbound typing-send throttle. See
 	// internal/ui/typing.go.
 	typing    *typingTracker
 	typingOut *typingBroadcaster
@@ -792,7 +792,7 @@ type App struct {
 	// selfSend tracks mtx-originated message sends so WS echoes can
 	// be suppressed (preventing the visible flicker between Matrix's
 	// normalised echo text and the optimistic instant-display text).
-	// See internal/ui/selfsend.go. Used for both channel-level
+	// See internal/ui/selfsend.go. Used for both room-level
 	// in-flight suppression (before chat.postMessage's response
 	// returns) and TS-level exact-match suppression (after).
 	selfSend *selfSendDedup
@@ -813,7 +813,7 @@ type App struct {
 
 	// spinnerFrame is the global tick counter for the loading spinner
 	// glyph. Shared by the bootstrap overlay and the messages pane's
-	// in-channel load spinner; advanced by SpinnerTickMsg.
+	// in-room load spinner; advanced by SpinnerTickMsg.
 	spinnerFrame int
 
 	// drag owns the mouse-drag selection FSM (set by MouseClickMsg,
@@ -832,7 +832,7 @@ type App struct {
 	imgProtocol imgpkg.Protocol
 
 	// preview owns the full-screen image preview overlay state
-	// (overlay + the channel/ts/attIdx triple that lets h/l/arrow
+	// (overlay + the room/ts/attIdx triple that lets h/l/arrow
 	// cycling locate sibling attachments). See internal/ui/imagepreview.go.
 	preview *imagePreviewController
 
@@ -849,7 +849,7 @@ type App struct {
 	// publication.
 	forceSixelRepaint bool
 
-	// sixelInitialClearScheduled is set when the first active channel
+	// sixelInitialClearScheduled is set when the first active room
 	// load schedules one delayed full redraw. The first layout can move
 	// avatars under already painted sixel pixels, leaving black blocks
 	// until something forces a repaint.
@@ -909,26 +909,26 @@ type App struct {
 	compact bool
 }
 
-// pendingChannelMarkState is App.pendingChannelMark's slot: the newest
-// channel read-cursor advance staged but not yet issued. A zero ts
+// pendingRoomMarkState is App.pendingRoomMark's slot: the newest
+// room read-cursor advance staged but not yet issued. A zero ts
 // means "nothing staged".
-type pendingChannelMarkState struct {
-	channelID string
-	ts        string
+type pendingRoomMarkState struct {
+	roomID string
+	ts     string
 }
 
 // pendingThreadMarkState is App.pendingThreadMark's slot: the newest
 // thread read-cursor advance staged but not yet issued. A zero ts
 // means "nothing staged".
 type pendingThreadMarkState struct {
-	channelID string
-	threadTS  string
-	ts        string
+	roomID   string
+	threadTS string
+	ts       string
 }
 
 // selfMarkLimit caps the number of DISTINCT keys ONE selfMarkDedup
-// holds (App keeps two: one for channel marks, one for thread marks).
-// mtx issues at most one mark per channel or thread entry and one per
+// holds (App keeps two: one for room marks, one for thread marks).
+// mtx issues at most one mark per room or thread entry and one per
 // markFlushDebounce, and each echo consumes its entry within a round
 // trip, so a live set is normally one or two. The cap only exists so a
 // session whose echoes never arrive — a WebSocket that dropped and
@@ -937,27 +937,27 @@ type pendingThreadMarkState struct {
 const selfMarkLimit = 64
 
 // selfMarkKey identifies one read mark mtx issued. threadTS is empty
-// for a channel mark (conversations.mark) and set for a thread mark
+// for a room mark (conversations.mark) and set for a thread mark
 // (subscriptions.thread.mark); ts is the cursor the mark carried, which
 // is what the matching echo reports back.
 type selfMarkKey struct {
-	channelID string
-	threadTS  string
-	ts        string
+	roomID   string
+	threadTS string
+	ts       string
 }
 
 // selfMarkDedup records the read marks mtx issued itself so the echo
-// helpers can tell mtx's own channel_marked / thread_marked echo from
+// helpers can tell mtx's own room_marked / thread_marked echo from
 // one raised by another Matrix client.
 //
 // Matrix broadcasts both events to every connected client including the
 // issuer, so each mark mtx sends comes back a round trip later as a
-// ChannelMarkedRemoteMsg or ThreadMarkedRemoteMsg carrying the ts mtx
+// RoomMarkedRemoteMsg or ThreadMarkedRemoteMsg carrying the ts mtx
 // just set. Applying that echo would drag the on-screen "── new ──"
 // divider to the newest message — deleting the user's place moments
 // after they looked at it. A mark from another client carries no such
 // record and still moves the divider, which is correct: it means the
-// user really did read the channel or thread elsewhere.
+// user really did read the room or thread elsewhere.
 //
 // Entries are counted, not merely present, and one echo consumes one
 // count: N issued marks at the same key suppress N echoes, and the next
@@ -966,18 +966,18 @@ type selfMarkKey struct {
 // Recording races the echo in one direction only: an echo that arrives
 // BEFORE its record is applied, not suppressed. Four of the five
 // recording sites record before the mark is issued and so cannot lose
-// that race: reduceChannelSelected's tier-1 entry mark, both legs of
+// that race: reduceRoomSelected's tier-1 entry mark, both legs of
 // flushPendingMarks, and reduceThreads' ThreadRepliesLoadedMsg
 // mark-on-open. What makes them safe is that each writes its record
 // before the tea.Cmd carrying the mark is handed to Bubble Tea — not a
 // shared service shape, because the two families differ. The thread
 // sites call ThreadService.Mark, which only BUILDS a tea.Cmd. The
-// channel sites call ChannelService.MarkRead, which returns a tea.Msg
+// room sites call RoomService.MarkRead, which returns a tea.Msg
 // and issues the mark itself; they wrap that call in a closure, and
 // the closure has not run yet. Either way nothing has reached Matrix
 // when the record lands.
 //
-// The one exposed site is MessagesLoadedMsg.MarkedTS: ChannelService's
+// The one exposed site is MessagesLoadedMsg.MarkedTS: RoomService's
 // fetcher issues that mark itself on a cmd goroutine and reports the ts
 // back afterwards, so its record cannot be written until the HTTP
 // response has already returned — and the WebSocket broadcast of the
@@ -990,8 +990,8 @@ type selfMarkKey struct {
 // dedup exists to suppress. The cost of recording early instead is that
 // a mark Matrix rejects leaves a record with no echo to consume it — as
 // does a mark issued in one workspace whose echo arrives after a switch
-// to another, since OnChannelMarked returns before dispatching
-// ChannelMarkedRemoteMsg when its workspace is not active. Both leak
+// to another, since OnRoomMarked returns before dispatching
+// RoomMarkedRemoteMsg when its workspace is not active. Both leak
 // the same way and cost the same: the record is evicted by
 // selfMarkLimit, and until then it can hold a landmark still, never
 // move one wrongly.
@@ -1008,11 +1008,11 @@ type selfMarkDedup struct {
 }
 
 // record notes that mtx has issued the mark k. A key missing the
-// channel or the cursor identifies nothing and is dropped: callers
+// room or the cursor identifies nothing and is dropped: callers
 // record unconditionally from paths that may not have issued a mark at
 // all (see MessagesLoadedMsg.MarkedTS).
 func (d *selfMarkDedup) record(k selfMarkKey) {
-	if k.channelID == "" || k.ts == "" {
+	if k.roomID == "" || k.ts == "" {
 		return
 	}
 	if d.counts == nil {
@@ -1053,83 +1053,83 @@ func (d *selfMarkDedup) consume(k selfMarkKey) bool {
 func (d *selfMarkDedup) len() int { return len(d.counts) }
 
 func NewApp() *App {
-	// The window tree starts as a single window with no channel; the
-	// first ChannelSelectedMsg apply records the channel on it.
-	wins, rootWin := wintree.New(wintree.Channel{})
+	// The window tree starts as a single window with no room; the
+	// first RoomSelectedMsg apply records the room on it.
+	wins, rootWin := wintree.New(wintree.Room{})
 	app := &App{
-		workspaceRail:         workspace.New(nil, 0),
-		sidebar:               sidebar.New(nil),
-		compose:               compose.New(""),
-		statusbar:             statusbar.New(),
-		channelFinder:         channelfinder.New(),
-		searchResults:         searchresults.New(),
-		newMessagePicker:      newmessagepicker.New(),
-		workspaceFinder:       workspacefinder.New(),
-		themeSwitcher:         themeswitcher.New(),
-		presenceMenu:          presencemenu.New(),
-		help:                  help.New(),
-		threadPanel:           thread.New(),
-		threadCompose:         compose.New("thread"),
-		threadsView:           threadsview.New(nil, ""),
-		draftsView:            draftsview.New(),
-		activityView:          activityview.New(nil, ""),
-		appView:               appview.New(),
-		linkPicker:            linkpicker.New(),
-		reactionPicker:        reactionpicker.New(),
-		reactionsView:         reactionsview.New(),
-		confirmPrompt:         confirmprompt.New(),
-		mode:                  ModeNormal,
-		focusedPanel:          PanelSidebar,
-		wins:                  wins,
-		focusedWin:            rootWin,
-		sidebarVisible:        true,
-		view:                  ViewChannels,
-		keys:                  DefaultKeyMap(),
-		selfSend:              newSelfSendDedup(),
-		bootstrap:             newWorkspaceBootstrap(),
-		windowTitle:           "mtx",
-		threadsDirtyDebounce:  defaultThreadsDirtyDebounce,
-		terminalFocused:       true,
-		inTmux:                os.Getenv("TMUX") != "",
-		markFlushDebounce:     defaultMarkFlushDebounce,
-		channelSearchDebounce: channelSearchDebounceDelay,
-		fetchingOlder:         map[string]bool{},
-		mouseWheelLines:       3,
-		clickOpensThread:      true,
-		hideDeactivatedUsers:  true, // config.Default()'s value
-		userNames:             map[string]string{},
-		externalUsers:         map[string]bool{},
-		presence:              newPresenceController(),
-		renderCache:           newPanelRenderCache(),
-		drag:                  newDragState(),
-		preview:               newImagePreviewController(),
-		layout:                newPanelLayout(),
-		reactions:             noopReactionService,
-		interactions:          noopInteractionService,
-		commandSvc:            noopCommandService,
-		appViewSvc:            noopAppViewService,
-		threads:               noopThreadService,
-		activity:              noopActivityService,
-		messageSvc:            noopMessageService,
-		channels:              noopChannelService,
-		searchSvc:             noopSearchService,
-		lastChannelByTeam:     map[string]string{},
-		workspaceDomains:      map[string]string{},
-		permalinkDomains:      map[string][]string{},
-		desktop:               noopDesktopService,
-		editor:                noopEditorService,
-		navHistory:            newNavHistoryStore(),
-		marks:                 newMarksStore(),
-		marksOverlay:          marks.New(),
-		draftList:             draftlist.New(),
-		drafts:                newDraftSync(),
-		suppression:           noopSuppressionService,
-		suppressList:          suppresslist.New(),
-		showJumpOverlay:       true,
-		clipboardWrite:        defaultClipboardWriter,
-		userProfile:           userprofile.New(),
-		profileSvc:            noopProfileService,
-		now:                   time.Now,
+		workspaceRail:        workspace.New(nil, 0),
+		sidebar:              sidebar.New(nil),
+		compose:              compose.New(""),
+		statusbar:            statusbar.New(),
+		roomFinder:           roomfinder.New(),
+		searchResults:        searchresults.New(),
+		newMessagePicker:     newmessagepicker.New(),
+		workspaceFinder:      workspacefinder.New(),
+		themeSwitcher:        themeswitcher.New(),
+		presenceMenu:         presencemenu.New(),
+		help:                 help.New(),
+		threadPanel:          thread.New(),
+		threadCompose:        compose.New("thread"),
+		threadsView:          threadsview.New(nil, ""),
+		draftsView:           draftsview.New(),
+		activityView:         activityview.New(nil, ""),
+		appView:              appview.New(),
+		linkPicker:           linkpicker.New(),
+		reactionPicker:       reactionpicker.New(),
+		reactionsView:        reactionsview.New(),
+		confirmPrompt:        confirmprompt.New(),
+		mode:                 ModeNormal,
+		focusedPanel:         PanelSidebar,
+		wins:                 wins,
+		focusedWin:           rootWin,
+		sidebarVisible:       true,
+		view:                 ViewRooms,
+		keys:                 DefaultKeyMap(),
+		selfSend:             newSelfSendDedup(),
+		bootstrap:            newWorkspaceBootstrap(),
+		windowTitle:          "mtx",
+		threadsDirtyDebounce: defaultThreadsDirtyDebounce,
+		terminalFocused:      true,
+		inTmux:               os.Getenv("TMUX") != "",
+		markFlushDebounce:    defaultMarkFlushDebounce,
+		roomSearchDebounce:   roomSearchDebounceDelay,
+		fetchingOlder:        map[string]bool{},
+		mouseWheelLines:      3,
+		clickOpensThread:     true,
+		hideDeactivatedUsers: true, // config.Default()'s value
+		userNames:            map[string]string{},
+		externalUsers:        map[string]bool{},
+		presence:             newPresenceController(),
+		renderCache:          newPanelRenderCache(),
+		drag:                 newDragState(),
+		preview:              newImagePreviewController(),
+		layout:               newPanelLayout(),
+		reactions:            noopReactionService,
+		interactions:         noopInteractionService,
+		commandSvc:           noopCommandService,
+		appViewSvc:           noopAppViewService,
+		threads:              noopThreadService,
+		activity:             noopActivityService,
+		messageSvc:           noopMessageService,
+		rooms:                noopRoomService,
+		searchSvc:            noopSearchService,
+		lastRoomByTeam:       map[string]string{},
+		workspaceDomains:     map[string]string{},
+		permalinkDomains:     map[string][]string{},
+		desktop:              noopDesktopService,
+		editor:               noopEditorService,
+		navHistory:           newNavHistoryStore(),
+		marks:                newMarksStore(),
+		marksOverlay:         marks.New(),
+		draftList:            draftlist.New(),
+		drafts:               newDraftSync(),
+		suppression:          noopSuppressionService,
+		suppressList:         suppresslist.New(),
+		showJumpOverlay:      true,
+		clipboardWrite:       defaultClipboardWriter,
+		userProfile:          userprofile.New(),
+		profileSvc:           noopProfileService,
+		now:                  time.Now,
 	}
 	// Root model deliberately bypasses newWindowModel: the config
 	// retention fields (avatarFn, userNames, emojiCtx, ...) are still
@@ -1138,7 +1138,7 @@ func NewApp() *App {
 	rootModel := messages.New(nil, "")
 	app.winModels = map[wintree.LeafID]*messages.Model{rootWin: rootModel}
 	app.messagepane = app.winModels[rootWin]
-	app.installChannelHide(rootModel)
+	app.installRoomHide(rootModel)
 	app.installThreadHide()
 	app.editing = newEditController()
 	// typing tracker is referenced by typingOut so it must exist first;
@@ -1152,10 +1152,10 @@ func NewApp() *App {
 	app.compose.SetEmojiEntries(emoji.BuildEntries(nil))
 	app.threadCompose.SetEmojiEntries(emoji.BuildEntries(nil))
 	app.wireSlashCompletion()
-	// Seed the channel finder with the Threads shortcut.
-	app.channelFinder.SetSyntheticItems([]core.ChannelFinderItem{
+	// Seed the room finder with the Threads shortcut.
+	app.roomFinder.SetSyntheticItems([]core.RoomFinderItem{
 		{
-			ID:     channelfinder.ThreadsViewID,
+			ID:     roomfinder.ThreadsViewID,
 			Name:   "Threads",
 			Type:   "threads",
 			Joined: true,
@@ -1300,18 +1300,18 @@ func (a *App) frameInto(l *panelLayout) panelLayoutFrame {
 		a.sidebarVisible, a.threadVisible, a.threadInFront(), a.compact)
 }
 
-// contentPanesDrawn reports whether this frame draws the channel pane
+// contentPanesDrawn reports whether this frame draws the room pane
 // and the open thread. Full screen and the stacked layout can leave
 // either one open but off screen; a message arriving there is unseen,
 // so it must not be marked read (reduceNewMessage).
-func (a *App) contentPanesDrawn() (channel, thread bool) {
+func (a *App) contentPanesDrawn() (room, thread bool) {
 	var scratch panelLayout
 	f := a.frameInto(&scratch)
 	// An app's Home tab fills the messages region: messages arriving in
 	// the conversation behind it are not on screen, so they must stay
 	// unread exactly as if the pane were hidden by a stacked layout.
-	channelDrawn := f.MsgWidth > 0
-	return channelDrawn, a.threadVisible && f.ThreadWidth > 0
+	roomDrawn := f.MsgWidth > 0
+	return roomDrawn, a.threadVisible && f.ThreadWidth > 0
 }
 
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -1348,7 +1348,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		reduceActionPrompt,
 		reduceSlashCommand,
 		reduceDrafts,
-		reduceChannels,
+		reduceRooms,
 		reduceLinks,
 		reduceFiles,
 		reduceSearch,
@@ -1356,7 +1356,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		reduceTheme,
 		reduceNewMessagePicker,
 		reduceUserProfile,
-		reduceChannelInfo,
+		reduceRoomInfo,
 		reduceIO,
 		reduceMouse,
 		reduceTerminalModes,
@@ -1389,12 +1389,12 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, a.openInSystemViewerCmd(path)
 			case "h", "left":
 				if a.preview.Overlay().SiblingCount() > 1 {
-					return a, a.cycleImagePreviewCmd(a.preview.Channel(), a.preview.TS(), a.preview.AttIdx(), -1)
+					return a, a.cycleImagePreviewCmd(a.preview.Room(), a.preview.TS(), a.preview.AttIdx(), -1)
 				}
 				return a, nil
 			case "l", "right":
 				if a.preview.Overlay().SiblingCount() > 1 {
-					return a, a.cycleImagePreviewCmd(a.preview.Channel(), a.preview.TS(), a.preview.AttIdx(), +1)
+					return a, a.cycleImagePreviewCmd(a.preview.Room(), a.preview.TS(), a.preview.AttIdx(), +1)
 				}
 				return a, nil
 			}
@@ -1475,9 +1475,9 @@ func (a *App) handleKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 // navigateBack walks the per-workspace history stack one step
-// backward, skipping any channel IDs that no longer resolve via
-// channelLookup (and dropping them from the stack). Returns a tea.Cmd
-// that synthesizes a ChannelSelectedMsg{FromHistory: true} for the
+// backward, skipping any room IDs that no longer resolve via
+// roomLookup (and dropping them from the stack). Returns a tea.Cmd
+// that synthesizes a RoomSelectedMsg{FromHistory: true} for the
 // new target, or nil if there's no valid earlier entry.
 func (a *App) navigateBack() tea.Cmd {
 	return a.walkNavCmd(-1)
@@ -1491,9 +1491,9 @@ func (a *App) navigateForward() tea.Cmd {
 // walkNavCmd is the shared wrapper for a history walk. A walk is also
 // a departure, so the position being left is folded into the current
 // entry first (UpdateCurrent) — this cannot wait for the
-// ChannelSelectedMsg arm, because Walk moves the cursor to the
+// RoomSelectedMsg arm, because Walk moves the cursor to the
 // destination before the message is reduced, and UpdateCurrent's
-// channel guard would then no-op against the destination entry. The
+// room guard would then no-op against the destination entry. The
 // walked Location then goes through the shared applyLocation applier
 // with FromHistory: true, so the walk does not grow the stack. step
 // must be -1 or +1.
@@ -1505,13 +1505,13 @@ func (a *App) walkNavCmd(step int) tea.Cmd {
 	}
 	a.navHistory.UpdateCurrent(a.activeTeamID, a.currentPosition())
 
-	loc, ok := a.navHistory.Walk(a.activeTeamID, step, a.channels.Lookup)
+	loc, ok := a.navHistory.Walk(a.activeTeamID, step, a.rooms.Lookup)
 	if !ok {
 		return nil
 	}
 	cmd, ok := a.applyLocation(loc, true)
 	if !ok {
-		// The channel resolved during Walk but no longer does here (a
+		// The room resolved during Walk but no longer does here (a
 		// workspace refresh raced the walk): nothing further to do;
 		// Walk already removed the entry.
 		return nil
@@ -1525,7 +1525,7 @@ func (a *App) walkNavCmd(step int) tea.Cmd {
 
 // handleCommandMode moved to mode_command.go (Phase 5b).
 
-// handleChannelFinderMode moved to mode_channel_finder.go (Phase 5h).
+// handleRoomFinderMode moved to mode_room_finder.go (Phase 5h).
 
 // handleWorkspaceFinderMode moved to mode_workspace_finder.go (Phase 5e).
 
@@ -1541,21 +1541,21 @@ func (a *App) walkNavCmd(step int) tea.Cmd {
 
 // handleConfirmMode moved to mode_confirm.go (Phase 5j).
 
-func (a *App) updateReactionOnMessage(channelID, messageTS, emojiName, userID string, remove bool) {
-	// Pane writes fan out to every window viewing the channel
+func (a *App) updateReactionOnMessage(roomID, messageTS, emojiName, userID string, remove bool) {
+	// Pane writes fan out to every window viewing the room
 	// (per-window models deep-copy Reactions at clone/load time, so
 	// per-model in-place updates can't cross-leak). The thread panel
 	// is a singleton following the focused window; its write is
 	// unconditional as before — UpdateReaction no-ops on a missing TS.
-	for _, mm := range a.modelsForChannel(channelID) {
+	for _, mm := range a.modelsForRoom(roomID) {
 		mm.UpdateReaction(messageTS, emojiName, userID, remove)
 	}
 	a.threadPanel.UpdateReaction(messageTS, emojiName, userID, remove)
 }
 
 // handleReactionNav routes a key while reaction navigation is active on
-// pane, whose messages belong to channelID.
-func (a *App) handleReactionNav(p contentPane, channelID string, msg tea.KeyMsg) tea.Cmd {
+// pane, whose messages belong to roomID.
+func (a *App) handleReactionNav(p contentPane, roomID string, msg tea.KeyMsg) tea.Cmd {
 	switch {
 	case key.Matches(msg, a.keys.Left):
 		p.ReactionNavLeft()
@@ -1564,11 +1564,11 @@ func (a *App) handleReactionNav(p contentPane, channelID string, msg tea.KeyMsg)
 	case key.Matches(msg, a.keys.Enter):
 		emojiName, isPlus := p.SelectedReaction()
 		if isPlus {
-			return a.openReactionPicker(p, channelID)
+			return a.openReactionPicker(p, roomID)
 		}
-		return a.toggleReactionOnSelected(p, channelID, emojiName)
+		return a.toggleReactionOnSelected(p, roomID, emojiName)
 	case key.Matches(msg, a.keys.Reaction):
-		return a.openReactionPicker(p, channelID)
+		return a.openReactionPicker(p, roomID)
 	case key.Matches(msg, a.keys.Escape):
 		p.ExitReactionNav()
 	}
@@ -1576,7 +1576,7 @@ func (a *App) handleReactionNav(p contentPane, channelID string, msg tea.KeyMsg)
 }
 
 // openReactionPicker opens the emoji picker for pane's selected message.
-func (a *App) openReactionPicker(p contentPane, channelID string) tea.Cmd {
+func (a *App) openReactionPicker(p contentPane, roomID string) tea.Cmd {
 	msg, ok := p.SelectedMessage()
 	if !ok {
 		return nil
@@ -1589,7 +1589,7 @@ func (a *App) openReactionPicker(p contentPane, channelID string) tea.Cmd {
 	}
 	p.ExitReactionNav()
 	a.refreshEmojiFrecency()
-	a.reactionPicker.Open(channelID, msg.TS, existing)
+	a.reactionPicker.Open(roomID, msg.TS, existing)
 	a.SetMode(ModeReactionPicker)
 	return nil
 }
@@ -1704,12 +1704,12 @@ func (a *App) buildReactionGroups(reactions []messages.ReactionItem) []reactions
 
 // toggleReactionOnSelected toggles the current user's emojiName reaction
 // on pane's selected message.
-func (a *App) toggleReactionOnSelected(p contentPane, channelID, emojiName string) tea.Cmd {
+func (a *App) toggleReactionOnSelected(p contentPane, roomID, emojiName string) tea.Cmd {
 	msg, ok := p.SelectedMessage()
 	if !ok {
 		return nil
 	}
-	return a.toggleReactionOnMessageItem(channelID, msg, emojiName)
+	return a.toggleReactionOnMessageItem(roomID, msg, emojiName)
 }
 
 // toggleReactionOnMessageItem toggles the current user's reaction on
@@ -1718,7 +1718,7 @@ func (a *App) toggleReactionOnSelected(p contentPane, channelID, emojiName strin
 // rendered hit rect rather than by selection, and by
 // toggleReactionOnSelected: optimistic in-memory update + an async
 // tea.Cmd that issues the Matrix add/remove call.
-func (a *App) toggleReactionOnMessageItem(channelIDStr string, msg messages.MessageItem, emojiName string) tea.Cmd {
+func (a *App) toggleReactionOnMessageItem(roomIDStr string, msg messages.MessageItem, emojiName string) tea.Cmd {
 	remove := false
 	for _, r := range msg.Reactions {
 		if r.Emoji == emojiName && r.HasReacted {
@@ -1729,18 +1729,18 @@ func (a *App) toggleReactionOnMessageItem(channelIDStr string, msg messages.Mess
 	if !remove {
 		a.recordEmojiUse(emojiName)
 	}
-	a.updateReactionOnMessage(channelIDStr, msg.TS, emojiName, a.currentUserID, remove)
-	channelID := ids.ChannelID(channelIDStr)
+	a.updateReactionOnMessage(roomIDStr, msg.TS, emojiName, a.currentUserID, remove)
+	roomID := ids.RoomID(roomIDStr)
 	ts := ids.MessageTS(msg.TS)
-	sent := ReactionSentMsg{ChannelID: channelIDStr, MessageTS: msg.TS, Emoji: emojiName, UserID: a.currentUserID, Remove: remove}
+	sent := ReactionSentMsg{RoomID: roomIDStr, MessageTS: msg.TS, Emoji: emojiName, UserID: a.currentUserID, Remove: remove}
 	if remove {
 		return func() tea.Msg {
-			sent.Err = a.reactions.Remove(channelID, ts, emojiName)
+			sent.Err = a.reactions.Remove(roomID, ts, emojiName)
 			return sent
 		}
 	}
 	return func() tea.Msg {
-		sent.Err = a.reactions.Add(channelID, ts, emojiName)
+		sent.Err = a.reactions.Add(roomID, ts, emojiName)
 		return sent
 	}
 }
@@ -1818,7 +1818,7 @@ func (a *App) copyPermalinkOfSelected() tea.Cmd {
 // the MessageService (5s timeout) and must run inside a tea.Cmd. ok is
 // false when no pane is focused or nothing is selected.
 func (a *App) selectedPermalink() (func() (string, error), bool) {
-	p, channelID, ok := a.focusedContentPane()
+	p, roomID, ok := a.focusedContentPane()
 	if !ok {
 		return nil, false
 	}
@@ -1826,11 +1826,11 @@ func (a *App) selectedPermalink() (func() (string, error), bool) {
 	if !ok {
 		return nil, false
 	}
-	if channelID == "" || msg.TS == "" {
+	if roomID == "" || msg.TS == "" {
 		return nil, false
 	}
 	messageSvc := a.messageSvc
-	cID := ids.ChannelID(channelID)
+	cID := ids.RoomID(roomID)
 	mTS := ids.MessageTS(msg.TS)
 	tTS := a.selectedThreadTS()
 	return func() (string, error) {
@@ -1949,20 +1949,20 @@ func (a *App) saveThreadToFile() tea.Cmd {
 	// thread panel's userNames is written on the UI goroutine by
 	// PatchUserName. Handing the live map across is the
 	// concurrent-map race the 2026-10-02 crash fix removed from
-	// cmd/mtx; channelNames is cloned for the same reason.
+	// cmd/mtx; roomNames is cloned for the same reason.
 	userNames := maps.Clone(a.threadPanel.UserNames())
-	channelNames := maps.Clone(a.threadPanel.ChannelNames())
+	roomNames := maps.Clone(a.threadPanel.RoomNames())
 
-	channelName := "thread"
-	if channelNames != nil {
-		if name, ok := channelNames[a.threadPanel.ChannelID()]; ok {
-			channelName = name
+	roomName := "thread"
+	if roomNames != nil {
+		if name, ok := roomNames[a.threadPanel.RoomID()]; ok {
+			roomName = name
 		}
 	}
 
 	desktop := a.desktop
 	return func() tea.Msg {
-		path, err := desktop.SaveThread(parent, replies, userNames, channelNames, channelName)
+		path, err := desktop.SaveThread(parent, replies, userNames, roomNames, roomName)
 		if err != nil {
 			return statusbar.ThreadSaveFailedMsg{Reason: err.Error()}
 		}
@@ -2048,7 +2048,7 @@ func (a *App) handleUp() tea.Cmd {
 }
 
 // coalesceContentScroll batches a j/k selection move (delta +1 = down,
-// -1 = up) on a tall content pane (channel messages or thread). The
+// -1 = up) on a tall content pane (room messages or thread). The
 // first move in a burst applies immediately for instant feedback and
 // arms the flush tick; subsequent moves within the window only
 // accumulate scrollPending (no Version bump -> Stage A memo hit), so a
@@ -2075,7 +2075,7 @@ func (a *App) coalesceContentScroll(delta int) tea.Cmd {
 
 // applyScrollMove applies |delta| MoveUp/MoveDown steps to the given
 // content pane and returns any follow-up cmd (older-history backfill
-// when an up-scroll lands the channel pane at the top). delta>0 = down.
+// when an up-scroll lands the room pane at the top). delta>0 = down.
 func (a *App) applyScrollMove(panel Panel, delta int) tea.Cmd {
 	if delta == 0 {
 		return nil
@@ -2145,7 +2145,7 @@ func (a *App) flushScrollCoalesce() tea.Cmd {
 // pane that is the oldest *loaded* message, so like every other path
 // that lands the selection at the top (k, PgUp, ctrl+u, wheel) it also
 // kicks the older-history backfill: repeated `gg` pages back through
-// the channel one fetch at a time.
+// the room one fetch at a time.
 func (a *App) handleGoToTop() tea.Cmd {
 	switch a.focusedPanel {
 	case PanelWorkspace:
@@ -2242,7 +2242,7 @@ func (a *App) panelAt(x, y int) (panel Panel, paneX, paneY int, ok bool) {
 // step). The sidebar/threads panels keep their own scroll/selection coupling.
 //
 // On a scroll-up that lands the messages-pane viewport at the very top, this
-// also triggers a fetch of older channel history -- the same UX the
+// also triggers a fetch of older room history -- the same UX the
 // selection-based AtTop path provides via handleUp.
 func (a *App) scrollFocusedPanel(delta int) tea.Cmd {
 	if delta == 0 {
@@ -2254,7 +2254,7 @@ func (a *App) scrollFocusedPanel(delta int) tea.Cmd {
 	}
 	switch a.focusedPanel {
 	case PanelSidebar:
-		// Keyboard paging in the channel list has vim semantics: the
+		// Keyboard paging in the room list has vim semantics: the
 		// cursor moves with the viewport (see sidebar.PageDown). The
 		// mouse wheel goes through sidebar.ScrollUp/Down instead.
 		if delta < 0 {
@@ -2298,21 +2298,21 @@ func (a *App) scrollFocusedPanel(delta int) tea.Cmd {
 	return nil
 }
 
-// maybeFetchOlderHistory kicks off a backfill of older channel history when
+// maybeFetchOlderHistory kicks off a backfill of older room history when
 // `atTop` is true, no fetch is already in flight, and a fetcher is wired up.
 // Returns nil otherwise. Centralizes the spinner-tick + fetch-cmd batching
 // previously duplicated across handleUp / the mouse-wheel handler / page-up.
 func (a *App) maybeFetchOlderHistory(atTop bool) tea.Cmd {
 	// Backfill is triggered by focused-window scrolling, so the
-	// gate/set are keyed by the focused channel.
-	if !atTop || a.fetchingOlder[a.activeChannelID] {
+	// gate/set are keyed by the focused room.
+	if !atTop || a.fetchingOlder[a.activeRoomID] {
 		return nil
 	}
-	a.fetchingOlder[a.activeChannelID] = true
+	a.fetchingOlder[a.activeRoomID] = true
 	a.messagepane.SetLoading(true)
-	chID := ids.ChannelID(a.activeChannelID)
+	chID := ids.RoomID(a.activeRoomID)
 	oldestTS := ids.MessageTS(a.messagepane.OldestTS())
-	channels := a.channels
+	rooms := a.rooms
 	// Kick the spinner tick: if a.loading is already false (workspace
 	// fully loaded), no tick is alive and the glyph would freeze on its
 	// last frame.
@@ -2321,7 +2321,7 @@ func (a *App) maybeFetchOlderHistory(atTop bool) tea.Cmd {
 			return SpinnerTickMsg{}
 		}),
 		func() tea.Msg {
-			return channels.FetchOlder(chID, oldestTS)
+			return rooms.FetchOlder(chID, oldestTS)
 		},
 	)
 }
@@ -2341,7 +2341,7 @@ func (a *App) handleEnter() tea.Cmd {
 	if a.focusedPanel == PanelWorkspace {
 		// Switch to the workspace under the rail cursor. Focus goes to
 		// the messages pane, where every switch (1-9, :ws, a click)
-		// leaves it once the workspace's last channel opens, unless
+		// leaves it once the workspace's last room opens, unless
 		// [sidebar] enter_keeps_focus keeps it in the rail. A refused
 		// switch (upload in progress) leaves focus in the rail.
 		if a.compose.Uploading() || a.threadCompose.Uploading() {
@@ -2355,7 +2355,7 @@ func (a *App) handleEnter() tea.Cmd {
 			if !a.enterKeepsFocus {
 				return cmd
 			}
-			// Mark this switch's own result, so its last-channel restore
+			// Mark this switch's own result, so its last-room restore
 			// (and no other switch's) keeps focus in the rail, however
 			// many switches are in flight.
 			return func() tea.Msg {
@@ -2374,7 +2374,7 @@ func (a *App) handleEnter() tea.Cmd {
 
 		// A section header? Toggle its collapse state and stay in
 		// place. Section headers are also navigable via j/k so the
-		// user can expand/collapse the firehose Channels section
+		// user can expand/collapse the firehose Rooms section
 		// (collapsed by default) without leaving the keyboard.
 		if a.sidebar.ToggleCollapseSelected() {
 			return nil
@@ -2382,26 +2382,26 @@ func (a *App) handleEnter() tea.Cmd {
 		item, ok := a.sidebar.SelectedItem()
 		if ok {
 			return func() tea.Msg {
-				return ChannelSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type, KeepFocus: keep}
+				return RoomSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type, KeepFocus: keep}
 			}
 		}
 	}
 
 	// In the threads-list view, the messages-pane region renders the
-	// threadsView model instead of the channel's message history.
+	// threadsView model instead of the room's message history.
 	// focusedPanel stays at PanelMessages (we re-use that panel slot),
 	// so handleEnter must explicitly route to the highlighted thread
 	// here — otherwise the PanelMessages block below falls through to
 	// messagepane.SelectedMessage() and opens whatever was highlighted
-	// in the underlying channel. Enter also shifts keyboard focus to
-	// the thread pane (mirroring the channel-pane Enter semantics:
+	// in the underlying room. Enter also shifts keyboard focus to
+	// the thread pane (mirroring the room-pane Enter semantics:
 	// "enter this thread to interact with it"), distinguishing it
 	// from the j/k navigation which preserves PanelMessages focus so
 	// the user can keep walking the list.
 	// In the Activity view, Enter on the highlighted row opens its
 	// underlying message or thread. Mirrors the ViewThreads branch: the
 	// messages-pane slot renders the activityView model, so route the
-	// selection explicitly rather than falling through to the channel
+	// selection explicitly rather than falling through to the room
 	// message pane below.
 	if a.focusedPanel == PanelMessages && a.view == ViewDrafts {
 		return a.openSelectedDraft()
@@ -2431,7 +2431,7 @@ func (a *App) handleEnter() tea.Cmd {
 		// this thread): the user explicitly asked to enter it. We
 		// reset the dedup keys so the helper runs its full open
 		// path, then re-set focus to the thread pane.
-		a.lastOpenedChannelID = ""
+		a.lastOpenedRoomID = ""
 		a.lastOpenedThreadTS = ""
 		cmd := a.openSelectedThreadCmd(false)
 		a.focusedPanel = PanelThread
@@ -2482,7 +2482,7 @@ func (a *App) startDirectReply() tea.Cmd {
 }
 
 // openThreadForSelectedMessage opens the thread panel for the message
-// currently selected in the channel messages pane. Mirrors the Enter
+// currently selected in the room messages pane. Mirrors the Enter
 // keypress on PanelMessages; called from both handleEnter and from the
 // click-to-open-thread path so the two entry points stay in lockstep.
 // Returns nil when there is no selected message or no threadFetcher.
@@ -2498,14 +2498,14 @@ func (a *App) openThreadForSelectedMessage() tea.Cmd {
 		return a.cantReplyToNotice()
 	}
 	// Use the message's own TS as the thread parent. If it's a thread
-	// reply (a thread_broadcast row in the channel feed), the selected
+	// reply (a thread_broadcast row in the room feed), the selected
 	// row is NOT the parent: resolve the real parent from the pane
 	// buffer / thread cache via the permalink path, else the reply
 	// would render twice — once as the "parent" and once as a reply.
 	if msg.ThreadTS != "" && msg.ThreadTS != msg.TS {
-		return a.openThreadForPermalink(a.activeChannelID, msg.ThreadTS, true)
+		return a.openThreadForPermalink(a.activeRoomID, msg.ThreadTS, true)
 	}
-	return a.openThreadPanel(msg, a.activeChannelID, msg.TS)
+	return a.openThreadPanel(msg, a.activeRoomID, msg.TS)
 }
 
 // cantReplyToNotice is the toast for a refused thread-open on a
@@ -2514,41 +2514,41 @@ func (a *App) cantReplyToNotice() tea.Cmd {
 	return toastWithClear(a, "Can't reply to a system message", 2*time.Second)
 }
 
-// threadComposeChannelName resolves the display name for the thread's
-// parent channel so the thread compose's placeholder and the
-// "also send to #channel" broadcast hint show the real channel.
-// Falls back to the generic "channel" when the ID isn't in the
+// threadComposeRoomName resolves the display name for the thread's
+// parent room so the thread compose's placeholder and the
+// "also send to #room" broadcast hint show the real room.
+// Falls back to the generic "room" when the ID isn't in the
 // mention-resolution map (e.g. DM/MPIM edge cases).
-func (a *App) threadComposeChannelName(channelID string) string {
-	if name, ok := a.channelNames[channelID]; ok && name != "" {
+func (a *App) threadComposeRoomName(roomID string) string {
+	if name, ok := a.roomNames[roomID]; ok && name != "" {
 		return name
 	}
-	return "channel"
+	return "room"
 }
 
-// applyThreadBreadcrumb names the open thread's channel in the thread
+// applyThreadBreadcrumb names the open thread's room in the thread
 // header. The name is the one the thread compose placeholder shows.
-// channelType may be "" when the caller has none, in which case the
-// sidebar's entry for channelID supplies it; an unknown channel falls
+// roomType may be "" when the caller has none, in which case the
+// sidebar's entry for roomID supplies it; an unknown room falls
 // back to the default "#" glyph.
-func (a *App) applyThreadBreadcrumb(channelID, channelType string) {
-	if channelType == "" {
+func (a *App) applyThreadBreadcrumb(roomID, roomType string) {
+	if roomType == "" {
 		for _, it := range a.sidebar.Items() {
-			if it.ID == channelID {
-				channelType = it.Type
+			if it.ID == roomID {
+				roomType = it.Type
 				break
 			}
 		}
 	}
-	a.threadPanel.SetBreadcrumb(a.threadComposeChannelName(channelID), channelType)
+	a.threadPanel.SetBreadcrumb(a.threadComposeRoomName(roomID), roomType)
 }
 
-// openThreadPanel makes the thread panel visible for (channelID,
+// openThreadPanel makes the thread panel visible for (roomID,
 // threadTS) with the given parent row, primes replies from the thread
 // cache, and returns a cmd that fetches authoritative replies. Shared
 // by openThreadForSelectedMessage (parent taken from the pane buffer)
 // and openThreadForPermalink (parent reconstructed from cache/stub).
-func (a *App) openThreadPanel(parent messages.MessageItem, channelID, threadTS string) tea.Cmd {
+func (a *App) openThreadPanel(parent messages.MessageItem, roomID, threadTS string) tea.Cmd {
 	// The one sink every opener (Enter, click, permalink, history, jump,
 	// search, notification) reaches: a reply-less system notice never
 	// gets a panel, and an open panel is left on its own thread.
@@ -2562,18 +2562,18 @@ func (a *App) openThreadPanel(parent messages.MessageItem, channelID, threadTS s
 	a.threadVisible = true
 	a.statusbar.SetInThread(true)
 	a.focusedPanel = PanelThread
-	a.threadPanel.SetThread(parent, nil, channelID, threadTS)
-	a.threadCompose.SetChannel(a.threadComposeChannelName(channelID))
-	a.threadCompose.SetActiveChannel(channelID)
-	a.threadCompose.SetDraftContext(a.activeTeamID, channelID, threadTS)
-	a.applyThreadBreadcrumb(channelID, "")
+	a.threadPanel.SetThread(parent, nil, roomID, threadTS)
+	a.threadCompose.SetRoom(a.threadComposeRoomName(roomID))
+	a.threadCompose.SetActiveRoom(roomID)
+	a.threadCompose.SetDraftContext(a.activeTeamID, roomID, threadTS)
+	a.applyThreadBreadcrumb(roomID, "")
 	// A fresh thread must not inherit the previous thread's
-	// "also send to channel" toggle.
+	// "also send to room" toggle.
 	a.threadCompose.SetBroadcast(false)
-	a.applyThreadUnreadBoundary(channelID, threadTS)
+	a.applyThreadUnreadBoundary(roomID, threadTS)
 
 	threads := a.threads
-	chID := ids.ChannelID(channelID)
+	chID := ids.RoomID(roomID)
 	tTS := ids.ThreadTS(threadTS)
 	var batch []tea.Cmd
 	if cmd := cachedThreadRepliesCmd(threads, chID, tTS); cmd != nil {
@@ -2587,7 +2587,7 @@ func (a *App) openThreadPanel(parent messages.MessageItem, channelID, threadTS s
 // cmd delivering its replies as a FromCache ThreadRepliesLoadedMsg, or
 // nil when the cache holds no replies. Every thread open pairs it with
 // the network fetch, which alone marks the thread read.
-func cachedThreadRepliesCmd(threads core.ThreadService, chID ids.ChannelID, threadTS ids.ThreadTS) tea.Cmd {
+func cachedThreadRepliesCmd(threads core.ThreadService, chID ids.RoomID, threadTS ids.ThreadTS) tea.Cmd {
 	cached := threads.CacheRead(chID, threadTS)
 	if len(cached) <= 1 {
 		return nil
@@ -2601,9 +2601,9 @@ func cachedThreadRepliesCmd(threads core.ThreadService, chID ids.ChannelID, thre
 func (a *App) SetMode(mode Mode) {
 	// Global interrupts and workspace switches must abandon an unsubmitted
 	// forward, just like Esc, rather than leave a stale source armed.
-	if mode != ModeChannelFinder && a.pendingForward != nil {
+	if mode != ModeRoomFinder && a.pendingForward != nil {
 		a.pendingForward = nil
-		a.channelFinder.Close()
+		a.roomFinder.Close()
 	}
 	// A mode change always disarms a pending ctrl+w chord — a global
 	// intercept (e.g. ctrl+c quit-confirm) must not strand it armed.
@@ -2643,7 +2643,7 @@ func (a *App) SetMode(mode Mode) {
 		a.clearCmdline()
 	}
 	// Same for the sidebar filter: leaving its mode by any path restores
-	// the full channel list.
+	// the full room list.
 	if a.mode == ModeSidebarFilter && mode != ModeSidebarFilter {
 		a.endSidebarFilter()
 	}
@@ -2668,8 +2668,8 @@ func (a *App) SetMode(mode Mode) {
 // TestQuitPromptClosesEveryModal fails on a modal mode missing here.
 func (a *App) closeModal(mode Mode) {
 	switch mode {
-	case ModeChannelFinder:
-		a.channelFinder.Close()
+	case ModeRoomFinder:
+		a.roomFinder.Close()
 	case ModeReactionPicker:
 		a.reactionPicker.Close()
 		// Still set means the picker is closing some other way than
@@ -2729,7 +2729,7 @@ func (a *App) closeModal(mode Mode) {
 // unless the [compose] stay_in_insert_after_send option is on, in which
 // case it does nothing: the composer keeps focus (the send path already
 // reset its text) so several messages can be typed in a row. Used by
-// the plain-text send branches of handleInsertMode (channel and thread)
+// the plain-text send branches of handleInsertMode (room and thread)
 // and by trySlashCommand; the two upload branches call exitInsert
 // directly instead, since an in-flight upload always leaves insert mode.
 // Edits intentionally bypass this and instead exit
@@ -2932,10 +2932,10 @@ func (a *App) ToggleThread() {
 
 // closeThreadByUser is CloseThread for the ways the user closes the
 // thread on purpose: Esc, q, ctrl+] and a click on the breadcrumb's
-// channel. Closed that way, a full-screen thread goes back to the
-// panes. Any other close (channel switch, jump, workspace switch,
+// room. Closed that way, a full-screen thread goes back to the
+// panes. Any other close (room switch, jump, workspace switch,
 // deleted parent) keeps full screen, which follows focus to the
-// channel, as it does from a full-screen channel.
+// room, as it does from a full-screen room.
 func (a *App) closeThreadByUser() {
 	wasFullscreenThread := a.fullscreen && a.fullscreenPanel() == PanelThread
 	a.CloseThread()
@@ -2959,7 +2959,7 @@ func (a *App) CloseThread() {
 	a.threadPanel.Clear()
 	a.threadCompose.Blur()
 	// Drop dedup state so a future activation re-opens this thread.
-	a.lastOpenedChannelID = ""
+	a.lastOpenedRoomID = ""
 	a.lastOpenedThreadTS = ""
 	if a.focusedPanel == PanelThread {
 		a.focusedPanel = PanelMessages
@@ -2993,11 +2993,11 @@ func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if sum.ChannelID == a.lastOpenedChannelID && sum.ThreadTS == a.lastOpenedThreadTS {
+	if sum.RoomID == a.lastOpenedRoomID && sum.ThreadTS == a.lastOpenedThreadTS {
 		return nil
 	}
 	a.cancelEdit()
-	a.lastOpenedChannelID = sum.ChannelID
+	a.lastOpenedRoomID = sum.RoomID
 	a.lastOpenedThreadTS = sum.ThreadTS
 	a.threadVisible = true
 	a.statusbar.SetInThread(true)
@@ -3013,31 +3013,31 @@ func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	// held keys still mark nothing read on the way past.
 	var cachedReplies []messages.MessageItem
 	if debounce {
-		if cached := a.threads.CacheRead(ids.ChannelID(sum.ChannelID), ids.ThreadTS(sum.ThreadTS)); len(cached) > 1 {
+		if cached := a.threads.CacheRead(ids.RoomID(sum.RoomID), ids.ThreadTS(sum.ThreadTS)); len(cached) > 1 {
 			cachedReplies = cached[1:] // strip parent
 		}
 	}
-	a.threadPanel.SetThread(parent, cachedReplies, sum.ChannelID, sum.ThreadTS)
-	a.threadCompose.SetChannel(a.threadComposeChannelName(sum.ChannelID))
-	a.threadCompose.SetActiveChannel(sum.ChannelID)
-	a.threadCompose.SetDraftContext(a.activeTeamID, sum.ChannelID, sum.ThreadTS)
-	a.applyThreadBreadcrumb(sum.ChannelID, sum.ChannelType)
+	a.threadPanel.SetThread(parent, cachedReplies, sum.RoomID, sum.ThreadTS)
+	a.threadCompose.SetRoom(a.threadComposeRoomName(sum.RoomID))
+	a.threadCompose.SetActiveRoom(sum.RoomID)
+	a.threadCompose.SetDraftContext(a.activeTeamID, sum.RoomID, sum.ThreadTS)
+	a.applyThreadBreadcrumb(sum.RoomID, sum.RoomType)
 	// A fresh thread must not inherit the previous thread's
-	// "also send to channel" toggle.
+	// "also send to room" toggle.
 	a.threadCompose.SetBroadcast(false)
 	// Snapshot the thread's own last-read cursor BEFORE the local mark-
 	// read flips below, so the "── new ──" landmark in the thread panel
 	// reflects what the user had actually seen prior to opening this
 	// thread.
-	a.applyThreadUnreadBoundary(sum.ChannelID, sum.ThreadTS)
+	a.applyThreadUnreadBoundary(sum.RoomID, sum.ThreadTS)
 	// Local mark-as-read for the threads list: opening a thread should
 	// clear its unread flag in the threads-view list and the sidebar
 	// badge. This is presentation-only — it does not call Matrix's
-	// conversations.mark or advance the parent channel's last_read_ts.
+	// conversations.mark or advance the parent room's last_read_ts.
 	a.threadsView.MarkSelectedRead()
 	threads := a.threads
-	chID, threadTS := sum.ChannelID, sum.ThreadTS
-	tChID := ids.ChannelID(chID)
+	chID, threadTS := sum.RoomID, sum.ThreadTS
+	tChID := ids.RoomID(chID)
 	tThreadTS := ids.ThreadTS(threadTS)
 	if !debounce {
 		var batch []tea.Cmd
@@ -3050,22 +3050,22 @@ func (a *App) openSelectedThreadCmd(debounce bool) tea.Cmd {
 	a.pendingThreadFetchGen++
 	gen := a.pendingThreadFetchGen
 	return tea.Tick(openThreadDebounceDelay, func(time.Time) tea.Msg {
-		return threadFetchDebounceMsg{channelID: chID, threadTS: threadTS, gen: gen}
+		return threadFetchDebounceMsg{roomID: chID, threadTS: threadTS, gen: gen}
 	})
 }
 
 // applyThreadUnreadBoundary tells the thread panel where the unread
-// boundary is for (channelID, threadTS) so it can render a "── new ──"
+// boundary is for (roomID, threadTS) so it can render a "── new ──"
 // landmark before the first reply the user hasn't seen. Sourced from
 // the thread's own cursor in thread_subscriptions — the parent
-// channel's cursor is stale for threads, since plain replies never
+// room's cursor is stale for threads, since plain replies never
 // advance it. No-op when no last-read fetcher is wired (e.g. in tests).
-func (a *App) applyThreadUnreadBoundary(channelID, threadTS string) {
-	if channelID == "" || threadTS == "" {
+func (a *App) applyThreadUnreadBoundary(roomID, threadTS string) {
+	if roomID == "" || threadTS == "" {
 		return
 	}
 	a.threadPanel.SetLastReadTS(a.threads.ThreadLastRead(
-		ids.ChannelID(channelID), ids.ThreadTS(threadTS)))
+		ids.RoomID(roomID), ids.ThreadTS(threadTS)))
 }
 
 // scheduleThreadsDirty returns a tea.Cmd that fires a ThreadsListDirtyMsg
@@ -3101,33 +3101,33 @@ func (a *App) scheduleThreadsDirty() tea.Cmd {
 	})
 }
 
-// recordChannelMark stages a channel read-cursor advance. Newest-wins:
-// an older ts for the same channel is ignored, so out-of-order arrivals
+// recordRoomMark stages a room read-cursor advance. Newest-wins:
+// an older ts for the same room is ignored, so out-of-order arrivals
 // can never roll the cursor backward. Matrix timestamps are decimal
 // strings of equal shape, so the string comparison orders them
 // correctly without parsing.
-func (a *App) recordChannelMark(channelID, ts string) {
-	if channelID == "" || ts == "" {
+func (a *App) recordRoomMark(roomID, ts string) {
+	if roomID == "" || ts == "" {
 		return
 	}
-	if a.pendingChannelMark.channelID == channelID && a.pendingChannelMark.ts >= ts {
+	if a.pendingRoomMark.roomID == roomID && a.pendingRoomMark.ts >= ts {
 		return
 	}
-	a.pendingChannelMark = pendingChannelMarkState{channelID: channelID, ts: ts}
+	a.pendingRoomMark = pendingRoomMarkState{roomID: roomID, ts: ts}
 }
 
 // recordThreadMark stages a thread read-cursor advance. Newest-wins for
-// the same (channel, thread); a different thread replaces the slot.
-func (a *App) recordThreadMark(channelID, threadTS, ts string) {
-	if channelID == "" || threadTS == "" || ts == "" {
+// the same (room, thread); a different thread replaces the slot.
+func (a *App) recordThreadMark(roomID, threadTS, ts string) {
+	if roomID == "" || threadTS == "" || ts == "" {
 		return
 	}
-	if a.pendingThreadMark.channelID == channelID &&
+	if a.pendingThreadMark.roomID == roomID &&
 		a.pendingThreadMark.threadTS == threadTS &&
 		a.pendingThreadMark.ts >= ts {
 		return
 	}
-	a.pendingThreadMark = pendingThreadMarkState{channelID: channelID, threadTS: threadTS, ts: ts}
+	a.pendingThreadMark = pendingThreadMarkState{roomID: roomID, threadTS: threadTS, ts: ts}
 }
 
 // autoMarkArmed reports whether arrival-driven read-marking may fire.
@@ -3146,7 +3146,7 @@ func (a *App) recordThreadMark(channelID, threadTS, ts string) {
 // the pane sat in the background. Requiring one observed focus event
 // proves reporting is wired up. With the setting on, the first focus
 // change arms this; without it mtx never auto-marks and keeps its
-// pre-branch behavior of marking read on channel entry only.
+// pre-branch behavior of marking read on room entry only.
 func (a *App) autoMarkArmed() bool {
 	return !a.inTmux || a.focusEverReported
 }
@@ -3167,7 +3167,7 @@ func (a *App) scheduleMarkFlush() tea.Cmd {
 	if a.markFlushScheduled || !a.terminalFocused || !a.autoMarkArmed() {
 		return nil
 	}
-	if a.pendingChannelMark.ts == "" && a.pendingThreadMark.ts == "" {
+	if a.pendingRoomMark.ts == "" && a.pendingThreadMark.ts == "" {
 		return nil
 	}
 	a.markFlushScheduled = true
@@ -3181,40 +3181,40 @@ func (a *App) scheduleMarkFlush() tea.Cmd {
 // flushPendingMarks clears both slots and returns the commands that
 // issue their marks. Clearing before issuing is deliberate: a mark
 // Matrix rejects is not retried here, it is reconciled by the next
-// arrival, the next channel entry, or reconnect sync. Retrying a
+// arrival, the next room entry, or reconnect sync. Retrying a
 // rejected mark risks hammering a rate-limited endpoint.
 //
 // Neither leg of this moves an on-screen "── new ──" divider.
-// ChannelService.MarkRead yields ChannelMarkedReadMsg, whose reducer
+// RoomService.MarkRead yields RoomMarkedReadMsg, whose reducer
 // arm only calls notifyReadStateChanged and never touches
-// SetLastReadTS. Matrix then broadcasts the channel mark back as a
-// channel_marked event, which DOES reach SetLastReadTS via
-// applyChannelMark — hence the selfMarks.record below, which is what
-// makes applyChannelMarkEcho recognise and skip its own echo. The
+// SetLastReadTS. Matrix then broadcasts the room mark back as a
+// room_marked event, which DOES reach SetLastReadTS via
+// applyRoomMark — hence the selfMarks.record below, which is what
+// makes applyRoomMarkEcho recognise and skip its own echo. The
 // thread leg is symmetric on both counts: threads.Mark's
 // ThreadMarkedLocalMsg arm applies list state only, and the leg records
 // into selfThreadMarks so applyThreadMarkEcho skips the thread_marked
 // broadcast of the same mark. The divider recomputes on the next
-// channel entry.
+// room entry.
 func (a *App) flushPendingMarks() tea.Cmd {
 	var cmds []tea.Cmd
-	if pc := a.pendingChannelMark; pc.ts != "" {
-		a.pendingChannelMark = pendingChannelMarkState{}
-		channels := a.channels
-		chID := ids.ChannelID(pc.channelID)
+	if pc := a.pendingRoomMark; pc.ts != "" {
+		a.pendingRoomMark = pendingRoomMarkState{}
+		rooms := a.rooms
+		chID := ids.RoomID(pc.roomID)
 		ts := ids.MessageTS(pc.ts)
-		a.selfMarks.record(selfMarkKey{channelID: pc.channelID, ts: pc.ts})
-		cmds = append(cmds, func() tea.Msg { return channels.MarkRead(chID, ts) })
+		a.selfMarks.record(selfMarkKey{roomID: pc.roomID, ts: pc.ts})
+		cmds = append(cmds, func() tea.Msg { return rooms.MarkRead(chID, ts) })
 	}
 	if pt := a.pendingThreadMark; pt.ts != "" {
 		a.pendingThreadMark = pendingThreadMarkState{}
 		if c := teaCmd(a.threads.Mark(
-			ids.ChannelID(pt.channelID),
+			ids.RoomID(pt.roomID),
 			ids.ThreadTS(pt.threadTS),
 			ids.MessageTS(pt.ts),
 		)); c != nil {
 			// Recorded before the cmd runs, symmetrically with the
-			// channel leg above: Mark only builds the cmd, so the mark
+			// room leg above: Mark only builds the cmd, so the mark
 			// has not been issued yet and this record cannot lose the
 			// race against Matrix's thread_marked broadcast. A nil cmd
 			// means no mark, hence no echo to suppress.
@@ -3254,13 +3254,13 @@ func (a *App) SetLoadingWorkspaces(names []string) {
 }
 
 // spinnerGlyph returns the current spinner character for both the
-// bootstrap overlay and the messages-pane in-channel spinner. Sourced
+// bootstrap overlay and the messages-pane in-room spinner. Sourced
 // from styles.SpinnerChars indexed by the shared spinnerFrame counter.
 func (a *App) spinnerGlyph() string {
 	return string(styles.SpinnerChars[a.spinnerFrame])
 }
 
-// SetInitialLastReadTS sets the last read timestamp for the initial channel load.
+// SetInitialLastReadTS sets the last read timestamp for the initial room load.
 func (a *App) SetInitialLastReadTS(ts string) {
 	a.messagepane.SetLastReadTS(ts)
 }
@@ -3291,21 +3291,21 @@ func (a *App) syncWorkspaceFinder() {
 	a.workspaceFinder.SetItems(finderItems)
 }
 
-// SetChannels updates sidebar membership and #-channel autocomplete.
-// Mention names also include learned non-member channels, which survive
+// SetRooms updates sidebar membership and #-room autocomplete.
+// Mention names also include learned non-member rooms, which survive
 // membership refreshes; known sidebar names take precedence over them.
-func (a *App) SetChannels(items []sidebar.ChannelItem) {
-	a.setChannels(items, a.channelNames)
+func (a *App) SetRooms(items []sidebar.RoomItem) {
+	a.setRooms(items, a.roomNames)
 }
 
-// setChannels merges membership into a copied mention snapshot. Workspace
+// setRooms merges membership into a copied mention snapshot. Workspace
 // activation supplies only the incoming snapshot, discarding outgoing names.
-func (a *App) setChannels(items []sidebar.ChannelItem, knownNames map[string]string) {
+func (a *App) setRooms(items []sidebar.RoomItem, knownNames map[string]string) {
 	a.sidebar.SetItems(items)
-	// Item swaps carry star state (a star echo's section refresh, a
-	// mute refresh); the header glyph follows the active channel.
-	a.syncHeaderStar()
-	a.channelPickItems = items
+	// Item swaps carry favourite state (a star echo's section refresh, a
+	// mute refresh); the header glyph follows the active room.
+	a.syncHeaderFavourite()
+	a.roomPickItems = items
 	names := maps.Clone(knownNames)
 	if names == nil {
 		names = make(map[string]string, len(items))
@@ -3320,53 +3320,53 @@ func (a *App) setChannels(items []sidebar.ChannelItem, knownNames map[string]str
 		names[ch.ID] = ch.Name
 		types[ch.ID] = ch.Type
 	}
-	a.pushChannelPicks()
-	a.setChannelNames(names)
-	a.activityView.SetChannelTypes(types)
+	a.pushRoomPicks()
+	a.setRoomNames(names)
+	a.activityView.SetRoomTypes(types)
 }
 
-// setChannelNames fans out a UI-owned snapshot. Callers must not mutate a
+// setRoomNames fans out a UI-owned snapshot. Callers must not mutate a
 // previously published map: list setters compare contents to invalidate caches.
-func (a *App) setChannelNames(names map[string]string) {
-	a.channelNames = names
+func (a *App) setRoomNames(names map[string]string) {
+	a.roomNames = names
 	for _, m := range a.allWinModels() {
-		m.SetChannelNames(names)
+		m.SetRoomNames(names)
 	}
-	a.threadPanel.SetChannelNames(names)
-	a.threadsView.SetChannelNames(names)
-	a.activityView.SetChannelNames(names)
-	// The Home tab renders channel and user mentions through the same
+	a.threadPanel.SetRoomNames(names)
+	a.threadsView.SetRoomNames(names)
+	a.activityView.SetRoomNames(names)
+	// The Home tab renders room and user mentions through the same
 	// names; its cached frame must not outlive them.
 }
 
-// pushChannelPicks gives both composers the "#" autocomplete list built
-// from channelPickItems. Only the suggestions are filtered: the name map
+// pushRoomPicks gives both composers the "#" autocomplete list built
+// from roomPickItems. Only the suggestions are filtered: the name map
 // the panes render with keeps every conversation.
-func (a *App) pushChannelPicks() {
+func (a *App) pushRoomPicks() {
 	hidden := a.hiddenUsers()
-	picks := make([]channelpicker.Channel, 0, len(a.channelPickItems))
-	for _, ch := range a.channelPickItems {
+	picks := make([]roompicker.Room, 0, len(a.roomPickItems))
+	for _, ch := range a.roomPickItems {
 		if ch.Name == "" || core.IsHiddenPeerConversation(ch.Type, ch.DMUserID, hidden) {
 			continue
 		}
-		picks = append(picks, channelpicker.Channel{
+		picks = append(picks, roompicker.Room{
 			ID:   ch.ID,
 			Name: ch.Name,
 			Type: ch.Type,
 		})
 	}
-	a.compose.SetChannels(picks)
-	a.threadCompose.SetChannels(picks)
+	a.compose.SetRooms(picks)
+	a.threadCompose.SetRooms(picks)
 }
 
-// SetChannelService wires the App's ChannelService collaborator
-// (Matrix channels API + local cache + session bookkeeping). Build
-// one via NewChannelService from a ChannelServiceFuncs bundle.
-func (a *App) SetChannelService(s core.ChannelService) {
+// SetRoomService wires the App's RoomService collaborator
+// (Matrix rooms API + local cache + session bookkeeping). Build
+// one via NewRoomService from a RoomServiceFuncs bundle.
+func (a *App) SetRoomService(s core.RoomService) {
 	if s == nil {
-		s = noopChannelService
+		s = noopRoomService
 	}
-	a.channels = s
+	a.rooms = s
 }
 
 // SetSearchService injects the search backend (wired by cmd/mtx).
@@ -3378,7 +3378,7 @@ func (a *App) SetSearchService(s core.SearchService) {
 	a.searchSvc = s
 }
 
-// clearActiveSearch removes in-channel search state: highlights,
+// clearActiveSearch removes in-room search state: highlights,
 // status segment, prompt buffer. It also invalidates any in-flight
 // query by bumping the generation counter. Always runs unguarded:
 // the status segment can be set without active state (e.g. the
@@ -3488,7 +3488,7 @@ func (a *App) SetClipboardWriter(fn clipboardWriter) {
 }
 
 // SetThreadService wires the App's ThreadService collaborator
-// (fetch / mark / reply / list-fetch + parent-channel last-read).
+// (fetch / mark / reply / list-fetch + parent-room last-read).
 // Build one via NewThreadService from a ThreadServiceFuncs bundle.
 func (a *App) SetThreadService(s core.ThreadService) {
 	if s == nil {
@@ -3514,12 +3514,12 @@ func (a *App) SetUnreadService(s core.UnreadService) {
 		a.workspaceRail.SetUnreadReader(nil)
 		return
 	}
-	a.sidebar.SetReadStateReader(s.ChannelReadStates)
+	a.sidebar.SetReadStateReader(s.RoomReadStates)
 	a.workspaceRail.SetUnreadReader(s.UnreadWorkspaces)
 }
 
-func (a *App) SetChannelFinderItems(items []core.ChannelFinderItem) {
-	a.channelFinder.SetItems(items)
+func (a *App) SetRoomFinderItems(items []core.RoomFinderItem) {
+	a.roomFinder.SetItems(items)
 }
 
 // SetAvatarService wires the rendered avatars shown beside messages.
@@ -3619,7 +3619,7 @@ func (a *App) SetSixelFrameStore(frames *imgpkg.SixelFrameStore) {
 // via App.SetCustomEmoji which calls back into both panes' emojiCtx.
 //
 // Phase 8 extends this to the picker; Phase 9 to autocomplete. The
-// sidebar takes it for section header and DM status emoji, the channel
+// sidebar takes it for section header and DM status emoji, the room
 // finder for DM status emoji.
 func (a *App) SetEmojiContext(ctx messages.EmojiContext) {
 	a.emojiCtx = ctx
@@ -3628,7 +3628,7 @@ func (a *App) SetEmojiContext(ctx messages.EmojiContext) {
 	}
 	a.threadPanel.SetEmojiContext(ctx)
 	a.sidebar.SetEmojiContext(ctx)
-	a.channelFinder.SetEmojiContext(ctx)
+	a.roomFinder.SetEmojiContext(ctx)
 	a.activityView.SetEmojiContext(ctx)
 	a.presenceMenu.SetEmojiContext(ctx)
 	a.reactionPicker.SetEmojiContext(reactionpicker.EmojiContext{
@@ -3661,15 +3661,15 @@ func (a *App) SetImageProtocol(p imgpkg.Protocol) {
 	a.imgProtocol = p
 }
 
-// openImagePreviewCmd looks up the (channel, ts, attIdx) attachment in
+// openImagePreviewCmd looks up the (room, ts, attIdx) attachment in
 // the active messages pane, picks the largest available thumb, and
 // returns a tea.Cmd that asynchronously fetches it; on completion the
 // cmd dispatches a previewLoadedMsg (or previewErrorMsg) which Update
 // turns into an open Preview overlay. Returns nil for any condition
 // that makes the open a no-op (no fetcher, attachment missing, no
-// thumbs, mismatched channel, etc.).
-func (a *App) openImagePreviewCmd(channel, ts string, attIdx int) tea.Cmd {
-	return a.previewFetchCmd(channel, ts, attIdx, false)
+// thumbs, mismatched room, etc.).
+func (a *App) openImagePreviewCmd(room, ts string, attIdx int) tea.Cmd {
+	return a.previewFetchCmd(room, ts, attIdx, false)
 }
 
 // cycleImagePreviewCmd loads a sibling image (delta = -1 for prev,
@@ -3677,11 +3677,11 @@ func (a *App) openImagePreviewCmd(channel, ts string, attIdx int) tea.Cmd {
 // resulting previewLoadedMsg has isCycle = true so the Update arm
 // swaps the image rather than constructing a new overlay. No-op when
 // the active preview has only one sibling.
-func (a *App) cycleImagePreviewCmd(channel, ts string, currentIdx, delta int) tea.Cmd {
+func (a *App) cycleImagePreviewCmd(room, ts string, currentIdx, delta int) tea.Cmd {
 	if a.imageFetcher == nil {
 		return nil
 	}
-	msgItem, ok := a.findMessageInActiveChannel(channel, ts)
+	msgItem, ok := a.findMessageInActiveRoom(room, ts)
 	if !ok {
 		return nil
 	}
@@ -3713,20 +3713,20 @@ func (a *App) cycleImagePreviewCmd(channel, ts string, currentIdx, delta int) te
 	if previewHeld(a.imageCtx.Policy, msgItem, nextAttIdx) {
 		a.preview.Close()
 		return a.promptLoadImagesForPreview(msgItem, messages.OpenImagePreviewMsg{
-			Channel: channel, TS: ts, AttIdx: nextAttIdx,
+			Room: room, TS: ts, AttIdx: nextAttIdx,
 		})
 	}
-	return a.previewFetchCmd(channel, ts, nextAttIdx, true)
+	return a.previewFetchCmd(room, ts, nextAttIdx, true)
 }
 
 // previewFetchCmd is the shared helper for opening / cycling. cycle
 // determines whether the resulting previewLoadedMsg is treated as a
 // fresh open or an in-place image swap.
-func (a *App) previewFetchCmd(channel, ts string, attIdx int, cycle bool) tea.Cmd {
+func (a *App) previewFetchCmd(room, ts string, attIdx int, cycle bool) tea.Cmd {
 	if a.imageFetcher == nil {
 		return nil
 	}
-	msgItem, ok := a.findMessageInActiveChannel(channel, ts)
+	msgItem, ok := a.findMessageInActiveRoom(room, ts)
 	if !ok {
 		return nil
 	}
@@ -3789,15 +3789,15 @@ func (a *App) previewFetchCmd(channel, ts string, attIdx int, cycle bool) tea.Cm
 }
 
 // previewMetaForOpen returns the (name, sibCount, sibIndex) needed to
-// construct a loading-state Preview for the given (channel, ts, attIdx).
+// construct a loading-state Preview for the given (room, ts, attIdx).
 // Used to open the overlay synchronously, before the fetch completes,
 // so the user sees immediate feedback.
 //
 // Returns ("", 1, 0) defaults for any miss; callers won't display the
 // loading overlay in that case anyway because openImagePreviewCmd
 // returns nil.
-func (a *App) previewMetaForOpen(channel, ts string, attIdx int) (name string, sibCount, sibIndex int) {
-	msgItem, ok := a.findMessageInActiveChannel(channel, ts)
+func (a *App) previewMetaForOpen(room, ts string, attIdx int) (name string, sibCount, sibIndex int) {
+	msgItem, ok := a.findMessageInActiveRoom(room, ts)
 	if !ok {
 		return "", 1, 0
 	}
@@ -3830,20 +3830,20 @@ func imageAttachmentIndices(atts []messages.Attachment) []int {
 	return out
 }
 
-// findMessageInActiveChannel returns the MessageItem with the matching TS
-// in the messages pane (channel) or thread panel, gated on the supplied
-// channel ID matching either pane's active channel. Returns ok=false if
+// findMessageInActiveRoom returns the MessageItem with the matching TS
+// in the messages pane (room) or thread panel, gated on the supplied
+// room ID matching either pane's active room. Returns ok=false if
 // nothing matches. Used by the preview-open path to resolve the
 // attachment metadata for a click / `O` keystroke.
-func (a *App) findMessageInActiveChannel(channel, ts string) (messages.MessageItem, bool) {
-	if channel == a.activeChannelID {
+func (a *App) findMessageInActiveRoom(room, ts string) (messages.MessageItem, bool) {
+	if room == a.activeRoomID {
 		for _, m := range a.messagepane.Messages() {
 			if m.TS == ts {
 				return m, true
 			}
 		}
 	}
-	if a.threadVisible && channel == a.threadPanel.ChannelID() {
+	if a.threadVisible && room == a.threadPanel.RoomID() {
 		if parent := a.threadPanel.ParentMsg(); parent.TS == ts {
 			return parent, true
 		}
@@ -3978,7 +3978,7 @@ func (a *App) SetUserGroups(groups map[string]string) {
 //     gracefully: queries against the display name still hit.
 //   - IsExternal from a.externalUsers.
 //   - Recency is left at 0 (alphabetical order; recency wiring is a
-//     follow-up that needs WorkspaceContext.LastVisitedByChannel
+//     follow-up that needs WorkspaceContext.LastVisitedByRoom
 //     plumbed in).
 //   - Deactivated users are excluded while the option is on. The picker
 //     is seeded on open, so it needs no live refilter.
@@ -4004,7 +4004,7 @@ func (a *App) seedNewMessagePicker() {
 }
 
 // SetExternalUsers replaces the set of user IDs known to be Matrix
-// Connect / shared-channel guests. Sticky: subsequent SetUserNames
+// Connect / shared-room guests. Sticky: subsequent SetUserNames
 // calls consult this map when building mention-picker entries.
 // Pass an empty map (or nil) to clear.
 func (a *App) SetExternalUsers(externalIDs map[string]bool) {
@@ -4017,11 +4017,11 @@ func (a *App) SetExternalUsers(externalIDs map[string]bool) {
 	}
 }
 
-// SetChannelMembership forwards channel-member IDs to both compose
+// SetRoomMembership forwards room-member IDs to both compose
 // pickers. Called by main.go from the membership.Manager.
-func (a *App) SetChannelMembership(channelID string, memberIDs []string) {
-	a.compose.SetChannelMembership(channelID, memberIDs)
-	a.threadCompose.SetChannelMembership(channelID, memberIDs)
+func (a *App) SetRoomMembership(roomID string, memberIDs []string) {
+	a.compose.SetRoomMembership(roomID, memberIDs)
+	a.threadCompose.SetRoomMembership(roomID, memberIDs)
 }
 
 // SetCustomEmoji rebuilds the emoji entry list (built-ins + the active
@@ -4043,7 +4043,7 @@ func (a *App) SetCustomEmoji(customs map[string]string) {
 	}
 	a.threadPanel.SetEmojiCustoms(customs)
 	a.sidebar.SetEmojiCustoms(customs)
-	a.channelFinder.SetEmojiCustoms(customs)
+	a.roomFinder.SetEmojiCustoms(customs)
 	a.activityView.SetEmojiCustoms(customs)
 	a.presenceMenu.SetEmojiCustoms(customs)
 	a.reactionPicker.SetEmojiCustoms(customs)
@@ -4055,17 +4055,17 @@ func (a *App) SetCustomEmoji(customs map[string]string) {
 	a.threadCompose.SetEmojiCustoms(customs)
 }
 
-// SetInitialChannel sets the active channel and its messages before the TUI starts.
-func (a *App) SetInitialChannel(channelID, channelName string, msgs []messages.MessageItem) {
-	a.activeChannelID = channelID
-	a.messagepane.SetChannel(channelName, "")
-	a.syncHeaderStar()
+// SetInitialRoom sets the active room and its messages before the TUI starts.
+func (a *App) SetInitialRoom(roomID, roomName string, msgs []messages.MessageItem) {
+	a.activeRoomID = roomID
+	a.messagepane.SetRoom(roomName, "")
+	a.syncHeaderFavourite()
 	a.messagepane.SetMessages(msgs)
-	a.compose.SetChannel(channelName)
-	a.compose.SetActiveChannel(channelID)
-	a.compose.SetDraftContext(a.activeTeamID, channelID, "")
-	a.threadCompose.SetActiveChannel(channelID)
-	a.statusbar.SetChannel(channelName)
+	a.compose.SetRoom(roomName)
+	a.compose.SetActiveRoom(roomID)
+	a.compose.SetDraftContext(a.activeTeamID, roomID, "")
+	a.threadCompose.SetActiveRoom(roomID)
+	a.statusbar.SetRoom(roomName)
 }
 
 // SetReactionService wires the App's ReactionService collaborator.
@@ -4157,9 +4157,9 @@ func (a *App) nowFormatted() string {
 	return time.Now().Format("3:04 PM")
 }
 
-// ActiveChannelID returns the ID of the currently viewed channel.
-func (a *App) ActiveChannelID() string {
-	return a.activeChannelID
+// ActiveRoomID returns the ID of the currently viewed room.
+func (a *App) ActiveRoomID() string {
+	return a.activeRoomID
 }
 
 // SetWorkspaceService wires workspace switching.
@@ -4273,8 +4273,8 @@ func (a *App) SetMentionPills(enabled bool) {
 }
 
 // SetSidebarStaleThreshold configures auto-hiding of inactive
-// channels in the sidebar. d is the maximum age (since LastReadTS)
-// before a channel is hidden; pass 0 to disable.
+// rooms in the sidebar. d is the maximum age (since LastReadTS)
+// before a room is hidden; pass 0 to disable.
 func (a *App) SetSidebarStaleThreshold(d time.Duration) {
 	a.sidebar.SetStaleThreshold(d)
 }
@@ -4285,10 +4285,10 @@ func (a *App) SetRightAlignBadges(enabled bool) {
 	a.sidebar.SetRightAlignBadges(enabled)
 }
 
-// SetChannelIndent indents the sidebar rows under each section header
-// ([sidebar] channel_indent).
-func (a *App) SetChannelIndent(n int) {
-	a.sidebar.SetChannelIndent(n)
+// SetRoomIndent indents the sidebar rows under each section header
+// ([sidebar] room_indent).
+func (a *App) SetRoomIndent(n int) {
+	a.sidebar.SetRoomIndent(n)
 }
 
 // SidebarStyle is the [sidebar] look and behaviour switches.
@@ -4298,7 +4298,7 @@ type SidebarStyle struct {
 	ActiveOnly       bool   // active_only
 	MouseResize      bool   // mouse_resize
 	SortDMsByRecency bool   // sort_dms_by_recency
-	SortChannels     string // sort_channels: recent or alphabetical
+	SortRooms        string // sort_rooms: recent or alphabetical
 }
 
 // SetSidebarStyle applies the [sidebar] switches.
@@ -4307,15 +4307,15 @@ func (a *App) SetSidebarStyle(s SidebarStyle) {
 	a.sidebar.SetPrivateGlyph(s.PrivateGlyph)
 	a.sidebar.SetActiveOnly(s.ActiveOnly)
 	a.sidebar.SetSortDMsByRecency(s.SortDMsByRecency)
-	a.sortChannels = s.SortChannels
-	a.applyChannelSort()
+	a.sortRooms = s.SortRooms
+	a.applyRoomSort()
 	a.sidebarMouseResize = s.MouseResize
 }
 
-// applyChannelSort orders channels by recent activity when [sidebar]
-// sort_channels is "recent".
-func (a *App) applyChannelSort() {
-	a.sidebar.SetChannelSort(a.sortChannels == "recent", false)
+// applyRoomSort orders rooms by recent activity when [sidebar]
+// sort_rooms is "recent".
+func (a *App) applyRoomSort() {
+	a.sidebar.SetRoomSort(a.sortRooms == "recent", false)
 }
 
 // SetSidebarStartCollapsed starts every sidebar section collapsed.
@@ -4323,22 +4323,22 @@ func (a *App) SetSidebarStartCollapsed(on bool) {
 	a.sidebar.SetStartCollapsed(on)
 }
 
-// SetSidebarShowUnreadInCollapsed keeps unread channels of collapsed
+// SetSidebarShowUnreadInCollapsed keeps unread rooms of collapsed
 // sidebar sections visible.
 func (a *App) SetSidebarShowUnreadInCollapsed(on bool) {
 	a.sidebar.SetShowUnreadInCollapsed(on)
 }
 
 // renderTypingLine returns the styled typing indicator for the current
-// channel (people typing, apps working), or an empty string if there is
+// room (people typing, apps working), or an empty string if there is
 // neither. Stays on App because it pulls in messagepane name resolution
 // and styles. State and formatting live in internal/ui/typing.go.
 func (a *App) renderTypingLine() string {
 	if !a.typing.Enabled() {
 		return ""
 	}
-	userIDs := a.typing.UsersExcluding(a.activeChannelID, a.currentUserID)
-	botIDs := a.typing.WorkingBots(a.activeChannelID)
+	userIDs := a.typing.UsersExcluding(a.activeRoomID, a.currentUserID)
+	botIDs := a.typing.WorkingBots(a.activeRoomID)
 	if len(userIDs) == 0 && len(botIDs) == 0 {
 		return ""
 	}
@@ -4361,7 +4361,7 @@ func (a *App) renderTypingLine() string {
 func (a *App) View() tea.View {
 	// Compose regions are recorded per frame by the pane renderers;
 	// clear last frame's before any pane decides not to draw one (the
-	// threads view replaces the channel pane's compose). First
+	// threads view replaces the room pane's compose). First
 	// statement so the early-fallback path cannot leave a stale
 	// region behind either.
 	a.layout.ResetComposeRegions()
@@ -4381,7 +4381,7 @@ func (a *App) View() tea.View {
 
 	// Resolve per-pane widths/borders. Compute stores horizontal bands
 	// for subsequent mouse hit-testing (panelAt). When the thread and
-	// channel stack, the pane behind has zero width and is not drawn.
+	// room stack, the pane behind has zero width and is not drawn.
 	// View reads App state here; it never writes it.
 	frame := a.computeFrame()
 	themeVer := styles.Version()
@@ -4467,7 +4467,7 @@ func (a *App) View() tea.View {
 	v.ReportFocus = true
 	if debuglog.Enabled() {
 		// panel: 0=workspace 1=sidebar 2=messages 3=thread
-		// view:  0=channels 1=threads
+		// view:  0=rooms 1=threads
 		debuglog.Perf("App.View total=%s memo=%v w=%d h=%d panel=%d view=%d mode=%s thread=%v sidebar=%v preview=%v",
 			time.Since(viewPerfStart), memoHit, a.width, a.height,
 			int(a.focusedPanel), int(a.view), a.mode.String(),
@@ -4532,10 +4532,10 @@ func (a *App) collectSixelPlacements(frame panelLayoutFrame) []imgpkg.SixelPlace
 		return nil
 	}
 	var out []imgpkg.SixelPlacement
-	// The channel windows draw messages only in the channels view; the
+	// The room windows draw messages only in the rooms view; the
 	// Threads, Drafts and Activity views put their lists there instead. The
 	// thread pane is drawn the same in every view, so it is not gated.
-	if a.view == ViewChannels && frame.MsgWidth > 0 {
+	if a.view == ViewRooms && frame.MsgWidth > 0 {
 		// The same bounds renderWindowsRegion uses, so leaf rectangles
 		// match the panes actually drawn.
 		bounds := wintree.Rect{
@@ -4692,12 +4692,12 @@ func (a *App) isOwnMessage(m messages.MessageItem) bool {
 	return a.currentUserID != "" && m.UserID == a.currentUserID
 }
 
-// selectedMessageContext returns the channel ID, message TS, text, owner
+// selectedMessageContext returns the room ID, message TS, text, owner
 // user ID, and panel of the currently-selected message in the focused
 // pane. Returns ok=false if nothing is selected or the focused panel is
 // not a message-bearing pane.
-func (a *App) selectedMessageContext() (channelID, ts, text, userID string, panel Panel, ok bool) {
-	p, channelID, focused := a.focusedContentPane()
+func (a *App) selectedMessageContext() (roomID, ts, text, userID string, panel Panel, ok bool) {
+	p, roomID, focused := a.focusedContentPane()
 	if !focused {
 		return "", "", "", "", 0, false
 	}
@@ -4705,7 +4705,7 @@ func (a *App) selectedMessageContext() (channelID, ts, text, userID string, pane
 	if !sel {
 		return "", "", "", "", 0, false
 	}
-	return channelID, msg.TS, msg.Text, msg.UserID, a.focusedPanel, true
+	return roomID, msg.TS, msg.Text, msg.UserID, a.focusedPanel, true
 }
 
 const maxAttachmentSize = 10 * 1024 * 1024 // 10 MB cap
@@ -4713,7 +4713,7 @@ const maxAttachmentSize = 10 * 1024 * 1024 // 10 MB cap
 // submitWithAttachments dispatches the pending attachments + caption
 // on the given compose to the configured uploader. It refuses if an
 // edit is in progress (chat.update doesn't support file attachments)
-// or if there's no active channel / no uploader configured. On
+// or if there's no active room / no uploader configured. On
 // dispatch, the compose's uploading flag is set so the UI can show
 // progress; the actual UploadResultMsg arm in Update clears it.
 func (a *App) submitWithAttachments(c *compose.Model) tea.Cmd {
@@ -4731,22 +4731,22 @@ func (a *App) submitWithAttachments(c *compose.Model) tea.Cmd {
 	}
 	caption := strings.TrimSpace(c.Value())
 
-	var channelID, threadTS string
+	var roomID, threadTS string
 	if c == &a.threadCompose {
-		channelID = a.threadPanel.ChannelID()
+		roomID = a.threadPanel.RoomID()
 		threadTS = a.threadPanel.ThreadTS()
 	} else {
-		channelID = a.activeChannelID
+		roomID = a.activeRoomID
 		threadTS = ""
 	}
-	if channelID == "" || a.files == nil {
-		return toastWithClear(a, "Cannot upload: no active channel", 2*time.Second)
+	if roomID == "" || a.files == nil {
+		return toastWithClear(a, "Cannot upload: no active room", 2*time.Second)
 	}
 
 	c.SetUploading(true)
 	a.recordEmojiInText(caption)
 	cmds := []tea.Cmd{
-		teaCmd(a.files.Upload(channelID, threadTS, caption, attachments)),
+		teaCmd(a.files.Upload(roomID, threadTS, caption, attachments)),
 		toastWithClear(a, fmt.Sprintf("Uploading 0/%d…", len(attachments)), 30*time.Second),
 	}
 	return tea.Batch(cmds...)
@@ -4846,7 +4846,7 @@ func (a *App) tryAttachFromClipboard(target *compose.Model, pathCandidate string
 // in the focused pane. Returns a no-op + status toast if not owned;
 // returns nil if no message is selected.
 func (a *App) beginEditOfSelected() tea.Cmd {
-	p, channelID, focused := a.focusedContentPane()
+	p, roomID, focused := a.focusedContentPane()
 	if !focused {
 		return nil
 	}
@@ -4858,7 +4858,7 @@ func (a *App) beginEditOfSelected() tea.Cmd {
 		return func() tea.Msg { return statusbar.EditNotOwnMsg{} }
 	}
 	ts, panel := msg.TS, a.focusedPanel
-	if channelID == "" || ts == "" {
+	if roomID == "" || ts == "" {
 		return nil
 	}
 
@@ -4875,7 +4875,7 @@ func (a *App) beginEditOfSelected() tea.Cmd {
 		a.threadCompose.SetPlaceholderOverride("Editing message — Enter to save, Esc to cancel")
 	}
 
-	a.editing.Begin(channelID, ts, panel, stashed)
+	a.editing.Begin(roomID, ts, panel, stashed)
 	a.SetMode(ModeInsert)
 	a.focusedPanel = panel
 	if panel == PanelThread {
@@ -4886,7 +4886,7 @@ func (a *App) beginEditOfSelected() tea.Cmd {
 
 // notifyReadStateChanged invalidates the sidebar render cache,
 // refreshes the workspace rail's HasUnread flags, and recomputes the
-// cached terminal-window title. Call this whenever per-channel read
+// cached terminal-window title. Call this whenever per-room read
 // state is mutated via the DB API (i.e., wherever a.sidebar.Invalidate()
 // used to suffice). All three operations are downstream consumers of
 // the same DB read-state change and MUST stay in lockstep -- e.g., the
@@ -4896,44 +4896,44 @@ func (a *App) notifyReadStateChanged() {
 	a.sidebar.Invalidate()
 	a.workspaceRail.RefreshUnreads()
 	a.syncWorkspaceFinder()
-	active := a.sidebar.UnreadChannelCount()
+	active := a.sidebar.UnreadRoomCount()
 	other := a.workspaceRail.OtherUnreadCount(a.activeTeamID)
 	name := a.workspaceRail.NameByID(a.activeTeamID)
 	a.windowTitle = computeWindowTitle(a.activeTeamID, name, active, other)
 	a.desktop.ReportStatus(active, other, a.sidebar.MentionTotal(), name, a.windowTitle)
 }
 
-// applyChannelMark updates local state for a channel-level read-state
-// change. channelID is the channel; ts is the new last_read watermark.
+// applyRoomMark updates local state for a room-level read-state
+// change. roomID is the room; ts is the new last_read watermark.
 //
 // unreadCount is diagnostic only: it reaches the debug log and nothing
 // else. No badge is set from it — notifyReadStateChanged invalidates
-// the sidebar, which re-derives its own display from its channel
+// the sidebar, which re-derives its own display from its room
 // state, and the aggregate that reaches the window title and status
-// report comes from a.sidebar.UnreadChannelCount(). The parameter is
+// report comes from a.sidebar.UnreadRoomCount(). The parameter is
 // kept rather than dropped because logging the count Matrix reported
 // next to the state mtx derives is what makes a divergence between
 // them debuggable.
 //
 // This ALWAYS moves the on-screen cursor. Two callers: the local
 // mark-unread press (reducer_send.go's MessageMarkedUnreadMsg arm),
-// which is a deliberate user action, and applyChannelMarkEcho, which
-// has already decided the inbound channel_marked is not mtx's own.
+// which is a deliberate user action, and applyRoomMarkEcho, which
+// has already decided the inbound room_marked is not mtx's own.
 //
 // Idempotent: calling twice with the same values is a no-op past the
 // first one (the underlying setters short-circuit on equality).
-func (a *App) applyChannelMark(channelID, ts string, unreadCount int) {
-	debuglog.Cache("applyChannelMark: channel=%s ts=%s unread_count=%d active=%s",
-		channelID, ts, unreadCount, a.activeChannelID)
-	for _, mm := range a.modelsForChannel(channelID) {
+func (a *App) applyRoomMark(roomID, ts string, unreadCount int) {
+	debuglog.Cache("applyRoomMark: room=%s ts=%s unread_count=%d active=%s",
+		roomID, ts, unreadCount, a.activeRoomID)
+	for _, mm := range a.modelsForRoom(roomID) {
 		mm.SetLastReadTS(ts)
 	}
 	a.notifyReadStateChanged()
 }
 
-// applyChannelMarkEcho handles an inbound channel_marked WS event.
+// applyRoomMarkEcho handles an inbound room_marked WS event.
 //
-// Matrix broadcasts channel_marked to every connected client INCLUDING
+// Matrix broadcasts room_marked to every connected client INCLUDING
 // the one that issued the mark, so this arrives both for marks made in
 // another Matrix client and for mtx's own. Applying mtx's own would drag
 // the "── new ──" divider to the newest message a round trip after mtx
@@ -4941,10 +4941,10 @@ func (a *App) applyChannelMark(channelID, ts string, unreadCount int) {
 // Those are suppressed: the read-state notification still runs, so the
 // sidebar dot and workspace rail clear, but the cursor is left alone.
 // A mark mtx did not issue carries no record and still moves the
-// cursor, which is correct — the user really did read the channel
+// cursor, which is correct — the user really did read the room
 // elsewhere. See selfMarkDedup.
 //
-// The dedup lives here rather than inside applyChannelMark because that
+// The dedup lives here rather than inside applyRoomMark because that
 // helper is shared with the local mark-unread press, which must move
 // the divider unconditionally. Those two can collide on ts: mtx
 // auto-marks at the newest message, and "mark this newest message
@@ -4952,14 +4952,14 @@ func (a *App) applyChannelMark(channelID, ts string, unreadCount int) {
 // would silently swallow the user's explicit action for as long as the
 // self-mark record lives — one round trip normally, unbounded if the
 // echo never arrives.
-func (a *App) applyChannelMarkEcho(channelID, ts string, unreadCount int) {
-	if a.selfMarks.consume(selfMarkKey{channelID: channelID, ts: ts}) {
-		debuglog.Cache("applyChannelMarkEcho: channel=%s ts=%s self_echo=true (cursor held)",
-			channelID, ts)
+func (a *App) applyRoomMarkEcho(roomID, ts string, unreadCount int) {
+	if a.selfMarks.consume(selfMarkKey{roomID: roomID, ts: ts}) {
+		debuglog.Cache("applyRoomMarkEcho: room=%s ts=%s self_echo=true (cursor held)",
+			roomID, ts)
 		a.notifyReadStateChanged()
 		return
 	}
-	a.applyChannelMark(channelID, ts, unreadCount)
+	a.applyRoomMark(roomID, ts, unreadCount)
 }
 
 // applyThreadMark updates local state for a thread read-cursor move.
@@ -4970,19 +4970,19 @@ func (a *App) applyChannelMarkEcho(channelID, ts string, unreadCount int) {
 // This applies lastRead to the panel unconditionally whenever the panel
 // is open on this thread — there is no self-echo check here. Its sole
 // caller is applyThreadMarkEcho, which has already decided the inbound
-// thread_marked is not mtx's own. Mirrors applyChannelMark; see
+// thread_marked is not mtx's own. Mirrors applyRoomMark; see
 // applyThreadMarkEcho for why the dedup does not live here.
-func (a *App) applyThreadMark(channelID, threadTS, lastRead string) {
-	debuglog.Cache("applyThreadMark: channel=%s thread_ts=%s last_read=%s active=%s",
-		channelID, threadTS, lastRead, a.activeChannelID)
+func (a *App) applyThreadMark(roomID, threadTS, lastRead string) {
+	debuglog.Cache("applyThreadMark: room=%s thread_ts=%s last_read=%s active=%s",
+		roomID, threadTS, lastRead, a.activeRoomID)
 	if a.threadVisible &&
-		a.threadPanel.ChannelID() == channelID &&
+		a.threadPanel.RoomID() == roomID &&
 		a.threadPanel.ThreadTS() == threadTS {
 		// The panel renders its "── new ──" landmark after the boundary
 		// ts, so a fully-caught-up cursor renders no landmark.
 		a.threadPanel.SetLastReadTS(lastRead)
 	}
-	a.applyThreadMarkListState(channelID, threadTS, lastRead)
+	a.applyThreadMarkListState(roomID, threadTS, lastRead)
 }
 
 // applyThreadMarkListState is applyThreadMark's threads-list half: it
@@ -5000,8 +5000,8 @@ func (a *App) applyThreadMark(channelID, threadTS, lastRead string) {
 // the newest reply — so applying it to the panel would erase the
 // landmark. The read state itself is real, though, so the list flag and
 // the badge must still settle, which is what this does.
-func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
-	a.threadsView.MarkByThreadTSReadAt(channelID, threadTS, lastRead)
+func (a *App) applyThreadMarkListState(roomID, threadTS, lastRead string) {
+	a.threadsView.MarkByThreadTSReadAt(roomID, threadTS, lastRead)
 	// The cursor is already in thread_subscriptions -- markThreadRead
 	// writes it before ThreadMarkedLocalMsg, OnThreadMarked before
 	// ThreadMarkedRemoteMsg -- and the rail's thread half reads that
@@ -5043,27 +5043,27 @@ func (a *App) applyThreadMarkListState(channelID, threadTS, lastRead string) {
 // picked, so applying it renders the landmark exactly where the press
 // asked for it. Do not "complete" the recording sites
 // by adding it: that would suppress the press's own effect, the
-// thread-side form of the applyChannelMark collision described below.
+// thread-side form of the applyRoomMark collision described below.
 //
 // The dedup lives here rather than inside applyThreadMark so that
 // consuming a record stays a property of the echo path alone.
 // applyThreadMark has no other caller today — the thread mark-unread
-// press goes through applyThreadMarkUnread — but the channel pair
-// records why the split is worth keeping: applyChannelMark IS shared
+// press goes through applyThreadMarkUnread — but the room pair
+// records why the split is worth keeping: applyRoomMark IS shared
 // with the mark-unread press, and folding the dedup into it would
 // silently swallow that deliberate action whenever the two collided on
 // ts. Anything later reaching applyThreadMark inherits the
 // unconditional behaviour rather than the suppression.
-func (a *App) applyThreadMarkEcho(channelID, threadTS, lastRead string) {
+func (a *App) applyThreadMarkEcho(roomID, threadTS, lastRead string) {
 	if a.selfThreadMarks.consume(selfMarkKey{
-		channelID: channelID, threadTS: threadTS, ts: lastRead,
+		roomID: roomID, threadTS: threadTS, ts: lastRead,
 	}) {
-		debuglog.Cache("applyThreadMarkEcho: channel=%s thread_ts=%s last_read=%s self_echo=true (landmark held)",
-			channelID, threadTS, lastRead)
-		a.applyThreadMarkListState(channelID, threadTS, lastRead)
+		debuglog.Cache("applyThreadMarkEcho: room=%s thread_ts=%s last_read=%s self_echo=true (landmark held)",
+			roomID, threadTS, lastRead)
+		a.applyThreadMarkListState(roomID, threadTS, lastRead)
 		return
 	}
-	a.applyThreadMark(channelID, threadTS, lastRead)
+	a.applyThreadMark(roomID, threadTS, lastRead)
 }
 
 // applyThreadMarkUnread forces a thread unread from boundaryTS. Used by
@@ -5072,29 +5072,29 @@ func (a *App) applyThreadMarkEcho(channelID, threadTS, lastRead string) {
 // the cursor to just BEFORE boundaryTS, so comparing boundaryTS against
 // the newest reply would wrongly report the thread read whenever the
 // boundary is that newest reply.
-func (a *App) applyThreadMarkUnread(channelID, threadTS, boundaryTS string) {
-	debuglog.Cache("applyThreadMarkUnread: channel=%s thread_ts=%s boundary=%s active=%s",
-		channelID, threadTS, boundaryTS, a.activeChannelID)
+func (a *App) applyThreadMarkUnread(roomID, threadTS, boundaryTS string) {
+	debuglog.Cache("applyThreadMarkUnread: room=%s thread_ts=%s boundary=%s active=%s",
+		roomID, threadTS, boundaryTS, a.activeRoomID)
 	if a.threadVisible &&
-		a.threadPanel.ChannelID() == channelID &&
+		a.threadPanel.RoomID() == roomID &&
 		a.threadPanel.ThreadTS() == threadTS {
 		a.threadPanel.SetLastReadTS(boundaryTS)
 	}
-	a.threadsView.MarkByThreadTSUnread(channelID, threadTS)
+	a.threadsView.MarkByThreadTSUnread(roomID, threadTS)
 }
 
 // beginDeleteOfSelected opens the confirmation prompt for deleting the
 // currently-selected message in the focused pane. Returns a no-op +
 // status toast if not owned, or nil if no message is selected.
 func (a *App) beginDeleteOfSelected() tea.Cmd {
-	channelID, ts, text, userID, _, ok := a.selectedMessageContext()
+	roomID, ts, text, userID, _, ok := a.selectedMessageContext()
 	if !ok {
 		return nil
 	}
 	if !a.isOwnMessage(messages.MessageItem{UserID: userID}) {
 		return func() tea.Msg { return statusbar.DeleteNotOwnMsg{} }
 	}
-	if channelID == "" || ts == "" {
+	if roomID == "" || ts == "" {
 		return nil
 	}
 
@@ -5108,7 +5108,7 @@ func (a *App) beginDeleteOfSelected() tea.Cmd {
 		"Delete message?",
 		preview,
 		func() tea.Msg {
-			return DeleteMessageMsg{ChannelID: channelID, TS: ts}
+			return DeleteMessageMsg{RoomID: roomID, TS: ts}
 		},
 	)
 	return nil
@@ -5116,20 +5116,20 @@ func (a *App) beginDeleteOfSelected() tea.Cmd {
 
 // markUnreadOfSelected rolls the read watermark backward to the message
 // immediately before the currently-selected message in the focused
-// pane. Channel pane → emits MarkUnreadMsg with ThreadTS="". Thread
+// pane. Room pane → emits MarkUnreadMsg with ThreadTS="". Thread
 // pane → emits MarkUnreadMsg with ThreadTS=parent ts. Returns nil
 // when nothing is selected (silent no-op, matches Edit/Delete).
 //
 // Boundary semantics:
-//   - Channel pane, selection is i-th of N loaded messages →
+//   - Room pane, selection is i-th of N loaded messages →
 //     BoundaryTS = messages[i-1].TS (or "0" if i == 0)
 //     UnreadCount = N - i
 //   - Thread pane, selection is i-th of N replies →
 //     BoundaryTS = replies[i-1].TS (or threadTS if i == 0)
 //     UnreadCount = 0 (sidebar isn't updated for thread-level)
 func (a *App) markUnreadOfSelected() tea.Cmd {
-	channelID, ts, _, _, panel, ok := a.selectedMessageContext()
-	if !ok || channelID == "" || ts == "" {
+	roomID, ts, _, _, panel, ok := a.selectedMessageContext()
+	if !ok || roomID == "" || ts == "" {
 		return nil
 	}
 
@@ -5151,12 +5151,12 @@ func (a *App) markUnreadOfSelected() tea.Cmd {
 			boundary = msgs[idx-1].TS
 		}
 		unreadCount := len(msgs) - idx
-		chID := channelID
+		chID := roomID
 		bTS := boundary
 		n := unreadCount
 		return func() tea.Msg {
 			return MarkUnreadMsg{
-				ChannelID:   chID,
+				RoomID:      chID,
 				ThreadTS:    "",
 				BoundaryTS:  bTS,
 				UnreadCount: n,
@@ -5180,12 +5180,12 @@ func (a *App) markUnreadOfSelected() tea.Cmd {
 		if idx > 0 {
 			boundary = replies[idx-1].TS
 		}
-		chID := channelID
+		chID := roomID
 		tTS := threadTS
 		bTS := boundary
 		return func() tea.Msg {
 			return MarkUnreadMsg{
-				ChannelID:   chID,
+				RoomID:      chID,
 				ThreadTS:    tTS,
 				BoundaryTS:  bTS,
 				UnreadCount: 0,
@@ -5202,11 +5202,11 @@ func (a *App) markUnreadOfSelected() tea.Cmd {
 // system viewer instead, through DownloadFileMsg. Returns nil if no message
 // is selected or the selected message has no image attachment.
 func (a *App) openImagePreviewOfSelected() tea.Cmd {
-	channelID, ts, _, _, _, ok := a.selectedMessageContext()
+	roomID, ts, _, _, _, ok := a.selectedMessageContext()
 	if !ok {
 		return nil
 	}
-	msgItem, found := a.findMessageInActiveChannel(channelID, ts)
+	msgItem, found := a.findMessageInActiveRoom(roomID, ts)
 	if !found {
 		return nil
 	}
@@ -5221,14 +5221,14 @@ func (a *App) openImagePreviewOfSelected() tea.Cmd {
 			}
 			continue
 		}
-		channel := channelID
+		room := roomID
 		messageTS := ts
 		idx := i
 		return func() tea.Msg {
 			return messages.OpenImagePreviewMsg{
-				Channel: channel,
-				TS:      messageTS,
-				AttIdx:  idx,
+				Room:   room,
+				TS:     messageTS,
+				AttIdx: idx,
 			}
 		}
 	}
@@ -5258,13 +5258,13 @@ func (a *App) submitEdit(rawValue, translated string) tea.Cmd {
 			return editEmptyToastMsg{}
 		}
 	}
-	chID := a.editing.ChannelID()
+	chID := a.editing.RoomID()
 	ts := a.editing.TS()
 	return func() tea.Msg {
 		return EditMessageMsg{
-			ChannelID: chID,
-			TS:        ts,
-			NewText:   translated,
+			RoomID:  chID,
+			TS:      ts,
+			NewText: translated,
 		}
 	}
 }
@@ -5383,28 +5383,28 @@ func unescapeBackslashes(s string) string {
 	return b.String()
 }
 
-// scheduleChannelSearch defers a channels/search for the finder's
+// scheduleRoomSearch defers a rooms/search for the finder's
 // current query.
 //
 // The generation is bumped on every call, including the ones that
 // return nil: emptying the query must cancel the request that the last
 // keystroke had already scheduled, and only a bump can do that. An
-// empty query issues nothing — edge.ChannelsSearch would return early
+// empty query issues nothing — edge.RoomsSearch would return early
 // anyway, but queueing the request and dropping it at the far end
 // still leaves a timer running against a finder that is on its way
 // closed.
-func (a *App) scheduleChannelSearch(query string) tea.Cmd {
-	a.pendingChannelSearchGen++
+func (a *App) scheduleRoomSearch(query string) tea.Cmd {
+	a.pendingRoomSearchGen++
 	if query == "" {
 		return nil
 	}
-	gen := a.pendingChannelSearchGen
-	delay := a.channelSearchDebounce
+	gen := a.pendingRoomSearchGen
+	delay := a.roomSearchDebounce
 	if delay <= 0 {
-		delay = channelSearchDebounceDelay
+		delay = roomSearchDebounceDelay
 	}
 	return tea.Tick(delay, func(time.Time) tea.Msg {
-		return channelSearchDebounceMsg{query: query, gen: gen}
+		return roomSearchDebounceMsg{query: query, gen: gen}
 	})
 }
 

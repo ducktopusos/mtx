@@ -56,7 +56,7 @@ func TestResolveEditor_NoneConfiguredReturnsNotOk(t *testing.T) {
 	}
 }
 
-func TestReduceEditorFinished_LoadsContentIntoChannelCompose(t *testing.T) {
+func TestReduceEditorFinished_LoadsContentIntoRoomCompose(t *testing.T) {
 	a := newTestAppWithMessages(t)
 	a.setEditorForTest()
 	f, err := os.CreateTemp(t.TempDir(), "mtx-compose-*.md")
@@ -72,7 +72,7 @@ func TestReduceEditorFinished_LoadsContentIntoChannelCompose(t *testing.T) {
 	reduceComposeEditorFinished(a, ComposeEditorFinishedMsg{Panel: PanelMessages, Path: path})
 
 	if got := a.compose.Value(); got != "edited in vim" {
-		t.Fatalf("want channel compose %q, got %q", "edited in vim", got)
+		t.Fatalf("want room compose %q, got %q", "edited in vim", got)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("want temp file removed, stat err = %v", err)
@@ -98,7 +98,7 @@ func TestReduceEditorFinished_RoutesToThreadCompose(t *testing.T) {
 		t.Fatalf("want thread compose %q, got %q", "thread reply text", got)
 	}
 	if a.compose.Value() != "" {
-		t.Fatalf("editor result leaked into channel compose: %q", a.compose.Value())
+		t.Fatalf("editor result leaked into room compose: %q", a.compose.Value())
 	}
 }
 

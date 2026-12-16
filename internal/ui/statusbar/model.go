@@ -23,8 +23,8 @@ const (
 
 type Model struct {
 	mode        string
-	channel     string
-	channelType string // "channel" | "private" | "dm" | "group_dm"; drives glyph
+	room        string
+	roomType    string // "room" | "private" | "dm" | "group_dm"; drives glyph
 	workspace   string
 	unreadCount int
 	connState   ConnectionState
@@ -38,7 +38,7 @@ type Model struct {
 	statusEmoji string    // display glyph for statusText
 	syncing     bool      // true while a background cache-verify fetch is in flight
 	helpHint    string    // muted text rendered in the gap area; empty disables
-	commandLine string    // "" == inactive; otherwise the :prompt shown in place of channel/workspace
+	commandLine string    // "" == inactive; otherwise the :prompt shown in place of room/workspace
 	// commandCandidates is the :prompt's Tab-completion list (vim's
 	// wildmenu), never non-empty while commandLine is ""; the name at
 	// commandCandidateIdx is the one the prompt currently holds.
@@ -70,26 +70,26 @@ func (m *Model) SetMode(mode fmt.Stringer) {
 	}
 }
 
-func (m *Model) SetChannel(name string) {
-	if m.channel != name {
-		m.channel = name
+func (m *Model) SetRoom(name string) {
+	if m.room != name {
+		m.room = name
 		m.dirty()
 	}
 }
 
-// SetChannelType updates the channel type used to pick a glyph in the
+// SetRoomType updates the room type used to pick a glyph in the
 // status bar (# for public, \u25c6 for private, \u25cf for dm/group_dm).
-func (m *Model) SetChannelType(chType string) {
-	if m.channelType != chType {
-		m.channelType = chType
+func (m *Model) SetRoomType(chType string) {
+	if m.roomType != chType {
+		m.roomType = chType
 		m.dirty()
 	}
 }
 
-// channelGlyph returns the prefix glyph for the active channel type.
+// roomGlyph returns the prefix glyph for the active room type.
 // Non-# glyphs carry a trailing space; "#" sits flush against the name.
-func (m Model) channelGlyph() string {
-	switch m.channelType {
+func (m Model) roomGlyph() string {
+	switch m.roomType {
 	case "private":
 		return "\u25c6 "
 	case "dm", "group_dm":
@@ -152,7 +152,7 @@ func (m *Model) SetInThread(inThread bool) {
 }
 
 // SetSyncing toggles a small "verifying" indicator (a single ○ glyph)
-// next to the channel name. Used by App's three-tier ChannelSelectedMsg
+// next to the room name. Used by App's three-tier RoomSelectedMsg
 // dispatch to signal that the displayed cache is being verified
 // against the network in the background.
 func (m *Model) SetSyncing(syncing bool) {
@@ -195,7 +195,7 @@ func (m *Model) SetHelpHint(s string) {
 }
 
 // SetCommandLine shows a vi-style command prompt (e.g. ":vsp") in the
-// left segment of the bar, replacing the channel/workspace segments
+// left segment of the bar, replacing the room/workspace segments
 // while non-empty. Pass "" to restore the normal segments. The caller
 // owns the ':' prefix; View appends a block-cursor glyph.
 func (m *Model) SetCommandLine(s string) {
@@ -264,17 +264,17 @@ func (m Model) View(width int) string {
 	}
 	modeLabel := modeStyle.Render(fmt.Sprintf(" %s ", m.mode))
 
-	// Channel info
-	glyph := m.channelGlyph()
-	channelLabel := fmt.Sprintf(" %s%s ", glyph, m.channel)
+	// Room info
+	glyph := m.roomGlyph()
+	roomLabel := fmt.Sprintf(" %s%s ", glyph, m.room)
 	if m.inThread {
-		channelLabel = fmt.Sprintf(" %s%s > Thread ", glyph, m.channel)
+		roomLabel = fmt.Sprintf(" %s%s > Thread ", glyph, m.room)
 	}
-	channelInfo := styles.StatusBar.Render(channelLabel)
+	roomInfo := styles.StatusBar.Render(roomLabel)
 	if m.syncing {
-		// Background-matched syncing glyph sits flush against the channel
+		// Background-matched syncing glyph sits flush against the room
 		// segment so the bar reads as a single continuous strip.
-		channelInfo += styles.StatusbarSyncing.Render("○ ")
+		roomInfo += styles.StatusbarSyncing.Render("○ ")
 	}
 
 	// Workspace
@@ -359,7 +359,7 @@ func (m Model) View(width int) string {
 	const rightGutter = 1
 
 	// The :command prompt owns the left side while active (the
-	// channel/workspace/search segments return when it clears). Its
+	// room/workspace/search segments return when it clears). Its
 	// Tab-completion list follows the prompt -- vim's wildmenu -- and is
 	// budgeted the room the prompt leaves before the right-side pills, so
 	// it can never push the bar past width. The custom-status segment
@@ -380,7 +380,7 @@ func (m Model) View(width int) string {
 			m.commandCandidatesView(room))
 		leftGap = pillGap
 	} else {
-		left = lipgloss.JoinHorizontal(lipgloss.Center, modeLabel, channelInfo, wsInfo, searchInfo)
+		left = lipgloss.JoinHorizontal(lipgloss.Center, modeLabel, roomInfo, wsInfo, searchInfo)
 	}
 
 	// Size the custom-status segment to whatever room is left after

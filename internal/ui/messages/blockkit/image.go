@@ -162,11 +162,11 @@ func computeBlockImageTarget(b ImageBlock, ctx Context, width int) image.Point {
 // blocks (Task 10), section image accessories (Task 11), and legacy
 // attachment image_url (Task 13).
 //
-// Returns rendered lines + side-channel output + the hit rect for
+// Returns rendered lines + side-room output + the hit rect for
 // click handling; ok is true if the function did the work (lines
 // returned), false if the caller should fall back — e.g., empty URL.
-// The side-channel output is a kitty flush for kitty, a sixel
-// placement row for sixel (see sideChannelOutput).
+// The side-room output is a kitty flush for kitty, a sixel
+// placement row for sixel (see sideRoomOutput).
 //
 // rowStart is the row index within the caller's RenderResult.Lines
 // where this image will land — used to populate HitRect.RowStart and
@@ -210,13 +210,13 @@ func fetchOrPlaceholder(url string, target image.Point, ctx Context, rowStart in
 		}
 		inflightURLMu.Unlock()
 		if !busy {
-			channel := ctx.Channel
+			room := ctx.Room
 			ts := ctx.MessageTS
 			send := ctx.SendMsg
 			fetcher := ctx.Fetcher
 			reqID := debuglog.NextReqID()
-			debuglog.ImgFetch("enqueue: key=%s url=%s panel=blockkit channel=%s ts=%s req_id=%d",
-				key, url, channel, ts, reqID)
+			debuglog.ImgFetch("enqueue: key=%s url=%s panel=blockkit room=%s ts=%s req_id=%d",
+				key, url, room, ts, reqID)
 			go func() {
 				fetchStart := time.Now()
 				_, err := fetcher.Fetch(context.Background(), imgpkg.FetchRequest{
@@ -240,7 +240,7 @@ func fetchOrPlaceholder(url string, target image.Point, ctx Context, rowStart in
 				if send != nil {
 					debuglog.ImgFetch("dispatch: key=%s req_id=%d total_ms=%d kind=ready (blockkit)",
 						key, reqID, time.Since(fetchStart).Milliseconds())
-					send(BlockImageReadyMsg{Channel: channel, TS: ts, URL: url, ReqID: reqID})
+					send(BlockImageReadyMsg{Room: room, TS: ts, URL: url, ReqID: reqID})
 				} else {
 					debuglog.ImgFetch("dispatch: key=%s req_id=%d total_ms=%d kind=skipped (blockkit, SendMsg=nil)",
 						key, reqID, time.Since(fetchStart).Milliseconds())
@@ -263,7 +263,7 @@ func fetchOrPlaceholder(url string, target image.Point, ctx Context, rowStart in
 	// fetch worker (Fetcher.Prerendered). Same contract as the
 	// RenderImage call below, minus the protocol encode.
 	if pr, ok := ctx.Fetcher.Prerendered(key, target, ctx.Protocol); ok {
-		fl, sxl := sideChannelOutput(key, ctx.Protocol, pr.OnFlush, pr.Fallback, rowStart, target)
+		fl, sxl := sideRoomOutput(key, ctx.Protocol, pr.OnFlush, pr.Fallback, rowStart, target)
 		return pr.Lines, fl, sxl, hit, true
 	}
 	// Kitty slow path: the worker did not prerender (its keyed source
@@ -298,21 +298,21 @@ func fetchOrPlaceholder(url string, target image.Point, ctx Context, rowStart in
 		perf.imgRenderImageTotal += time.Since(riT0)
 		perf.imgRenderImageCount++
 	}
-	fl, sxl := sideChannelOutput(key, ctx.Protocol, out.OnFlush, out.Fallback, rowStart, target)
+	fl, sxl := sideRoomOutput(key, ctx.Protocol, out.OnFlush, out.Fallback, rowStart, target)
 	return out.Lines, fl, sxl, hit, true
 }
 
-// sideChannelOutput splits a Render's optional OnFlush side effect
+// sideRoomOutput splits a Render's optional OnFlush side effect
 // into the form the caller should ship to the terminal.
 //
 // Kitty uploads are position-independent APC commands: emitting them
-// from View via the side-channel writer is correct, and re-emitting
+// from View via the side-room writer is correct, and re-emitting
 // the same image id is a harmless no-op. Sixel is the opposite: the
 // flush writes the raw DCS pixel stream, which the terminal paints at
 // the CURRENT cursor position, and nothing tracks the result for
 // erase. Running that flush from every View smeared image pixels over
 // whatever row the cursor last touched - the screen corruption seen
-// while scrolling image-heavy channels. So sixel rides the placement
+// while scrolling image-heavy rooms. So sixel rides the placement
 // pipeline instead: the bytes and the halfblock fallback come back as
 // a SixelRows entry keyed at rowStart, and the pane's painter
 // positions, repaints and erases it like any other image (the same
@@ -326,7 +326,7 @@ func fetchOrPlaceholder(url string, target image.Point, ctx Context, rowStart in
 //
 // Returns (nil, nil) when onFlush is nil or fails: the image then
 // renders as its reserved placeholder rows, never as a stray paint.
-func sideChannelOutput(
+func sideRoomOutput(
 	key string,
 	proto imgpkg.Protocol,
 	onFlush func(io.Writer) error,
@@ -376,12 +376,12 @@ func blockPlaceholder(target image.Point) []string {
 
 // BlockImageReadyMsg is dispatched by the prefetcher when a block
 // image has finished downloading. The host's Update handler wires
-// this to a render-cache invalidation for the matching (Channel, TS)
+// this to a render-cache invalidation for the matching (Room, TS)
 // message so the next render picks up the cached image. ReqID is
 // the debuglog correlator threaded from the enqueue site.
 type BlockImageReadyMsg struct {
-	Channel string
-	TS      string
-	URL     string
-	ReqID   uint64
+	Room  string
+	TS    string
+	URL   string
+	ReqID uint64
 }

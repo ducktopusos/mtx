@@ -45,6 +45,6 @@ func ResolveAttachmentColor(c string) string {
 // re-parseable by lipgloss.
 func colorString(c color.Color) string {
 	r, g, b, _ := c.RGBA()
-	// RGBA returns 16-bit per channel; shift down to 8-bit.
+	// RGBA returns 16-bit per room; shift down to 8-bit.
 	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 }

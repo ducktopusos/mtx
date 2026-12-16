@@ -1,12 +1,12 @@
 // internal/ui/mode_sidebar_filter.go
 //
-// Sidebar-filter mode key handler: `/` with the channel list focused
+// Sidebar-filter mode key handler: `/` with the room list focused
 // (#410).
 //
 // Typing narrows the sidebar in place by name (sidebar.Model.SetFilter,
 // case- and accent-insensitive). Every printable key types, j and k
 // included; Up/Down and ctrl+p/ctrl+n move through the matches, as in
-// the channel finder. Enter opens the highlighted conversation, Esc
+// the room finder. Enter opens the highlighted conversation, Esc
 // keeps the sidebar focused; both restore the full list, which SetMode
 // does on any exit from the mode. The filter line is drawn at the
 // bottom of the sidebar (renderSidebar).
@@ -43,7 +43,7 @@ func handleSidebarFilterMode(a *App, msg tea.KeyMsg) tea.Cmd {
 		a.sidebar.SelectByID(item.ID)
 		keep := a.enterKeepsFocus
 		return func() tea.Msg {
-			return ChannelSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type, KeepFocus: keep}
+			return RoomSelectedMsg{ID: item.ID, Name: item.Name, Type: item.Type, KeepFocus: keep}
 		}
 	case "up", "ctrl+p":
 		a.sidebar.MoveUp()

@@ -10,8 +10,8 @@ func TestMessageServiceRemoveAttachment(t *testing.T) {
 	var gotTeam, gotCh, gotTS string
 	var gotID int
 	svc := NewMessageService(MessageServiceFuncs{
-		RemoveAttachment: func(teamID string, channelID ids.ChannelID, ts ids.MessageTS, attachmentID int) Msg {
-			gotTeam, gotCh, gotTS, gotID = teamID, string(channelID), string(ts), attachmentID
+		RemoveAttachment: func(teamID string, roomID ids.RoomID, ts ids.MessageTS, attachmentID int) Msg {
+			gotTeam, gotCh, gotTS, gotID = teamID, string(roomID), string(ts), attachmentID
 			return "result"
 		},
 	})

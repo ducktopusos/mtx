@@ -39,7 +39,7 @@ type EmojiImageReadyMsg = emojiutil.EmojiImageReadyMsg
 // the EmojiImageReadyMsg reducer arm. When it lands, the App performs a
 // single wholesale cache invalidation across every emoji-rendering
 // surface. All EmojiImageReadyMsg arrivals during the debounce window
-// collapse to this one invalidation — without coalescing a busy channel
+// collapse to this one invalidation — without coalescing a busy room
 // with N cold-cache emoji would produce N full rebuilds (a few hundred
 // RenderMessage calls each) on the UI thread in rapid succession,
 // presenting as a multi-second freeze.
@@ -50,51 +50,51 @@ type emojiInvalidateMsg struct{}
 
 // Messages sent between components
 type (
-	ChannelSelectedMsg struct {
+	RoomSelectedMsg struct {
 		ID   string
 		Name string
-		// Type is the channel type ("channel", "private", "dm",
+		// Type is the room type ("room", "private", "dm",
 		// "group_dm"); used to render a type-aware glyph in the
 		// message-pane header and status bar. May be empty when
 		// callers don't yet know the type — the UI then falls
 		// back to a default `#` glyph.
 		Type string
 		// FromHistory marks navigations synthesized by Ctrl+H /
-		// Ctrl+L. The case ChannelSelectedMsg handler suppresses
+		// Ctrl+L. The case RoomSelectedMsg handler suppresses
 		// pushing onto navHistory when this is true so back/forward
 		// walks don't grow the stack on every step. Visit recording
-		// is unaffected — going back to a channel still updates its
+		// is unaffected — going back to a room still updates its
 		// last-visited timestamp.
 		FromHistory bool
 		// TeamID, when set, is the workspace the selection was made
 		// in. applyLocation sets it because its command is queued: a
 		// workspace switch reduced first would otherwise apply one
-		// workspace's channel in another. Empty means "the active
+		// workspace's room in another. Empty means "the active
 		// workspace", which is what every other sender means.
 		TeamID string
 		// KeepFocus leaves focus where it is instead of moving it to
-		// the messages pane: Enter in the sidebar, and the channel
+		// the messages pane: Enter in the sidebar, and the room
 		// restore after Enter in the workspace rail
 		// (WorkspaceSwitchedMsg.KeepFocus), set it under [sidebar]
 		// enter_keeps_focus.
 		KeepFocus bool
 	}
 	MessagesLoadedMsg struct {
-		ChannelID  string
+		RoomID     string
 		Messages   []messages.MessageItem
 		LastReadTS string
-		// MarkedTS is the ts the fetcher already marked the channel
-		// read at, or "" if it marked nothing. ChannelService.Fetch
+		// MarkedTS is the ts the fetcher already marked the room
+		// read at, or "" if it marked nothing. RoomService.Fetch
 		// marks on entry and sets this; the reconnect refresh
-		// (rtmEventHandler.refreshChannel in cmd/mtx/main.go) reuses
+		// (rtmEventHandler.refreshRoom in cmd/mtx/main.go) reuses
 		// this message but deliberately does not mark, and leaves it
 		// empty. The reducer records it
-		// as a self-mark so the resulting channel_marked echo does not
+		// as a self-mark so the resulting room_marked echo does not
 		// drag the divider off LastReadTS. See selfMarkDedup.
 		MarkedTS string
 	}
 	OlderMessagesLoadedMsg struct {
-		ChannelID string
+		RoomID string
 		// AnchorTS is the OldestTS the fetch was keyed to (the
 		// buffer's oldest message at dispatch time). The reducer
 		// drops the result if the buffer's oldest no longer matches
@@ -109,23 +109,23 @@ type (
 	// results, permalinks whose target is outside the loaded buffer).
 	// The reducer replaces the pane buffer and selects TargetTS.
 	MessagesAroundLoadedMsg struct {
-		ChannelID string
-		TargetTS  string
-		Messages  []messages.MessageItem // ascending by TS, like MessagesLoadedMsg
-		Err       error
+		RoomID   string
+		TargetTS string
+		Messages []messages.MessageItem // ascending by TS, like MessagesLoadedMsg
+		Err      error
 	}
-	// ChannelSearchResultsMsg delivers in-channel FTS results for the `/`
+	// RoomSearchResultsMsg delivers in-room FTS results for the `/`
 	// search. TSes are match timestamps newest-first; Terms are the folded
 	// query terms for highlighting. Empty TSes = no matches. Gen echoes
 	// App.searchGen at dispatch time (stamped UI-side in mode_search.go);
 	// the reducer drops results from a superseded generation.
-	ChannelSearchResultsMsg struct {
-		ChannelID string
-		Query     string
-		Terms     []string
-		TSes      []string
-		Gen       uint64
-		Err       error
+	RoomSearchResultsMsg struct {
+		RoomID string
+		Query  string
+		Terms  []string
+		TSes   []string
+		Gen    uint64
+		Err    error
 	}
 	// WorkspaceSearchResultsMsg delivers server-side search.messages
 	// results for the ctrl+f modal. Total is Matrix's reported total match
@@ -137,8 +137,8 @@ type (
 		Err   error
 	}
 	NewMessageMsg struct {
-		ChannelID string
-		Message   messages.MessageItem
+		RoomID  string
+		Message messages.MessageItem
 		// Changed marks a message_changed echo of a message already
 		// shown: the panes update it in place instead of appending. It
 		// is not Message.IsEdited, which only says Matrix stamped the
@@ -148,25 +148,25 @@ type (
 	// MessageDeliveryMsg reports a new delivery status for one of the
 	// user's own messages (see core.Delivery.Update).
 	MessageDeliveryMsg struct {
-		ChannelID string
-		TS        string
-		Delivery  core.Delivery
+		RoomID   string
+		TS       string
+		Delivery core.Delivery
 	}
-	// MessagesReadMsg reports that a recipient has read the channel up
+	// MessagesReadMsg reports that a recipient has read the room up
 	// to and including the message ThroughTS: every own message at or
 	// before it that was sent or delivered becomes read
 	// (core.Delivery.Read).
 	MessagesReadMsg struct {
-		ChannelID string
+		RoomID    string
 		ThroughTS string
 	}
 	SendMessageMsg struct {
-		ChannelID string
+		RoomID    string
 		Text      string
 		ReplyToTS string
 	}
 	ThreadOpenedMsg struct {
-		ChannelID string
+		RoomID    string
 		ThreadTS  string
 		ParentMsg messages.MessageItem
 	}
@@ -181,42 +181,42 @@ type (
 		FromCache bool
 	}
 	SendThreadReplyMsg struct {
-		ChannelID string
-		ThreadTS  string
-		Text      string
-		// Broadcast is Matrix's "Also send to #channel": the reply is
-		// additionally posted to the parent channel feed
+		RoomID   string
+		ThreadTS string
+		Text     string
+		// Broadcast is Matrix's "Also send to #room": the reply is
+		// additionally posted to the parent room feed
 		// (reply_broadcast=true; Matrix echoes it with the
 		// thread_broadcast subtype).
 		Broadcast bool
 	}
 	ThreadReplySentMsg struct {
-		ChannelID string
-		ThreadTS  string
-		LocalTS   string // optimistic-placeholder id; see MessageSentMsg.LocalTS
-		Message   messages.MessageItem
+		RoomID   string
+		ThreadTS string
+		LocalTS  string // optimistic-placeholder id; see MessageSentMsg.LocalTS
+		Message  messages.MessageItem
 		// Broadcast mirrors SendThreadReplyMsg.Broadcast; when true the
-		// reducer also lands the message in the channel pane as a
+		// reducer also lands the message in the room pane as a
 		// thread_broadcast row.
 		Broadcast bool
 	}
 	// ThreadReplySendFailedMsg is returned when chat.postMessage for a
 	// thread reply fails. Mirrors MessageSendFailedMsg.
 	ThreadReplySendFailedMsg struct {
-		ChannelID string
-		ThreadTS  string
-		LocalTS   string
-		Reason    string
+		RoomID   string
+		ThreadTS string
+		LocalTS  string
+		Reason   string
 		// Broadcast mirrors SendThreadReplyMsg.Broadcast so the failure
 		// handler can also roll back the optimistic thread_broadcast
-		// row in the channel feed.
+		// row in the room feed.
 		Broadcast bool
 	}
 	// ThreadsViewActivatedMsg is dispatched when the user picks the
 	// synthetic Threads sidebar row. The App switches the message pane to
 	// the threads-list view and (re)fetches the involved-threads list.
 	ThreadsViewActivatedMsg struct {
-		KeepFocus bool // as on ChannelSelectedMsg
+		KeepFocus bool // as on RoomSelectedMsg
 	}
 	// ThreadsListLoadedMsg carries a freshly loaded list of involved-thread
 	// summaries for the named workspace. The App ignores it if it doesn't
@@ -244,14 +244,14 @@ type (
 	// synthetic Drafts sidebar row. The App switches the message pane
 	// to the drafts list. Mirrors ThreadsViewActivatedMsg.
 	DraftsViewActivatedMsg struct {
-		KeepFocus bool // as on ChannelSelectedMsg
+		KeepFocus bool // as on RoomSelectedMsg
 	}
 	// ActivityViewActivatedMsg is dispatched when the user picks the
 	// synthetic Activity sidebar row (or runs :activity). The App
 	// switches the message pane to the Activity view and fetches the
 	// feed. Mirrors ThreadsViewActivatedMsg.
 	ActivityViewActivatedMsg struct {
-		KeepFocus bool // as on ChannelSelectedMsg
+		KeepFocus bool // as on RoomSelectedMsg
 	}
 	// ActivityListLoadedMsg carries a freshly loaded page of Activity
 	// feed items for the named workspace. The App ignores it if it
@@ -262,8 +262,8 @@ type (
 	}
 	// ActivitySelectedMsg is dispatched when the user presses Enter on
 	// (or clicks) an Activity row. The App opens the underlying thread
-	// (ThreadTS set) or channel message (jumps to TS); an item with no
-	// channel has nothing to open and is acknowledged instead. Ignored
+	// (ThreadTS set) or room message (jumps to TS); an item with no
+	// room has nothing to open and is acknowledged instead. Ignored
 	// if TeamID is not the active team.
 	ActivitySelectedMsg struct {
 		TeamID string
@@ -311,7 +311,7 @@ type (
 	// ActivityBodiesLoadedMsg carries hydrated message bodies for the
 	// refs in a freshly loaded Activity page (fetched via messages.list
 	// as a second step after activity.feed, which returns refs only).
-	// Bodies are keyed by core.ActivityMsgKey(channelID, ts). Ignored
+	// Bodies are keyed by core.ActivityMsgKey(roomID, ts). Ignored
 	// if it doesn't match the active team.
 	ActivityBodiesLoadedMsg struct {
 		TeamID string
@@ -347,13 +347,13 @@ type (
 		State int // 0=connecting, 1=connected, 2=disconnected
 	}
 	ReactionAddedMsg struct {
-		ChannelID string
+		RoomID    string
 		MessageTS string
 		UserID    string
 		Emoji     string
 	}
 	ReactionRemovedMsg struct {
-		ChannelID string
+		RoomID    string
 		MessageTS string
 		UserID    string
 		Emoji     string
@@ -362,18 +362,18 @@ type (
 		// Identifies the optimistic update to roll back if the API
 		// call failed. Remove is the operation that was attempted, so
 		// the rollback applies its inverse.
-		ChannelID string
+		RoomID    string
 		MessageTS string
 		Emoji     string
 		UserID    string
 		Remove    bool
 		Err       error
 	}
-	ChannelMarkedReadMsg struct {
-		ChannelID string
+	RoomMarkedReadMsg struct {
+		RoomID string
 	}
 	DMNameResolvedMsg struct {
-		ChannelID   string
+		RoomID      string
 		DisplayName string
 		// IsBot is true when the resolved peer is a Matrix app or bot.
 		// On first run (before the background users.list fetch has
@@ -399,15 +399,15 @@ type (
 		Username string
 		IsBot    bool
 	}
-	// ChannelResolvedMsg learns a mention name without joining the channel
+	// RoomResolvedMsg learns a mention name without joining the room
 	// or adding it to the sidebar and compose pickers.
-	ChannelResolvedMsg struct {
-		TeamID    string
-		ChannelID string
-		Name      string
+	RoomResolvedMsg struct {
+		TeamID string
+		RoomID string
+		Name   string
 	}
 	// UserExternalMsg flags a single user as external (Matrix Connect /
-	// shared-channel guest). Emitted by the user-resolution path when a
+	// shared-room guest). Emitted by the user-resolution path when a
 	// users.info response shows team_id != workspace TeamID. The App
 	// updates externalUsers and re-pushes user-list state to the pickers only
 	// for TeamID's active workspace. External is relative to that workspace,
@@ -446,17 +446,17 @@ type (
 		UserHandles  map[string]string
 		Theme        string // resolved theme name (per-workspace or global default)
 		SidebarWidth int    // resolved sidebar width (per-workspace or global default)
-		Channels     []sidebar.ChannelItem
-		// ChannelNames includes known non-member channels for mention rendering.
-		ChannelNames map[string]string
-		FinderItems  []core.ChannelFinderItem
-		UserNames    map[string]string
+		Rooms        []sidebar.RoomItem
+		// RoomNames includes known non-member rooms for mention rendering.
+		RoomNames   map[string]string
+		FinderItems []core.RoomFinderItem
+		UserNames   map[string]string
 		// UserStatuses is every cached user's custom status, for author
 		// names and DM rows. DND is not cached; RefreshPeerDND fetches it
 		// and delivers it as UserDNDChangeMsg.
 		UserStatuses map[string]peerstatus.Status
 		// ExternalUsers maps userID -> true for users this workspace
-		// considers Matrix Connect / shared-channel guests. Hydrated from
+		// considers Matrix Connect / shared-room guests. Hydrated from
 		// the target workspace's cache projection (DB.ExternalUsers), not
 		// another workspace's stored flag, before new userResolver lookups
 		// fire. Order matters: the App handler applies this BEFORE
@@ -464,7 +464,7 @@ type (
 		ExternalUsers map[string]bool
 		// DeactivatedUsers is the global set of deactivated user IDs (the
 		// cache's, plus this workspace's IM peers Matrix flagged). Merged
-		// into the App's set BEFORE SetChannels, the finder items and
+		// into the App's set BEFORE SetRooms, the finder items and
 		// SetUserNames, so those are filtered on first build.
 		DeactivatedUsers map[string]bool
 		// DeactivatedSeq is the UserDeactivatedMsg.Seq the engine had
@@ -482,15 +482,15 @@ type (
 		// SectionDefaults are the workspace's [sections] ordering and
 		// collapse defaults, read-only, for the sidebar's config mode.
 		SectionDefaults map[string]sidebar.SectionDefault
-		// ChannelSort and BoostUnreads are the workspace's Matrix sidebar
-		// sort prefs, which [sidebar] sort_channels = "auto" follows.
-		ChannelSort  string
+		// RoomSort and BoostUnreads are the workspace's Matrix sidebar
+		// sort prefs, which [sidebar] sort_rooms = "auto" follows.
+		RoomSort     string
 		BoostUnreads bool
-		// DefaultChannel is the workspace's configured default_channel,
-		// matched by matchChannelByName. It is opened on the first switch
-		// to the workspace in a session, and when the channel last viewed
+		// DefaultRoom is the workspace's configured default_room,
+		// matched by matchRoomByName. It is opened on the first switch
+		// to the workspace in a session, and when the room last viewed
 		// there is gone.
-		DefaultChannel string
+		DefaultRoom string
 		// RefreshPeerDND, if set, is appended to reduceWorkspaceSwitched's
 		// batch after the switch applies. It fetches DM peers' DND for
 		// this workspace and delivers results as UserDNDChangeMsg.
@@ -503,7 +503,7 @@ type (
 		AfterSwitch tea.Cmd
 		// KeepFocus is set on the result of a switch made by Enter in
 		// the workspace rail under [sidebar] enter_keeps_focus, so the
-		// last-channel restore leaves focus in the rail.
+		// last-room restore leaves focus in the rail.
 		KeepFocus bool
 		// FinderPermalinkSeq ties this switch to one pasted permalink.
 		// Zero for every other switch. A newer paste bumps the App's
@@ -513,41 +513,41 @@ type (
 	}
 	// ReadStateChangedMsg is sent whenever the persistent read state changes,
 	// so panels that read from cache.GetWorkspaceReadState re-render.
-	// ChannelID may be "" if the change is multi-channel (e.g., batch update
+	// RoomID may be "" if the change is multi-room (e.g., batch update
 	// from reconnect catch-up).
 	ReadStateChangedMsg struct {
 		WorkspaceID string
-		ChannelID   string
+		RoomID      string
 	}
 	// ConversationOpenedMsg is sent when Matrix delivers an mpim_open,
-	// im_created, group_joined, or channel_joined event. The TeamID
+	// im_created, group_joined, or room_joined event. The TeamID
 	// disambiguates events for inactive workspaces; only events whose
 	// TeamID matches the currently-active workspace mutate the live
-	// sidebar and channel finder — others are persisted in the
+	// sidebar and room finder — others are persisted in the
 	// workspace's WorkspaceContext for when the user switches in.
 	ConversationOpenedMsg struct {
 		TeamID     string
-		Item       sidebar.ChannelItem
-		FinderItem core.ChannelFinderItem
+		Item       sidebar.RoomItem
+		FinderItem core.RoomFinderItem
 	}
 	// SectionsRefreshedMsg is sent when a workspace's Matrix-native
-	// section state has mutated (via channel_section_* WS events) and
-	// the channel list needs to be re-bucketed in the sidebar. Channels
+	// section state has mutated (via room_section_* WS events) and
+	// the room list needs to be re-bucketed in the sidebar. Rooms
 	// carries a fresh slice with updated Section fields. The App only
 	// rebuckets if TeamID matches the active workspace; inactive
 	// workspaces have already been mutated in-place in their
 	// WorkspaceContext.
 	SectionsRefreshedMsg struct {
-		TeamID   string
-		Channels []sidebar.ChannelItem
+		TeamID string
+		Rooms  []sidebar.RoomItem
 	}
-	// ChannelMembershipMsg is published by membership.Manager when a
-	// channel's member set has been loaded, updated by a delta event, or
+	// RoomMembershipMsg is published by membership.Manager when a
+	// room's member set has been loaded, updated by a delta event, or
 	// refreshed after a TTL miss / reconnect. MemberIDs is the full member
-	// list (not a delta). May be sent for non-active channels — the App
-	// forwards to both compose pickers, which gate on activeChannelID.
-	ChannelMembershipMsg struct {
-		ChannelID string
+	// list (not a delta). May be sent for non-active rooms — the App
+	// forwards to both compose pickers, which gate on activeRoomID.
+	RoomMembershipMsg struct {
+		RoomID    string
 		MemberIDs []string
 	}
 	WorkspaceReadyMsg struct {
@@ -565,16 +565,16 @@ type (
 		UserHandles  map[string]string
 		Theme        string // resolved theme name (per-workspace or global default)
 		SidebarWidth int    // resolved sidebar width (per-workspace or global default)
-		Channels     []sidebar.ChannelItem
-		// ChannelNames includes known non-member channels for mention rendering.
-		ChannelNames map[string]string
-		FinderItems  []core.ChannelFinderItem
-		UserNames    map[string]string
+		Rooms        []sidebar.RoomItem
+		// RoomNames includes known non-member rooms for mention rendering.
+		RoomNames   map[string]string
+		FinderItems []core.RoomFinderItem
+		UserNames   map[string]string
 		// UserStatuses is every cached user's custom status, for author
 		// names. DM peers' DND arrives separately after connect.
 		UserStatuses map[string]peerstatus.Status
 		// ExternalUsers maps userID -> true for users this workspace
-		// considers Matrix Connect / shared-channel guests. Hydrated from
+		// considers Matrix Connect / shared-room guests. Hydrated from
 		// the target workspace's cache projection (DB.ExternalUsers) so the
 		// picker flags externals on startup before new lookups fire. Order
 		// matters: the App handler applies this BEFORE SetUserNames so
@@ -582,7 +582,7 @@ type (
 		ExternalUsers map[string]bool
 		// DeactivatedUsers is the global set of deactivated user IDs (the
 		// cache's, plus this workspace's IM peers Matrix flagged). Merged
-		// into the App's set BEFORE SetChannels, the finder items and
+		// into the App's set BEFORE SetRooms, the finder items and
 		// SetUserNames, so those are filtered on first build.
 		DeactivatedUsers map[string]bool
 		// DeactivatedSeq is the UserDeactivatedMsg.Seq the engine had
@@ -600,9 +600,9 @@ type (
 		// SectionDefaults are the workspace's [sections] ordering and
 		// collapse defaults, read-only, for the sidebar's config mode.
 		SectionDefaults map[string]sidebar.SectionDefault
-		// ChannelSort and BoostUnreads are the workspace's Matrix sidebar
-		// sort prefs, which [sidebar] sort_channels = "auto" follows.
-		ChannelSort  string
+		// RoomSort and BoostUnreads are the workspace's Matrix sidebar
+		// sort prefs, which [sidebar] sort_rooms = "auto" follows.
+		RoomSort     string
 		BoostUnreads bool
 		// InitialActive is true for exactly one WorkspaceReadyMsg per
 		// program run: the workspace whose team ID matches the configured
@@ -611,18 +611,18 @@ type (
 		// via sync.Once + atomic router (Task 14). App's handler treats
 		// InitialActive=false as "workspace is up; threads-list kick only".
 		InitialActive bool
-		// LastChannelID is the workspace's most-recently-visited channel
-		// (from the persisted channel_visits table). On the InitialActive
-		// workspace the App opens this channel on startup instead of the
+		// LastRoomID is the workspace's most-recently-visited room
+		// (from the persisted room_visits table). On the InitialActive
+		// workspace the App opens this room on startup instead of the
 		// sidebar's first entry, so a restart lands the user back where
-		// they were, unless DefaultChannel names a sidebar channel. Empty
-		// (e.g. first ever run) falls back to Channels[0].
-		LastChannelID string
-		// DefaultChannel is the workspace's configured default_channel,
-		// matched by matchChannelByName. On the InitialActive workspace it
-		// is opened in place of LastChannelID when it names a channel the
+		// they were, unless DefaultRoom names a sidebar room. Empty
+		// (e.g. first ever run) falls back to Rooms[0].
+		LastRoomID string
+		// DefaultRoom is the workspace's configured default_room,
+		// matched by matchRoomByName. On the InitialActive workspace it
+		// is opened in place of LastRoomID when it names a room the
 		// sidebar shows.
-		DefaultChannel string
+		DefaultRoom string
 	}
 	// CustomEmojisLoadedMsg is sent when a workspace's custom emoji list
 	// finishes loading in the background, after WorkspaceReadyMsg has
@@ -651,8 +651,8 @@ type (
 	WorkspacesChangedMsg struct {
 		Items []workspace.WorkspaceItem
 	}
-	// RemoteChannelsFoundMsg carries the answer to one debounced
-	// channels/search request: the public channels matching Query,
+	// RemoteRoomsFoundMsg carries the answer to one debounced
+	// rooms/search request: the public rooms matching Query,
 	// including ones the user has not joined.
 	//
 	// It replaced a background walk of conversations.list at boot —
@@ -664,16 +664,16 @@ type (
 	// Gen echoes the debounce generation so the reducer can drop a
 	// slow answer to a query the user has already moved past; TeamID
 	// does the same for a workspace switch mid-flight.
-	RemoteChannelsFoundMsg struct {
+	RemoteRoomsFoundMsg struct {
 		TeamID string
 		Query  string
 		Gen    uint64
-		Items  []core.ChannelFinderItem
+		Items  []core.RoomFinderItem
 	}
 	SpinnerTickMsg    struct{}
 	LoadingTimeoutMsg struct{}
 	UserTypingMsg     struct {
-		ChannelID   string
+		RoomID      string
 		UserID      string
 		WorkspaceID string
 	}
@@ -681,7 +681,7 @@ type (
 	// ai_assistant_status). An empty Status clears it.
 	BotStatusMsg struct {
 		WorkspaceID string
-		ChannelID   string
+		RoomID      string
 		ThreadTS    string
 		BotUserID   string
 		Status      string
@@ -760,14 +760,14 @@ type (
 type autoScrollTickMsg struct{}
 
 // threadFetchDebounceMsg is delivered after the user's threadsview selection
-// stops moving for openThreadDebounceDelay. Carries the (channelID, threadTS,
+// stops moving for openThreadDebounceDelay. Carries the (roomID, threadTS,
 // generation) the user had selected at scheduling time; if the App's current
 // pendingThreadFetchGen has advanced past `gen`, the message is dropped — a
 // later j/k has scheduled a fresh fetch.
 type threadFetchDebounceMsg struct {
-	channelID string
-	threadTS  string
-	gen       uint64
+	roomID   string
+	threadTS string
+	gen      uint64
 }
 
 // threadsListFetchMsg ends the coalescing window a ThreadsListDirtyMsg
@@ -787,47 +787,47 @@ type threadsListFetchMsg struct {
 // empty for legacy/test callers that fire this message without a
 // preceding SendMessageMsg.
 type MessageSentMsg struct {
-	ChannelID string
-	LocalTS   string
-	Message   messages.MessageItem
+	RoomID  string
+	LocalTS string
+	Message messages.MessageItem
 }
 
 // MessageSendFailedMsg is returned when chat.postMessage fails. The
 // App's handler removes the optimistic placeholder identified by
 // LocalTS (if any) and shows a toast.
 type MessageSendFailedMsg struct {
-	ChannelID string
-	LocalTS   string
-	Reason    string
+	RoomID  string
+	LocalTS string
+	Reason  string
 }
 
 // EditMessageMsg is emitted when the user submits an edit. App.Update
 // invokes the configured messageEditor and converts the result to
 // MessageEditedMsg.
 type EditMessageMsg struct {
-	ChannelID string
-	TS        string
-	NewText   string
+	RoomID  string
+	TS      string
+	NewText string
 }
 
 // DeleteMessageMsg is emitted when the user confirms a delete.
 type DeleteMessageMsg struct {
-	ChannelID string
-	TS        string
+	RoomID string
+	TS     string
 }
 
 // MessageEditedMsg carries the result of the chat.update API call.
 type MessageEditedMsg struct {
-	ChannelID string
-	TS        string
-	Err       error
+	RoomID string
+	TS     string
+	Err    error
 }
 
 // MessageDeletedMsg carries the result of the chat.delete API call.
 type MessageDeletedMsg struct {
-	ChannelID string
-	TS        string
-	Err       error
+	RoomID string
+	TS     string
+	Err    error
 }
 
 // AttachmentRemovedMsg carries the result of the chat.deleteAttachment
@@ -837,10 +837,10 @@ type MessageDeletedMsg struct {
 // Err is *core.AttachmentRefusedError when the preview was certainly not
 // removed; any other Err leaves it unknown whether Matrix acted.
 type AttachmentRemovedMsg struct {
-	ChannelID string
-	TS        string
-	Seq       uint64
-	Err       error
+	RoomID string
+	TS     string
+	Seq    uint64
+	Err    error
 }
 
 // OpenLinkMsg requests that a URL be opened. The reducer either navigates
@@ -858,16 +858,16 @@ type OpenLinkMsg struct {
 type DownloadFileMsg struct{ Attachment messages.Attachment }
 
 // MarkUnreadMsg requests the App to mark the given message as unread.
-// ThreadTS is "" for channel-level mark-unread; non-empty for thread-level
-// (in which case ChannelID is the parent channel and BoundaryTS is the
+// ThreadTS is "" for room-level mark-unread; non-empty for thread-level
+// (in which case RoomID is the parent room and BoundaryTS is the
 // boundary within the thread). BoundaryTS is the ts that should become
 // the new last_read watermark — i.e., the ts of the message immediately
 // before the user's selection. UnreadCount is computed by the dispatcher
 // from the loaded buffer at press time and is forwarded to the sidebar
 // for an exact badge value (0 for thread-level, since the sidebar only
-// tracks channel-level unreads).
+// tracks room-level unreads).
 type MarkUnreadMsg struct {
-	ChannelID   string
+	RoomID      string
 	ThreadTS    string
 	BoundaryTS  string
 	UnreadCount int
@@ -879,21 +879,21 @@ type MarkUnreadMsg struct {
 // flip the threads-view row, emit a toast). On error Err is populated
 // and the toast goes to the failure path; no local state mutates.
 type MessageMarkedUnreadMsg struct {
-	ChannelID   string
+	RoomID      string
 	ThreadTS    string
 	BoundaryTS  string
 	UnreadCount int
 	Err         error
 }
 
-// ChannelMarkedRemoteMsg is dispatched by the WS event handler when
-// Matrix pushes a channel_marked / im_marked / group_marked / mpim_marked
+// RoomMarkedRemoteMsg is dispatched by the WS event handler when
+// Matrix pushes a room_marked / im_marked / group_marked / mpim_marked
 // event (read state changed in another client, or via this client's own
 // mark echoing back). The handler has already persisted the new
-// last_read_ts to SQLite via cache.UpdateChannelReadState; the App's
+// last_read_ts to SQLite via cache.UpdateRoomReadState; the App's
 // Update arm only updates the UI. No toast.
-type ChannelMarkedRemoteMsg struct {
-	ChannelID   string
+type RoomMarkedRemoteMsg struct {
+	RoomID      string
 	TS          string
 	UnreadCount int
 }
@@ -906,27 +906,27 @@ type ChannelMarkedRemoteMsg struct {
 // means read or unread is decided by comparing it against the thread's
 // newest known reply.
 type ThreadMarkedRemoteMsg struct {
-	ChannelID string
-	ThreadTS  string
-	LastRead  string
+	RoomID   string
+	ThreadTS string
+	LastRead string
 }
 
 // ThreadMarkedLocalMsg reports the outcome of an mtx-initiated
 // subscriptions.thread.mark. Err is nil on success, in which case
 // thread_subscriptions.last_read has already been advanced to TS.
 type ThreadMarkedLocalMsg struct {
-	ChannelID string
-	ThreadTS  string
-	TS        string
-	Err       error
+	RoomID   string
+	ThreadTS string
+	TS       string
+	Err      error
 }
 
 // WSMessageDeletedMsg is dispatched by the RTM event handler when a
 // message_deleted event arrives. App.Update handles it by removing the
 // message from both panes and the cache.
 type WSMessageDeletedMsg struct {
-	ChannelID string
-	TS        string
+	RoomID string
+	TS     string
 }
 
 // UploadProgressMsg is dispatched out-of-band by the uploader as
@@ -946,13 +946,13 @@ type UserProfileLoadedMsg struct {
 	Err            error
 }
 
-// ChannelInfoLoadedMsg carries the result of the K-opened channel info
-// prompt's fetch (core.ChannelService.Info). Seq is the prompt it was
+// RoomInfoLoadedMsg carries the result of the K-opened room info
+// prompt's fetch (core.RoomService.Info). Seq is the prompt it was
 // fetched for; a result for any other prompt is dropped.
-type ChannelInfoLoadedMsg struct {
+type RoomInfoLoadedMsg struct {
 	Seq  uint64
-	Item sidebar.ChannelItem
-	Info core.ChannelInfo
+	Item sidebar.RoomItem
+	Info core.RoomInfo
 	Err  error
 }
 
@@ -961,51 +961,51 @@ type UploadResultMsg struct {
 	Err error
 }
 
-// ChannelJoinedMsg is sent after the user successfully joins a channel from
-// the channel finder. The App responds by adding the channel to the sidebar
-// (so it appears in the user's regular channel list), marking it as joined in
+// RoomJoinedMsg is sent after the user successfully joins a room from
+// the room finder. The App responds by adding the room to the sidebar
+// (so it appears in the user's regular room list), marking it as joined in
 // the finder, and switching to it.
-type ChannelJoinedMsg struct {
+type RoomJoinedMsg struct {
 	ID   string
 	Name string
 }
 
-// ChannelJoinFailedMsg is sent when the join API call fails.
-type ChannelJoinFailedMsg struct {
-	ID   string
-	Name string
-	Err  error
-}
-
-// ChannelLeftMsg is sent after the user leaves a channel.
-type ChannelLeftMsg struct {
-	ID   string
-	Name string
-}
-
-// ChannelLeaveFailedMsg is sent when leaving a channel fails.
-type ChannelLeaveFailedMsg struct {
+// RoomJoinFailedMsg is sent when the join API call fails.
+type RoomJoinFailedMsg struct {
 	ID   string
 	Name string
 	Err  error
 }
 
-// ChannelStarSetMsg is the answer to a /star or /unstar (the
-// ChannelService.SetStarred command). Starred is the state Matrix now
+// RoomLeftMsg is sent after the user leaves a room.
+type RoomLeftMsg struct {
+	ID   string
+	Name string
+}
+
+// RoomLeaveFailedMsg is sent when leaving a room fails.
+type RoomLeaveFailedMsg struct {
+	ID   string
+	Name string
+	Err  error
+}
+
+// RoomFavouriteSetMsg is the answer to a /star or /unstar (the
+// RoomService.SetFavourite command). Starred is the state Matrix now
 // holds; Err set means Matrix refused and the optimistic sidebar move
 // the requesting path already made must be reverted. TeamID is the
 // workspace the request ran in: a reply for a workspace the user has
 // since switched away from settles its bookkeeping without touching
-// the sidebar now on screen. Seq is the requesting path's per-channel
+// the sidebar now on screen. Seq is the requesting path's per-room
 // request number within that workspace; a reply that does not match
-// the channel's latest was superseded by a newer request and is
+// the room's latest was superseded by a newer request and is
 // ignored (0 means the reply carries no number and always applies).
-type ChannelStarSetMsg struct {
-	TeamID    string
-	ChannelID string
-	Starred   bool
-	Seq       int
-	Err       error
+type RoomFavouriteSetMsg struct {
+	TeamID  string
+	RoomID  string
+	Starred bool
+	Seq     int
+	Err     error
 }
 
 // previewLoadedMsg is dispatched after a preview thumb has been fetched.
@@ -1048,27 +1048,27 @@ type editEmptyToastMsg struct{}
 type EnterNewMessageMsg struct{}
 
 // NewMessageOpenedMsg carries the result of a successful
-// ChannelService.OpenConversation call. RequestID identifies which
+// RoomService.OpenConversation call. RequestID identifies which
 // submit this is the response to so the reducer can drop late
 // arrivals from cancelled submits. AlreadyOpen=true means Matrix
 // returned an existing DM/MPIM; the reducer skips the
-// minimal-channel-record insert in that case (Task 12).
+// minimal-room-record insert in that case (Task 12).
 //
 // Distinct from the existing ConversationOpenedMsg in this file,
 // which is dispatched by the WS event handler for Matrix's
-// mpim_open / im_created events (channel side-effect of someone
+// mpim_open / im_created events (room side-effect of someone
 // being added to a conversation). The new-message flow has its own
 // type because it carries the in-flight RequestID and we need
 // per-message routing in reduceNewMessagePicker.
 type NewMessageOpenedMsg struct {
-	ChannelID   string
+	RoomID      string
 	AlreadyOpen bool
 	UserIDs     []string // copied through so the reducer can hydrate the cache record
 	RequestID   uint64
 }
 
 // NewMessageFailedMsg carries an error from a failed
-// ChannelService.OpenConversation call. The reducer surfaces Err in
+// RoomService.OpenConversation call. The reducer surfaces Err in
 // the modal's footer banner; the modal stays open with the user's
 // selection intact so they can retry.
 type NewMessageFailedMsg struct {
@@ -1076,27 +1076,27 @@ type NewMessageFailedMsg struct {
 	Err       error
 }
 
-// ChannelMessagingCapabilityMsg carries the result of a
-// ChannelService.MessagingCapability probe. CanSend defaults true on
+// RoomMessagingCapabilityMsg carries the result of a
+// RoomService.MessagingCapability probe. CanSend defaults true on
 // a failed probe, so a network failure never hides compose for a
-// channel that can actually be messaged. Applied only when ChannelID
-// still matches the active channel.
-type ChannelMessagingCapabilityMsg struct {
-	ChannelID string
-	CanSend   bool
+// room that can actually be messaged. Applied only when RoomID
+// still matches the active room.
+type RoomMessagingCapabilityMsg struct {
+	RoomID  string
+	CanSend bool
 }
 
-// channelSearchDebounceMsg is delivered after the channel finder's
-// query stops changing for channelSearchDebounceDelay. Carries the
+// roomSearchDebounceMsg is delivered after the room finder's
+// query stops changing for roomSearchDebounceDelay. Carries the
 // query and the generation at scheduling time; if the App's
-// pendingChannelSearchGen has moved on, the message is dropped, which
+// pendingRoomSearchGen has moved on, the message is dropped, which
 // is what collapses a typing burst into one request.
 //
-// The debounce is a contract with edge.ChannelsSearch, not a nicety:
-// the captured client issues two channels/search requests for a
+// The debounce is a contract with edge.RoomsSearch, not a nicety:
+// the captured client issues two rooms/search requests for a
 // four-second typing session, and a per-keystroke finder would emit a
 // request pattern no human hand produces.
-type channelSearchDebounceMsg struct {
+type roomSearchDebounceMsg struct {
 	query string
 	gen   uint64
 }

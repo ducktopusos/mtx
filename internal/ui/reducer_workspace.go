@@ -10,8 +10,8 @@
 //	                          finished its initial connect. If
 //	                          InitialActive (claimed exactly once),
 //	                          activate it: apply theme, push
-//	                          channels/users/emoji, open the first
-//	                          channel. Always fires an initial
+//	                          rooms/users/emoji, open the first
+//	                          room. Always fires an initial
 //	                          threads-list fetch.
 //	WorkspacesChangedMsg    - the rail's entries changed after
 //	                          startup. Replace them, keeping the
@@ -19,13 +19,13 @@
 //	WorkspaceSwitchedMsg    - user picked a different workspace.
 //	                          Tear down per-workspace transient
 //	                          state (threads view, edit, selection,
-//	                          compose draft), push new channels/users/
+//	                          compose draft), push new rooms/users/
 //	                          emoji, apply theme, restore the last
-//	                          channel viewed for this workspace.
+//	                          room viewed for this workspace.
 //	ConversationOpenedMsg   - WS event: a conversation just opened.
 //	                          Upsert sidebar/finder and refresh mentions.
 //	SectionsRefreshedMsg    - cache notice: sidebar sections were
-//	                          reorganized. Re-push channel items
+//	                          reorganized. Re-push room items
 //	                          for the active workspace.
 //	DMNameResolvedMsg       - DM display-name resolved (im.open
 //	                          roundtrip): patch the sidebar entry
@@ -33,7 +33,7 @@
 //	UserResolvedMsg         - per-user display-name resolved:
 //	                          patch any in-history references in
 //	                          both messages pane and thread panel.
-//	ChannelResolvedMsg      - channel mention name resolved:
+//	RoomResolvedMsg      - room mention name resolved:
 //	                          refresh every pane without joining it.
 //	UserExternalMsg         - per-user external/internal flag
 //	                          resolved: update the cache + re-push
@@ -47,15 +47,15 @@
 //	                          Apply only to the active workspace.
 //
 // Free reducer (not controller-absorbed): these arms cooperate on
-// the sidebar, messagepane, threadPanel, statusbar, channelFinder,
+// the sidebar, messagepane, threadPanel, statusbar, roomFinder,
 // workspaceRail, compose, threadCompose, threadsView, presence,
-// bootstrap, themes, channel-state, and the threads service. No
+// bootstrap, themes, room-state, and the threads service. No
 // single existing controller owns this cross-section.
 //
 // WorkspaceReadyMsg and WorkspaceSwitchedMsg are extracted into
 // reduceWorkspaceReady / reduceWorkspaceSwitched helpers to keep
 // the dispatch switch readable. The two arms share substantial
-// activation logic (theme apply, channels push, threads fetch);
+// activation logic (theme apply, rooms push, threads fetch);
 // deduplication is deliberately NOT attempted in this commit
 // (Phase 4 is behavior-preserving refactoring, not algorithmic
 // changes). A follow-up could extract a shared
@@ -91,13 +91,13 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 	case ConversationOpenedMsg:
 		if m.TeamID == a.activeTeamID {
 			a.sidebar.UpsertItem(m.Item)
-			a.SetChannels(a.sidebar.Items())
+			a.SetRooms(a.sidebar.Items())
 			// FinderItem is populated by today's one sender
 			// (cmd/mtx's rtmEventHandler); guard against a future
 			// sender that forgets to set it, which would otherwise
 			// silently append an ID: "" row to the finder.
 			if m.FinderItem.ID != "" {
-				a.channelFinder.Upsert(m.FinderItem)
+				a.roomFinder.Upsert(m.FinderItem)
 			}
 			// The row can name the peer of the conversation on screen
 			// after its deactivation arrived (addConversation sends
@@ -105,31 +105,31 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			a.syncComposeDisabled("conversation_opened")
 			return a.dropInsertIfComposeDisabled(), true
 		}
-		// Inactive-workspace events update WorkspaceContext.Channels
+		// Inactive-workspace events update WorkspaceContext.Rooms
 		// and FinderItems from the rtmEventHandler in cmd/mtx;
 		// App.Update only mutates the active workspace's UI models.
 		return nil, true
 
 	case SectionsRefreshedMsg:
 		if m.TeamID == a.activeTeamID {
-			a.SetChannels(m.Channels)
+			a.SetRooms(m.Rooms)
 			// The new list carries new IsMuted flags, and "(N)",
 			// $MTX_UNREAD and the rail derive from those, not just
-			// the sidebar's dots. SetChannels only swaps the items;
-			// without this a channel muted while unread lost its
+			// the sidebar's dots. SetRooms only swaps the items;
+			// without this a room muted while unread lost its
 			// sidebar dot but stayed counted in the title until the
 			// next read-state event.
 			a.notifyReadStateChanged()
 		}
 		// Inactive-workspace events have already updated the
-		// WorkspaceContext.Channels in cmd/mtx; App.Update only
+		// WorkspaceContext.Rooms in cmd/mtx; App.Update only
 		// mutates the active sidebar.
 		return nil, true
 
 	case DMNameResolvedMsg:
 		items := a.sidebar.Items()
 		for i := range items {
-			if items[i].ID != m.ChannelID {
+			if items[i].ID != m.RoomID {
 				continue
 			}
 			items[i].Name = m.DisplayName
@@ -138,10 +138,10 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 			}
 			break
 		}
-		a.SetChannels(items)
+		a.SetRooms(items)
 		return nil, true
 
-	case ChannelResolvedMsg:
+	case RoomResolvedMsg:
 		if m.TeamID != a.activeTeamID {
 			return nil, true
 		}
@@ -149,20 +149,20 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// Sidebar names are authoritative for joined conversations, even
 		// if a delayed lookup returns an older cached name.
 		for _, ch := range a.sidebar.Items() {
-			if ch.ID == m.ChannelID && ch.Name != "" {
+			if ch.ID == m.RoomID && ch.Name != "" {
 				name = ch.Name
 				break
 			}
 		}
-		if cur, ok := a.channelNames[m.ChannelID]; ok && cur == name {
+		if cur, ok := a.roomNames[m.RoomID]; ok && cur == name {
 			return nil, true
 		}
-		names := maps.Clone(a.channelNames)
+		names := maps.Clone(a.roomNames)
 		if names == nil {
 			names = make(map[string]string, 1)
 		}
-		names[m.ChannelID] = name
-		a.setChannelNames(names)
+		names[m.RoomID] = name
+		a.setRoomNames(names)
 		return nil, true
 
 	case UserResolvedMsg:
@@ -203,7 +203,7 @@ var reduceWorkspace reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		// or handle learned after the workspace snapshot must be
 		// searchable now, not only after the next switch.
 		a.publishMentionUsers()
-		// IsBot affects DM channel-type classification, but that's
+		// IsBot affects DM room-type classification, but that's
 		// orchestrated by DMNameResolvedMsg; this handler is only
 		// the in-history name patch. IsBot is carried for forward
 		// compatibility but not consumed here.
@@ -270,11 +270,11 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 	// state. main.go computes this deterministically
 	// (default_workspace match, else first to connect) so two
 	// simultaneous WorkspaceReadyMsgs can no longer race on
-	// (activeChannelID == "") and both claim. ClaimInitialActive
+	// (activeRoomID == "") and both claim. ClaimInitialActive
 	// is a defensive one-shot guard against any future bug that
 	// delivers InitialActive=true twice.
 	if m.InitialActive && a.bootstrap.ClaimInitialActive() {
-		a.view = ViewChannels
+		a.view = ViewRooms
 		a.sidebar.ClearActiveView()
 		a.threadsView.SetSummaries(nil)
 		a.sidebar.SetThreadsUnreadCount(0)
@@ -286,7 +286,7 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 		// total, which connectWorkspace sent (or a
 		// badge_counts_updated event set) before this landed.
 		a.sidebar.SetActivityUnreadCount(a.activityBadgeTotals[m.TeamID])
-		a.lastOpenedChannelID = ""
+		a.lastOpenedRoomID = ""
 		a.lastOpenedThreadTS = ""
 		// Apply the resolved theme for the initial active
 		// workspace. Without this, per-workspace themes silently
@@ -302,8 +302,8 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 		a.sidebar.SetSectionDefaults(m.SectionDefaults)
 		// Before the lists below, so they are filtered on first build.
 		a.SetDeactivatedUsers(m.DeactivatedUsers, m.DeactivatedSeq)
-		a.setChannels(m.Channels, m.ChannelNames)
-		a.channelFinder.SetItems(m.FinderItems)
+		a.setRooms(m.Rooms, m.RoomNames)
+		a.roomFinder.SetItems(m.FinderItems)
 		// SetExternalUsers re-pushes user-names; calling
 		// SetUserNames last is the canonical state.
 		a.SetExternalUsers(m.ExternalUsers)
@@ -326,17 +326,17 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 		a.statusbar.SetCustomStatus(a.presence.CustomStatus(a.currentUserID))
 		a.workspaceRail.SelectByID(m.TeamID)
 		a.syncStatusWorkspace()
-		if len(m.Channels) > 0 {
-			// Open the configured default_channel, else restore the
-			// last-visited channel across restarts (persisted in
-			// channel_visits). Falls back to the first sidebar entry when
-			// neither matches a channel in the sidebar.
-			target := m.Channels[0]
-			if ch, ok := defaultChannelTarget(m.Channels, m.FinderItems, m.DefaultChannel); ok {
+		if len(m.Rooms) > 0 {
+			// Open the configured default_room, else restore the
+			// last-visited room across restarts (persisted in
+			// room_visits). Falls back to the first sidebar entry when
+			// neither matches a room in the sidebar.
+			target := m.Rooms[0]
+			if ch, ok := defaultRoomTarget(m.Rooms, m.FinderItems, m.DefaultRoom); ok {
 				target = ch
-			} else if m.LastChannelID != "" {
-				for _, ch := range m.Channels {
-					if ch.ID == m.LastChannelID {
+			} else if m.LastRoomID != "" {
+				for _, ch := range m.Rooms {
+					if ch.ID == m.LastRoomID {
 						target = ch
 						break
 					}
@@ -347,7 +347,7 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 			a.messagepane.SetMessages(nil)
 			batch = append(batch, spinnerTickCmd())
 			batch = append(batch, func() tea.Msg {
-				return ChannelSelectedMsg{ID: target.ID, Name: target.Name, Type: target.Type}
+				return RoomSelectedMsg{ID: target.ID, Name: target.Name, Type: target.Type}
 			})
 		}
 		// Prime the sidebar Activity badge on connect (the feed is a
@@ -385,7 +385,7 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 	// The rail reader keeps a workspace's cached dot until the router
 	// knows the workspace, so last session's dots survive boot. Now
 	// that this one is connected the answer can change -- a cached dot
-	// held up only by muted or unlisted channels should go dark -- and
+	// held up only by muted or unlisted rooms should go dark -- and
 	// nothing else recomputes it until some read-state event happens
 	// to arrive. connectWorkspace has already written the workspace's
 	// authoritative counts, so recompute here, for every workspace
@@ -397,7 +397,7 @@ func reduceWorkspaceReady(a *App, m WorkspaceReadyMsg) tea.Cmd {
 // reduceWorkspaceSwitched handles WorkspaceSwitchedMsg. Extracted
 // from the reduceWorkspace dispatch switch because the arm is ~87
 // lines (tears down per-workspace transient state, applies new
-// data, restores last-viewed channel).
+// data, restores last-viewed room).
 func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	if a.compose.Uploading() || a.threadCompose.Uploading() {
 		return toastWithClear(a, "Upload in progress", 2*time.Second)
@@ -412,19 +412,19 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 		a.workspaceDomains[m.TeamID] = m.Domain
 	}
 	a.permalinkDomains[m.TeamID] = append([]string(nil), m.PermalinkDomains...)
-	// Remember which channel we were on in the workspace we're
+	// Remember which room we were on in the workspace we're
 	// leaving so that switching back lands the user on the same
-	// channel rather than always snapping to the sidebar's first
+	// room rather than always snapping to the sidebar's first
 	// entry.
-	if a.activeTeamID != "" && a.activeChannelID != "" && a.activeTeamID != m.TeamID {
-		a.lastChannelByTeam[a.activeTeamID] = a.activeChannelID
+	if a.activeTeamID != "" && a.activeRoomID != "" && a.activeTeamID != m.TeamID {
+		a.lastRoomByTeam[a.activeTeamID] = a.activeRoomID
 		// Leaving the workspace is a departure from its current
 		// history entry; record the position before the teardown
 		// below clears the selections.
 		a.navHistory.UpdateCurrent(a.activeTeamID, a.currentPosition())
 	}
 	if a.activeTeamID != "" && a.activeTeamID != m.TeamID {
-		// Before setChannels/SetUserNames below replace the composers'
+		// Before setRooms/SetUserNames below replace the composers'
 		// mention data with the incoming workspace's, remember the
 		// outgoing workspace's unsynced slots translated with its own
 		// names, so draft sync can still save them correctly while this
@@ -432,19 +432,19 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 		a.rememberDraftWire(a.activeTeamID)
 	}
 	a.cancelEdit()
-	// Detach the main composer from the outgoing workspace's channel
+	// Detach the main composer from the outgoing workspace's room
 	// so its draft (text + attachments) is keyed and preserved rather
 	// than carried into the new workspace. CloseThread below detaches
-	// the thread composer; the queued ChannelSelectedMsg for the new
+	// the thread composer; the queued RoomSelectedMsg for the new
 	// workspace rebinds the main composer once activeTeamID is set.
 	a.compose.SetDraftContext("", "", "")
-	// Always land in ViewChannels and drop any per-workspace
+	// Always land in ViewRooms and drop any per-workspace
 	// threads-view state so stale summaries / unread badges from
 	// the previous workspace can't leak in. The sidebar cursor is
-	// moved to the restored channel below (after SetChannels);
+	// moved to the restored room below (after SetRooms);
 	// only fall back to the Threads row when the new workspace
-	// has no channels at all.
-	a.view = ViewChannels
+	// has no rooms at all.
+	a.view = ViewRooms
 	a.sidebar.ClearActiveView()
 	a.threadsView.SetSummaries(nil)
 	a.sidebar.SetThreadsUnreadCount(0)
@@ -457,13 +457,13 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	// the real number in activityBadgeTotals. A workspace with no entry
 	// - a grid-restricted member - keeps zero.
 	a.sidebar.SetActivityUnreadCount(a.activityBadgeTotals[m.TeamID])
-	a.lastOpenedChannelID = ""
+	a.lastOpenedRoomID = ""
 	a.lastOpenedThreadTS = ""
 	a.CloseThread()
 	a.clearSelections()
 	// The window tree + per-window models are per-workspace state:
 	// collapse to a single empty window so no leaf carries a
-	// cross-workspace channel. The queued ChannelSelectedMsg for
+	// cross-workspace room. The queued RoomSelectedMsg for
 	// this workspace re-populates it.
 	a.resetWindowTree()
 	// Note: the outgoing workspace's composer draft was detached above
@@ -471,11 +471,11 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	// attachments survive a switch back.
 	a.statusbar.SetSyncing(false) // defensive: don't carry stale sync state across workspaces
 	// resetWindowTree replaced the pane with a fresh empty model;
-	// the queued ChannelSelectedMsg below paints it via the
-	// three-tier dispatch. For empty workspaces (no Channels) the
+	// the queued RoomSelectedMsg below paints it via the
+	// three-tier dispatch. For empty workspaces (no Rooms) the
 	// pane's empty state is confirmed in the else branch below.
 	a.resetActionPrompts()
-	a.closeChannelInfo()
+	a.closeRoomInfo()
 	a.SetMode(ModeNormal)
 	a.compose.Blur()
 	a.sidebar.SetSectionsProvider(m.SectionsProvider)
@@ -487,8 +487,8 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	a.sidebar.ResetPresence()
 	// Before the lists below, so they are filtered on first build.
 	a.SetDeactivatedUsers(m.DeactivatedUsers, m.DeactivatedSeq)
-	a.setChannels(m.Channels, m.ChannelNames)
-	a.channelFinder.SetItems(m.FinderItems)
+	a.setRooms(m.Rooms, m.RoomNames)
+	a.roomFinder.SetItems(m.FinderItems)
 	// SetExternalUsers re-pushes user-names; calling SetUserNames
 	// last is the canonical state.
 	a.SetExternalUsers(m.ExternalUsers)
@@ -525,19 +525,19 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	// workspace first.
 	batch = append(batch, a.presence.SetPeers(a, m.UserStatuses))
 	a.statusbar.SetCustomStatus(a.presence.CustomStatus(a.currentUserID))
-	// Restore the last-viewed channel for this workspace if we
+	// Restore the last-viewed room for this workspace if we
 	// have one and it still exists; otherwise (first visit this
-	// session, or that channel is gone) open the configured
-	// default_channel, else the first channel in the sidebar. Move
-	// the sidebar cursor to that channel as well so the highlight
+	// session, or that room is gone) open the configured
+	// default_room, else the first room in the sidebar. Move
+	// the sidebar cursor to that room as well so the highlight
 	// matches the messages pane.
 	{
-		if len(m.Channels) > 0 {
-			target, found := m.Channels[0], false
+		if len(m.Rooms) > 0 {
+			target, found := m.Rooms[0], false
 			// A pending cross-workspace mark/link jump wins over restore/default.
 			if a.pendingLinkNav != nil && string(a.pendingLinkNav.TeamID) == m.TeamID {
-				if jumpID := string(a.pendingLinkNav.ChannelID); jumpID != "" {
-					for _, ch := range m.Channels {
+				if jumpID := string(a.pendingLinkNav.RoomID); jumpID != "" {
+					for _, ch := range m.Rooms {
 						if ch.ID == jumpID {
 							target, found = ch, true
 							break
@@ -546,8 +546,8 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 				}
 			}
 			if !found {
-				if savedID := a.lastChannelByTeam[m.TeamID]; savedID != "" {
-					for _, ch := range m.Channels {
+				if savedID := a.lastRoomByTeam[m.TeamID]; savedID != "" {
+					for _, ch := range m.Rooms {
 						if ch.ID == savedID {
 							target, found = ch, true
 							break
@@ -556,7 +556,7 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 				}
 			}
 			if !found {
-				if ch, ok := defaultChannelTarget(m.Channels, m.FinderItems, m.DefaultChannel); ok {
+				if ch, ok := defaultRoomTarget(m.Rooms, m.FinderItems, m.DefaultRoom); ok {
 					target = ch
 				}
 			}
@@ -564,7 +564,7 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 			// Enter in the rail with enter_keeps_focus left focus there.
 			keep := m.KeepFocus
 			batch = append(batch, func() tea.Msg {
-				return ChannelSelectedMsg{ID: target.ID, Name: target.Name, Type: target.Type, KeepFocus: keep}
+				return RoomSelectedMsg{ID: target.ID, Name: target.Name, Type: target.Type, KeepFocus: keep}
 			})
 		} else {
 			a.sidebar.SelectThreadsRow()
@@ -601,23 +601,23 @@ func reduceWorkspaceSwitched(a *App, m WorkspaceSwitchedMsg) tea.Cmd {
 	return tea.Batch(batch...)
 }
 
-// defaultChannelTarget is the sidebar row for the workspace's configured
-// default_channel. The name is matched by matchChannelByName over the
+// defaultRoomTarget is the sidebar row for the workspace's configured
+// default_room. The name is matched by matchRoomByName over the
 // finder rows, the user's own conversations (Synthetic rows never
-// match); a channel the sidebar does not show is no target. An empty
+// match); a room the sidebar does not show is no target. An empty
 // name never matches.
-func defaultChannelTarget(channels []sidebar.ChannelItem, finder []core.ChannelFinderItem, name string) (sidebar.ChannelItem, bool) {
+func defaultRoomTarget(rooms []sidebar.RoomItem, finder []core.RoomFinderItem, name string) (sidebar.RoomItem, bool) {
 	if name == "" {
-		return sidebar.ChannelItem{}, false
+		return sidebar.RoomItem{}, false
 	}
-	it, ok := matchChannelByName(finder, name)
+	it, ok := matchRoomByName(finder, name)
 	if !ok {
-		return sidebar.ChannelItem{}, false
+		return sidebar.RoomItem{}, false
 	}
-	for _, ch := range channels {
+	for _, ch := range rooms {
 		if ch.ID == it.ID {
 			return ch, true
 		}
 	}
-	return sidebar.ChannelItem{}, false
+	return sidebar.RoomItem{}, false
 }

@@ -40,7 +40,7 @@ func previewOnWithCtrlR(t *testing.T, a *App, c *compose.Model) {
 	}
 }
 
-func TestCtrlRTogglesChannelPreview(t *testing.T) {
+func TestCtrlRTogglesRoomPreview(t *testing.T) {
 	a := previewKeysApp(t)
 	a.compose.SetValue("**hi**")
 	send(a, ctrlR)
@@ -64,7 +64,7 @@ func TestCtrlRTogglesOnlyTheThreadBox(t *testing.T) {
 		t.Fatal("ctrl+r with the thread focused did not show its preview")
 	}
 	if a.compose.PreviewOn() {
-		t.Fatal("ctrl+r with the thread focused showed the channel box's preview")
+		t.Fatal("ctrl+r with the thread focused showed the room box's preview")
 	}
 }
 
@@ -86,7 +86,7 @@ func TestSendClosesPreview(t *testing.T) {
 	previewOnWithCtrlR(t, a, &a.compose)
 	send(a, keyCode(tea.KeyEnter))
 	if a.compose.PreviewOn() {
-		t.Fatal("sending from the channel box left its preview on")
+		t.Fatal("sending from the room box left its preview on")
 	}
 
 	a = previewKeysApp(t)
@@ -181,7 +181,7 @@ func TestEditSaveAndCancelClosePreview(t *testing.T) {
 	a.beginEditOfSelected()
 	previewOnWithCtrlR(t, a, &a.compose)
 	sel, _ := a.messagepane.SelectedMessage()
-	send(a, MessageEditedMsg{ChannelID: "C1", TS: sel.TS})
+	send(a, MessageEditedMsg{RoomID: "C1", TS: sel.TS})
 	if a.editing.IsActive() {
 		t.Fatal("precondition: the saved edit is still active")
 	}

@@ -116,13 +116,13 @@ func TestWrapRowsMatchesLipgloss(t *testing.T) {
 		{name: "osc8", content: styled("see ") + link("https://example.com/a", "the doc") + styled(" now"), width: 50},
 		{name: "empty", content: "", width: 20},
 		{name: "blank-line", content: styled("top") + "\n\n" + styled("bottom"), width: 24},
-		{name: "notice", content: "   joined the channel   ", width: 40, notice: true},
+		{name: "notice", content: "   joined the room   ", width: 40, notice: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			msg := MessageItem{Text: "x"}
 			if tc.notice {
-				msg.Subtype = "channel_join"
+				msg.Subtype = "room_join"
 			}
 			got := WrapRows(msg, RenderedMessage{Content: tc.content, MentionsSelf: tc.mention}, tc.width, NewWrapStyles(true, false))
 			wantLines, wantSel, wantFilled := legacyPaint(tc.content, tc.width, true, tc.mention)

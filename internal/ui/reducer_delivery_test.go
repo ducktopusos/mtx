@@ -7,22 +7,22 @@ import (
 	"mtx/internal/ui/messages"
 )
 
-// Delivery reports reach the channel's messages and the open thread,
-// and only when they are about that channel.
+// Delivery reports reach the room's messages and the open thread,
+// and only when they are about that room.
 func TestReduceDelivery(t *testing.T) {
 	mine := func(ts string) messages.MessageItem {
 		return messages.MessageItem{TS: ts, UserID: "U-ME", UserName: "me", Text: ts, Delivery: core.DeliverySent}
 	}
 	a := newTestApp(t,
 		withMessages(mine("1.000001"), mine("2.000002"), mine("3.000003")),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 	)
 	a.threadPanel.SetThread(mine("2.000002"), []messages.MessageItem{mine("2.500001")}, "C1", "2.000002")
 
-	updateAndRender(t, a, MessageDeliveryMsg{ChannelID: "C2", TS: "3.000003", Delivery: core.DeliveryFailed})
-	updateAndRender(t, a, MessageDeliveryMsg{ChannelID: "C1", TS: "3.000003", Delivery: core.DeliveryDelivered})
-	updateAndRender(t, a, MessageDeliveryMsg{ChannelID: "C1", TS: "2.500001", Delivery: core.DeliveryDelivered})
-	updateAndRender(t, a, MessagesReadMsg{ChannelID: "C1", ThroughTS: "2.000002"})
+	updateAndRender(t, a, MessageDeliveryMsg{RoomID: "C2", TS: "3.000003", Delivery: core.DeliveryFailed})
+	updateAndRender(t, a, MessageDeliveryMsg{RoomID: "C1", TS: "3.000003", Delivery: core.DeliveryDelivered})
+	updateAndRender(t, a, MessageDeliveryMsg{RoomID: "C1", TS: "2.500001", Delivery: core.DeliveryDelivered})
+	updateAndRender(t, a, MessagesReadMsg{RoomID: "C1", ThroughTS: "2.000002"})
 
 	want := []core.Delivery{core.DeliveryRead, core.DeliveryRead, core.DeliveryDelivered}
 	for i, msg := range a.messagepane.Messages() {

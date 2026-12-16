@@ -114,9 +114,9 @@ func (b *Backend) activeWorkspaceLocked() string {
 	return b.activeWS
 }
 
-// workspacesOfLocked returns the workspaces roomID is listed in.
-func (b *Backend) workspacesOfLocked(roomID id.RoomID) []string {
-	spaces := b.roomSpaces[roomID]
+// workspacesOfLocked returns the workspaces mxRoomID is listed in.
+func (b *Backend) workspacesOfLocked(mxRoomID id.RoomID) []string {
+	spaces := b.roomSpaces[mxRoomID]
 	if len(spaces) == 0 {
 		return []string{b.homeWorkspace()}
 	}
@@ -127,15 +127,15 @@ func (b *Backend) workspacesOfLocked(roomID id.RoomID) []string {
 	return out
 }
 
-func (b *Backend) inWorkspaceLocked(roomID id.RoomID, ws string) bool {
-	return slices.Contains(b.workspacesOfLocked(roomID), ws)
+func (b *Backend) inWorkspaceLocked(mxRoomID id.RoomID, ws string) bool {
+	return slices.Contains(b.workspacesOfLocked(mxRoomID), ws)
 }
 
-// inWorkspace reports whether roomID is listed in workspace ws.
-func (b *Backend) inWorkspace(roomID id.RoomID, ws string) bool {
+// inWorkspace reports whether mxRoomID is listed in workspace ws.
+func (b *Backend) inWorkspace(mxRoomID id.RoomID, ws string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.inWorkspaceLocked(roomID, ws)
+	return b.inWorkspaceLocked(mxRoomID, ws)
 }
 
 func (b *Backend) knownWorkspaceLocked(ws string) bool {
@@ -180,11 +180,11 @@ func (b *Backend) UnreadWorkspaces() []string {
 	defer b.mu.Unlock()
 	now := time.Now()
 	set := map[string]bool{}
-	for roomID, r := range b.rooms {
-		if _, ok := b.channelItemLocked(r); !ok || !roomUnread(r) || b.mutedLocked(roomID, now) {
+	for mxRoomID, r := range b.rooms {
+		if _, ok := b.roomItemLocked(r); !ok || !roomUnread(r) || b.mutedLocked(mxRoomID, now) {
 			continue
 		}
-		for _, ws := range b.workspacesOfLocked(roomID) {
+		for _, ws := range b.workspacesOfLocked(mxRoomID) {
 			set[ws] = true
 		}
 	}
@@ -198,7 +198,7 @@ func (b *Backend) initialWorkspace() string {
 	defer b.mu.Unlock()
 	var latest *database.Room
 	for _, r := range b.rooms {
-		if _, ok := b.channelItemLocked(r); !ok {
+		if _, ok := b.roomItemLocked(r); !ok {
 			continue
 		}
 		if latest == nil || r.SortingTimestamp.After(latest.SortingTimestamp.Time) {
@@ -211,11 +211,11 @@ func (b *Backend) initialWorkspace() string {
 	return b.workspacesOfLocked(latest.ID)[0]
 }
 
-// finderItemsLocked lists every room and invite for the channel finder,
+// finderItemsLocked lists every room and invite for the room finder,
 // which searches all of them whichever workspace is active.
-func (b *Backend) finderItemsLocked() []core.ChannelFinderItem {
-	var finder []core.ChannelFinderItem
-	for _, item := range b.channelListLocked("") {
+func (b *Backend) finderItemsLocked() []core.RoomFinderItem {
+	var finder []core.RoomFinderItem
+	for _, item := range b.roomListLocked("") {
 		finder = append(finder, finderItem(item, true))
 	}
 	for _, inv := range b.invites {
@@ -244,7 +244,7 @@ func (b *Backend) switchWorkspace(ws string) core.Msg {
 	return ui.WorkspaceSwitchedMsg{
 		TeamID:      ws,
 		TeamName:    b.workspaceNameLocked(ws),
-		Channels:    b.channelListLocked(ws),
+		Rooms:       b.roomListLocked(ws),
 		FinderItems: b.finderItemsLocked(),
 		UserNames:   b.userNamesLocked(),
 		UserID:      string(b.UserID()),

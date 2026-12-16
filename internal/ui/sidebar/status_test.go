@@ -28,13 +28,13 @@ func TestStatusByUser_AppliedLateAndSurvivesRebuild(t *testing.T) {
 	m.UpdateStatusByUser("U1", ":calendar:", "In a meeting", exp)
 	m.UpdateDNDByUser("U1", true, time.Time{})
 
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Name: "alice"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Name: "alice"}})
 	st := statusOf(t, &m, "U1")
 	if st.Emoji != ":calendar:" || st.Text != "In a meeting" || !st.Expires.Equal(exp) || !st.DND {
 		t.Fatalf("early status not applied: %+v", st)
 	}
 
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Name: "alice"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Name: "alice"}})
 	if st := statusOf(t, &m, "U1"); st.Emoji != ":calendar:" || !st.DND {
 		t.Errorf("rebuild wiped live status: %+v", st)
 	}
@@ -43,7 +43,7 @@ func TestStatusByUser_AppliedLateAndSurvivesRebuild(t *testing.T) {
 // Custom status and DND arrive on different events; each update must
 // leave the other half alone.
 func TestStatusAndDNDUpdatesAreIndependent(t *testing.T) {
-	m := New([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
+	m := New([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
 	m.UpdateDNDByUser("U1", true, time.Time{})
 	m.UpdateStatusByUser("U1", ":palm_tree:", "Vacation", time.Time{})
 	if st := statusOf(t, &m, "U1"); !st.DND || st.Emoji != ":palm_tree:" {
@@ -59,7 +59,7 @@ func TestStatusAndDNDUpdatesAreIndependent(t *testing.T) {
 // DND update for that user.
 func TestDNDUpdateKeepsCacheSeededStatus(t *testing.T) {
 	seeded := peerstatus.Status{Emoji: ":house:", Text: "Remote"}
-	m := New([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1", Status: seeded}})
+	m := New([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1", Status: seeded}})
 	m.UpdateDNDByUser("U1", true, time.Time{})
 	if st := statusOf(t, &m, "U1"); st.Emoji != ":house:" || !st.DND {
 		t.Errorf("status = %+v; want the seeded status plus DND", st)
@@ -69,7 +69,7 @@ func TestDNDUpdateKeepsCacheSeededStatus(t *testing.T) {
 func TestUpsertItemSeedsKnownStatus(t *testing.T) {
 	m := New(nil)
 	m.UpdateStatusByUser("U1", ":calendar:", "", time.Time{})
-	m.UpsertItem(ChannelItem{ID: "D1", Type: "dm", DMUserID: "U1"})
+	m.UpsertItem(RoomItem{ID: "D1", Type: "dm", DMUserID: "U1"})
 	if st := statusOf(t, &m, "U1"); st.Emoji != ":calendar:" {
 		t.Errorf("UpsertItem status = %+v; want the remembered status", st)
 	}
@@ -79,7 +79,7 @@ func TestResetPresenceAlsoForgetsStatus(t *testing.T) {
 	m := New(nil)
 	m.UpdateStatusByUser("U1", ":calendar:", "In a meeting", time.Time{})
 	m.ResetPresence()
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
 	if st := statusOf(t, &m, "U1"); st.Emoji != "" {
 		t.Errorf("status = %+v; want none after reset", st)
 	}
@@ -87,7 +87,7 @@ func TestResetPresenceAlsoForgetsStatus(t *testing.T) {
 
 func TestExpireStatuses_ClearsOnlyPassedDeadlines(t *testing.T) {
 	now := time.Now()
-	m := New([]ChannelItem{
+	m := New([]RoomItem{
 		{ID: "D1", Type: "dm", DMUserID: "U1"},
 		{ID: "D2", Type: "dm", DMUserID: "U2"},
 	})
@@ -108,7 +108,7 @@ func TestExpireStatuses_ClearsOnlyPassedDeadlines(t *testing.T) {
 	}
 	// The remembered value was cleared too, so a rebuild does not
 	// resurrect the expired status.
-	m.SetItems([]ChannelItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
+	m.SetItems([]RoomItem{{ID: "D1", Type: "dm", DMUserID: "U1"}})
 	if st := statusOf(t, &m, "U1"); st.Emoji != "" {
 		t.Errorf("rebuild resurrected an expired status: %+v", st)
 	}

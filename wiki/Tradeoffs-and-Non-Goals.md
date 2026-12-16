@@ -17,7 +17,7 @@ that is not implemented in the current Matrix backend.
 | Interactive message actions | The Matrix backend does not wire an interaction service. The `b` button flow has no Matrix action backend. |
 | Link preview removal | `x` exists in the UI, but attachment removal is not wired in the Matrix backend. |
 | App views/modals | The Matrix backend does not wire an app-view service. |
-| Thread “also send to channel” | Matrix replies are sent as thread replies only. |
+| Thread “also send to room” | Matrix replies are sent as thread replies only. |
 
 ## Removed config
 

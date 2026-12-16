@@ -16,7 +16,7 @@ func TestUpsertThreadSubscription_Insert(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want 1 row, got %d", len(got))
 	}
-	if got[0].ChannelID != "C1" || got[0].ThreadTS != "1700000000.000100" ||
+	if got[0].RoomID != "C1" || got[0].ThreadTS != "1700000000.000100" ||
 		got[0].LastRead != "1700000000.000200" || !got[0].Active {
 		t.Fatalf("row mismatch: %+v", got[0])
 	}
@@ -104,8 +104,8 @@ func mustList(t *testing.T, db *DB, ws string) []ThreadSubscription {
 func TestReconcileThreadSubscriptions_InsertsNew(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	fresh := []ThreadSubscription{
-		{WorkspaceID: "T1", ChannelID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000200", Active: true},
-		{WorkspaceID: "T1", ChannelID: "C2", ThreadTS: "1700000001.000100", LastRead: "1700000001.000200", Active: true},
+		{WorkspaceID: "T1", RoomID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000200", Active: true},
+		{WorkspaceID: "T1", RoomID: "C2", ThreadTS: "1700000001.000100", LastRead: "1700000001.000200", Active: true},
 	}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -122,7 +122,7 @@ func TestReconcileThreadSubscriptions_TombstonesMissing(t *testing.T) {
 	mustUpsert(t, db, "T1", "C1", "1700000000.000100", "1700000000.000500", true)
 	// Fresh list contains a different thread only.
 	fresh := []ThreadSubscription{
-		{WorkspaceID: "T1", ChannelID: "C2", ThreadTS: "1700000001.000100", LastRead: "1700000001.000200", Active: true},
+		{WorkspaceID: "T1", RoomID: "C2", ThreadTS: "1700000001.000100", LastRead: "1700000001.000200", Active: true},
 	}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -131,14 +131,14 @@ func TestReconcileThreadSubscriptions_TombstonesMissing(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want 1 active row after reconcile, got %d", len(got))
 	}
-	if got[0].ChannelID != "C2" {
+	if got[0].RoomID != "C2" {
 		t.Fatalf("wrong row survived reconcile: %+v", got[0])
 	}
 	// The tombstoned row should still exist with active=0 and its LastRead preserved.
 	var lastRead string
 	var active int
 	err := db.conn.QueryRow(
-		`SELECT last_read, active FROM thread_subscriptions WHERE workspace_id=? AND channel_id=? AND thread_ts=?`,
+		`SELECT last_read, active FROM thread_subscriptions WHERE workspace_id=? AND room_id=? AND thread_ts=?`,
 		"T1", "C1", "1700000000.000100",
 	).Scan(&lastRead, &active)
 	if err != nil {
@@ -156,7 +156,7 @@ func TestReconcileThreadSubscriptions_UpdatesExisting(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	mustUpsert(t, db, "T1", "C1", "1700000000.000100", "1700000000.000200", true)
 	fresh := []ThreadSubscription{
-		{WorkspaceID: "T1", ChannelID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000900", Active: true},
+		{WorkspaceID: "T1", RoomID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000900", Active: true},
 	}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -176,7 +176,7 @@ func TestReconcileThreadSubscriptions_PerWorkspaceIsolation(t *testing.T) {
 	mustUpsert(t, db, "T2", "C9", "1700000000.000100", "1700000000.000200", true)
 
 	fresh := []ThreadSubscription{
-		{WorkspaceID: "T1", ChannelID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000200", Active: true},
+		{WorkspaceID: "T1", RoomID: "C1", ThreadTS: "1700000000.000100", LastRead: "1700000000.000200", Active: true},
 	}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -269,7 +269,7 @@ func TestUpdateThreadLastRead_RejectsEmptyKey(t *testing.T) {
 		t.Error("want error for empty workspaceID, got nil")
 	}
 	if err := db.UpdateThreadLastRead("T1", "", "P1", "R5"); err == nil {
-		t.Error("want error for empty channelID, got nil")
+		t.Error("want error for empty roomID, got nil")
 	}
 	if err := db.UpdateThreadLastRead("T1", "C1", "", "R5"); err == nil {
 		t.Error("want error for empty threadTS, got nil")
@@ -282,7 +282,7 @@ func TestUpdateThreadLastRead_RejectsEmptyKey(t *testing.T) {
 func TestUpdateThreadLastRead_PreservesLatestReply(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	fresh := []ThreadSubscription{{
-		WorkspaceID: "T1", ChannelID: "C1", ThreadTS: "1700000100.000000",
+		WorkspaceID: "T1", RoomID: "C1", ThreadTS: "1700000100.000000",
 		LastRead: "1700000150.000000", LatestReply: "1700000200.000000", Active: true,
 	}}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
@@ -295,7 +295,7 @@ func TestUpdateThreadLastRead_PreservesLatestReply(t *testing.T) {
 
 	var latestReply string
 	if err := db.conn.QueryRow(
-		`SELECT latest_reply FROM thread_subscriptions WHERE workspace_id=? AND channel_id=? AND thread_ts=?`,
+		`SELECT latest_reply FROM thread_subscriptions WHERE workspace_id=? AND room_id=? AND thread_ts=?`,
 		"T1", "C1", "1700000100.000000",
 	).Scan(&latestReply); err != nil {
 		t.Fatalf("query latest_reply: %v", err)
@@ -387,7 +387,7 @@ func TestUpdateThreadLastReadIfExists_PreservesTombstone(t *testing.T) {
 func TestUpdateThreadLastReadIfExists_PreservesLatestReply(t *testing.T) {
 	db := setupDBWithWorkspace(t)
 	fresh := []ThreadSubscription{{
-		WorkspaceID: "T1", ChannelID: "C1", ThreadTS: "1700000100.000000",
+		WorkspaceID: "T1", RoomID: "C1", ThreadTS: "1700000100.000000",
 		LastRead: "1700000150.000000", LatestReply: "1700000200.000000", Active: true,
 	}}
 	if err := db.ReconcileThreadSubscriptions("T1", fresh); err != nil {
@@ -400,7 +400,7 @@ func TestUpdateThreadLastReadIfExists_PreservesLatestReply(t *testing.T) {
 
 	var latestReply string
 	if err := db.conn.QueryRow(
-		`SELECT latest_reply FROM thread_subscriptions WHERE workspace_id=? AND channel_id=? AND thread_ts=?`,
+		`SELECT latest_reply FROM thread_subscriptions WHERE workspace_id=? AND room_id=? AND thread_ts=?`,
 		"T1", "C1", "1700000100.000000",
 	).Scan(&latestReply); err != nil {
 		t.Fatalf("reading latest_reply: %v", err)
@@ -416,7 +416,7 @@ func TestUpdateThreadLastReadIfExists_RejectsEmptyKey(t *testing.T) {
 		t.Error("want error for empty workspaceID, got nil")
 	}
 	if err := db.UpdateThreadLastReadIfExists("T1", "", "P1", "R5"); err == nil {
-		t.Error("want error for empty channelID, got nil")
+		t.Error("want error for empty roomID, got nil")
 	}
 	if err := db.UpdateThreadLastReadIfExists("T1", "C1", "", "R5"); err == nil {
 		t.Error("want error for empty threadTS, got nil")
@@ -430,18 +430,18 @@ func TestIsThreadSubscribed(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		channel  string
+		room     string
 		threadTS string
 		want     bool
 	}{
 		{"active", "C1", "1700000000.000100", true},
 		{"tombstoned", "C1", "1700000000.000300", false},
 		{"missing", "C1", "1700000000.000500", false},
-		{"other channel", "C2", "1700000000.000100", false},
+		{"other room", "C2", "1700000000.000100", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := db.IsThreadSubscribed("T1", tt.channel, tt.threadTS)
+			got, err := db.IsThreadSubscribed("T1", tt.room, tt.threadTS)
 			if err != nil {
 				t.Fatalf("IsThreadSubscribed: %v", err)
 			}

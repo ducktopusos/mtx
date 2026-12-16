@@ -69,10 +69,10 @@ func boolToInt(b bool) int64 {
 // Names mirror the panels they back:
 //
 //	rail     - the workspace rail (leftmost column).
-//	sidebar  - the channel/section sidebar (when visible).
+//	sidebar  - the room/section sidebar (when visible).
 //	msgPanel - the bordered messages region in the threads-list view
 //	           (no compose).
-//	msgTop   - the bordered messages region in the channel view; the
+//	msgTop   - the bordered messages region in the room view; the
 //	           compose + typing line are rendered fresh below and so
 //	           are not part of this cached chunk.
 //	thread   - the thread side panel's bordered top region.

@@ -10,7 +10,7 @@ import (
 )
 
 // Regression: when the user scrolls to the top of an already-loaded
-// channel and triggers an older-messages backfill, the loading-spinner
+// room and triggers an older-messages backfill, the loading-spinner
 // glyph must keep animating. Previously, the call sites flipped
 // messagepane.SetLoading(true) without dispatching a SpinnerTickMsg.
 // If a.loading was already false (workspace fully loaded), no
@@ -18,9 +18,9 @@ import (
 // frame for the entire fetch.
 func TestHandleUp_BackfillEmitsSpinnerTick(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
-	app.view = ViewChannels
+	app.view = ViewRooms
 	app.bootstrap.loading = false
 	delete(app.fetchingOlder, "C1")
 
@@ -31,14 +31,14 @@ func TestHandleUp_BackfillEmitsSpinnerTick(t *testing.T) {
 	})
 
 	called := false
-	app.setOlderMessagesFetcherForTest(func(channelID ids.ChannelID, oldestTS ids.MessageTS) core.Msg {
+	app.setOlderMessagesFetcherForTest(func(roomID ids.RoomID, oldestTS ids.MessageTS) core.Msg {
 		called = true
 		return nil
 	})
 
 	cmd := app.handleUp()
 	if cmd == nil {
-		t.Fatal("expected non-nil cmd from handleUp at top of channel")
+		t.Fatal("expected non-nil cmd from handleUp at top of room")
 	}
 
 	got := drainBatch(cmd)
@@ -66,9 +66,9 @@ func TestHandleUp_BackfillEmitsSpinnerTick(t *testing.T) {
 // fix path through scrollFocusedPanel.
 func TestScrollFocusedPanel_BackfillAtViewportTop(t *testing.T) {
 	app := NewApp()
-	app.activeChannelID = "C1"
+	app.activeRoomID = "C1"
 	app.focusedPanel = PanelMessages
-	app.view = ViewChannels
+	app.view = ViewRooms
 	app.bootstrap.loading = false
 	delete(app.fetchingOlder, "C1")
 	app.layout.msgHeight = 20
@@ -79,7 +79,7 @@ func TestScrollFocusedPanel_BackfillAtViewportTop(t *testing.T) {
 	})
 
 	called := false
-	app.setOlderMessagesFetcherForTest(func(channelID ids.ChannelID, oldestTS ids.MessageTS) core.Msg {
+	app.setOlderMessagesFetcherForTest(func(roomID ids.RoomID, oldestTS ids.MessageTS) core.Msg {
 		called = true
 		return nil
 	})

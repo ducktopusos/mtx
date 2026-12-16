@@ -11,17 +11,17 @@ import (
 )
 
 // filterApp is an App on C1 with the sidebar focused over three
-// channels, one with an accented name.
+// rooms, one with an accented name.
 func filterApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, withSize(120, 30),
-		withChannels(
-			sidebar.ChannelItem{ID: "C1", Name: "general", Type: "channel"},
-			sidebar.ChannelItem{ID: "C2", Name: "random", Type: "channel"},
-			sidebar.ChannelItem{ID: "C3", Name: "Café-jokes", Type: "channel"},
+		withRooms(
+			sidebar.RoomItem{ID: "C1", Name: "general", Type: "room"},
+			sidebar.RoomItem{ID: "C2", Name: "random", Type: "room"},
+			sidebar.RoomItem{ID: "C3", Name: "Café-jokes", Type: "room"},
 		),
 		withMessages(normalMessages()...),
-		withActiveChannel("C1"),
+		withActiveRoom("C1"),
 		withRender(),
 	)
 	a.focusedPanel = PanelSidebar
@@ -51,7 +51,7 @@ func TestSlashWithSidebarFocusOpensFilter(t *testing.T) {
 	if got := a.statusbar.Search(); got != "" {
 		t.Errorf("statusbar search = %q, want empty (no message search)", got)
 	}
-	if !strings.Contains(a.View().Content, "Filter channels") {
+	if !strings.Contains(a.View().Content, "Filter rooms") {
 		t.Error("filter line not drawn in the sidebar")
 	}
 }
@@ -120,9 +120,9 @@ func TestSidebarFilterEnterOpensAndClears(t *testing.T) {
 	a.Update(keyPress('/'))
 	typeFilter(a, "rand")
 	msgs := pressKey(t, a, keyCode(tea.KeyEnter))
-	var sel *ChannelSelectedMsg
+	var sel *RoomSelectedMsg
 	for _, m := range msgs {
-		if s, ok := m.(ChannelSelectedMsg); ok {
+		if s, ok := m.(RoomSelectedMsg); ok {
 			sel = &s
 		}
 	}
@@ -135,8 +135,8 @@ func TestSidebarFilterEnterOpensAndClears(t *testing.T) {
 	if a.sidebar.Filter() != "" || len(visibleIDs(a)) != 3 {
 		t.Errorf("filter = %q visible = %v, want the full list", a.sidebar.Filter(), visibleIDs(a))
 	}
-	if a.activeChannelID != "C2" {
-		t.Errorf("active channel = %q, want C2", a.activeChannelID)
+	if a.activeRoomID != "C2" {
+		t.Errorf("active room = %q, want C2", a.activeRoomID)
 	}
 }
 
@@ -154,10 +154,10 @@ func TestSidebarFilterEscClearsAndKeepsFocus(t *testing.T) {
 	if a.sidebar.Filter() != "" || len(visibleIDs(a)) != 3 {
 		t.Errorf("filter = %q visible = %v, want the full list", a.sidebar.Filter(), visibleIDs(a))
 	}
-	if a.activeChannelID != "C1" {
-		t.Errorf("active channel = %q, want C1 (Esc opens nothing)", a.activeChannelID)
+	if a.activeRoomID != "C1" {
+		t.Errorf("active room = %q, want C1 (Esc opens nothing)", a.activeRoomID)
 	}
-	if strings.Contains(a.View().Content, "Filter channels") {
+	if strings.Contains(a.View().Content, "Filter rooms") {
 		t.Error("filter line still drawn after Esc")
 	}
 }

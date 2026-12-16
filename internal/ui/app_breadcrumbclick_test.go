@@ -6,12 +6,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// TestMouseClick_OnBreadcrumbChannelClosesThread pins the up-level
-// navigation: with a thread open, a click inside the breadcrumb's channel
-// label closes the thread and returns to the channel, the mouse
+// TestMouseClick_OnBreadcrumbRoomClosesThread pins the up-level
+// navigation: with a thread open, a click inside the breadcrumb's room
+// label closes the thread and returns to the room, the mouse
 // equivalent of the hint's esc. Clicking the separator or the Thread
 // text does not.
-func TestMouseClick_OnBreadcrumbChannelClosesThread(t *testing.T) {
+func TestMouseClick_OnBreadcrumbRoomClosesThread(t *testing.T) {
 	a := newTestApp(t, append(normalOpts(), withWindowSize(200, 30))...)
 	focusMessages(t, a)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
@@ -20,13 +20,13 @@ func TestMouseClick_OnBreadcrumbChannelClosesThread(t *testing.T) {
 	}
 	_ = a.View()
 	// The breadcrumb row is the thread pane's first row under its top
-	// border: screen y=1. The channel label starts at the pane's left
+	// border: screen y=1. The room label starts at the pane's left
 	// border: pane-local col 0, so x = msgEnd+1 lands on the glyph.
 	x := a.layout.msgEnd + 3 // inside "# general"
 	_, cmd := a.Update(tea.MouseClickMsg{X: x, Y: 1, Button: tea.MouseLeft})
 	_ = cmd
 	if a.threadVisible {
-		t.Error("thread still visible after clicking the breadcrumb channel label")
+		t.Error("thread still visible after clicking the breadcrumb room label")
 	}
 }
 func TestMouseClick_BreadcrumbLeavesNormalMode(t *testing.T) {
@@ -63,7 +63,7 @@ func TestMouseClick_BreadcrumbBorderDoesNotClose(t *testing.T) {
 }
 
 // TestMouseClick_BreadcrumbUploadInFlightRefused pins the upload guard:
-// while an upload is in flight, clicking the breadcrumb's channel label
+// while an upload is in flight, clicking the breadcrumb's room label
 // is refused with the standard toast, leaving the thread open and the
 // mode untouched - moving SetMode above the guard would drop the user
 // out of insert mode with the thread still open.

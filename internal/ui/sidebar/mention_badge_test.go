@@ -30,19 +30,19 @@ func rowFor(t *testing.T, view, name string) string {
 func TestMentionBadge_Predicate(t *testing.T) {
 	tests := []struct {
 		name  string
-		item  ChannelItem
+		item  RoomItem
 		state cache.ReadState
 		want  int
 	}{
 		{
 			name:  "unread with mentions",
-			item:  ChannelItem{ID: "C1"},
+			item:  RoomItem{ID: "C1"},
 			state: cache.ReadState{HasUnread: true, MentionCount: 3},
 			want:  3,
 		},
 		{
 			name:  "unread without mentions",
-			item:  ChannelItem{ID: "C1"},
+			item:  RoomItem{ID: "C1"},
 			state: cache.ReadState{HasUnread: true, MentionCount: 0},
 			want:  0,
 		},
@@ -50,16 +50,16 @@ func TestMentionBadge_Predicate(t *testing.T) {
 			// Gating on HasUnread means a stale mention_count cannot
 			// outlive the unread flag that justifies it.
 			name:  "read but stale mention count",
-			item:  ChannelItem{ID: "C1"},
+			item:  RoomItem{ID: "C1"},
 			state: cache.ReadState{HasUnread: false, MentionCount: 4},
 			want:  0,
 		},
 		{
 			// Mentions pierce mute. Unlike IsVisiblyUnread, this
-			// predicate ignores IsMuted: muting a busy channel must not
+			// predicate ignores IsMuted: muting a busy room must not
 			// hide a direct @-mention.
 			name:  "muted with mentions still badges",
-			item:  ChannelItem{ID: "C1", IsMuted: true},
+			item:  RoomItem{ID: "C1", IsMuted: true},
 			state: cache.ReadState{HasUnread: true, MentionCount: 2},
 			want:  2,
 		},
@@ -73,11 +73,11 @@ func TestMentionBadge_Predicate(t *testing.T) {
 	}
 }
 
-// A channel with mentions shows a count instead of the dot, never both.
+// A room with mentions shows a count instead of the dot, never both.
 func TestMentionBadge_ReplacesUnreadDot(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{
@@ -85,7 +85,7 @@ func TestMentionBadge_ReplacesUnreadDot(t *testing.T) {
 			"C2": {HasUnread: true, MentionCount: 0},
 		}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	view := m.View(10, 30)
 
 	badged := rowFor(t, view, "deploys")
@@ -103,36 +103,36 @@ func TestMentionBadge_ReplacesUnreadDot(t *testing.T) {
 }
 
 // Muting silences the dot and the bold, but not the badge.
-func TestMentionBadge_MutedChannelStillBadges(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "noisy", Type: "channel", IsMuted: true},
+func TestMentionBadge_MutedRoomStillBadges(t *testing.T) {
+	m := New([]RoomItem{
+		{ID: "C1", Name: "noisy", Type: "room", IsMuted: true},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 2}}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	view := m.View(10, 30)
 
 	line := rowFor(t, view, "noisy")
 	if !strings.Contains(line, "2") {
-		t.Errorf("muted channel with mentions lost its badge:\n%q", line)
+		t.Errorf("muted room with mentions lost its badge:\n%q", line)
 	}
 	// The dot suppression that muted_test.go pins must still hold.
 	if strings.Contains(line, "●") {
-		t.Errorf("muted channel rendered an unread dot:\n%q", line)
+		t.Errorf("muted room rendered an unread dot:\n%q", line)
 	}
 }
 
 // Matrix caps its badges at 99+. The cap is a render concern only: the DB
 // keeps the true count so a later refresh below 100 shows the real number.
 func TestMentionBadge_CapsAt99Plus(t *testing.T) {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "firehose", Type: "channel"},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "firehose", Type: "room"},
 	})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 250}}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	line := rowFor(t, m.View(10, 30), "firehose")
 
 	if !strings.Contains(line, "99+") {
@@ -144,11 +144,11 @@ func TestMentionBadge_CapsAt99Plus(t *testing.T) {
 }
 
 func TestMentionBadge_ExactlyNinetyNineIsNotCapped(t *testing.T) {
-	m := New([]ChannelItem{{ID: "C1", Name: "busy", Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: "busy", Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 99}}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	line := rowFor(t, m.View(10, 30), "busy")
 
 	if strings.Contains(line, "99+") {
@@ -165,7 +165,7 @@ func TestMentionBadge_ExactlyNinetyNineIsNotCapped(t *testing.T) {
 // be measured directly.
 var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
-// The name budget is computed per row, so a channel without a badge keeps
+// The name budget is computed per row, so a room without a badge keeps
 // exactly the width it had before badges existed. Only badged rows pay for
 // the badge.
 //
@@ -181,11 +181,11 @@ func TestMentionBadge_WidthBudgetIsPerRow(t *testing.T) {
 
 	render := func(t *testing.T, mentions int) string {
 		t.Helper()
-		m := New([]ChannelItem{{ID: "C1", Name: longName, Type: "channel"}})
+		m := New([]RoomItem{{ID: "C1", Name: longName, Type: "room"}})
 		m.SetReadStateReader(func() map[string]cache.ReadState {
 			return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: mentions}}
 		})
-		m.ToggleCollapse("Channels")
+		m.ToggleCollapse("Rooms")
 		return rowFor(t, m.View(10, 24), longName[:10])
 	}
 
@@ -215,11 +215,11 @@ func TestMentionBadge_WidthBudgetIsPerRow(t *testing.T) {
 // plus the dot's 2 cells must still equal the original hardcoded 8.
 func TestMentionBadge_UnbadgedRowKeepsOriginalNameWidth(t *testing.T) {
 	const longName = "engineering-deployments-and-releases"
-	m := New([]ChannelItem{{ID: "C1", Name: longName, Type: "channel"}})
+	m := New([]RoomItem{{ID: "C1", Name: longName, Type: "room"}})
 	m.SetReadStateReader(func() map[string]cache.ReadState {
 		return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 0}}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	plain := ansiRe.ReplaceAllString(rowFor(t, m.View(10, 24), longName[:10]), "")
 
 	// maxNameLen = (24-2) - 6 - 2 = 14, unchanged from the original
@@ -420,8 +420,8 @@ func snapshotStyleGlobals() styleGlobals {
 		sidebarSelectedFg: styles.SidebarSelectedFg,
 		mentionBadgeBg:    styles.MentionBadgeBg,
 		mentionBadgeFg:    styles.MentionBadgeFg,
-		chSelected:        styles.ChannelSelected, chNormal: styles.ChannelNormal,
-		chUnread: styles.ChannelUnread, chMuted: styles.ChannelMuted,
+		chSelected:        styles.RoomSelected, chNormal: styles.RoomNormal,
+		chUnread: styles.RoomUnread, chMuted: styles.RoomMuted,
 		sectionHeader:  styles.SectionHeader,
 		presenceOnline: styles.PresenceOnline, presenceAway: styles.PresenceAway,
 	}
@@ -447,23 +447,23 @@ func (g styleGlobals) restore() {
 	styles.SelectionBackground, styles.SelectionForeground = g.selectionBg, g.selectionFg
 	styles.SidebarSelectedBg, styles.SidebarSelectedFg = g.sidebarSelectedBg, g.sidebarSelectedFg
 	styles.MentionBadgeBg, styles.MentionBadgeFg = g.mentionBadgeBg, g.mentionBadgeFg
-	styles.ChannelSelected, styles.ChannelNormal = g.chSelected, g.chNormal
-	styles.ChannelUnread, styles.ChannelMuted = g.chUnread, g.chMuted
+	styles.RoomSelected, styles.RoomNormal = g.chSelected, g.chNormal
+	styles.RoomUnread, styles.RoomMuted = g.chUnread, g.chMuted
 	styles.SectionHeader = g.sectionHeader
 	styles.PresenceOnline, styles.PresenceAway = g.presenceOnline, g.presenceAway
 }
 
 // canonicalSidebarView renders a fixture that exercises every styles var
 // in styleGlobals: a badged row (Selection*), a plain unread row
-// (Primary dot), a muted row (ChannelMuted), a private and an app row
+// (Primary dot), a muted row (RoomMuted), a private and an app row
 // (Warning), both DM presence glyphs, the cursor (Accent/TextMuted) and a
 // section header. Comparing its bytes before theming and after restoring
 // turns "I think I listed every global" into a checked claim.
 func canonicalSidebarView() string {
-	m := New([]ChannelItem{
-		{ID: "C1", Name: "deploys", Type: "channel"},
-		{ID: "C2", Name: "general", Type: "channel"},
-		{ID: "C3", Name: "quiet", Type: "channel", IsMuted: true},
+	m := New([]RoomItem{
+		{ID: "C1", Name: "deploys", Type: "room"},
+		{ID: "C2", Name: "general", Type: "room"},
+		{ID: "C3", Name: "quiet", Type: "room", IsMuted: true},
 		{ID: "C4", Name: "secret", Type: "private"},
 		{ID: "C5", Name: "alice", Type: "dm", Presence: "active"},
 		{ID: "C6", Name: "bob", Type: "dm", Presence: "away"},
@@ -477,7 +477,7 @@ func canonicalSidebarView() string {
 			"C4": {HasUnread: true},
 		}
 	})
-	m.ToggleCollapse("Channels")
+	m.ToggleCollapse("Rooms")
 	return m.View(20, 30)
 }
 
@@ -526,11 +526,11 @@ func TestMentionBadge_ThemedBadgePaintsOnlyItsOwnCells(t *testing.T) {
 		{"two digit count", 42, "42"},
 		{"capped count", 250, "99+"},
 	} {
-		m := New([]ChannelItem{{ID: "C1", Name: "deploys", Type: "channel"}})
+		m := New([]RoomItem{{ID: "C1", Name: "deploys", Type: "room"}})
 		m.SetReadStateReader(func() map[string]cache.ReadState {
 			return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: tc.count}}
 		})
-		m.ToggleCollapse("Channels")
+		m.ToggleCollapse("Rooms")
 		row := rowFor(t, m.View(10, 30), "deploys")
 
 		// (1) The digit run is contiguous. strings.Contains on the raw
@@ -575,7 +575,7 @@ func TestMentionBadge_ThemedBadgePaintsOnlyItsOwnCells(t *testing.T) {
 	}
 }
 
-// Muting silences chatter, not someone naming you: a muted channel keeps
+// Muting silences chatter, not someone naming you: a muted room keeps
 // its badge. But it should not shout as loudly as an unmuted one, so the
 // pill's background is mixed back toward the sidebar background.
 //
@@ -583,18 +583,18 @@ func TestMentionBadge_ThemedBadgePaintsOnlyItsOwnCells(t *testing.T) {
 // both render the same plain string -- that is why this test themes the
 // package. It uses the same snapshot/restore helpers as
 // TestMentionBadge_ThemedBadgePaintsOnlyItsOwnCells.
-func TestMentionBadge_MutedChannelUsesDimmerPill(t *testing.T) {
+func TestMentionBadge_MutedRoomUsesDimmerPill(t *testing.T) {
 	saved := snapshotStyleGlobals()
 	defer saved.restore()
 	styles.Apply("dark", config.Theme{})
 
 	render := func(t *testing.T, muted bool) string {
 		t.Helper()
-		m := New([]ChannelItem{{ID: "C1", Name: "noisy", Type: "channel", IsMuted: muted}})
+		m := New([]RoomItem{{ID: "C1", Name: "noisy", Type: "room", IsMuted: muted}})
 		m.SetReadStateReader(func() map[string]cache.ReadState {
 			return map[string]cache.ReadState{"C1": {HasUnread: true, MentionCount: 4}}
 		})
-		m.ToggleCollapse("Channels")
+		m.ToggleCollapse("Rooms")
 		return rowFor(t, m.View(10, 30), "noisy")
 	}
 

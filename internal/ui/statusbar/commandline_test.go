@@ -23,16 +23,16 @@ func TestSetCommandLine_RendersPromptInView(t *testing.T) {
 	}
 }
 
-func TestSetCommandLine_HidesChannelSegmentWhileActive(t *testing.T) {
+func TestSetCommandLine_HidesRoomSegmentWhileActive(t *testing.T) {
 	m := New()
-	m.SetChannel("general")
+	m.SetRoom("general")
 	m.SetCommandLine(":ws")
 	if out := m.View(80); strings.Contains(out, "general") {
-		t.Fatalf("channel segment should be hidden while command line active:\n%s", out)
+		t.Fatalf("room segment should be hidden while command line active:\n%s", out)
 	}
 	m.SetCommandLine("")
 	if out := m.View(80); !strings.Contains(out, "general") {
-		t.Fatalf("channel segment should return after clearing command line:\n%s", out)
+		t.Fatalf("room segment should return after clearing command line:\n%s", out)
 	}
 }
 
