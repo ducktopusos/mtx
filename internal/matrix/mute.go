@@ -75,7 +75,7 @@ func (b *Backend) setMutedRoom(ctx context.Context, mxRoomID id.RoomID, muted bo
 	ruleID := string(mxRoomID)
 	if muted {
 		return b.cli.Client.PutPushRule(ctx, scope, kind, ruleID, &mautrix.ReqPutPushRule{
-			Actions: []*pushrules.PushAction{{Action: pushrules.ActionDontNotify}},
+			Actions: []*pushrules.PushAction{},
 		})
 	}
 	err := b.cli.Client.DeletePushRule(ctx, scope, kind, ruleID)
