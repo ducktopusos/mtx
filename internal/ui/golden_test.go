@@ -972,7 +972,6 @@ func TestNewGoldenApp_SidebarRendersEveryFixtureRow(t *testing.T) {
 			"expandGoldenRoomsSection proves nothing; band was:\n%s", csb)
 	}
 
-
 }
 
 // goldenSidebarRow returns the single rendered sidebar line containing
