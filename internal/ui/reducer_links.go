@@ -24,6 +24,7 @@ import (
 	xansi "github.com/charmbracelet/x/ansi"
 	"github.com/rivo/uniseg"
 
+	"mtx/internal/core"
 	"mtx/internal/ids"
 	"mtx/internal/ui/messages"
 )
@@ -188,6 +189,15 @@ func opensWithoutConfirm(rawURL string) bool {
 }
 
 // routeLink opens a URL in the browser.
+func (a *App) openPastedMessageLink() tea.Cmd {
+	b := a.desktop.ReadClipboard(core.ClipboardText)
+	s := strings.TrimSpace(string(b))
+	if s == "" {
+		return toastWithClear(a, "Clipboard is empty", 2*time.Second)
+	}
+	return a.routeLink(s)
+}
+
 func (a *App) routeLink(rawURL string) tea.Cmd {
 	return a.browserOpener(rawURL)
 }
