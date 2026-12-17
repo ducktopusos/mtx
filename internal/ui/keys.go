@@ -48,7 +48,6 @@ type KeyMap struct {
 	OpenPreview         key.Binding
 	LoadImages          key.Binding
 	OpenLink            key.Binding
-	OpenMatrixLink      key.Binding
 	DownloadFile        key.Binding
 	MarkUnread          key.Binding
 	MarkSet             key.Binding
@@ -140,7 +139,6 @@ func DefaultKeyMap() KeyMap {
 		OpenPreview:     key.NewBinding(key.WithKeys("O", "v"), key.WithHelp("O/v", "open image preview")),
 		LoadImages:      key.NewBinding(key.WithKeys("I"), key.WithHelp("I", "load images the image_loading policy held back")),
 		OpenLink:        key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open link in message")),
-		OpenMatrixLink:  key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "open a pasted message link")),
 		DownloadFile:    key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "download file in message")),
 		MarkUnread:      key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "mark unread")),
 		MarkSet:         key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "set mark (A-Z persist; sidebar: conversation)")),
