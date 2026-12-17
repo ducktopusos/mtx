@@ -698,7 +698,11 @@ func (b *Backend) setPresence(action core.PresenceAction, _ int) {
 		}()
 		return
 	}
-	_ = b.cli.Client.SetPresence(b.ctx(), mautrix.ReqPresence{Presence: presence})
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = b.cli.Client.SetPresence(ctx, mautrix.ReqPresence{Presence: presence})
+	}()
 }
 
 func (b *Backend) setCustomStatus(text, emojiShortcode string, expiration int64) {
