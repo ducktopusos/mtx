@@ -967,7 +967,7 @@ func (b *Backend) setFavouriteRoom(ctx context.Context, mxRoomID id.RoomID, favo
 	return nil
 }
 
-func (b *Backend) isStarred(mxRoomID id.RoomID) bool {
+func (b *Backend) isFavourite(mxRoomID id.RoomID) bool {
 	b.mu.Lock()
 	v := b.favourite[mxRoomID]
 	b.mu.Unlock()

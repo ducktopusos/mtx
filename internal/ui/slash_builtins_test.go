@@ -699,7 +699,7 @@ func favouritedC1(a *App) bool {
 // the row favourite, and /unfav reverses both.
 func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 	a, calls := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
-		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite}
+		return RoomFavouriteSetMsg{RoomID: roomID, Favourite: favourite}
 	})
 	if favouritedC1(a) {
 		t.Fatal("precondition: C1 starts unfavourited")
@@ -738,7 +738,7 @@ func TestSlashStar_MovesTheRowAndSendsIt(t *testing.T) {
 // back where it was, with a toast.
 func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
-		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite, Err: errors.New("star_not_allowed")}
+		return RoomFavouriteSetMsg{RoomID: roomID, Favourite: favourite, Err: errors.New("star_not_allowed")}
 	})
 
 	a.compose.SetValue("/fav")
@@ -758,15 +758,15 @@ func TestSlashStar_RefusalRevertsTheRow(t *testing.T) {
 }
 
 // A refusal restores the state from BEFORE the request, not the
-// opposite of the request: an /unstar on a favourite room that fails
+// opposite of the request: an /unfavourite on a favourite room that fails
 // leaves the room favourite (Matrix never changed it).
 func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
 		// Star succeeds; un-star refuses.
 		if favourite {
-			return RoomFavouriteSetMsg{RoomID: roomID, Starred: true}
+			return RoomFavouriteSetMsg{RoomID: roomID, Favourite: true}
 		}
-		return RoomFavouriteSetMsg{RoomID: roomID, Starred: false, Err: errors.New("nope")}
+		return RoomFavouriteSetMsg{RoomID: roomID, Favourite: false, Err: errors.New("nope")}
 	})
 
 	a.compose.SetValue("/fav")
@@ -784,7 +784,7 @@ func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 		a.Update(m)
 	}
 	if !favouritedC1(a) {
-		t.Fatal("a failed /unstar left C1 unfavourited; the refusal must restore the pre-request state")
+		t.Fatal("a failed /unfavourite left C1 unfavourited; the refusal must restore the pre-request state")
 	}
 }
 
@@ -792,7 +792,7 @@ func TestSlashStar_RefusalRestoresPreRequestState(t *testing.T) {
 // ignored, whichever way the old one went.
 func TestSlashStar_SupersededReplyIgnored(t *testing.T) {
 	a, _ := favSlashApp(t, func(roomID string, favourite bool) core.Msg {
-		return RoomFavouriteSetMsg{RoomID: roomID, Starred: favourite}
+		return RoomFavouriteSetMsg{RoomID: roomID, Favourite: favourite}
 	})
 
 	// First request (star), then a second (un-star) before the first's

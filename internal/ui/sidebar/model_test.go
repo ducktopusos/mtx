@@ -445,7 +445,7 @@ func TestSectionHeader_RendersEmojiPrefix(t *testing.T) {
 // Matrix sends the stars section with name="" (it's a built-in section,
 // not user-named). The sidebar must fall back to a friendly header
 // ("Favourites") rather than rendering "(unnamed)".
-func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
+func TestSectionHeader_StarsSection_FallsBackToFavourites(t *testing.T) {
 	items := []RoomItem{{ID: "C1", Name: "ch1", Type: "room", Section: "ST"}}
 	provider := &fakeProvider{
 		ready:    true,
@@ -455,7 +455,7 @@ func TestSectionHeader_StarsSection_FallsBackToStarred(t *testing.T) {
 	m.SetSectionsProvider(provider)
 	out := m.View(20, 40)
 	if !strings.Contains(out, "Favourites") {
-		t.Errorf("stars section with empty name should fall back to \"Starred\"; got:\n%s", out)
+		t.Errorf("stars section with empty name should fall back to \"Favourite\"; got:\n%s", out)
 	}
 	if strings.Contains(out, "(unnamed)") {
 		t.Errorf("stars section should not render the generic \"(unnamed)\" fallback; got:\n%s", out)
@@ -622,7 +622,7 @@ func TestRebuildFilter_AlphabeticalRoomsPreserveMatrixSectionOrder(t *testing.T)
 	for _, idx := range m.filtered {
 		got = append(got, m.items[idx].ID)
 	}
-	// Starred stays first even though its rooms sort after announcements.
+	// Favourite stays first even though its rooms sort after announcements.
 	// ui_ux stays last in Rooms despite being unread.
 	if order := strings.Join(got, ","); order != "S2,S1,C3,C2,C1" {
 		t.Fatalf("room order = %s, want S2,S1,C3,C2,C1", order)
@@ -648,7 +648,7 @@ func TestView_MutedRoomNoDot(t *testing.T) {
 }
 
 // Without a sections provider (config-glob sections), a favourite changes
-// the row's flag but not its Section: there is no Starred group to
+// the row's flag but not its Section: there is no Favourites group to
 // move it into, and the configured section must survive the star.
 func TestSetItemFavourite_KeepsConfiguredSectionWithoutProvider(t *testing.T) {
 	m := New([]RoomItem{

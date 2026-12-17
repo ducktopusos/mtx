@@ -12,7 +12,7 @@ import (
 	"maunium.net/go/mautrix/id"
 )
 
-func TestStarredRoomsPersistAndLoad(t *testing.T) {
+func TestFavouriteRoomsPersistAndLoad(t *testing.T) {
 	ctx := context.Background()
 	b, err := Open(filepath.Join(t.TempDir(), "matrix.db"), []byte("0123456789abcdef0123456789abcdef"), zerolog.Nop())
 	if err != nil {
@@ -30,10 +30,10 @@ func TestStarredRoomsPersistAndLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !b.isStarred(id.RoomID("!r:example.com")) {
+	if !b.isFavourite(id.RoomID("!r:example.com")) {
 		t.Fatal("expected room to be favourite")
 	}
-	if b.isStarred(id.RoomID("!other:example.com")) {
+	if b.isFavourite(id.RoomID("!other:example.com")) {
 		t.Fatal("expected room to not be favourite")
 	}
 

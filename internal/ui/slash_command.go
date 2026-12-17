@@ -85,18 +85,17 @@ func builtinSlashCommands() []core.SlashCommand {
 	}
 }
 
-// slashCommandsForPicker is what both composers complete. An empty
-// workspace list (the fetch has not landed, or it failed) returns nil,
-// so the picker stays closed and commands still run as typed. Otherwise
-// it is client.appCommands, then any built-in that list does not already
-// name. Workspace entries win on a shared name.
+// slashCommandsForPicker is what both composers complete. It is the
+// service's command list (if any) followed by built-ins not already named.
+// Workspace entries win on a shared name. Built-ins are always included so
+// the picker works even when the backend has no remote command catalog.
 func (a *App) slashCommandsForPicker() []core.SlashCommand {
 	var listed []core.SlashCommand
 	if a != nil && a.commandSvc != nil {
 		listed = a.commandSvc.List()
 	}
 	if len(listed) == 0 {
-		return nil
+		return mergeSlashCommands(nil, builtinSlashCommands())
 	}
 	return mergeSlashCommands(listed, builtinSlashCommands())
 }

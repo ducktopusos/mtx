@@ -57,17 +57,17 @@ func (db *DB) UpsertRoomMetadata(ch Room) error {
 
 func (db *DB) GetRoom(id string) (Room, error) {
 	var ch Room
-	var isMember, isStarred int
+	var isMember, isFavourite int
 	err := db.conn.QueryRow(`
 		SELECT id, workspace_id, name, type, topic, is_member, is_favourite, updated_at
 		FROM rooms WHERE id = ?
 	`, id).Scan(&ch.ID, &ch.WorkspaceID, &ch.Name, &ch.Type, &ch.Topic,
-		&isMember, &isStarred, &ch.UpdatedAt)
+		&isMember, &isFavourite, &ch.UpdatedAt)
 	if err != nil {
 		return ch, fmt.Errorf("getting room: %w", err)
 	}
 	ch.IsMember = isMember == 1
-	ch.IsFavourite = isStarred == 1
+	ch.IsFavourite = isFavourite == 1
 	return ch, nil
 }
 
@@ -111,13 +111,13 @@ func (db *DB) ListRooms(workspaceID string, membersOnly bool) ([]Room, error) {
 	var rooms []Room
 	for rows.Next() {
 		var ch Room
-		var isMember, isStarred int
+		var isMember, isFavourite int
 		if err := rows.Scan(&ch.ID, &ch.WorkspaceID, &ch.Name, &ch.Type, &ch.Topic,
-			&isMember, &isStarred, &ch.UpdatedAt); err != nil {
+			&isMember, &isFavourite, &ch.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scanning room: %w", err)
 		}
 		ch.IsMember = isMember == 1
-		ch.IsFavourite = isStarred == 1
+		ch.IsFavourite = isFavourite == 1
 		rooms = append(rooms, ch)
 	}
 	return rooms, rows.Err()

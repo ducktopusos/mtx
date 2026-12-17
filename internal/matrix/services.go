@@ -48,7 +48,7 @@ func (b *Backend) Services() core.Services {
 			RecordVisit:      b.recordVisit,
 			OpenConversation: b.openConversation,
 			SearchRemote:     b.pendingInvites,
-			SetFavourite:     b.setStarred,
+			SetFavourite:     b.setFavourite,
 		}),
 		Message: core.NewMessageService(core.MessageServiceFuncs{
 			Send:      b.sendMessage,
@@ -651,12 +651,12 @@ func (b *Backend) profile(_ context.Context, teamID, userID string) (core.UserPr
 	return p, nil
 }
 
-func (b *Backend) setStarred(teamID ids.TeamID, roomID ids.RoomID, favourite bool) core.Cmd {
+func (b *Backend) setFavourite(teamID ids.TeamID, roomID ids.RoomID, favourite bool) core.Cmd {
 	mxRoomID := id.RoomID(string(roomID))
 	tid := string(teamID)
 	cid := string(roomID)
 	return func() core.Msg {
 		err := b.setFavouriteRoom(b.ctx(), mxRoomID, favourite)
-		return ui.RoomFavouriteSetMsg{TeamID: tid, RoomID: cid, Starred: favourite, Err: err}
+		return ui.RoomFavouriteSetMsg{TeamID: tid, RoomID: cid, Favourite: favourite, Err: err}
 	}
 }

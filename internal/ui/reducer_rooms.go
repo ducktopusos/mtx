@@ -379,7 +379,7 @@ var reduceRooms reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 				a.sidebar.SetItemFavouriteState(m.RoomID, snap.favourite, snap.section)
 				delete(a.favouriteSnapshots, key)
 			} else {
-				a.sidebar.SetItemFavourite(m.RoomID, !m.Starred)
+				a.sidebar.SetItemFavourite(m.RoomID, !m.Favourite)
 			}
 			a.syncHeaderFavourite()
 			return toastWithClear(a, "Couldn't set favourite: "+m.Err.Error(), 3*time.Second), true

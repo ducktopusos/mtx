@@ -63,9 +63,9 @@ func TestDeactivatedActiveConversationStays(t *testing.T) {
 	}
 }
 
-// Starred, section-pinned and unread DMs get no exemption: Matrix hides
+// Favourite, section-pinned and unread DMs get no exemption: Matrix hides
 // them too.
-func TestDeactivatedHidesStarredAndUnreadDMs(t *testing.T) {
+func TestDeactivatedHidesFavouriteAndUnreadDMs(t *testing.T) {
 	items := deactivatedFixture()
 	items[2].Section = "ST"
 	m := New(items)

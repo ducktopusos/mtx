@@ -31,8 +31,9 @@ func TestBuiltinSlashCommandsCoverTheRegistry(t *testing.T) {
 
 func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 	a := newTestApp(t)
-	if got := a.slashCommandsForPicker(); got != nil {
-		t.Fatalf("empty workspace list = %v, want nil so the picker stays closed", slashNames(got))
+	got := a.slashCommandsForPicker()
+	if !slashNamed(got, "/fav") || !slashNamed(got, "/open") {
+		t.Fatalf("no service = %v, want built-in commands", slashNames(got))
 	}
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{
 		List: func() []core.SlashCommand {
@@ -43,7 +44,7 @@ func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 			}
 		},
 	}))
-	got := a.slashCommandsForPicker()
+	got = a.slashCommandsForPicker()
 	if n := slashCount(got, "/away"); n != 1 {
 		t.Fatalf("/away appears %d times, want 1", n)
 	}
@@ -96,12 +97,12 @@ func TestSlashPickerEnterCompletesInsteadOfRunning(t *testing.T) {
 	}
 }
 
-func TestSlashPickerStaysClosedWhenTheWorkspaceListIsEmpty(t *testing.T) {
+func TestSlashPickerOpensWithBuiltinsWhenWorkspaceListIsEmpty(t *testing.T) {
 	a := newTestApp(t, append(insertOpts(), withMode(ModeInsert))...)
 	_ = a.compose.Focus()
 	typeInsert(a, "/away")
-	if a.compose.IsCommandActive() {
-		t.Fatal("an empty command list should not open the picker")
+	if !a.compose.IsCommandActive() {
+		t.Fatal("built-in commands should open the picker even without a workspace command list")
 	}
 	if got := a.compose.Value(); got != "/away" {
 		t.Fatalf("value = %q, want /away", got)

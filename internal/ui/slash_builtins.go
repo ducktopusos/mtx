@@ -194,7 +194,7 @@ func slashMsg(name string) commandFunc {
 
 // slashFav stars the conversation the command was typed in
 // (stars.add, the call behind the web client's "Favourite room"). The
-// sidebar row moves into the Starred section optimistically; a refusal
+// sidebar row moves into the Favourites section optimistically; a refusal
 // (RoomFavouriteSetMsg with Err set) moves it back.
 func slashFav(a *App, args commandArgs) tea.Cmd {
 	return a.setConversationFavourite(args, true)

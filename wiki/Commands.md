@@ -64,5 +64,4 @@ Rules:
 - Remote Matrix app commands are not available. The Matrix backend does not
   provide a command list or a command runner, so the slash-command picker does
   not open from server data.
-- `/fav` and `/unfav` change the sidebar state in the current UI. The Matrix
-  backend does not persist a star through the room service.
+- `/fav` and `/unfav` toggle a room's Matrix `m.favourite` tag (shown in the Favourites section).

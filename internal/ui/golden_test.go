@@ -972,32 +972,7 @@ func TestNewGoldenApp_SidebarRendersEveryFixtureRow(t *testing.T) {
 			"expandGoldenRoomsSection proves nothing; band was:\n%s", csb)
 	}
 
-	// IsFavourite is inert: sidebar.RoomItem.IsFavourite is a carrier
-	// field that nothing in internal/ui reads (only internal/cache
-	// does). Pinned as inert so that wiring it up later surfaces here,
-	// and in a golden diff, instead of silently changing what the
-	// goldens mean. A failure below is not necessarily a bug: update
-	// goldenRooms' doc comment and re-bless.
-	//
-	// IsMuted used to be listed here too. It no longer is: since
-	// newGoldenApp installs goldenReadState, C3 is unread-and-muted and
-	// the flag suppresses a dot that would otherwise render. That is the
-	// point of the pairing; see
-	// TestNewGoldenApp_SidebarPinsUnreadAndMuteIndicators.
-	t.Run("favourite is inert", func(t *testing.T) {
-		render := func(v bool) string {
-			items := goldenRooms()
-			for i := range items {
-				items[i].IsFavourite = v
-			}
-			return newGoldenApp(t, withRooms(items...), withActiveRoom("C1"),
-				withMessages(goldenMessages()...), withRender()).View().Content
-		}
-		if on, off := render(true), render(false); on != off {
-			t.Errorf("IsFavourite now affects the render, contradicting goldenRooms' doc comment: %s",
-				styleAwareDiff(off, on))
-		}
-	})
+
 }
 
 // goldenSidebarRow returns the single rendered sidebar line containing

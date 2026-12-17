@@ -990,8 +990,8 @@ type RoomLeaveFailedMsg struct {
 	Err  error
 }
 
-// RoomFavouriteSetMsg is the answer to a /star or /unstar (the
-// RoomService.SetFavourite command). Starred is the state Matrix now
+// RoomFavouriteSetMsg is the answer to a /star or /unfavourite (the
+// RoomService.SetFavourite command). Favourite is the state Matrix now
 // holds; Err set means Matrix refused and the optimistic sidebar move
 // the requesting path already made must be reverted. TeamID is the
 // workspace the request ran in: a reply for a workspace the user has
@@ -1001,11 +1001,11 @@ type RoomLeaveFailedMsg struct {
 // the room's latest was superseded by a newer request and is
 // ignored (0 means the reply carries no number and always applies).
 type RoomFavouriteSetMsg struct {
-	TeamID  string
-	RoomID  string
-	Starred bool
-	Seq     int
-	Err     error
+	TeamID    string
+	RoomID    string
+	Favourite bool
+	Seq       int
+	Err       error
 }
 
 // previewLoadedMsg is dispatched after a preview thumb has been fetched.

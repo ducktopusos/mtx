@@ -23,9 +23,10 @@ import (
 // Default section names used when an item has no custom Section assigned.
 // These always sort after any user-defined custom sections.
 const (
-	defaultUnreadsSection = "Unreads"
-	defaultRoomsSection   = "Rooms"
-	defaultDMSection      = "People"
+	defaultUnreadsSection    = "Unreads"
+	defaultFavouritesSection = "Favourites"
+	defaultRoomsSection      = "Rooms"
+	defaultDMSection         = "People"
 	// defaultAppsSection groups DMs whose peer is an app or bot.
 	defaultAppsSection = "Apps"
 )
@@ -134,6 +135,9 @@ func isRoomRow(item RoomItem) bool {
 }
 
 func sectionForLegacy(item RoomItem) string {
+	if item.IsFavourite {
+		return defaultFavouritesSection
+	}
 	if item.Section != "" {
 		return item.Section
 	}
@@ -210,11 +214,11 @@ func orderedSectionsLegacy(items []RoomItem, filtered []int, defaults map[string
 		return placed[i].firstSeen < placed[j].firstSeen
 	})
 
-	out := make([]string, 0, len(placed)+3)
+	out := make([]string, 0, len(placed)+4)
 	for _, p := range placed {
 		out = append(out, p.name)
 	}
-	for _, name := range []string{defaultDMSection, defaultAppsSection, defaultRoomsSection} {
+	for _, name := range []string{defaultFavouritesSection, defaultDMSection, defaultAppsSection, defaultRoomsSection} {
 		if _, isPlaced := placedSeen[name]; trailing[name] && !isPlaced {
 			out = append(out, name)
 		}
@@ -1244,8 +1248,8 @@ func (m *Model) UpsertItem(item RoomItem) {
 	m.dirty()
 }
 
-// SetItemFavourite moves roomID's row into or out of the Starred
-// section: the optimistic half of /star and /unstar, applied before
+// SetItemFavourite moves roomID's row into or out of the Favourite
+// section: the optimistic half of /star and /unfavourite, applied before
 // Matrix answers and reverted by the RoomFavouriteSetMsg arm when it
 // refuses. Starring sets the item's Section to the provider's stars
 // section (Matrix-native sections mode; the engine side updates the
@@ -1255,7 +1259,7 @@ func (m *Model) UpsertItem(item RoomItem) {
 // there instead, until the next section refresh re-resolves it.
 // Without a stars section (config-glob sections, or a workspace whose
 // Matrix sections have not loaded) the Section is left alone: there is
-// no Starred group to move the row into, and erasing a configured
+// no Favourites group to move the row into, and erasing a configured
 // section would silently ungroup it. Reports whether the item was
 // found.
 func (m *Model) SetItemFavourite(roomID string, favourite bool) bool {
@@ -1812,7 +1816,7 @@ func (m *Model) sortFiltered(readState map[string]core.ReadState) {
 	//      unpinned room slots when sortRoomsByRecency is on.
 	//      Section order is preserved.
 	// Snapshot star identities once per rebuild, not inside the comparator.
-	// Names are presentation only: a custom section named Starred is ordinary.
+	// Names are presentation only: a custom section named Favourite is ordinary.
 	stars := make(map[string]bool)
 	if m.sectionsProvider != nil && m.sectionsProvider.Ready() {
 		for _, sec := range m.sectionsProvider.OrderedMatrixSections() {

@@ -34,7 +34,7 @@ func starApp(t *testing.T, extra ...testOpt) (*App, *[]bool) {
 	fns.SetFavourite = func(teamID ids.TeamID, roomID ids.RoomID, favourite bool) core.Cmd {
 		*calls = append(*calls, favourite)
 		return func() core.Msg {
-			return RoomFavouriteSetMsg{TeamID: string(teamID), RoomID: string(roomID), Starred: favourite}
+			return RoomFavouriteSetMsg{TeamID: string(teamID), RoomID: string(roomID), Favourite: favourite}
 		}
 	}
 	setRoomFuncsForTest(a, fns)
@@ -126,7 +126,7 @@ func TestHeaderStar_ReplyForSwitchedAwayWorkspace(t *testing.T) {
 
 	inner := a.setFavouriteRoom // not used; the reply is built by hand
 	_ = inner
-	reply := RoomFavouriteSetMsg{TeamID: "T1", RoomID: "C1", Starred: true, Seq: 1,
+	reply := RoomFavouriteSetMsg{TeamID: "T1", RoomID: "C1", Favourite: true, Seq: 1,
 		Err: errors.New("refused")}
 	a.Update(reply)
 

@@ -20,7 +20,7 @@ func favouriteItems() []RoomItem {
 	}
 }
 
-func TestStarredOrderUsesSectionType(t *testing.T) {
+func TestFavouriteOrderUsesSectionType(t *testing.T) {
 	for _, tc := range []struct {
 		name, sectionType, label string
 		ready, provider          bool
@@ -29,7 +29,7 @@ func TestStarredOrderUsesSectionType(t *testing.T) {
 		{"stars", "stars", "Favourites", true, true, []string{"C2", "C1", "D2", "D1"}},
 		{"empty label", "stars", "", true, true, []string{"C2", "C1", "D2", "D1"}},
 		{"renamed", "stars", "Favorites", true, true, []string{"C2", "C1", "D2", "D1"}},
-		{"custom Starred", "standard", "Favourites", true, true, []string{"D2", "C2", "C1", "D1"}},
+		{"custom Favourite", "standard", "Favourites", true, true, []string{"D2", "C2", "C1", "D1"}},
 		{"not ready", "stars", "Favourites", false, true, []string{"D2", "C2", "C1", "D1"}},
 		{"config only", "", "", false, false, []string{"D2", "C2", "C1", "D1"}},
 	} {
@@ -49,7 +49,7 @@ func TestStarredOrderUsesSectionType(t *testing.T) {
 	}
 }
 
-func TestStarredOrderDoesNotCrossMissingSectionRank(t *testing.T) {
+func TestFavouriteOrderDoesNotCrossMissingSectionRank(t *testing.T) {
 	m := New([]RoomItem{
 		{ID: "D1", Name: "Alice", Type: "dm", Section: "missing"},
 		{ID: "C1", Name: "general", Type: "room", Section: "ST"},
@@ -64,7 +64,7 @@ func TestStarredOrderDoesNotCrossMissingSectionRank(t *testing.T) {
 	}
 }
 
-func TestStarredOrderBeforeRoomOrder(t *testing.T) {
+func TestFavouriteOrderBeforeRoomOrder(t *testing.T) {
 	items := favouriteItems()
 	items[0].RoomOrder = 1
 	items[2].RoomOrder = 1 // equal priority sorts alphabetically
@@ -83,7 +83,7 @@ func TestStarredOrderBeforeRoomOrder(t *testing.T) {
 	}
 }
 
-func TestStarredRenderingNavigationAndRefresh(t *testing.T) {
+func TestFavouriteRenderingNavigationAndRefresh(t *testing.T) {
 	m := New(favouriteItems())
 	m.SetSectionsProvider(&fakeProvider{ready: true, sections: []SectionMeta{{ID: "ST", Type: "stars"}}})
 	want := []string{"C2", "C1", "D2", "D1"}
@@ -156,7 +156,7 @@ func TestStarredRenderingNavigationAndRefresh(t *testing.T) {
 	}
 }
 
-func TestStarredUnreadMouseAndStaleness(t *testing.T) {
+func TestFavouriteUnreadMouseAndStaleness(t *testing.T) {
 	m := New(favouriteItems())
 	m.SetSectionsProvider(&fakeProvider{ready: true, sections: []SectionMeta{{ID: "ST", Type: "stars"}}})
 	m.SetReadStateReader(func() map[string]core.ReadState {
@@ -202,7 +202,7 @@ func TestStarredUnreadMouseAndStaleness(t *testing.T) {
 	}
 }
 
-func TestStarredSingleBlockAndEmpty(t *testing.T) {
+func TestFavouriteSingleBlockAndEmpty(t *testing.T) {
 	for _, items := range [][]RoomItem{nil, favouriteItems()[:1], favouriteItems()[1:2]} {
 		m := New(items)
 		m.SetSectionsProvider(&fakeProvider{ready: true, sections: []SectionMeta{{ID: "ST", Type: "stars"}}})
@@ -210,7 +210,7 @@ func TestStarredSingleBlockAndEmpty(t *testing.T) {
 			t.Fatalf("visible = %d, want %d", len(m.filtered), len(items))
 		}
 		if len(items) > 0 && !strings.Contains(m.View(40, 20), "Favourites") {
-			t.Fatal("missing Starred header")
+			t.Fatal("missing Favourite header")
 		}
 	}
 }

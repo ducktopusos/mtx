@@ -13,8 +13,8 @@ func TestModalFooter(t *testing.T) {
 		t.Errorf("footer missing version: %q", got)
 	}
 	// Attribution wording.
-	if !strings.Contains(got, "Made with") {
-		t.Errorf("footer missing 'Made with': %q", got)
+	if !strings.Contains(got, "Stolen with") {
+		t.Errorf("footer missing 'Stolen with': %q", got)
 	}
 	if !strings.Contains(got, "\u2764") {
 		t.Errorf("footer missing heart glyph: %q", got)

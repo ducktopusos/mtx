@@ -65,9 +65,9 @@ func TestStacked_FocusDecidesWhichPaneIsDrawn(t *testing.T) {
 	}
 	assertFront(t, a, false, true)
 
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread → sidebar
-	if a.focusedPanel != PanelSidebar {
-		t.Fatalf("tab: focus=%v, want PanelSidebar", a.focusedPanel)
+	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread at right edge: no wrap
+	if a.focusedPanel != PanelThread {
+		t.Fatalf("tab: focus=%v, want PanelThread (no wrap at right edge)", a.focusedPanel)
 	}
 	assertFront(t, a, false, true) // the last content pane stays in front
 
@@ -189,10 +189,14 @@ func TestStacked_InsertModeKeepsThreadInFront(t *testing.T) {
 func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 	a := stackedApp(t, 120)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
+	// Move focus to sidebar without visiting messages, so the thread stays
+	// the drawn-alone front pane (stackFront remains thread).
+	a.focusedPanel = PanelSidebar
+	updateAndRender(t, a, nil) // repaint with sidebar focused
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
 	}
+	assertFront(t, a, false, true)
 	updateAndRender(t, a, keyPress('i'))
 	if a.mode != ModeInsert || a.focusedPanel != PanelThread {
 		t.Fatalf("i: mode=%v focus=%v, want insert in the thread", a.mode, a.focusedPanel)
@@ -205,7 +209,8 @@ func TestStacked_InsertFromSidebarGoesToThreadWhenAlone(t *testing.T) {
 func TestStacked_InsertFromSidebarSideBySideGoesToRoom(t *testing.T) {
 	a := stackedApp(t, 200)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // thread -> messages
+	updateAndRender(t, a, keyMod(tea.KeyTab, tea.ModShift)) // messages -> sidebar
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
 	}
@@ -221,10 +226,13 @@ func TestStacked_InsertFromSidebarSideBySideGoesToRoom(t *testing.T) {
 func TestStacked_ToggleSidebarHideKeepsLoneThreadInFront(t *testing.T) {
 	a := stackedApp(t, 120)
 	updateAndRender(t, a, keyMod(tea.KeyEnter, tea.ModAlt))
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread -> sidebar
+	// Focus sidebar without visiting messages so thread stays drawn alone.
+	a.focusedPanel = PanelSidebar
+	updateAndRender(t, a, nil)
 	if a.focusedPanel != PanelSidebar {
 		t.Fatalf("precondition: focus=%v, want PanelSidebar", a.focusedPanel)
 	}
+	assertFront(t, a, false, true)
 	a.ToggleSidebar()
 	_ = a.View()
 	if a.focusedPanel != PanelThread {
