@@ -168,16 +168,6 @@ func (m *Model) SetCurrentCustomStatus(text, emoji string) {
 	m.currentStatusEmoji = emoji
 }
 
-// hasEndDNDItem reports whether the End-DND row is present. Exposed for tests.
-func (m Model) hasEndDNDItem() bool {
-	for _, it := range m.items {
-		if it.action == ActionEndDND {
-			return true
-		}
-	}
-	return false
-}
-
 // hasClearStatusItem reports whether the Clear-status row is present.
 // Exposed for tests.
 func (m Model) hasClearStatusItem() bool {
@@ -295,23 +285,6 @@ func (m Model) recentSeparator(start, end int) int {
 		}
 	}
 	return -1
-}
-
-// minutesUntilTomorrowMorning returns the number of minutes from now until
-// 09:00 local time on the next weekday (Mon–Thu → tomorrow; Fri/Sat/Sun → Monday).
-// Always >= 1.
-func minutesUntilTomorrowMorning(now time.Time) int {
-	loc := now.Location()
-	target := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, loc).AddDate(0, 0, 1)
-	for target.Weekday() == time.Saturday || target.Weekday() == time.Sunday {
-		target = target.AddDate(0, 0, 1)
-	}
-	d := target.Sub(now)
-	mins := int(d.Minutes())
-	if mins < 1 {
-		mins = 1
-	}
-	return mins
 }
 
 // Close hides the overlay.

@@ -676,7 +676,7 @@ func (b *Backend) setPresence(action core.PresenceAction, _ int) {
 	if b.cli == nil || b.cli.Client == nil {
 		return
 	}
-	presence := event.PresenceOnline
+	var presence event.Presence
 	switch action {
 	case core.PresenceSetAway, core.PresenceSnooze, core.PresenceCustomSnooze:
 		presence = event.PresenceUnavailable

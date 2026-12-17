@@ -65,6 +65,15 @@ func (b *Backend) pushRules() *pushrules.PushRuleset {
 
 // pushRuleMuted reports whether rs mutes mxRoomID: an enabled room rule,
 // or an override rule on the room ID alone, that does not notify.
+// EnableNotifications ensures the Matrix master push rule does not disable
+// all notifications (best effort).
+func (b *Backend) EnableNotifications(ctx context.Context) {
+	if b.cli == nil || b.cli.Client == nil {
+		return
+	}
+	_ = b.cli.Client.SetPushRuleEnabled(ctx, "global", pushrules.OverrideRule, ".m.rule.master", false)
+}
+
 // setMutedRoom mutes or unmutes a room by writing a Matrix room push rule.
 func (b *Backend) setMutedRoom(ctx context.Context, mxRoomID id.RoomID, muted bool) error {
 	if b.cli == nil || b.cli.Client == nil {

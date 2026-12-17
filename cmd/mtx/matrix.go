@@ -185,6 +185,9 @@ func runMatrix() error {
 	if err != nil {
 		return fmt.Errorf("loading account: %w", err)
 	}
+	if cfg.Notifications.Enabled {
+		b.EnableNotifications(ctx)
+	}
 	p := newMatrixPrompter()
 	password := ""
 	if userID == "" {
