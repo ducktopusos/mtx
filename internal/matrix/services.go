@@ -18,6 +18,7 @@ import (
 	"maunium.net/go/mautrix/id"
 
 	"mtx/internal/core"
+	"mtx/internal/emoji"
 	"mtx/internal/ids"
 	"mtx/internal/ui"
 	"mtx/internal/ui/messages"
@@ -687,19 +688,73 @@ func (b *Backend) setPresence(action core.PresenceAction, _ int) {
 	default:
 		return
 	}
+	if action == core.PresenceClearStatus {
+		b.send(ui.UserStatusChangeMsg{UserID: string(b.UserID())})
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = b.cli.Client.SetPresence(ctx, mautrix.ReqPresence{Presence: presence, StatusMsg: ""})
+			_ = b.cli.Client.DeleteProfileField(ctx, "m.status")
+		}()
+		return
+	}
 	_ = b.cli.Client.SetPresence(b.ctx(), mautrix.ReqPresence{Presence: presence})
 }
 
-func (b *Backend) setCustomStatus(text, emoji string, _ int64) {
+func (b *Backend) setCustomStatus(text, emojiShortcode string, expiration int64) {
 	if b.cli == nil || b.cli.Client == nil {
 		return
 	}
-	msg := strings.TrimSpace(text)
-	if emoji != "" && msg != "" {
-		msg = emoji + " " + msg
-	} else if emoji != "" {
-		msg = emoji
+	text = strings.TrimSpace(text)
+	emojiShortcode = strings.TrimSpace(emojiShortcode)
+	glyph := ""
+	if emojiShortcode != "" {
+		name := strings.Trim(emojiShortcode, ":")
+		if g, ok := emoji.ShortcodeGlyph(name); ok {
+			glyph = g
+		} else {
+			glyph = emoji.Sprint(":" + name + ":")
+			glyph = strings.TrimSpace(glyph)
+			if glyph == ":"+name+":" {
+				glyph = ""
+			}
+		}
 	}
-	// Matrix presence carries status_msg; keep presence online.
-	_ = b.cli.Client.SetPresence(b.ctx(), mautrix.ReqPresence{Presence: event.PresenceOnline, StatusMsg: msg})
+	msg := text
+	if glyph != "" && text != "" {
+		msg = glyph + " " + text
+	} else if glyph != "" {
+		msg = glyph
+	}
+	// Update local UI immediately.
+	var expires time.Time
+	if expiration > 0 {
+		expires = time.Unix(expiration, 0)
+	}
+	b.send(ui.UserStatusChangeMsg{UserID: string(b.UserID()), Emoji: emojiShortcode, Text: text, Expires: expires})
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = b.cli.Client.SetPresence(ctx, mautrix.ReqPresence{Presence: event.PresenceOnline, StatusMsg: msg})
+		if text == "" && glyph == "" {
+			_ = b.cli.Client.DeleteProfileField(ctx, "m.status")
+			return
+		}
+		// MSC4426 user status profile field.
+		status := map[string]string{}
+		if text != "" {
+			status["text"] = text
+		}
+		if glyph != "" {
+			status["emoji"] = glyph
+		}
+		// MSC4426 requires both text and emoji; only set when both are present.
+		if status["text"] != "" && status["emoji"] != "" {
+			_ = b.cli.Client.SetProfileField(ctx, "m.status", status)
+		} else {
+			// Keep status_msg for partial status, but remove MSC4426 field.
+			_ = b.cli.Client.DeleteProfileField(ctx, "m.status")
+		}
+	}()
 }
