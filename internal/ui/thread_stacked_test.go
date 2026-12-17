@@ -65,9 +65,9 @@ func TestStacked_FocusDecidesWhichPaneIsDrawn(t *testing.T) {
 	}
 	assertFront(t, a, false, true)
 
-	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread at right edge: no wrap
-	if a.focusedPanel != PanelThread {
-		t.Fatalf("tab: focus=%v, want PanelThread (no wrap at right edge)", a.focusedPanel)
+	updateAndRender(t, a, keyCode(tea.KeyTab)) // thread → sidebar
+	if a.focusedPanel != PanelSidebar {
+		t.Fatalf("tab: focus=%v, want PanelSidebar", a.focusedPanel)
 	}
 	assertFront(t, a, false, true) // the last content pane stays in front
 

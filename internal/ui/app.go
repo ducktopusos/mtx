@@ -2771,7 +2771,10 @@ func (a *App) clearSelections() {
 	a.threadPanel.ClearSelection()
 }
 
-func (a *App) FocusNext() {
+func (a *App) FocusNext()     { a.focusNext(false) }
+func (a *App) FocusNextWrap() { a.focusNext(true) }
+
+func (a *App) focusNext(wrap bool) {
 	a.cancelEdit()
 	a.clearSelections()
 	if a.focusedPanel == PanelWorkspace {
@@ -2784,8 +2787,12 @@ func (a *App) FocusNext() {
 		return
 	}
 	if !a.sidebarVisible {
-		if a.threadVisible && a.focusedPanel == PanelMessages {
-			a.focusedPanel = PanelThread
+		if a.threadVisible {
+			if a.focusedPanel == PanelMessages {
+				a.focusedPanel = PanelThread
+			} else if wrap {
+				a.focusedPanel = PanelMessages
+			}
 		}
 		return
 	}
@@ -2795,9 +2802,13 @@ func (a *App) FocusNext() {
 	case PanelMessages:
 		if a.threadVisible {
 			a.focusedPanel = PanelThread
+		} else if wrap {
+			a.focusedPanel = PanelSidebar
 		}
 	case PanelThread:
-		// At right edge: don't wrap.
+		if wrap {
+			a.focusedPanel = PanelSidebar
+		}
 	}
 }
 
