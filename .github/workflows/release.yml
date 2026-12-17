@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 env:
   # Keep in step with ci.yml, which runs goreleaser check with the same version.
@@ -21,6 +22,7 @@ jobs:
     # CGO_ENABLED=0 linux/windows targets, and nfpm runs fine there, so a
     # single job covers every artifact.
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -44,3 +46,14 @@ jobs:
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           # Uncomment after generating an AUR SSH key and adding it as a secret:
           # AUR_KEY: ${{ secrets.AUR_KEY }}
+
+  rerun-on-failure:
+    needs: goreleaser
+    if: failure() && fromJSON(github.run_attempt) < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun failed release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh run rerun ${{ github.run_id }} --failed
