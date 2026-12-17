@@ -194,6 +194,7 @@ type PresenceAction int
 const (
 	PresenceSetActive PresenceAction = iota
 	PresenceSetAway
+	PresenceSetOffline
 	PresenceSnooze       // SnoozeMinutes is set
 	PresenceCustomSnooze // opens the custom-snooze input; never reaches the engine
 	PresenceEndDND

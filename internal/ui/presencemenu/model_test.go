@@ -27,63 +27,11 @@ func TestModel_SelectAway(t *testing.T) {
 	}
 }
 
-func TestModel_SnoozeOption(t *testing.T) {
-	m := New()
-	m.OpenWith("Workspace", "active", false, time.Time{})
-	// Filter to the unique "20 minutes" row rather than a hardcoded
-	// cursor offset, so adding/removing preset rows above it can't
-	// silently change which row this test exercises.
-	for _, r := range "20 min" {
-		m.HandleKey(string(r))
-	}
-	r := m.HandleKey("enter")
-	if r == nil || r.Action != ActionSnooze || r.SnoozeMinutes != 20 {
-		t.Fatalf("expected 20m snooze, got %+v", r)
-	}
-}
-
-func TestModel_SelectWFH(t *testing.T) {
-	m := New()
-	m.OpenWith("Workspace", "active", false, time.Time{})
-	m.HandleKey("h")
-	m.HandleKey("o")
-	m.HandleKey("m")
-	r := m.HandleKey("enter")
-	if r == nil || r.Action != ActionSetWFH {
-		t.Fatalf("expected ActionSetWFH, got %+v", r)
-	}
-}
-
-func TestModel_SelectVacation(t *testing.T) {
-	m := New()
-	m.OpenWith("Workspace", "active", false, time.Time{})
-	m.HandleKey("v")
-	m.HandleKey("a")
-	m.HandleKey("c")
-	r := m.HandleKey("enter")
-	if r == nil || r.Action != ActionSetVacation {
-		t.Fatalf("expected ActionSetVacation, got %+v", r)
-	}
-}
-
 // TestModel_SetCurrentCustomStatus_MarksMatchingRowCurrent pins
 // SetCurrentCustomStatus + OpenWith wiring the checkmark onto whichever
 // preset row matches the status text currently applied. Presence and
 // custom status are independent in real Matrix, so Active stays
 // checkmarked too — this is not a single-selection menu.
-func TestModel_SetCurrentCustomStatus_MarksMatchingRowCurrent(t *testing.T) {
-	m := New()
-	m.SetCurrentCustomStatus("Working from home", "🏠")
-	m.OpenWith("Workspace", "active", false, time.Time{})
-
-	labels := m.currentItemLabels()
-	if !containsLabel(labels, "Working from home") {
-		t.Fatalf("expected \"Working from home\" marked current, got %v", labels)
-	}
-	if !containsLabel(labels, "Active") {
-		t.Fatalf("expected \"Active\" to remain marked current alongside the status, got %v", labels)
-	}
-}
 
 func TestModel_NoCustomStatus_NeitherPresetRowCurrent(t *testing.T) {
 	m := New()
@@ -144,32 +92,6 @@ func TestModel_ClearStatusAction(t *testing.T) {
 	r := m.HandleKey("enter")
 	if r == nil || r.Action != ActionClearStatus {
 		t.Fatalf("expected ActionClearStatus, got %+v", r)
-	}
-}
-
-func TestModel_EndDNDOnlyVisibleWhenSnoozed(t *testing.T) {
-	m := New()
-	m.OpenWith("Workspace", "active", false, time.Time{})
-	if m.hasEndDNDItem() {
-		t.Error("End DND should not appear when not snoozed")
-	}
-
-	m2 := New()
-	m2.OpenWith("Workspace", "active", true, time.Now().Add(time.Hour))
-	if !m2.hasEndDNDItem() {
-		t.Error("End DND should appear when snoozed")
-	}
-}
-
-func TestModel_CustomSnoozeAction(t *testing.T) {
-	m := New()
-	m.OpenWith("Workspace", "active", false, time.Time{})
-	for _, r := range "custom" {
-		m.HandleKey(string(r))
-	}
-	r := m.HandleKey("enter")
-	if r == nil || r.Action != ActionCustomSnooze {
-		t.Fatalf("expected ActionCustomSnooze, got %+v", r)
 	}
 }
 

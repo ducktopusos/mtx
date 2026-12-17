@@ -24,6 +24,7 @@ import (
 const (
 	ActionSetActive    = core.PresenceSetActive
 	ActionSetAway      = core.PresenceSetAway
+	ActionSetOffline   = core.PresenceSetOffline
 	ActionSnooze       = core.PresenceSnooze
 	ActionCustomSnooze = core.PresenceCustomSnooze
 	ActionEndDND       = core.PresenceEndDND
@@ -210,28 +211,14 @@ func (m Model) currentItemLabels() []string {
 // border to not draw correctly in some terminals.
 func buildItems(presence string, dndActive bool, statusText, statusEmoji, statusName string, recent []core.RecentStatus) []item {
 	rows := []item{
-		{label: "Active", action: ActionSetActive, current: presence == "active" && !dndActive},
+		{label: "Online", action: ActionSetActive, current: presence == "active" && !dndActive},
 		{label: "Away", action: ActionSetAway, current: presence == "away" && !dndActive},
-		{label: "Working from home", action: ActionSetWFH, current: statusText == "Working from home"},
-		{label: "On vacation", action: ActionSetVacation, current: statusText == "On vacation"},
+		{label: "Offline", action: ActionSetOffline, current: presence == "offline" && !dndActive},
 		{label: "Set a status...", action: ActionSetCustom},
 	}
 	rows = append(rows, recentItems(recent, statusText, statusName)...)
-	rows = append(rows, []item{
-		{label: "Snooze for 20 minutes", action: ActionSnooze, minutes: 20},
-		{label: "Snooze for 1 hour", action: ActionSnooze, minutes: 60},
-		{label: "Snooze for 2 hours", action: ActionSnooze, minutes: 120},
-		{label: "Snooze for 4 hours", action: ActionSnooze, minutes: 240},
-		{label: "Snooze for 8 hours", action: ActionSnooze, minutes: 480},
-		{label: "Snooze for 24 hours", action: ActionSnooze, minutes: 1440},
-		{label: "Snooze until tomorrow morning", action: ActionSnooze, minutes: minutesUntilTomorrowMorning(time.Now())},
-		{label: "Snooze custom...", action: ActionCustomSnooze},
-	}...)
 	if statusText != "" || statusEmoji != "" {
 		rows = append(rows, item{label: "Clear status", action: ActionClearStatus})
-	}
-	if dndActive {
-		rows = append(rows, item{label: "End snooze / DND", action: ActionEndDND})
 	}
 	return rows
 }

@@ -25,11 +25,11 @@ func TestClickRowSelectsItem(t *testing.T) {
 	m := New()
 	m.OpenWith("Workspace", "active", false, time.Time{})
 
-	if !m.ClickRow(80, 24, listTopOffset()+3) {
+	if !m.ClickRow(80, 24, listTopOffset()+2) {
 		t.Fatal("ClickRow on a populated row should return true")
 	}
-	if m.selected != 3 {
-		t.Errorf("ClickRow set selected=%d, want 3", m.selected)
+	if m.selected != 2 {
+		t.Errorf("ClickRow set selected=%d, want 2", m.selected)
 	}
 	if m.ClickRow(80, 24, listTopOffset()-1) {
 		t.Error("ClickRow above the list should return false")

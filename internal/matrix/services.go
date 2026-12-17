@@ -67,7 +67,7 @@ func (b *Backend) Services() core.Services {
 		}),
 		Activity:  core.NewActivityService(core.ActivityServiceFuncs{Fetch: b.fetchActivity, Hydrate: b.hydrateActivity}),
 		Reaction:  core.NewReactionService(b.addReaction, b.removeReaction, recent.load, recent.record),
-		Presence:  core.NewPresenceService(nil, b.sendTyping, nil, nil),
+		Presence:  core.NewPresenceService(b.setPresence, b.sendTyping, b.setCustomStatus, nil),
 		Unread:    core.NewUnreadService(b.ReadStates, b.UnreadWorkspaces),
 		Workspace: core.NewWorkspaceService(b.switchWorkspace),
 		Search: core.NewSearchService(core.SearchServiceFuncs{
@@ -670,4 +670,36 @@ func (b *Backend) setMuted(teamID ids.TeamID, roomID ids.RoomID, muted bool) cor
 		err := b.setMutedRoom(b.ctx(), mxRoomID, muted)
 		return ui.RoomMutedSetMsg{TeamID: tid, RoomID: cid, Muted: muted, Err: err}
 	}
+}
+
+func (b *Backend) setPresence(action core.PresenceAction, _ int) {
+	if b.cli == nil || b.cli.Client == nil {
+		return
+	}
+	presence := event.PresenceOnline
+	switch action {
+	case core.PresenceSetAway, core.PresenceSnooze, core.PresenceCustomSnooze:
+		presence = event.PresenceUnavailable
+	case core.PresenceSetOffline:
+		presence = event.PresenceOffline
+	case core.PresenceEndDND, core.PresenceSetActive, core.PresenceClearStatus:
+		presence = event.PresenceOnline
+	default:
+		return
+	}
+	_ = b.cli.Client.SetPresence(b.ctx(), mautrix.ReqPresence{Presence: presence})
+}
+
+func (b *Backend) setCustomStatus(text, emoji string, _ int64) {
+	if b.cli == nil || b.cli.Client == nil {
+		return
+	}
+	msg := strings.TrimSpace(text)
+	if emoji != "" && msg != "" {
+		msg = emoji + " " + msg
+	} else if emoji != "" {
+		msg = emoji
+	}
+	// Matrix presence carries status_msg; keep presence online.
+	_ = b.cli.Client.SetPresence(b.ctx(), mautrix.ReqPresence{Presence: event.PresenceOnline, StatusMsg: msg})
 }
