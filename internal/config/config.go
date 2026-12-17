@@ -133,6 +133,8 @@ type Animations struct {
 
 type Notifications struct {
 	Enabled bool `toml:"enabled"`
+	// OnActiveChannel also notifies for messages in the currently open room.
+	OnActiveChannel bool `toml:"on_active_channel"`
 	// NotifyCommand, when set, runs instead of the built-in OS notification.
 	// It is executed via `sh -c` with the notification's title and body exposed
 	// as $MTX_TITLE and $MTX_BODY. Example:

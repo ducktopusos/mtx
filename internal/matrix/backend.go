@@ -49,8 +49,9 @@ type Backend struct {
 	log zerolog.Logger
 	idx *tsIndex
 
-	TimestampFormat string
-	Notifier        Notifier
+	TimestampFormat  string
+	Notifier         Notifier
+	NotifyActiveRoom bool
 	// DownloadDir is where attachment downloads are saved.
 	DownloadDir string
 	// RecentEmojiPath persists the reaction picker's recently used list.
@@ -573,7 +574,7 @@ func (b *Backend) notify(n jsoncmd.SyncNotification) {
 	active := b.activeRoom
 	room := b.rooms[n.Event.RoomID]
 	b.mu.Unlock()
-	if n.Event.RoomID == active || (!n.Highlight && b.muted(n.Event.RoomID)) {
+	if (!b.NotifyActiveRoom && n.Event.RoomID == active) || (!n.Highlight && b.muted(n.Event.RoomID)) {
 		return
 	}
 	title := b.displayName(n.Event.Sender)

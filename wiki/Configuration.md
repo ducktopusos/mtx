@@ -85,11 +85,12 @@ Avatars are not governed by `image_loading`.
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Show desktop notifications. |
+| `on_active_channel` | `false` | Also notify for messages in the currently open room. |
 | `notify_command` | `""` | Run this instead of the built-in notification. Executed with `sh -c`; title and body arrive as `$MTX_TITLE` and `$MTX_BODY`. |
 | `status_command` | `""` | Run on every unread-state change, with `$MTX_UNREAD`, `$MTX_OTHER_UNREAD`, `$MTX_MENTIONS`, `$MTX_WORKSPACE` and `$MTX_TITLE`. |
 
-The engine does not notify for the room currently open, nor for a muted room
-unless hicli marks the event as a highlight.
+The engine does not notify for the room currently open (unless `on_active_channel` is true), nor for a muted room
+unless hicli marks the event as a highlight. Opening Activity does not clear the active room, so notifications for that room stay suppressed there too unless `on_active_channel` is true.
 
 ## `[cache]`
 
