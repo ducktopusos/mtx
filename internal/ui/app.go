@@ -341,6 +341,8 @@ type App struct {
 	// newer request). Update goroutine only.
 	favouriteSnapshots map[string]favouriteSnapshot
 	favouriteSeqs      map[string]int
+	muteSnapshots      map[string]bool
+	muteSeqs           map[string]int
 
 	// activityBadgeTotals holds each workspace's total unread activity
 	// (from client.counts at boot and badge_counts_updated events

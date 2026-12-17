@@ -363,6 +363,10 @@ type RoomService interface {
 	// applies the sidebar move optimistically and reverts on the error.
 	SetFavourite(teamID ids.TeamID, roomID ids.RoomID, favourite bool) Cmd
 
+	// SetMuted mutes or unmutes roomID's conversation in teamID's workspace.
+	// Returns a Cmd whose resolved Msg is RoomMutedSetMsg.
+	SetMuted(teamID ids.TeamID, roomID ids.RoomID, muted bool) Cmd
+
 	// Info fetches roomID's details in workspace teamID (the one the
 	// user is looking at). Blocking; callers run it from a tea.Cmd with
 	// a bounded context.

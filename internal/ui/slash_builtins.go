@@ -60,6 +60,62 @@ func slashUnsupported(name string) commandFunc {
 	}
 }
 
+// slashMute mutes the conversation the command was typed in.
+func slashMute(a *App, args commandArgs) tea.Cmd { return a.setConversationMuted(args, true) }
+
+// slashUnmute unmutes the conversation.
+func slashUnmute(a *App, args commandArgs) tea.Cmd { return a.setConversationMuted(args, false) }
+
+func (a *App) setConversationMuted(args commandArgs, muted bool) tea.Cmd {
+	chID := args.Origin.roomID
+	if chID == "" {
+		chID = a.activeRoomID
+	}
+	if chID == "" {
+		return a.refuseCommand(args.Origin, "No conversation to mute")
+	}
+	cmd := a.setMutedRoom(chID, muted)
+	if cmd == nil {
+		return a.refuseCommand(args.Origin, "That conversation isn't in the sidebar")
+	}
+	return cmd
+}
+
+func (a *App) setMutedRoom(roomID string, muted bool) tea.Cmd {
+	teamID := a.activeTeamID
+	prev, ok := a.sidebar.ItemMuted(roomID)
+	if !ok {
+		return nil
+	}
+	key := teamID + "\x00" + roomID
+	if a.muteSnapshots == nil {
+		a.muteSnapshots = map[string]bool{}
+	}
+	if _, pending := a.muteSeqs[key]; !pending {
+		a.muteSnapshots[key] = prev
+	}
+	if a.muteSeqs == nil {
+		a.muteSeqs = map[string]int{}
+	}
+	a.muteSeqs[key]++
+	seq := a.muteSeqs[key]
+	if !a.sidebar.SetItemMuted(roomID, muted) {
+		return nil
+	}
+	inner := teaCmd(a.rooms.SetMuted(ids.TeamID(teamID), ids.RoomID(roomID), muted))
+	if inner == nil {
+		return func() tea.Msg { return RoomMutedSetMsg{TeamID: teamID, RoomID: roomID, Muted: muted, Seq: seq} }
+	}
+	return func() tea.Msg {
+		msg, _ := inner().(RoomMutedSetMsg)
+		if msg.TeamID == "" && msg.RoomID == "" && msg.Err == nil {
+			msg = RoomMutedSetMsg{TeamID: teamID, RoomID: roomID, Muted: muted}
+		}
+		msg.Seq = seq
+		return msg
+	}
+}
+
 // slashLeave leaves the current room (Matrix leave). /close and /part are
 // aliases.
 func slashLeave(a *App, args commandArgs) tea.Cmd {

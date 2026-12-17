@@ -1160,6 +1160,16 @@ func (m Model) handleCommandKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	k := msg.Key()
 	switch {
+	case k.Code == tea.KeyEnter:
+		// Enter runs the command: complete to the selected name (without a
+		// trailing space) and close the picker; the send path will run it.
+		if name := m.commandPicker.SelectedName(); name != "" {
+			m.insertCommandName(name)
+		}
+		m.commandActive = false
+		m.commandPicker.Close()
+		m.autoGrow()
+		return m, nil
 	case k.Code == tea.KeyBackspace:
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
@@ -1230,7 +1240,13 @@ func (m *Model) syncCommandQuery() {
 }
 
 // insertCommand replaces the in-progress "/query" with "/name ".
-func (m *Model) insertCommand(name string) {
+func (m *Model) insertCommand(name string) { m.insertCommandWith(name, " ") }
+
+// insertCommandName replaces the in-progress "/query" with "/name" (no space),
+// used when Enter runs the command.
+func (m *Model) insertCommandName(name string) { m.insertCommandWith(name, "") }
+
+func (m *Model) insertCommandWith(name, suffix string) {
 	if !strings.HasPrefix(name, "/") {
 		name = "/" + name
 	}
@@ -1251,7 +1267,7 @@ func (m *Model) insertCommand(name string) {
 	}
 	before := val[:start]
 	after := val[pos:]
-	inserted := name + " "
+	inserted := name + suffix
 	m.input.SetValue(before + inserted + after)
 	m.setInputCursor(len(before) + len(inserted))
 }

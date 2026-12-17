@@ -58,10 +58,11 @@ import (
 // run the command or post the text. Every other key stays with the popup.
 func applyPickerKey(c *compose.Model, msg tea.KeyMsg, isSend bool) (tea.Cmd, bool) {
 	wasCommand := c.IsCommandActive()
-	before := c.Value()
 	updated, cmd := c.Update(msg)
 	*c = updated
-	if wasCommand && isSend && !c.IsCommandActive() && c.Value() == before {
+	if wasCommand && isSend && !c.IsCommandActive() {
+		// Enter closed the command picker: let the normal send path run the
+		// (possibly completed) command.
 		return nil, false
 	}
 	return cmd, true

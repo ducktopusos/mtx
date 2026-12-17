@@ -1008,6 +1008,15 @@ type RoomFavouriteSetMsg struct {
 	Err       error
 }
 
+// RoomMutedSetMsg is the answer to /mute or /unmute (RoomService.SetMuted).
+type RoomMutedSetMsg struct {
+	TeamID string
+	RoomID string
+	Muted  bool
+	Seq    int
+	Err    error
+}
+
 // previewLoadedMsg is dispatched after a preview thumb has been fetched.
 // The receiver constructs (or, when isCycle is set, swaps the image of)
 // an imgpkg.Preview and stores it on the App.

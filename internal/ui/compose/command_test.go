@@ -76,7 +76,7 @@ func TestSlashQueryFiltersAndSpaceCloses(t *testing.T) {
 	}
 }
 
-func TestSlashTabAndEnterComplete(t *testing.T) {
+func TestSlashTabCompletesEnterClosesPicker(t *testing.T) {
 	m := withSlash(New("general"))
 	m = typeText(m, "/gi")
 	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
@@ -90,11 +90,11 @@ func TestSlashTabAndEnterComplete(t *testing.T) {
 	m = withSlash(New("general"))
 	m = typeText(m, "/aw")
 	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if m.Value() != "/away " {
-		t.Fatalf("Enter value = %q, want %q", m.Value(), "/away ")
+	if m.Value() != "/away" {
+		t.Fatalf("Enter value = %q, want /away", m.Value())
 	}
 	if m.IsCommandActive() {
-		t.Fatal("Enter should close the picker instead of leaving it open")
+		t.Fatal("Enter should close the picker so the command can run")
 	}
 }
 

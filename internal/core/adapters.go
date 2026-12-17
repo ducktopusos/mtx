@@ -396,6 +396,7 @@ type RoomServiceFuncs struct {
 	SearchRemote        func(query string) []RoomFinderItem
 	MessagingCapability func(roomID ids.RoomID) Cmd
 	SetFavourite        func(teamID ids.TeamID, roomID ids.RoomID, favourite bool) Cmd
+	SetMuted            func(teamID ids.TeamID, roomID ids.RoomID, muted bool) Cmd
 	Info                func(ctx context.Context, teamID ids.TeamID, roomID ids.RoomID) (RoomInfo, error)
 }
 
@@ -519,6 +520,13 @@ func (c roomAdapter) SetFavourite(teamID ids.TeamID, roomID ids.RoomID, favourit
 		return nil
 	}
 	return c.fns.SetFavourite(teamID, roomID, favourite)
+}
+
+func (c roomAdapter) SetMuted(teamID ids.TeamID, roomID ids.RoomID, muted bool) Cmd {
+	if c.fns.SetMuted == nil {
+		return nil
+	}
+	return c.fns.SetMuted(teamID, roomID, muted)
 }
 
 func (c roomAdapter) Info(ctx context.Context, teamID ids.TeamID, roomID ids.RoomID) (RoomInfo, error) {

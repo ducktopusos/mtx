@@ -54,7 +54,7 @@ func DefaultKeyMap() KeyMap {
 	return KeyMap{
 		Up:     key.NewBinding(key.WithKeys("up", "ctrl+p")),
 		Down:   key.NewBinding(key.WithKeys("down", "ctrl+n")),
-		Select: key.NewBinding(key.WithKeys("tab", "enter")),
+		Select: key.NewBinding(key.WithKeys("tab")),
 		Close:  key.NewBinding(key.WithKeys("esc")),
 	}
 }
@@ -163,6 +163,14 @@ func (m *Model) Filtered() []core.SlashCommand { return m.filtered }
 
 // Selected returns the highlighted match index.
 func (m *Model) Selected() int { return m.selected }
+
+// SelectedName returns the highlighted command name, or "".
+func (m *Model) SelectedName() string {
+	if m.selected >= 0 && m.selected < len(m.filtered) {
+		return m.filtered[m.selected].Name
+	}
+	return ""
+}
 
 // HandleKey applies one key. Unrelated keys are not handled, so the
 // composer can insert them.

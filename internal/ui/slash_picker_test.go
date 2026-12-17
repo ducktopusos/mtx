@@ -56,7 +56,7 @@ func TestSlashCommandsForPickerMergesWorkspaceAndBuiltins(t *testing.T) {
 	}
 }
 
-func TestSlashPickerEnterCompletesInsteadOfRunning(t *testing.T) {
+func TestSlashPickerEnterRunsSelectedCommand(t *testing.T) {
 	var ran []string
 	a := newTestApp(t, append(insertOpts(), withMode(ModeInsert))...)
 	a.SetCommandService(core.NewCommandService(core.CommandServiceFuncs{
@@ -73,27 +73,16 @@ func TestSlashPickerEnterCompletesInsteadOfRunning(t *testing.T) {
 	if !a.compose.IsCommandActive() {
 		t.Fatal("typing /gi should open the picker")
 	}
-	a.handleInsertMode(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if len(ran) != 0 {
-		t.Fatalf("Enter ran %v while the picker was open", ran)
-	}
-	if got := a.compose.Value(); got != "/giphy " {
-		t.Fatalf("value = %q, want %q", got, "/giphy ")
-	}
-	if a.mode != ModeInsert {
-		t.Fatalf("mode = %v, want insert", a.mode)
-	}
-	if a.compose.IsCommandActive() {
-		t.Fatal("picker still open after Enter")
-	}
-
 	cmd := a.handleInsertMode(tea.KeyPressMsg{Code: tea.KeyEnter})
 	msgs := deliveredMsgs[commandRanMsg](t, cmd)
 	if len(ran) != 1 || ran[0] != "/giphy" {
-		t.Fatalf("second Enter ran %v, want [/giphy]", ran)
+		t.Fatalf("Enter ran %v, want [/giphy]", ran)
 	}
 	if len(msgs) != 1 || msgs[0].name != "/giphy" || msgs[0].err != nil {
 		t.Fatalf("commandRanMsg = %+v, want /giphy", msgs)
+	}
+	if a.compose.IsCommandActive() {
+		t.Fatal("picker still open after Enter")
 	}
 }
 

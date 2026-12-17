@@ -387,6 +387,27 @@ var reduceRooms reducerFunc = func(a *App, msg tea.Msg) (tea.Cmd, bool) {
 		delete(a.favouriteSnapshots, key)
 		return nil, true
 
+	case RoomMutedSetMsg:
+		key := m.TeamID + "\x00" + m.RoomID
+		if m.Seq != 0 && m.Seq != a.muteSeqs[key] {
+			return nil, true
+		}
+		if m.TeamID != "" && m.TeamID != a.activeTeamID {
+			delete(a.muteSnapshots, key)
+			return nil, true
+		}
+		if m.Err != nil {
+			if prev, pending := a.muteSnapshots[key]; pending {
+				a.sidebar.SetItemMuted(m.RoomID, prev)
+				delete(a.muteSnapshots, key)
+			} else {
+				a.sidebar.SetItemMuted(m.RoomID, !m.Muted)
+			}
+			return toastWithClear(a, "Couldn't set mute: "+m.Err.Error(), 3*time.Second), true
+		}
+		delete(a.muteSnapshots, key)
+		return nil, true
+
 	case roomSearchDebounceMsg:
 		// The typing has stopped. Anything older than the current
 		// generation is a keystroke the user has already typed past.

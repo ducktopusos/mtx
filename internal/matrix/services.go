@@ -49,6 +49,7 @@ func (b *Backend) Services() core.Services {
 			OpenConversation: b.openConversation,
 			SearchRemote:     b.pendingInvites,
 			SetFavourite:     b.setFavourite,
+			SetMuted:         b.setMuted,
 		}),
 		Message: core.NewMessageService(core.MessageServiceFuncs{
 			Send:      b.sendMessage,
@@ -658,5 +659,15 @@ func (b *Backend) setFavourite(teamID ids.TeamID, roomID ids.RoomID, favourite b
 	return func() core.Msg {
 		err := b.setFavouriteRoom(b.ctx(), mxRoomID, favourite)
 		return ui.RoomFavouriteSetMsg{TeamID: tid, RoomID: cid, Favourite: favourite, Err: err}
+	}
+}
+
+func (b *Backend) setMuted(teamID ids.TeamID, roomID ids.RoomID, muted bool) core.Cmd {
+	mxRoomID := id.RoomID(string(roomID))
+	tid := string(teamID)
+	cid := string(roomID)
+	return func() core.Msg {
+		err := b.setMutedRoom(b.ctx(), mxRoomID, muted)
+		return ui.RoomMutedSetMsg{TeamID: tid, RoomID: cid, Muted: muted, Err: err}
 	}
 }

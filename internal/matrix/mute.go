@@ -5,10 +5,12 @@ package matrix
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"go.mau.fi/gomuks/pkg/hicli/jsoncmd"
+	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 	"maunium.net/go/mautrix/pushrules"
@@ -63,6 +65,30 @@ func (b *Backend) pushRules() *pushrules.PushRuleset {
 
 // pushRuleMuted reports whether rs mutes mxRoomID: an enabled room rule,
 // or an override rule on the room ID alone, that does not notify.
+// setMutedRoom mutes or unmutes a room by writing a Matrix room push rule.
+func (b *Backend) setMutedRoom(ctx context.Context, mxRoomID id.RoomID, muted bool) error {
+	if b.cli == nil || b.cli.Client == nil {
+		return fmt.Errorf("not connected")
+	}
+	scope := "global"
+	kind := pushrules.RoomRule
+	ruleID := string(mxRoomID)
+	if muted {
+		return b.cli.Client.PutPushRule(ctx, scope, kind, ruleID, &mautrix.ReqPutPushRule{
+			Actions: []*pushrules.PushAction{{Action: pushrules.ActionDontNotify}},
+		})
+	}
+	err := b.cli.Client.DeletePushRule(ctx, scope, kind, ruleID)
+	if err != nil {
+		var httpErr mautrix.HTTPError
+		if errors.As(err, &httpErr) && httpErr.RespError != nil && httpErr.RespError.ErrCode == "M_NOT_FOUND" {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
 func pushRuleMuted(rs *pushrules.PushRuleset, mxRoomID id.RoomID) bool {
 	if rs == nil {
 		return false

@@ -122,9 +122,9 @@ func TestTabAndEnterComplete(t *testing.T) {
 	if !down.Handled || down.Completed {
 		t.Fatalf("Down = %+v, want handled and not completed", down)
 	}
-	res = m.HandleKey(keyCode(tea.KeyEnter))
+	res = m.HandleKey(keyCode(tea.KeyTab))
 	if !res.Completed || res.Name != "/shrug" {
-		t.Fatalf("Enter after Down = %+v, want /shrug", res)
+		t.Fatalf("Tab after Down = %+v, want /shrug", res)
 	}
 }
 

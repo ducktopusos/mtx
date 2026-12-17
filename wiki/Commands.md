@@ -51,6 +51,8 @@ Rules:
 | `/msg @user [message]` | Open or create a DM and optionally pre-fill a message draft. |
 | `/fav` | Favourite the current conversation in the sidebar. |
 | `/unfav` | Unfavourite the current conversation. |
+| `/mute` | Mute the current conversation. |
+| `/unmute` | Unmute the current conversation. |
 | `/leave` | Leave the current room. |
 
 ### Notes about slash commands

@@ -1303,6 +1303,39 @@ func (m *Model) ItemFavouriteState(roomID string) (favourite bool, section strin
 	return false, "", false
 }
 
+// SetItemMuted sets roomID's mute flag and rebuilds the nav. Reports whether
+// the item was found.
+func (m *Model) SetItemMuted(roomID string, muted bool) bool {
+	found := false
+	for i := range m.items {
+		if m.items[i].ID != roomID {
+			continue
+		}
+		m.items[i].IsMuted = muted
+		found = true
+		break
+	}
+	if !found {
+		return false
+	}
+	key, hadKey := m.currentCursorKey()
+	m.rebuildFilter()
+	m.rebuildNavWithCursor(key, hadKey)
+	m.cacheValid = false
+	m.dirty()
+	return true
+}
+
+// ItemMuted reports roomID's mute flag, and whether the item was found.
+func (m *Model) ItemMuted(roomID string) (muted, ok bool) {
+	for i := range m.items {
+		if m.items[i].ID == roomID {
+			return m.items[i].IsMuted, true
+		}
+	}
+	return false, false
+}
+
 // SetItemFavouriteState restores roomID's favourite flag and section in
 // one step, rebuilding the nav like SetItemFavourite. Reports whether
 // the item was found.
