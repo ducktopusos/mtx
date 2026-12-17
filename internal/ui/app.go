@@ -2784,12 +2784,8 @@ func (a *App) FocusNext() {
 		return
 	}
 	if !a.sidebarVisible {
-		if a.threadVisible {
-			if a.focusedPanel == PanelMessages {
-				a.focusedPanel = PanelThread
-			} else {
-				a.focusedPanel = PanelMessages
-			}
+		if a.threadVisible && a.focusedPanel == PanelMessages {
+			a.focusedPanel = PanelThread
 		}
 		return
 	}
@@ -2799,11 +2795,9 @@ func (a *App) FocusNext() {
 	case PanelMessages:
 		if a.threadVisible {
 			a.focusedPanel = PanelThread
-		} else {
-			a.focusedPanel = PanelSidebar
 		}
 	case PanelThread:
-		a.focusedPanel = PanelSidebar
+		// At right edge: don't wrap.
 	}
 }
 
